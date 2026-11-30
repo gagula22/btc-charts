@@ -201,10 +201,10 @@ def fetch_cmc(meta):
             prev = json.load(f)
     except Exception:  # noqa: BLE001
         pass
-    last = prev.get("fetched", 0)
-    if time.time() - last < 25 * 60:
-        return None  # fresh enough
     key = os.environ.get("CMC_API_KEY", "").strip()
+    last = prev.get("fetched", 0)
+    if time.time() - last < 25 * 60 and prev.get("auth") == ("key" if key else "keyless"):
+        return None  # fresh enough (re-fetch at once when the access method changes)
     out = {"fetched": int(time.time()), "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "auth": "key" if key else "keyless", "data": dict(prev.get("data", {}))}
     got, errors = 0, []
