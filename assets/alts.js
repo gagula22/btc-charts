@@ -310,20 +310,47 @@
       series = hist.concat(series.filter((p) => p.time > lastT));
     }
     box.replaceChildren();
+    const he = I.lang === 'he';
+    // CoinMarketCap's own Altcoin Season Index (saved by GitHub Actions in data/cmc.json) when available
+    let cmcAlt = NaN;
+    for (const u of dataBases()) { try { const r = await fetch(u + 'cmc.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); const v = j && j.data && j.data.alt && (j.data.alt.altcoin_index ?? j.data.alt.value); if (v != null) cmcAlt = +v; break; } } catch (_) { /* next */ } }
     const now = series.length ? series[series.length - 1].value : NaN;
-    const season = now >= 75 ? t('altSeason') : now <= 25 ? t('btcSeason') : t('neutralSeason');
-    cellBox(box, fin(now) ? now.toFixed(0) : '—', t('altNow') + ' · ' + season, now >= 75 ? 'var(--ok)' : now <= 25 ? 'var(--bad)' : '');
+    const head = fin(cmcAlt) ? cmcAlt : now;
+    const season = head >= 75 ? t('altSeason') : head <= 25 ? t('btcSeason') : t('neutralSeason');
+    // CoinGlass-style bar: Bitcoin Season ← → Altcoin Season with a marker
+    $('as-gauge').innerHTML = '<div class="asg-num">' + (fin(head) ? Math.round(head) : '—') + '</div>' +
+      '<div class="asg-bar"><span class="l">' + (he ? 'עונת ביטקוין' : 'Bitcoin Season') + '</span><span class="r">' + (he ? 'עונת אלטקוינים' : 'Altcoin Season') + '</span>' +
+      '<i style="left:' + (fin(head) ? head : 50) + '%"></i><b class="t25"></b><b class="t75"></b></div>' +
+      '<div class="asg-cap">' + season + (fin(cmcAlt) ? ' · CoinMarketCap' : '') + '</div>';
+    cellBox(box, fin(now) ? now.toFixed(0) : '—', t('altNow') + ' · ' + (he ? 'חישוב האתר' : 'site calculation'), now >= 75 ? 'var(--ok)' : now <= 25 ? 'var(--bad)' : '');
+    if (fin(cmcAlt)) cellBox(box, cmcAlt.toFixed(0), 'CoinMarketCap Altcoin Season Index');
     if (st.global) {
       if (fin(st.global.btc)) cellBox(box, st.global.btc.toFixed(1) + '%', t('btcDom'));
       if (fin(st.global.eth)) cellBox(box, st.global.eth.toFixed(1) + '%', t('ethDom'));
     }
-    const c = makeChart($('ch-alt'), {});
-    const s = c.addAreaSeries({ lineColor: COL.teal, topColor: 'rgba(42,127,122,.3)', bottomColor: 'rgba(42,127,122,.02)', lineWidth: 1.6, priceLineVisible: false, priceFormat: { type: 'custom', formatter: (v) => v.toFixed(0), minMove: 1 } });
-    s.setData(series);
-    [[75, COL.green], [25, COL.red]].forEach(([lv, col]) => s.createPriceLine({ price: lv, color: col, lineWidth: 1, lineStyle: LW.LineStyle.Dashed, axisLabelVisible: true, title: '' }));
-    legend(c, $('lg-alt'), [{ s, name: t('altIndex'), color: COL.teal, fmt: (v) => (fin(v) ? v.toFixed(0) : '—') }]);
-    fitLater(c);
+    $('as-src').innerHTML = (he ? 'אותו מדד במקורות החינמיים: ' : 'The same index on free sources: ') +
+      ['https://www.blockchaincenter.net/altcoin-season-index/|Blockchain Center', 'https://www.coinglass.com/pro/i/alt-coin-season|CoinGlass', 'https://coinmarketcap.com/charts/altcoin-season-index/|CoinMarketCap']
+        .map((x) => { const [u, n] = x.split('|'); return '<a href="' + u + '" target="_blank" rel="noopener">' + n + ' ↗</a>'; }).join(' · ');
+    // Blockchain Center-style chart: red (altcoin season) → yellow → blue (bitcoin season) background
+    const holder = $('ch-alt');
+    if (st.charts['ch-alt']) { try { st.charts['ch-alt'].remove(); } catch (_) { /* ignore */ } delete st.charts['ch-alt']; }
+    const P = window.Plotly; if (!P) return;
+    const x = series.map((p) => new Date(p.time * 1000).toISOString().slice(0, 10)), y = series.map((p) => p.value);
+    const stops = [[0, [61, 110, 185]], [25, [92, 177, 196]], [45, [135, 196, 140]], [55, [240, 215, 100]], [75, [245, 160, 80]], [100, [220, 60, 60]]];
+    const colAt = (v) => { for (let i = 1; i < stops.length; i++) if (v <= stops[i][0]) { const [a0, c0] = stops[i - 1], [a1, c1] = stops[i], f = (v - a0) / (a1 - a0); return 'rgba(' + c0.map((c, k) => Math.round(c + (c1[k] - c) * f)).join(',') + ',0.55)'; } return 'rgba(220,60,60,0.55)'; };
+    const shapes = [];
+    for (let v = 0; v < 100; v += 2) shapes.push({ type: 'rect', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: v, y1: v + 2, fillcolor: colAt(v + 1), line: { width: 0 }, layer: 'below' });
+    [[75, he ? '▲ עונת אלטקוינים · 75' : '▲ Altcoin Season · 75'], [25, he ? '▼ עונת ביטקוין · 25' : '▼ Bitcoin Season · 25']].forEach(([v]) => shapes.push({ type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: v, y1: v, line: { color: '#2d4a8a', width: 1.2 } }));
+    const ann = [[75, he ? '▲ עונת אלטקוינים · 75' : '▲ Altcoin Season · 75'], [25, he ? '▼ עונת ביטקוין · 25' : '▼ Bitcoin Season · 25']]
+      .map(([v, txt]) => ({ xref: 'paper', x: 0.995, xanchor: 'right', yref: 'y', y: v, yanchor: 'bottom', text: txt, showarrow: false, bgcolor: '#2d4a8a', font: { color: 'rgb(255,255,255)', size: 11 } }));
+    P.react(holder, [{ type: 'scatter', mode: 'lines', x, y, line: { color: '#1f2430', width: 1.4 }, name: t('altIndex'), hovertemplate: '%{x}<br>' + t('altIndex') + ': %{y:.0f}<extra></extra>' }],
+      { paper_bgcolor: '#fff', plot_bgcolor: '#fff', height: 420, margin: { l: 10, r: 46, t: 34, b: 30 }, shapes, annotations: ann, showlegend: false, dragmode: 'zoom', hovermode: 'x', uirevision: 'alt',
+        font: { family: '"Open Sans", Arial, sans-serif', size: 12, color: '#1f2430' },
+        xaxis: { type: 'date', showgrid: false, rangeselector: { x: 0, y: 1.08, buttons: [{ count: 1, step: 'year', label: '1Y' }, { count: 3, step: 'year', label: '3Y' }, { count: 5, step: 'year', label: '5Y' }, { step: 'all', label: he ? 'הכול' : 'All' }] } },
+        yaxis: { side: 'right', range: [0, 100], dtick: 10, showgrid: false, fixedrange: false } },
+      { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'] });
   }
+
 
 
   // ---------- sectors (CoinGecko categories, saved by GitHub Actions every 15 min) ----------
