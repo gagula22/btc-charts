@@ -1,10 +1,10 @@
 /* ticker.js — a thin, always-moving band at the very top of every page:
- * the 30 largest coins by market cap (CoinGecko), with logo, symbol, price, 24h change and a 7-day sparkline.
+ * the 30 largest cryptocurrencies by market cap (CoinGecko) — stablecoins, wrapped/staked copies and tokenized gold/assets excluded, with logo, symbol, price, 24h change and a 7-day sparkline.
  * Refreshes every 60 s; the scroll pauses while hovered. Click opens the coin on CoinGecko.
  */
 (function () {
   'use strict';
-  const URL = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=30&page=1&sparkline=true&price_change_percentage=24h';
+  const URL = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=80&page=1&sparkline=true&price_change_percentage=24h';
   const bar = document.createElement('div'); bar.className = 'ticker'; bar.setAttribute('aria-label', 'Top 30 cryptocurrencies');
   const track = document.createElement('div'); track.className = 'ticker-track'; bar.append(track);
   document.body.prepend(bar);
@@ -20,7 +20,10 @@
   async function load() {
     try {
       const r = await fetch(URL, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
-      const m = await r.json();
+      const NOT_CRYPTO = new Set(['usdt', 'usdc', 'dai', 'fdusd', 'tusd', 'usde', 'usds', 'pyusd', 'usdd', 'busd', 'usd1', 'rlusd', 'usdt0', 'bsc-usd', 'susde', 'usdtb', 'buidl', 'usdf', 'usdg', 'gho', 'frax', 'lusd', 'eurc', 'usdx', 'usd0', 'syrupusdc',
+        'wbtc', 'weth', 'steth', 'wsteth', 'weeth', 'cbbtc', 'reth', 'rseth', 'meth', 'lbtc', 'solvbtc', 'clbtc', 'bnsol', 'jitosol', 'msol', 'wbeth', 'ezeth', 'cbeth', 'tbtc', 'btcb', 'wbnb', 'xaut', 'paxg', 'kau', 'figr_heloc']);
+      const flat = (c) => { const v = ((c.sparkline_in_7d && c.sparkline_in_7d.price) || []).filter(fin); if (v.length < 10) return false; const lo = Math.min(...v), hi = Math.max(...v); return (hi - lo) / ((hi + lo) / 2) < 0.015; };
+      const m = (await r.json()).filter((c) => !NOT_CRYPTO.has(String(c.symbol).toLowerCase()) && !/wrapped|staked|bridged|tokenized|usd\b/i.test(c.name) && !flat(c)).slice(0, 30);
       const items = m.map((c, i) => {
         const ch = c.price_change_percentage_24h, up = fin(ch) && ch >= 0;
         return '<a class="tk" href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="' + esc(c.name) + '">' +
