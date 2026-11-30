@@ -1690,7 +1690,7 @@
   const TR_COLORS = ['#f7931a', '#3b5bdb', '#12b886', '#fab005', '#ff6b6b', '#15aabf', '#7950f2', '#4c6ef5', '#20c997', '#f783ac'];
   async function loadTreasuries() {
     const root = document.getElementById('trs'); if (!root) return;
-    let j; try { j = await fetchJSON('https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin'); } catch (e) { if (!root.children.length) root.hidden = true; return; }
+    let j; try { j = await cgSnap('treasuries', 'https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin'); if (!j || !j.companies) throw new Error('none'); } catch (e) { if (!root.children.length) root.hidden = true; return; }
     const cos = (j.companies || []).filter((c) => c.total_holdings > 0).sort((a, b) => b.total_holdings - a.total_holdings);
     const tot = cos.reduce((s, c) => s + c.total_holdings, 0) || j.total_holdings;
     const fmtN = (v) => Math.round(v).toLocaleString('en-US');
@@ -1763,6 +1763,11 @@
     const up = votes.filter(Boolean).length, s = Math.round(up / votes.length * 100);
     setHTML('.sentg', gaugeBlock(s, pick(I.UI.sentWords))); setTxt('.sfoot', t('mSignals', { u: up, n: votes.length }));
   }
+  // CoinGecko snapshot saved by GitHub Actions (data/<name>.json); falls back to the live CoinGecko URL
+  async function cgSnap(name, liveUrl) {
+    for (const b of bases()) { try { const j = await fetchJSON(b + name + '.json?t=' + Math.floor(Date.now() / 60000)); if (j) return j; } catch (_) { /* next */ } }
+    return liveUrl ? fetchJSON(liveUrl) : null;
+  }
   // CoinMarketCap indices saved by GitHub Actions (data/cmc.json); null when missing or older than 3 hours
   async function loadCmc() {
     for (const b of bases()) {
@@ -1827,7 +1832,9 @@
       setTxt('.fya', (fr * 3 * 365 >= 0 ? '+' : '') + (fr * 3 * 365).toFixed(1) + '%', fr >= 0 ? '#15803d' : '#b91c1c');
     })().catch(() => setTxt('.oi', t('mUnavailable'))));
     jobs.push((async () => {
-      const m = await fetchJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h');
+      const snap = await cgSnap('markets', null);
+      const m = snap && snap.coins ? snap.coins.slice(0, 100).map((c) => ({ symbol: c.symbol, price_change_percentage_24h: c.ch24 }))
+        : await fetchJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h');
       const ch = m.map((x) => x.price_change_percentage_24h).filter(fin); const g = ch.filter((x) => x > 0).length, frac = g / ch.length;
       const best = m.filter((x) => fin(x.price_change_percentage_24h)).sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h);
       setTxt('[data-m="movers"] .val', t('mGainers') + ' ' + Math.round(frac * 100) + '%', frac >= 0.5 ? ZC.g : ZC.r);

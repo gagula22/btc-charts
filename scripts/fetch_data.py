@@ -234,6 +234,34 @@ def fetch_cmc(meta):
     return got
 
 
+# ---------- CoinGecko snapshots for the browser (top-100 markets with 7d sparkline, public-company BTC treasuries) ----------
+def fetch_coingecko_snapshots(meta):
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    jobs = {
+        "markets": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=120&page=1&sparkline=true&price_change_percentage=24h",
+        "treasuries": "https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin",
+    }
+    for name, url in jobs.items():
+        try:
+            j = get_json(url)
+            if name == "markets":
+                out = []
+                for c in j:
+                    sp = ((c.get("sparkline_in_7d") or {}).get("price") or [])
+                    out.append({"id": c["id"], "symbol": c["symbol"], "name": c["name"], "image": c.get("image"), "rank": c.get("market_cap_rank"),
+                                "price": c.get("current_price"), "ch24": c.get("price_change_percentage_24h"), "mcap": c.get("market_cap"),
+                                "spark": [round(x, 8) for x in sp[::4]] if sp else []})
+                body = {"updated": now, "coins": out}
+            else:
+                body = {"updated": now, **j}
+            with open(os.path.join(DATA, name + ".json"), "w", encoding="utf-8") as f:
+                json.dump(body, f, ensure_ascii=False, separators=(",", ":"))
+            meta["sources"]["cg_" + name] = {"source": "CoinGecko", "ok": True, "updated": now}
+        except Exception as e:  # noqa: BLE001
+            m = meta["sources"].get("cg_" + name, {}); m.update({"source": "CoinGecko", "ok": False, "error": str(e)[:200], "failed_at": now})
+            meta["sources"]["cg_" + name] = m
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     meta_path = os.path.join(DATA, "meta.json")
@@ -250,7 +278,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k == "cmc"}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k == "cmc" or k.startswith("cg_")}
 
     ok = 0
     for key, source, fn in jobs:
@@ -272,6 +300,10 @@ def main():
             meta["sources"][key] = prev
             print(f"FAIL {key:15s} {e}", file=sys.stderr)
 
+    try:
+        fetch_coingecko_snapshots(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"coingecko snapshots failed: {e}", file=sys.stderr)
     try:
         fetch_cmc(meta)
     except Exception as e:  # noqa: BLE001

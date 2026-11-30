@@ -12,7 +12,7 @@
   const price = (v) => (!fin(v) ? '—' : '$' + (v >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(4) : v.toPrecision(3)));
   const spark = (arr, up) => {
     const v = (arr || []).filter(fin); if (v.length < 2) return '';
-    const s = v.filter((_, i) => i % 4 === 0).concat([v[v.length - 1]]); const lo = Math.min(...s), hi = Math.max(...s), k = (hi - lo) || 1;
+    const s = v; const lo = Math.min(...s), hi = Math.max(...s), k = (hi - lo) || 1;
     const pts = s.map((x, i) => (i / (s.length - 1) * 44).toFixed(1) + ',' + (14 - (x - lo) / k * 12).toFixed(1)).join(' ');
     return '<svg width="44" height="16" viewBox="0 0 44 16" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + (up ? '#16a34a' : '#dc2626') + '" stroke-width="1.3"/></svg>';
   };
@@ -35,24 +35,44 @@
     return '<span class="tk tk-fx" title="1 USD in ILS"><b>USD/ILS</b><span class="tk-p">₪' + fx.v.toFixed(3) + '</span>' +
       (fin(fx.ch) ? '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + Math.abs(fx.ch).toFixed(2) + '%</span>' : '') + '</span>';
   };
-  async function load() {
-    await loadFx();
-    try {
-      const r = await fetch(URL, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
-      const NOT_CRYPTO = new Set(['usdt', 'usdc', 'dai', 'fdusd', 'tusd', 'usde', 'usds', 'pyusd', 'usdd', 'busd', 'usd1', 'rlusd', 'usdt0', 'bsc-usd', 'susde', 'usdtb', 'buidl', 'usdf', 'usdg', 'gho', 'frax', 'lusd', 'eurc', 'usdx', 'usd0', 'syrupusdc',
-        'wbtc', 'weth', 'steth', 'wsteth', 'weeth', 'cbbtc', 'reth', 'rseth', 'meth', 'lbtc', 'solvbtc', 'clbtc', 'bnsol', 'jitosol', 'msol', 'wbeth', 'ezeth', 'cbeth', 'tbtc', 'btcb', 'wbnb', 'xaut', 'paxg', 'kau', 'figr_heloc']);
-      const flat = (c) => { const v = ((c.sparkline_in_7d && c.sparkline_in_7d.price) || []).filter(fin); if (v.length < 10) return false; const lo = Math.min(...v), hi = Math.max(...v); return (hi - lo) / ((hi + lo) / 2) < 0.015; };
-      const m = (await r.json()).filter((c) => !NOT_CRYPTO.has(String(c.symbol).toLowerCase()) && !/wrapped|staked|bridged|tokenized|usd\b/i.test(c.name) && !flat(c)).slice(0, 30);
-      const items = fxItem() + m.map((c, i) => {
-        const ch = c.price_change_percentage_24h, up = fin(ch) && ch >= 0;
-        return '<a class="tk" href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="' + esc(c.name) + '">' +
-          '<span class="tk-rk">' + (i + 1) + '</span><img src="' + esc(c.image) + '" alt="" width="16" height="16" loading="lazy">' +
-          '<b>' + esc(c.symbol.toUpperCase()) + '</b><span class="tk-p">' + price(c.current_price) + '</span>' +
-          '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (fin(ch) ? (up ? '▲' : '▼') + Math.abs(ch).toFixed(2) + '%' : '') + '</span>' +
-          spark(c.sparkline_in_7d && c.sparkline_in_7d.price, up) + '</a>';
-      }).join('');
-      track.innerHTML = '<div class="tk-run">' + items + '</div><div class="tk-run" aria-hidden="true">' + items + '</div>';
-    } catch (e) { if (!track.children.length) track.innerHTML = '<span class="tk-err">—</span>'; }
+  // coin list + sparklines: data/markets.json saved by GitHub Actions every 15 min (CoinGecko top 120);
+  // prices and 24h change refreshed live from Binance every 60 s; CoinGecko direct only as a last resort
+  let coins = null;
+  const bases = () => { const h = location.hostname, out = []; if (h.endsWith('.github.io')) out.push('https://raw.githubusercontent.com/' + h.split('.')[0] + '/' + location.pathname.split('/').filter(Boolean)[0] + '/main/data/'); out.push('data/'); return out; };
+  const NOT_CRYPTO_RE = /wrapped|staked|bridged|tokenized/i;
+  async function loadList() {
+    let raw = null;
+    for (const b of bases()) { try { const r = await fetch(b + 'markets.json?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }); if (r.ok) { raw = (await r.json()).coins; break; } } catch (_) { /* next */ } }
+    if (!raw) {
+      try { const r = await fetch(URL.replace('per_page=80', 'per_page=80'), { cache: 'no-store' }); if (r.ok) raw = (await r.json()).map((c) => ({ id: c.id, symbol: c.symbol, name: c.name, image: c.image, price: c.current_price, ch24: c.price_change_percentage_24h, spark: ((c.sparkline_in_7d || {}).price || []).filter((_, i) => i % 4 === 0) })); } catch (_) { /* keep */ }
+    }
+    if (!raw) return;
+    const NOT = new Set(['usdt', 'usdc', 'dai', 'fdusd', 'tusd', 'usde', 'usds', 'pyusd', 'usdd', 'busd', 'usd1', 'rlusd', 'usdt0', 'bsc-usd', 'susde', 'usdtb', 'buidl', 'usdf', 'usdg', 'gho', 'frax', 'lusd', 'eurc', 'usdx', 'usd0', 'syrupusdc',
+      'wbtc', 'weth', 'steth', 'wsteth', 'weeth', 'cbbtc', 'reth', 'rseth', 'meth', 'lbtc', 'solvbtc', 'clbtc', 'bnsol', 'jitosol', 'msol', 'wbeth', 'ezeth', 'cbeth', 'tbtc', 'btcb', 'wbnb', 'xaut', 'paxg', 'kau', 'figr_heloc']);
+    const flat = (c) => { const v = (c.spark || []).filter(fin); if (v.length < 10) return false; const lo = Math.min(...v), hi = Math.max(...v); return (hi - lo) / ((hi + lo) / 2) < 0.015; };
+    coins = raw.filter((c) => !NOT.has(String(c.symbol).toLowerCase()) && !NOT_CRYPTO_RE.test(c.name) && !flat(c)).slice(0, 30);
   }
-  load(); setInterval(load, 60 * 1000);
+  async function livePrices() {
+    if (!coins) return;
+    await Promise.all(coins.map(async (c) => {
+      const sym = c.symbol.toUpperCase() + 'USDT';
+      try { const r = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=' + sym); if (!r.ok) return; const j = await r.json(); const p = +j.lastPrice; if (p > 0) { c.price = p; c.ch24 = +j.priceChangePercent; } } catch (_) { /* keep CoinGecko value */ }
+    }));
+  }
+  function render() {
+    if (!coins) { if (!track.children.length) track.innerHTML = fxItem() ? '<div class="tk-run">' + fxItem() + '</div>' : '<span class="tk-err">—</span>'; return; }
+    const items = fxItem() + coins.map((c, i) => {
+      const ch = c.ch24, up = fin(ch) && ch >= 0;
+      return '<a class="tk" href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="' + esc(c.name) + '">' +
+        '<span class="tk-rk">' + (i + 1) + '</span>' + (c.image ? '<img src="' + esc(c.image) + '" alt="" width="16" height="16" loading="lazy">' : '') +
+        '<b>' + esc(c.symbol.toUpperCase()) + '</b><span class="tk-p">' + price(c.price) + '</span>' +
+        '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (fin(ch) ? (up ? '▲' : '▼') + Math.abs(ch).toFixed(2) + '%' : '') + '</span>' + spark(c.spark, up) + '</a>';
+    }).join('');
+    const runs = track.querySelectorAll('.tk-run');
+    if (runs.length === 2) { runs[0].innerHTML = items; runs[1].innerHTML = items; }   // keep the animation running smoothly
+    else track.innerHTML = '<div class="tk-run">' + items + '</div><div class="tk-run" aria-hidden="true">' + items + '</div>';
+  }
+  async function load() { await Promise.all([loadFx(), loadList()]); render(); await livePrices(); render(); }
+  load(); setInterval(load, 15 * 60 * 1000); setInterval(async () => { await livePrices(); render(); }, 60 * 1000);
+
 })();
