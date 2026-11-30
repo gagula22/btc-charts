@@ -28,6 +28,8 @@ jobs:
           python-version: "3.12"
 
       - name: Fetch data
+        env:
+          CMC_API_KEY: ${{ secrets.CMC_API_KEY }}   # optional free key from pro.coinmarketcap.com
         run: python scripts/fetch_data.py
 
       - name: Commit if changed

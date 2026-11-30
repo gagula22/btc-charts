@@ -1763,17 +1763,42 @@
     const up = votes.filter(Boolean).length, s = Math.round(up / votes.length * 100);
     setHTML('.sentg', gaugeBlock(s, pick(I.UI.sentWords))); setTxt('.sfoot', t('mSignals', { u: up, n: votes.length }));
   }
+  // CoinMarketCap indices saved by GitHub Actions (data/cmc.json); null when missing or older than 3 hours
+  async function loadCmc() {
+    for (const b of bases()) {
+      try {
+        const j = await fetchJSON(b + 'cmc.json?t=' + Math.floor(Date.now() / 60000));
+        if (j && j.data && Date.now() / 1000 - j.fetched < 3 * 3600) return j.data;
+      } catch (_) { /* next */ }
+    }
+    return null;
+  }
+  const num0 = (o, keys) => { if (!o) return NaN; for (const k of keys) { const v = o[k]; if (v != null && fin(+v)) return +v; } return NaN; };
   async function loadMarket() {
     buildMarketPanels();
     const jobs = [];
-    jobs.push((async () => {
+    const cmc = await loadCmc();
+    state.cmc = cmc;
+    const srcTag = (on) => { const h = q('.cpanel h4'); if (h) h.dataset.src = on ? 'CoinMarketCap' : 'CoinGecko · alternative.me'; };
+    srcTag(!!cmc);
+    const G = cmc && cmc.global, U = G && G.quote && G.quote.USD;
+    if (U) {
+      setTxt('[data-m="cap"] .val', bigUsd(+U.total_market_cap)); setHTML('[data-m="cap"] .chg', chip(+U.total_market_cap_yesterday_percentage_change));
+      setTxt('[data-m="vol"] .val', bigUsd(+U.total_volume_24h)); setHTML('[data-m="vol"] .chg', chip(+U.total_volume_24h_yesterday_percentage_change));
+      setTxt('[data-m="dom"] .val', (+G.btc_dominance).toFixed(1) + '%'); setHTML('[data-m="dom"] .chg', chip(+G.btc_dominance_24h_percentage_change));
+    }
+    const fngV = cmc && num0(cmc.fng, ['value']);
+    if (fin(fngV)) setHTML('.fng', gaugeBlock(Math.round(fngV), pick(I.UI.fngWords)));
+    const altV = cmc && num0(cmc.alt, ['altcoin_index', 'value', 'index', 'altcoin_season_index']);
+    if (fin(altV)) { state.altSeason = { v: Math.round(altV), at: Date.now(), cmc: true }; paintAlt(Math.round(altV)); }
+    if (!U) jobs.push((async () => {
       const g = (await fetchJSON('https://api.coingecko.com/api/v3/global')).data;
       const cap = g.total_market_cap.usd, vol = g.total_volume.usd;
       setTxt('[data-m="cap"] .val', bigUsd(cap)); setHTML('[data-m="cap"] .chg', chip(g.market_cap_change_percentage_24h_usd));
       setTxt('[data-m="vol"] .val', bigUsd(vol)); setHTML('[data-m="vol"] .chg', '<span class="chg neu">' + t('mOfCap', { n: (vol / cap * 100).toFixed(1) }) + '</span>');
       setTxt('[data-m="dom"] .val', g.market_cap_percentage.btc.toFixed(1) + '%'); setHTML('[data-m="dom"] .chg', '<span class="chg neu">' + t('mEth', { n: g.market_cap_percentage.eth.toFixed(1) }) + '</span>');
     })().catch(() => setTxt('[data-m="cap"] .val', '—')));
-    jobs.push((async () => {
+    if (!fin(fngV)) jobs.push((async () => {
       const f = (await fetchJSON('https://api.alternative.me/fng/?limit=1')).data;
       setHTML('.fng', gaugeBlock(+f[0].value, pick(I.UI.fngWords)));
     })().catch(() => setHTML('.fng', '<span class="muted">' + t('mUnavailable') + '</span>')));
@@ -1814,7 +1839,7 @@
   }
   // altcoin season: top-50 non-stable altcoins that beat BTC over 90 days (Binance daily closes), cached 30 min
   async function loadAltSeason(markets) {
-    if (state.altSeason && Date.now() - state.altSeason.at < 30 * 60 * 1000) return paintAlt(state.altSeason.v);
+    if (state.altSeason && (state.altSeason.cmc || Date.now() - state.altSeason.at < 30 * 60 * 1000)) return paintAlt(state.altSeason.v);
     const alts = markets.map((x) => x.symbol.toUpperCase()).filter((s) => s !== 'BTC' && !STABLES.has(s)).slice(0, 60);
     const get = async (s) => { try { const k = await fetchJSON('https://data-api.binance.vision/api/v3/klines?symbol=' + s + 'USDT&interval=1d&limit=91'); return k.length >= 91 ? +k[k.length - 1][4] / +k[0][4] - 1 : NaN; } catch (_) { return NaN; } };
     const rb = await get('BTC'); if (!fin(rb)) return;

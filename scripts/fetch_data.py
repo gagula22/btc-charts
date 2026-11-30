@@ -182,6 +182,58 @@ def write_series(key, series):
         f.write('{"series":[\n' + body + '\n]}\n')
 
 
+# ---------- CoinMarketCap indices (Fear & Greed, Altcoin Season, global metrics, CMC20) ----------
+# Uses the free CMC API key from the repo secret CMC_API_KEY when present; otherwise tries the keyless
+# public-api route (rate-limited). Fetched at most every 25 minutes to stay well inside 15,000 credits/month.
+CMC_ENDPOINTS = {
+    "fng": "/v3/fear-and-greed/latest",
+    "alt": "/v1/altcoin-season-index/latest",
+    "global": "/v1/global-metrics/quotes/latest?convert=USD",
+    "cmc20": "/v3/index/cmc20-latest",
+}
+
+
+def fetch_cmc(meta):
+    path = os.path.join(DATA, "cmc.json")
+    prev = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            prev = json.load(f)
+    except Exception:  # noqa: BLE001
+        pass
+    last = prev.get("fetched", 0)
+    if time.time() - last < 25 * 60:
+        return None  # fresh enough
+    key = os.environ.get("CMC_API_KEY", "").strip()
+    out = {"fetched": int(time.time()), "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+           "auth": "key" if key else "keyless", "data": dict(prev.get("data", {}))}
+    got, errors = 0, []
+    for name, ep in CMC_ENDPOINTS.items():
+        url = ("https://pro-api.coinmarketcap.com" + ep) if key else ("https://pro-api.coinmarketcap.com/public-api" + ep)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", **({"X-CMC_PRO_API_KEY": key} if key else {})})
+            with urllib.request.urlopen(req, timeout=40) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            if j.get("data") is None:
+                raise RuntimeError(str(j.get("status", {}).get("error_message")))
+            out["data"][name] = j["data"]
+            got += 1
+        except Exception as e:  # noqa: BLE001
+            errors.append(f"{name}: {str(e)[:120]}")
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if got:
+        with open(path, "w", encoding="utf-8") as f:
+            json.dump(out, f, ensure_ascii=False)
+        meta["sources"]["cmc"] = {"source": "CoinMarketCap", "ok": True, "updated": now, "points": got, "auth": out["auth"],
+                                  **({"partial": errors} if errors else {})}
+    else:
+        m = meta["sources"].get("cmc", {})
+        m.update({"source": "CoinMarketCap", "ok": False, "error": "; ".join(errors)[:300], "failed_at": now, "auth": out["auth"]})
+        meta["sources"]["cmc"] = m
+    print(f"cmc  {got}/{len(CMC_ENDPOINTS)} ({out['auth']}) {'; '.join(errors)}")
+    return got
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     meta_path = os.path.join(DATA, "meta.json")
@@ -198,7 +250,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k == "cmc"}
 
     ok = 0
     for key, source, fn in jobs:
@@ -220,6 +272,10 @@ def main():
             meta["sources"][key] = prev
             print(f"FAIL {key:15s} {e}", file=sys.stderr)
 
+    try:
+        fetch_cmc(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"cmc  failed: {e}", file=sys.stderr)
     meta["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
