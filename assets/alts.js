@@ -343,7 +343,7 @@
     const term = q.value.trim().toLowerCase(), key = sortSel.value || 'chg';
     const big = (v) => (v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : '$' + (v / 1e6).toFixed(1) + 'M');
     const capSum = cats.reduce((s, c) => Math.max(s, c.market_cap || 0), 0);
-    const list = cats.filter((c) => c.market_cap > 5e7 && (!term || c.name.toLowerCase().includes(term)))
+    const list = cats.filter((c) => c.market_cap > 5e7 && Math.abs(c.market_cap_change_24h || 0) < 300 && !/wrapped|bridged/i.test(c.name) && (!term || c.name.toLowerCase().includes(term)))
       .sort((a, b) => (key === 'cap' ? b.market_cap - a.market_cap : key === 'vol' ? (b.volume_24h || 0) - (a.volume_24h || 0) : (b.market_cap_change_24h || 0) - (a.market_cap_change_24h || 0))).slice(0, 100);
     const head = he ? ['#', 'מגזר', 'שינוי 24ש׳', 'המטבעות המובילים', 'שווי שוק', 'דומיננטיות', 'נפח 24ש׳'] : ['#', 'Sector', '24h change', 'Top coins', 'Market cap', 'Dominance', '24h volume'];
     tbl.innerHTML = '<thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + list.map((c, i) => {

@@ -505,4 +505,21 @@ How it is calculated: for every candle we take the increase in Binance Futures o
 How to read it: strong clusters often act as a magnet for price because the market seeks liquidity. A sharp drop into a cluster of longs can accelerate selling; a rise into a cluster of shorts can accelerate buying. The list below the chart shows the strongest zones above and below the current price.
 
 Limits: this is a model estimate, not realized liquidations or resting orders. It uses Binance only and fixed leverage assumptions. A strong zone does not guarantee price will reach it.`]);
+
+  E('treasuries', ['אוצרות ביטקוין של חברות ציבוריות', 'Public companies Bitcoin treasuries'],
+    ['כמה ביטקוין מחזיקות חברות ציבוריות, מי המחזיקות הגדולות ומאילו מדינות. לחיצה כפולה על הגרף פותחת את העמוד ב-CoinMarketCap.', 'How much bitcoin public companies hold, the biggest holders and their countries. Double-click the chart to open it on CoinMarketCap.'],
+    [`מה זה: רשימת החברות הנסחרות בבורסה שמחזיקות ביטקוין במאזן, כמו Strategy (לשעבר MicroStrategy), Metaplanet ו-MARA. הנתונים מגיעים מ-CoinGecko ומתעדכנים כל 15 דקות.
+
+איך לקרוא: המספר הגדול הוא סך הביטקוין שבידי חברות, מתוך 21 מיליון שיהיו אי פעם. גרף הטבעת מראה את חלקה של כל חברה, והפילוח לפי מדינות מראה איפה הן רשומות.
+
+למה זה חשוב: חברות שקונות ביטקוין לטווח ארוך מוציאות מטבעות מהמחזור ומקטינות את ההיצע הזמין למסחר. ריכוז גבוה אצל חברה אחת הוא גם סיכון: אם היא תיאלץ למכור, ההשפעה על השוק תהיה גדולה.
+
+מגבלות: לא כל החברות מדווחות בזמן, והרשימה של CoinMarketCap שונה מעט, ולכן הסכום שם יכול להיות שונה.`,
+    `What it is: the list of listed companies holding bitcoin on their balance sheet, such as Strategy (formerly MicroStrategy), Metaplanet and MARA. Data from CoinGecko, updated every 15 minutes.
+
+How to read it: the big number is the total bitcoin held by companies, out of the 21 million that will ever exist. The donut shows each company's share, and the country breakdown shows where they are listed.
+
+Why it matters: companies buying bitcoin for the long term take coins out of circulation and shrink the supply available for trading. High concentration in one company is also a risk: if it were forced to sell, the market impact would be large.
+
+Limits: not every company reports promptly, and CoinMarketCap's list differs slightly, so its total may differ.`]);
 })(window.TX);

@@ -960,6 +960,8 @@
       layout: { legend: Object.assign({}, legendBelow, { y: -0.15 }), yaxis: linAx('MACD', { zeroline: true, zerolinewidth: 1, tickformat: ',.0f', nticks: 11, showgrid: false }),
         yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate({ title: { text: nm('שבוע', 'Week') }, showgrid: false }) } };
     }, { defRange: '4Y' });
+    // Public companies' bitcoin treasuries (CoinGecko snapshot every 15 min); double-click opens CoinMarketCap
+    add('etf', 'treasuries', (box) => { if (state.thumbMode) return null; box.replaceChildren(); loadTreasuries(box); const iv = setInterval(() => { if (!document.body.contains(box)) clearInterval(iv); else loadTreasuries(box); }, 30 * 60 * 1000); return { html: true }; }, { html: true, wide: true });
     // Liquidation heatmap (model estimate from Binance futures OI + candles; assets/liqheat.js)
     add('indicators', 'liqheat', (box) => { if (state.thumbMode || !window.LiqHeat) return null; window.LiqHeat.mount(box, I.lang); return { html: true }; }, { html: true, wide: true });
     // BEAM = ln(price / MA(min(n, 1400))) / 2.5 — BitcoinEconomics.io, layout from charts.bitbo.io/beam
@@ -1402,7 +1404,8 @@
     ibit: 'ibit-holdings', fbtc: 'fbtc-holdings', gbtc: 'gbtc-holdings', arkb: 'arkb-holdings',
     dca: 'dca', roicalc: 'cagr-calculator'
   };
-  const srcUrl = (id) => { const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };
+  const EXT_SRC = { treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map' };
+  const srcUrl = (id) => { if (EXT_SRC[id]) return EXT_SRC[id]; const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };
   // charts with several source versions (e.g. Rainbow: Bitbo / CoinCodex) remember the choice per chart
   function curVariant(spec) { let k = null; try { k = localStorage.getItem('btc-charts-var-' + spec.id); } catch (_) { /* ignore */ } return spec.variants.find((v) => v.key === k) || spec.variants[0]; }
 
@@ -1475,7 +1478,7 @@
   }
   function showHome() {
     purgeView(); newThumbIO();
-    document.getElementById('cards').hidden = false; document.getElementById('mkt').hidden = false; document.getElementById('trs').hidden = false;
+    document.getElementById('cards').hidden = false; document.getElementById('mkt').hidden = false;
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const f = favs().filter((id) => state.specById[id]);
     if (f.length) { const sec = el('section', 'sec'); sec.append(el('h2', null, t('favorites'))); const g = el('div', 'tgrid'); f.forEach((id) => g.append(thumbCard(state.specById[id]))); sec.append(g); wrap.append(sec); }
@@ -1484,7 +1487,7 @@
   }
   function showCategory(cat) {
     purgeView(); newThumbIO();
-    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true; document.getElementById('trs').hidden = true;
+    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const [title, desc] = pick(I.CATS[cat]);
     const head = el('div', 'cat-head'); head.append(el('h1', null, title), el('p', 'sec-desc', desc));
@@ -1508,7 +1511,7 @@
   function showChart(id) {
     const spec = state.specById[id]; if (!spec) { showHome(); return; }
     purgeView();
-    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true; document.getElementById('trs').hidden = true;
+    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
     const tx = TX[id] || {};
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const page = el('section', 'cp'); page.id = 'c-' + id;
@@ -1521,7 +1524,7 @@
     RANGES.forEach(([d, k]) => range.append(new Option(t(k), String(d))));
     const actions = el('div', 'cp-actions');
     const url = srcUrl(id);
-    if (url) { const a = el('a', 'cp-btn cp-src'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = t('viewSourceTitle'); a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + t('viewSource'))); actions.append(a); }
+    if (url) { const a = el('a', 'cp-btn cp-src'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = t('viewSourceTitle'); a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + (/bitbo\.io/.test(url) ? t('viewSource') : (I.lang === 'he' ? 'ב-' : 'On ') + ({ 'coinmarketcap.com': 'CoinMarketCap', 'coinank.com': 'CoinAnk', 'coincodex.com': 'CoinCodex' }[new URL(url).hostname.replace('www.', '')] || new URL(url).hostname)))); actions.append(a); }
     const fav = el('button', 'cp-btn'); fav.type = 'button';
     const paintFav = () => { const on = favs().includes(id); fav.innerHTML = on ? ICON.star : ICON.starO; fav.append(document.createTextNode(' ' + t(on ? 'favOn' : 'fav'))); fav.classList.toggle('on', on); };
     fav.addEventListener('click', () => { const f = favs(); const i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.push(id); setFavs(f); paintFav(); buildNav(); });
@@ -1754,8 +1757,8 @@
   // ---------- public companies bitcoin treasuries (CoinGecko, every 30 min; double-click → CoinMarketCap) ----------
   const TR_URL = 'https://coinmarketcap.com/charts/bitcoin-treasuries/';
   const TR_COLORS = ['#f7931a', '#3b5bdb', '#12b886', '#fab005', '#ff6b6b', '#15aabf', '#7950f2', '#4c6ef5', '#20c997', '#f783ac'];
-  async function loadTreasuries() {
-    const root = document.getElementById('trs'); if (!root) return;
+  async function loadTreasuries(root) {
+    if (!root || !document.body.contains(root)) return;
     let j; try { j = await cgSnap('treasuries', 'https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin'); if (!j || !j.companies) throw new Error('none'); } catch (e) { if (!root.children.length) root.hidden = true; return; }
     const cos = (j.companies || []).filter((c) => c.total_holdings > 0).sort((a, b) => b.total_holdings - a.total_holdings);
     const tot = cos.reduce((s, c) => s + c.total_holdings, 0) || j.total_holdings;
@@ -1766,22 +1769,21 @@
     const rows = top4.concat(rest > 0 ? [[t('trOthers'), rest]] : []);
     const maxC = rows[0][1];
     const cCols = ['#f7931a', '#3b5bdb', '#15aabf', '#12b886', '#adb5bd'];
-    root.innerHTML = '<div class="tr-head" data-m="tr"><h2>' + t('trTitle') + '</h2><p class="sec-desc">' + t('trDesc') + '</p></div>' +
-      '<div class="tr-grid" title="' + (I.lang === 'he' ? 'לחיצה כפולה: פתיחה ב-CoinMarketCap' : 'Double-click: open on CoinMarketCap') + '">' +
+    root.innerHTML =       '<div class="tr-grid" title="' + (I.lang === 'he' ? 'לחיצה כפולה: פתיחה ב-CoinMarketCap' : 'Double-click: open on CoinMarketCap') + '">' +
         '<div class="tr-left"><div class="cpanel tr-total"><h4>' + t('trTotal') + '</h4><div class="tr-big">' + short(tot) + ' / 21.0M</div><div class="lbl">' +
           t('trOfSupply', { n: (tot / 21e6 * 100).toFixed(2), c: cos.length, v: '$' + (j.total_value_usd / 1e9).toFixed(1) + 'B' }) + '</div></div>' +
         '<div class="cpanel"><h4>' + t('trCountries') + '</h4><div class="tr-ctry">' + rows.map(([k, v], i) =>
           '<div class="tr-crow"><span class="tr-ck">' + k + '</span><span class="tr-cbar"><i style="width:' + (v / maxC * 100).toFixed(1) + '%;background:' + cCols[i] + '"></i></span><b>' + (v / tot * 100).toFixed(1) + '%</b></div>').join('') + '</div></div></div>' +
-        '<div class="cpanel tr-pie"><h4>' + t('trByCo') + '</h4><div id="tr-donut" class="tr-donut"></div></div>' +
+        '<div class="cpanel tr-pie"><h4>' + t('trByCo') + '</h4><div class="tr-donut"></div></div>' +
       '</div>';
     const top = cos.slice(0, 10), others = tot - top.reduce((s, c) => s + c.total_holdings, 0);
     const labels = top.map((c) => c.name).concat([t('trOthers')]), vals = top.map((c) => c.total_holdings).concat([others]);
     const P = window.Plotly;
-    if (P) P.newPlot('tr-donut', [{ type: 'pie', hole: 0.62, labels, values: vals, sort: false, direction: 'clockwise', rotation: 0,
+    if (P) P.newPlot(root.querySelector('.tr-donut'), [{ type: 'pie', hole: 0.62, labels, values: vals, sort: false, direction: 'clockwise', rotation: 0,
       marker: { colors: TR_COLORS.concat(['#495057']), line: { color: '#fff', width: 2 } }, textinfo: 'label+percent', textposition: 'outside', automargin: true,
       texttemplate: '%{label} <b>%{percent:.2%}</b>', customdata: vals.map(fmtN), hovertemplate: '%{label}<br>%{customdata} BTC · %{percent:.2%}<extra></extra>', showlegend: false }],
       { margin: { l: 10, r: 10, t: 10, b: 10 }, height: 400, paper_bgcolor: '#fff', font: { family: '"Open Sans", Arial, sans-serif', size: 12, color: '#1f2430' },
-        annotations: [{ text: '<span style="color:#6b7385">' + t('trCenter') + '</span><br><b style="font-size:24px">' + fmtN(tot) + '</b>', showarrow: false, x: 0.5, y: 0.5, font: { size: 13 } }] },
+        annotations: [{ text: t('trCenter'), showarrow: false, x: 0.5, y: 0.57, xref: 'paper', yref: 'paper', font: { size: 13, color: '#6b7385' } }, { text: '<b>' + fmtN(tot) + '</b>', showarrow: false, x: 0.5, y: 0.47, xref: 'paper', yref: 'paper', font: { size: 24, color: '#1f2430' } }] },
       { displayModeBar: false, responsive: true });
     const grid = root.querySelector('.tr-grid');
     grid.addEventListener('dblclick', () => window.open(TR_URL, '_blank', 'noopener'));
@@ -2008,7 +2010,6 @@
   refreshData(true);
   setInterval(() => refreshData(false), DATA_REFRESH_MS);
   loadMarket(); setInterval(loadMarket, 5 * 60 * 1000);
-  loadTreasuries(); setInterval(loadTreasuries, 30 * 60 * 1000);
   startLive();
   setTimeout(() => { if (!fin(state.live.price)) startPolling(); }, 8000);
 })();
