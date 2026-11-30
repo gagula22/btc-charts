@@ -1657,7 +1657,7 @@
   // ---------- hover popups: what each tile / card means ----------
   (function hoverTips() {
     const box = el('div', 'tipbox'); box.setAttribute('role', 'tooltip'); document.body.append(box);
-    const MT = { cap: 'tipCap', vol: 'tipVol', fng: 'tipFng', dom: 'tipDom', sent: 'tipSent', movers: 'tipMovers' };
+    const MT = { cap: 'tipCap', vol: 'tipVol', fng: 'tipFng', dom: 'tipDom', sent: 'tipSent', movers: 'tipMovers', alt: 'tipAlt', trend: 'tipTrend', deriv: 'tipDeriv' };
     const textFor = (n) => {
       if (n.dataset.m) return t(MT[n.dataset.m]);
       if (n.dataset.tipId) { const tx = TX[n.dataset.tipId] || {}; return (pick(tx.d) || '') + '\n' + t('tipClick'); }
@@ -1675,7 +1675,7 @@
       box.style.top = (below ? r.bottom + 8 : r.top - box.offsetHeight - 8) + window.scrollY + 'px';
     };
     const hide = () => { cur = null; box.classList.remove('on'); };
-    const pickNode = (e) => e.target.closest && e.target.closest('.mtile[data-m], .cards .card[data-tip-id]');
+    const pickNode = (e) => e.target.closest && e.target.closest('#mkt [data-m], .cards .card[data-tip-id]');
     document.addEventListener('mouseover', (e) => { const n = pickNode(e); if (n && n !== cur) show(n); else if (!n && cur) hide(); });
     document.addEventListener('focusin', (e) => { const n = pickNode(e); if (n) show(n); });
     document.addEventListener('focusout', hide);
@@ -1684,52 +1684,110 @@
   })();
 
   // ---------- market strip (CoinGecko global + top-100, alternative.me Fear & Greed, own BTC sentiment) ----------
-  function mset(key, o) {
-    const c = document.querySelector('[data-m="' + key + '"]'); if (!c) return;
-    if (o.value != null) c.querySelector('.mv').textContent = o.value;
-    if (o.valueColor) c.querySelector('.mv').style.color = o.valueColor;
-    if (o.side != null) c.querySelector('.mside').innerHTML = o.side;
-    if (o.foot != null) c.querySelector('.mfoot').innerHTML = o.foot;
+  // ---------- CoinMarketCap-style market panels ----------
+  const STABLES = new Set(['USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'USDE', 'USDS', 'PYUSD', 'USDD', 'BUSD', 'USD1', 'RLUSD', 'USDT0', 'BSC-USD', 'WBTC', 'WETH', 'STETH', 'WSTETH', 'WEETH', 'CBBTC', 'XAUT', 'PAXG', 'SUSDE', 'USDTB', 'BUIDL']);
+  function buildMarketPanels() {
+    const root = document.getElementById('mkt'); if (!root || root.dataset.built === I.lang) return;
+    root.dataset.built = I.lang;
+    root.innerHTML =
+      '<div class="cpanel"><h4>' + t('pStatus') + ' ›</h4><div class="ms-grid">' +
+        '<div class="cell tall" data-m="fng"><span class="lbl">' + t('mFng') + '</span><div class="fng"></div></div>' +
+        '<div class="cell" data-m="cap"><span class="lbl">' + t('mCap') + '</span><div><b class="val">—</b> <span class="chg"></span></div></div>' +
+        '<div class="cell" data-m="vol"><span class="lbl">' + t('mVol') + '</span><div><b class="val">—</b> <span class="chg"></span></div></div>' +
+        '<div class="cell" data-m="alt"><span class="lbl">' + t('mAlt') + '</span><div class="alt-row"><b class="val">—</b><div class="alt-bar"><i></i></div></div><div class="alt-ends"><span>' + t('mAltBtc') + '</span><span>' + t('mAltAlt') + '</span></div></div>' +
+        '<div class="cell" data-m="dom"><span class="lbl">' + t('mDom') + '</span><div><b class="val">—</b> <span class="chg"></span></div></div>' +
+      '</div></div>' +
+      '<div class="cpanel" data-m="trend"><h4>' + t('pTrend') + ' ›</h4><ol class="tlist"><li class="muted">…</li></ol></div>' +
+      '<div class="cpanel" data-m="deriv"><h4>' + t('pDeriv') + ' ›</h4>' +
+        '<div class="dv-top"><div><span class="lbl">' + t('mOI') + '</span><b class="val oi">—</b></div><div><span class="lbl">' + t('mFund') + '</span><b class="val fund">—</b></div><div><span class="lbl">' + t('mLS') + '</span><b class="val ls">—</b></div></div>' +
+        '<div class="oibars"></div><div class="lbl mini">' + t('mOIchg') + '</div>' +
+        '<div class="dv-bot"><div class="cell"><span class="lbl">' + t('mFutVol') + '</span><b class="val fv">—</b></div><div class="cell"><span class="lbl">' + t('mLS') + '</span><div class="lsbar"><i class="l"></i><i class="s"></i></div></div></div></div>' +
+      '<div class="cpanel"><h4>' + t('pSent') + ' ›</h4><div class="ms-grid two">' +
+        '<div class="cell" data-m="sent"><span class="lbl">' + t('mSent') + '</span><div class="sentg"></div><div class="lbl mini sfoot"></div></div>' +
+        '<div class="cell" data-m="movers"><span class="lbl">' + t('mMovers') + '</span><b class="val">—</b><div class="pbar dual mv"></div><div class="lbl mini mfoot2"></div></div>' +
+      '</div></div>';
   }
-  const chip = (x) => (fin(x) ? '<span class="chip ' + (x >= 0 ? 'up' : 'dn') + '">' + (x >= 0 ? '+' : '') + x.toFixed(2) + '%</span>' : '');
-  const bigUsd = (v) => (fin(v) ? '$' + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : (v / 1e9).toFixed(2) + 'B') : '—');
+  const q = (sel) => document.querySelector('#mkt ' + sel);
+  const setTxt = (sel, txt, color) => { const n = q(sel); if (n) { n.textContent = txt; if (color) n.style.color = color; } };
+  const setHTML = (sel, html) => { const n = q(sel); if (n) n.innerHTML = html; };
+  const chip = (x, d = 2) => (fin(x) ? '<span class="chg ' + (x >= 0 ? 'up' : 'dn') + '">' + (x >= 0 ? '▲ ' : '▼ ') + Math.abs(x).toFixed(d) + '%</span>' : '');
+  const bigUsd = (v) => (fin(v) ? '$' + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : (v / 1e6).toFixed(1) + 'M') : '—');
   const FNG_BANDS = [[25, ZC.r], [45, ZC.o], [55, ZC.y], [75, ZC.lg], [100, ZC.g]];
   const scoreWord = (words, s) => words[s < 20 ? 0 : s < 40 ? 1 : s <= 60 ? 2 : s <= 80 ? 3 : 4];
   const scoreColor = (s) => (s < 25 ? ZC.r : s < 45 ? ZC.o : s <= 55 ? '#a16207' : s <= 75 ? '#65a30d' : ZC.g);
+  const gaugeBlock = (v, words) => '<div class="gwrap">' + gaugeSVG(v, 0, 100, FNG_BANDS, 118) + '<b class="gnum">' + v + '</b></div><span class="pill" style="background:' + scoreColor(v) + '">' + scoreWord(words, v) + '</span>';
   function updateSentiment(price) {
-    const d = state.d; if (!d) return;
+    const d = state.d; if (!d) return; buildMarketPanels();
     const i = d.P.v.length - 1, wv = d.weekly.v.slice(); wv[wv.length - 1] = price;
     const e12 = ema(wv, 12), e26 = ema(wv, 26), macd = wv.map((_, k) => e12[k] - e26[k]), sig = ema(macd.map((x) => (fin(x) ? x : NaN)), 9);
     const rd = rsiArr(d.P.v), rw = rsiArr(wv);
     const votes = [price > d.sma20[i], price > d.sma50[i], price > d.sma200[i], d.sma50[i] > d.sma200[i], price > d.sma1400[i],
       lastFin(rd) > 50, lastFin(rw) > 50, macd[macd.length - 1] > sig[sig.length - 1], price / d.sma200[i] > 1];
     const up = votes.filter(Boolean).length, s = Math.round(up / votes.length * 100);
-    mset('sent', { value: scoreWord(pick(I.UI.sentWords), s), valueColor: scoreColor(s), side: gaugeSVG(s, 0, 100, FNG_BANDS, 92) + '<b class="gnum">' + s + '</b>', foot: t('mSignals', { u: up, n: votes.length }) });
+    setHTML('.sentg', gaugeBlock(s, pick(I.UI.sentWords))); setTxt('.sfoot', t('mSignals', { u: up, n: votes.length }));
   }
   async function loadMarket() {
-    try {
+    buildMarketPanels();
+    const jobs = [];
+    jobs.push((async () => {
       const g = (await fetchJSON('https://api.coingecko.com/api/v3/global')).data;
       const cap = g.total_market_cap.usd, vol = g.total_volume.usd;
-      mset('cap', { value: bigUsd(cap), side: chip(g.market_cap_change_percentage_24h_usd), foot: t('m24') });
-      mset('vol', { value: bigUsd(vol), foot: t('mOfCap', { n: (vol / cap * 100).toFixed(1) }) + barHTML(vol / cap / 0.15, '#3b82f6') });
-      const btc = g.market_cap_percentage.btc, eth = g.market_cap_percentage.eth;
-      mset('dom', { value: btc.toFixed(2) + '%', side: '', foot: t('mEth', { n: eth.toFixed(1) }) + '<div class="pbar dual"><span style="width:' + btc.toFixed(1) + '%;background:#f7931a"></span><span style="width:' + eth.toFixed(1) + '%;background:#627eea"></span></div>' });
-    } catch (e) { ['cap', 'vol', 'dom'].forEach((k) => mset(k, { foot: t('mUnavailable') })); }
-    try {
-      const f = (await fetchJSON('https://api.alternative.me/fng/?limit=30')).data;
-      const v = +f[0].value;
-      mset('fng', { value: scoreWord(pick(I.UI.fngWords), v), valueColor: scoreColor(v), side: gaugeSVG(v, 0, 100, FNG_BANDS, 92) + '<b class="gnum">' + v + '</b>',
-        foot: sparkSVG(f.map((x) => +x.value).reverse(), scoreColor(v), 120, 22) + '<span class="mcap">' + t('mFng30') + '</span>' });
-    } catch (e) { mset('fng', { foot: t('mUnavailable') }); }
-    try {
+      setTxt('[data-m="cap"] .val', bigUsd(cap)); setHTML('[data-m="cap"] .chg', chip(g.market_cap_change_percentage_24h_usd));
+      setTxt('[data-m="vol"] .val', bigUsd(vol)); setHTML('[data-m="vol"] .chg', '<span class="chg neu">' + t('mOfCap', { n: (vol / cap * 100).toFixed(1) }) + '</span>');
+      setTxt('[data-m="dom"] .val', g.market_cap_percentage.btc.toFixed(1) + '%'); setHTML('[data-m="dom"] .chg', '<span class="chg neu">' + t('mEth', { n: g.market_cap_percentage.eth.toFixed(1) }) + '</span>');
+    })().catch(() => setTxt('[data-m="cap"] .val', '—')));
+    jobs.push((async () => {
+      const f = (await fetchJSON('https://api.alternative.me/fng/?limit=1')).data;
+      setHTML('.fng', gaugeBlock(+f[0].value, pick(I.UI.fngWords)));
+    })().catch(() => setHTML('.fng', '<span class="muted">' + t('mUnavailable') + '</span>')));
+    jobs.push((async () => {
+      const tr = (await fetchJSON('https://api.coingecko.com/api/v3/search/trending')).coins.slice(0, 5);
+      setHTML('.tlist', tr.map((c, k) => {
+        const it = c.item, dt = it.data || {}, ch = dt.price_change_percentage_24h && dt.price_change_percentage_24h.usd;
+        return '<li><a href="https://www.coingecko.com/en/coins/' + encodeURIComponent(it.id) + '" target="_blank" rel="noopener"><span class="rk">' + (k + 1) + '</span><img src="' + it.small + '" alt="" loading="lazy"><b>' + it.symbol + '</b><span class="pr">' + (dt.price ? usdFull(+dt.price) : '') + '</span>' + chip(ch) + '</a></li>';
+      }).join(''));
+    })().catch(() => setHTML('.tlist', '<li class="muted">' + t('mUnavailable') + '</li>')));
+    jobs.push((async () => {
+      const F = 'https://fapi.binance.com';
+      const [oi, prem, ls, tk, hist] = await Promise.all([fetchJSON(F + '/fapi/v1/openInterest?symbol=BTCUSDT'), fetchJSON(F + '/fapi/v1/premiumIndex?symbol=BTCUSDT'),
+        fetchJSON(F + '/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=1h&limit=1'), fetchJSON(F + '/fapi/v1/ticker/24hr?symbol=BTCUSDT'),
+        fetchJSON(F + '/futures/data/openInterestHist?symbol=BTCUSDT&period=1h&limit=25')]);
+      const mark = +prem.markPrice, fr = +prem.lastFundingRate * 100, oiv = +oi.openInterest * mark;
+      const h = hist.map((x) => +x.sumOpenInterestValue), first = h[0], last = h[h.length - 1];
+      setHTML('.oi', bigUsd(oiv) + ' ' + chip(first ? (last / first - 1) * 100 : NaN));
+      setTxt('.fund', (fr >= 0 ? '+' : '') + fr.toFixed(4) + '%', fr >= 0 ? '#15803d' : '#b91c1c');
+      const L = +ls[0].longAccount, S = +ls[0].shortAccount;
+      setHTML('.ls', '<span style="color:#15803d">' + Math.round(L * 100) + '%</span> / <span style="color:#b91c1c">' + Math.round(S * 100) + '%</span>');
+      const lb = q('.lsbar'); if (lb) { lb.querySelector('.l').style.width = (L * 100) + '%'; lb.querySelector('.s').style.width = (S * 100) + '%'; }
+      setTxt('.fv', bigUsd(+tk.quoteVolume));
+      const ch = h.slice(1).map((v, k) => v - h[k]), mx = Math.max(...ch.map(Math.abs)) || 1;
+      setHTML('.oibars', ch.map((c) => '<i class="' + (c >= 0 ? 'up' : 'dn') + '" style="height:' + Math.max(4, Math.abs(c) / mx * 100).toFixed(0) + '%"></i>').join(''));
+    })().catch(() => setTxt('.oi', t('mUnavailable'))));
+    jobs.push((async () => {
       const m = await fetchJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h');
       const ch = m.map((x) => x.price_change_percentage_24h).filter(fin); const g = ch.filter((x) => x > 0).length, frac = g / ch.length;
       const best = m.filter((x) => fin(x.price_change_percentage_24h)).sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h);
-      mset('movers', { value: t('mGainers') + ' ' + Math.round(frac * 100) + '%', valueColor: frac >= 0.5 ? ZC.g : ZC.r,
-        foot: '<div class="pbar dual"><span style="width:' + (frac * 100).toFixed(1) + '%;background:#16a34a"></span><span style="width:' + ((1 - frac) * 100).toFixed(1) + '%;background:#dc2626"></span></div>' +
-          '<span class="mcap">▲ ' + best[0].symbol.toUpperCase() + ' ' + chip(best[0].price_change_percentage_24h) + ' ▼ ' + best[best.length - 1].symbol.toUpperCase() + ' ' + chip(best[best.length - 1].price_change_percentage_24h) + '</span>' });
-    } catch (e) { mset('movers', { foot: t('mUnavailable') }); }
+      setTxt('[data-m="movers"] .val', t('mGainers') + ' ' + Math.round(frac * 100) + '%', frac >= 0.5 ? ZC.g : ZC.r);
+      setHTML('.mv', '<span style="width:' + (frac * 100).toFixed(1) + '%;background:#16a34a"></span><span style="width:' + ((1 - frac) * 100).toFixed(1) + '%;background:#dc2626"></span>');
+      setHTML('.mfoot2', '▲ ' + best[0].symbol.toUpperCase() + ' ' + chip(best[0].price_change_percentage_24h) + ' &nbsp; ▼ ' + best[best.length - 1].symbol.toUpperCase() + ' ' + chip(best[best.length - 1].price_change_percentage_24h));
+      loadAltSeason(m);
+    })().catch(() => setTxt('[data-m="movers"] .val', t('mUnavailable'))));
+    await Promise.allSettled(jobs);
   }
+  // altcoin season: top-50 non-stable altcoins that beat BTC over 90 days (Binance daily closes), cached 30 min
+  async function loadAltSeason(markets) {
+    if (state.altSeason && Date.now() - state.altSeason.at < 30 * 60 * 1000) return paintAlt(state.altSeason.v);
+    const alts = markets.map((x) => x.symbol.toUpperCase()).filter((s) => s !== 'BTC' && !STABLES.has(s)).slice(0, 60);
+    const get = async (s) => { try { const k = await fetchJSON('https://data-api.binance.vision/api/v3/klines?symbol=' + s + 'USDT&interval=1d&limit=91'); return k.length >= 91 ? +k[k.length - 1][4] / +k[0][4] - 1 : NaN; } catch (_) { return NaN; } };
+    const rb = await get('BTC'); if (!fin(rb)) return;
+    const res = [];
+    for (let i = 0; i < alts.length && res.filter(fin).length < 50; i += 10) res.push(...(await Promise.all(alts.slice(i, i + 10).map(get))));
+    const ok = res.filter(fin).slice(0, 50); if (ok.length < 20) return;
+    const v = Math.round(ok.filter((r) => r > rb).length / ok.length * 100);
+    state.altSeason = { v, at: Date.now() }; paintAlt(v);
+  }
+  function paintAlt(v) { setTxt('[data-m="alt"] .val', v + '/100'); const b = q('.alt-bar i'); if (b) b.style.insetInlineStart = 'calc(' + v + '% - 6px)'; }
+
 
   // ---------- live price ----------
   function applyLiveToData(price) {
