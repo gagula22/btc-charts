@@ -158,7 +158,9 @@ def yahoo_payload(symbol):
     if symbol in _YCACHE:
         return _YCACHE[symbol]
     sym = urllib.request.quote(symbol, safe="")
-    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=max&interval=1d&includeAdjustedClose=true"
+    # explicit period1/period2: with range=max Yahoo silently downsamples to monthly/quarterly points
+    url = (f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}"
+           f"?period1=0&period2={int(time.time())}&interval=1d&includeAdjustedClose=true")
     try:
         payload = get_json(url)
     except Exception:  # noqa: BLE001

@@ -203,5 +203,102 @@
     return { data, layout };
   }
 
-  window.LW_PX = { createChart, PriceScaleMode, LineStyle, CrosshairMode };
+  // ---------- native figures (Bitbo-identical layouts, white theme) ----------
+  // fig = { traces: [plotly traces, x as unix seconds unless xNum], layout: {...}, xNum?: true }
+  const DARK = '#1f2430';
+  const RECOLOR = { '#fff': DARK, '#ffffff': DARK, 'white': DARK, '#ff0': '#c9b000', '#ffff00': '#c9b000' };
+  const rc = (c) => (typeof c === 'string' && RECOLOR[c.trim().toLowerCase()]) || c;
+  function recolor(o) {
+    if (!o || typeof o !== 'object') return;
+    ['color', 'fillcolor', 'bordercolor'].forEach((k) => { if (typeof o[k] === 'string') o[k] = rc(o[k]); });
+    ['line', 'marker', 'font'].forEach((k) => recolor(o[k]));
+  }
+  function createFigure(container, options) {
+    options = options || {};
+    const fig = {
+      container, thumb: !!options.thumb, lang: options.lang || 'he', range: null, rendered: false, spec: null,
+      set(spec) { fig.spec = spec; },
+      timeScale() {
+        return {
+          fitContent() { fig.range = null; fig.relayoutRange(); },
+          setVisibleRange(r) { fig.range = [r.from, r.to]; fig.relayoutRange(); }
+        };
+      },
+      relayoutRange() {
+        if (!fig.rendered || !fig.spec || fig.spec.xNum) return;
+        const upd = fig.range ? { 'xaxis.range': [iso(fig.range[0]), iso(fig.range[1])], 'xaxis.autorange': false } : { 'xaxis.autorange': true };
+        ['yaxis', 'yaxis2', 'yaxis3'].forEach((a) => { if (fig.layoutAxes && fig.layoutAxes.has(a)) upd[a + '.autorange'] = true; });
+        window.Plotly.relayout(container, upd);
+      },
+      remove() { try { window.Plotly.purge(container); } catch (_) { /* ignore */ } fig.rendered = false; },
+      exportRows() {
+        const sp = fig.spec || { traces: [] };
+        const cols = sp.traces.filter((t) => t.name && t.y && t.x && t.type !== 'heatmap');
+        const map = new Map();
+        cols.forEach((t, j) => t.x.forEach((x, i) => { const k = sp.xNum ? x : iso(x); if (!map.has(k)) map.set(k, {}); map.get(k)[j] = t.y[i]; }));
+        const keys = [...map.keys()].sort((a, b) => (a > b ? 1 : a < b ? -1 : 0));
+        const head = [sp.xNum ? (sp.xTitle || 'x') : (fig.lang === 'he' ? 'תאריך' : 'Date')].concat(cols.map((t) => t.name));
+        const rows = keys.map((k) => [k].concat(cols.map((_, j) => (fin(map.get(k)[j]) ? map.get(k)[j] : ''))));
+        return { head, rows };
+      },
+      render() {
+        const P = window.Plotly; if (!P || !fig.spec) return;
+        const sp = fig.spec, thumb = fig.thumb;
+        const font = { family: '"Open Sans", "Segoe UI", Arial, sans-serif', size: 12, color: DARK };
+        const grid = '#e9ecf1';
+        const data = sp.traces.map((t0) => {
+          const t = Object.assign({}, t0);
+          if (t.x && !sp.xNum && t.type !== 'heatmap') t.x = t.x.map((x) => (typeof x === 'number' ? iso(x) : x));
+          if (thumb && t.x && t.x.length > 320) {
+            const idx = thin(t.x.map((_, i) => i), 300);
+            t.x = idx.map((i) => t0.x[i]).map((x) => (typeof x === 'number' && !sp.xNum ? iso(x) : x)); t.y = idx.map((i) => t0.y[i]);
+            if (t.marker && Array.isArray(t.marker.color)) t.marker = Object.assign({}, t.marker, { color: idx.map((i) => t0.marker.color[i]) });
+            if (Array.isArray(t.customdata)) t.customdata = idx.map((i) => t0.customdata[i]);
+          }
+          if (t.line) t.line = Object.assign({}, t.line); else delete t.line;
+          if (t.marker) t.marker = Object.assign({}, t.marker); else delete t.marker;
+          recolor(t);
+          if (t.marker && t.marker.colorbar) t.marker.colorbar = Object.assign({}, t.marker.colorbar, { outlinewidth: 0, tickfont: { color: DARK } });
+          if (thumb) { t.hoverinfo = 'skip'; delete t.hovertemplate; t.showlegend = false; if (t.marker) { t.marker.showscale = false; delete t.marker.colorbar; } }
+          if (t.type === 'scatter' && !t.mode) t.mode = 'lines';
+          return t;
+        });
+        const L = JSON.parse(JSON.stringify(sp.layout || {}));
+        const axes = Object.keys(L).filter((k) => /^[xy]axis\d*$/.test(k));
+        if (!L.xaxis) { L.xaxis = {}; axes.push('xaxis'); }
+        if (!L.yaxis) { L.yaxis = {}; axes.push('yaxis'); }
+        fig.layoutAxes = new Set(axes);
+        axes.forEach((a) => {
+          const ax = L[a];
+          Object.assign(ax, { gridcolor: grid, linecolor: '#c9ced8', showline: true, ticks: 'outside', tickcolor: '#c9ced8', zerolinecolor: '#c9ced8', automargin: true });
+          if (ax.showgrid === undefined) ax.showgrid = a.startsWith('x') || a === 'yaxis';
+          if (ax.title && typeof ax.title === 'string') ax.title = { text: ax.title };
+          if (ax.title) ax.title = Object.assign({ standoff: 12 }, ax.title, { font: { color: '#5b6273', size: 13 } });
+          delete ax.titlefont;
+          if (a.startsWith('x') && ax.type === 'date' && !ax.hoverformat) ax.hoverformat = '%Y-%m-%d';
+          if (thumb) { ax.visible = false; ax.title = ''; }
+        });
+        if (!sp.xNum && !L.xaxis.type) L.xaxis.type = 'date';
+        if (!thumb && fig.range && !sp.xNum) { L.xaxis.range = [iso(fig.range[0]), iso(fig.range[1])]; L.xaxis.autorange = false; }
+        (L.shapes || []).forEach((s) => { recolor(s); if (s.line) recolor(s.line); });
+        L.annotations = (L.annotations || []).map((a) => Object.assign({ showarrow: false, font: { size: 12, color: DARK } }, a, a.font ? { font: Object.assign({}, a.font, { color: rc(a.font.color) || DARK }) } : {}));
+        if (thumb) { L.annotations = []; L.showlegend = false; }
+        Object.assign(L, {
+          paper_bgcolor: '#ffffff', plot_bgcolor: '#ffffff', font,
+          margin: thumb ? { l: 4, r: 4, t: 4, b: 4 } : Object.assign({ l: 70, r: 70, t: 16, b: 50, pad: 4 }, sp.margin || {}),
+          hovermode: thumb ? false : (L.hovermode || 'x'), dragmode: 'zoom',
+          hoverlabel: { namelength: -1, bgcolor: '#ffffff', bordercolor: '#c9ced8', font: { family: font.family, size: 12, color: DARK } }
+        });
+        if (!thumb) L.legend = Object.assign({ x: 0.98, y: 0.1 }, L.legend || {}, { bgcolor: 'rgba(255,255,255,0.9)', bordercolor: '#c9ced8', borderwidth: 1, font: { size: 13, color: DARK } });
+        const config = thumb
+          ? { staticPlot: true, responsive: true, displayModeBar: false }
+          : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'] };
+        P.react(container, data, L, config);
+        fig.rendered = true;
+      }
+    };
+    return fig;
+  }
+
+  window.LW_PX = { createChart, createFigure, PriceScaleMode, LineStyle, CrosshairMode };
 })();
