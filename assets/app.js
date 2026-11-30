@@ -166,6 +166,13 @@
     const d = { c: {} };
     KEYS.forEach((k) => { d.c[k] = contiguous(raw[k]); });
     d.P = d.c.price;
+    // NVT = market cap / on-chain tx volume; NVT Signal uses the 90-day average volume
+    const MCn = d.c.market_cap, TVn = d.c.tx_volume_usd;
+    if (MCn && TVn && !d.c.nvt) {
+      const tv = MCn.v.map((_, i) => at(TVn, tAt(MCn, i))), tv90 = sma(tv, 90);
+      d.c.nvt = { t0: MCn.t0, v: MCn.v.map((m, i) => (tv[i] > 0 ? m / tv[i] : NaN)) };
+      d.c.nvts = { t0: MCn.t0, v: MCn.v.map((m, i) => (tv90[i] > 0 ? m / tv90[i] : NaN)) };
+    }
     const tt = todayT();
     while (lastT(d.P) < tt) d.P.v.push(d.P.v[d.P.v.length - 1]);
     const v = d.P.v;

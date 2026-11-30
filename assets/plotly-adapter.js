@@ -268,6 +268,10 @@
         if (!L.xaxis) { L.xaxis = {}; axes.push('xaxis'); }
         if (!L.yaxis) { L.yaxis = {}; axes.push('yaxis'); }
         fig.layoutAxes = new Set(axes);
+        // log axes: one label per power of ten when the data spans many decades, 1-2-5 otherwise
+        const span = {};
+        data.forEach((t) => { const k = 'yaxis' + (t.yaxis && t.yaxis !== 'y' ? t.yaxis.slice(1) : ''); (t.y || []).forEach((v) => { if (fin(v) && v > 0) { const e = span[k] || (span[k] = [Infinity, 0]); if (v < e[0]) e[0] = v; if (v > e[1]) e[1] = v; } }); });
+        axes.forEach((a) => { const ax = L[a]; if (ax.type === 'log' && ax.dtick === undefined && !ax.tickvals && span[a]) ax.dtick = Math.log10(span[a][1] / span[a][0]) > 3.5 ? 1 : 'D2'; });
         axes.forEach((a) => {
           const ax = L[a];
           Object.assign(ax, { gridcolor: grid, linecolor: '#c9ced8', showline: true, ticks: 'outside', tickcolor: '#c9ced8', zerolinecolor: '#c9ced8', automargin: true });

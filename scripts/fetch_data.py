@@ -38,8 +38,6 @@ BLOCKCHAIN = {
     "block_size": "avg-block-size",              # MB
     "cost_per_tx": "cost-per-transaction",       # USD
     "utxo": "utxo-count",
-    "nvt": "nvt",
-    "nvts": "nvts",
     "trade_volume": "trade-volume",              # exchange volume USD
 }
 
@@ -120,7 +118,8 @@ def fetch_blockchain(name):
 
 
 # CoinMetrics community API (free, no key) — fallback for series blockchain.com no longer serves
-COINMETRICS = {"mvrv": "CapMVRVCur", "nvt": "NVTAdj", "nvts": "NVTAdj90"}
+COINMETRICS = {"mvrv": "CapMVRVCur"}
+# NVT / NVT Signal are computed in the browser from market_cap and tx_volume_usd
 
 
 def fetch_coinmetrics(metric):
@@ -195,6 +194,10 @@ def main():
     jobs = [(k, "blockchain.com", lambda k=k, n=n: with_fallback(k, n)) for k, n in BLOCKCHAIN.items()]
     jobs += [(k, "Yahoo Finance", lambda s=s: fetch_yahoo(s)) for k, s in YAHOO.items()]
     jobs += [(k + "_vol", "Yahoo Finance", lambda s=YAHOO[k]: fetch_yahoo(s, "dollar_volume")) for k in sorted(WITH_VOLUME)]
+
+    # forget sources that are no longer fetched (keeps meta.json honest)
+    keys = {k for k, _, _ in jobs}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys}
 
     ok = 0
     for key, source, fn in jobs:
