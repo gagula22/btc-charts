@@ -17,14 +17,33 @@
     return '<svg width="44" height="16" viewBox="0 0 44 16" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + (up ? '#16a34a' : '#dc2626') + '" stroke-width="1.3"/></svg>';
   };
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  // USD/ILS: Yahoo ILS=X saved by GitHub Actions every 15 min (data/usdils.json); backup open.er-api.com (daily)
+  let fx = null;
+  async function loadFx() {
+    for (const u of ['https://raw.githubusercontent.com/gagula22/btc-charts/main/data/usdils.json', 'data/usdils.json']) {
+      try {
+        const r = await fetch(u + '?t=' + Math.floor(Date.now() / 60000), { cache: 'no-store' }); if (!r.ok) continue;
+        const s = (await r.json()).series; if (!s || s.length < 2) continue;
+        const v = s[s.length - 1][1], p = s[s.length - 2][1]; fx = { v, ch: (v / p - 1) * 100 }; return;
+      } catch (_) { /* next */ }
+    }
+    try { const j = await (await fetch('https://open.er-api.com/v6/latest/USD')).json(); if (j && j.rates && j.rates.ILS) fx = { v: j.rates.ILS, ch: NaN }; } catch (_) { /* keep last */ }
+  }
+  const fxItem = () => {
+    if (!fx) return '';
+    const up = fin(fx.ch) && fx.ch >= 0;
+    return '<span class="tk tk-fx" title="1 USD in ILS"><b>USD/ILS</b><span class="tk-p">₪' + fx.v.toFixed(3) + '</span>' +
+      (fin(fx.ch) ? '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + Math.abs(fx.ch).toFixed(2) + '%</span>' : '') + '</span>';
+  };
   async function load() {
+    await loadFx();
     try {
       const r = await fetch(URL, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
       const NOT_CRYPTO = new Set(['usdt', 'usdc', 'dai', 'fdusd', 'tusd', 'usde', 'usds', 'pyusd', 'usdd', 'busd', 'usd1', 'rlusd', 'usdt0', 'bsc-usd', 'susde', 'usdtb', 'buidl', 'usdf', 'usdg', 'gho', 'frax', 'lusd', 'eurc', 'usdx', 'usd0', 'syrupusdc',
         'wbtc', 'weth', 'steth', 'wsteth', 'weeth', 'cbbtc', 'reth', 'rseth', 'meth', 'lbtc', 'solvbtc', 'clbtc', 'bnsol', 'jitosol', 'msol', 'wbeth', 'ezeth', 'cbeth', 'tbtc', 'btcb', 'wbnb', 'xaut', 'paxg', 'kau', 'figr_heloc']);
       const flat = (c) => { const v = ((c.sparkline_in_7d && c.sparkline_in_7d.price) || []).filter(fin); if (v.length < 10) return false; const lo = Math.min(...v), hi = Math.max(...v); return (hi - lo) / ((hi + lo) / 2) < 0.015; };
       const m = (await r.json()).filter((c) => !NOT_CRYPTO.has(String(c.symbol).toLowerCase()) && !/wrapped|staked|bridged|tokenized|usd\b/i.test(c.name) && !flat(c)).slice(0, 30);
-      const items = m.map((c, i) => {
+      const items = fxItem() + m.map((c, i) => {
         const ch = c.price_change_percentage_24h, up = fin(ch) && ch >= 0;
         return '<a class="tk" href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="' + esc(c.name) + '">' +
           '<span class="tk-rk">' + (i + 1) + '</span><img src="' + esc(c.image) + '" alt="" width="16" height="16" loading="lazy">' +

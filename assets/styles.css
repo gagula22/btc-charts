@@ -333,3 +333,5 @@ body { background: var(--bg); }
 .tk-err { padding: 0 16px; line-height: 30px; }
 @keyframes tk-scroll { from { transform: translateX(0); } to { transform: translateX(-50%); } }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation-duration: 400s; } }
+
+.tk-fx { background: #13213d; } .tk-fx b { color: #fde68a; }
