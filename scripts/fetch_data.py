@@ -119,6 +119,38 @@ def fetch_blockchain(name):
     raise last
 
 
+# CoinMetrics community API (free, no key) — fallback for series blockchain.com no longer serves
+COINMETRICS = {"mvrv": "CapMVRVCur", "nvt": "NVTAdj", "nvts": "NVTAdj90"}
+
+
+def fetch_coinmetrics(metric):
+    url = ("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+           f"?assets=btc&metrics={metric}&frequency=1d&page_size=10000&start_time=2010-01-01")
+    points = []
+    pages = 0
+    while url and pages < 20:
+        payload = get_json(url)
+        for row in payload.get("data", []):
+            t = datetime.strptime(row["time"][:10], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+            points.append((t, row.get(metric)))
+        url = payload.get("next_page_url")
+        pages += 1
+    return to_daily(points)
+
+
+def with_fallback(key, name):
+    """blockchain.com first; for keys with a CoinMetrics equivalent, fall back to it."""
+    try:
+        return fetch_blockchain(name), "blockchain.com"
+    except Exception as e:  # noqa: BLE001
+        if key not in COINMETRICS:
+            raise
+        try:
+            return fetch_coinmetrics(COINMETRICS[key]), "CoinMetrics"
+        except Exception as e2:  # noqa: BLE001
+            raise RuntimeError(f"blockchain.com: {e} | CoinMetrics: {e2}") from e2
+
+
 _YCACHE = {}
 
 
@@ -158,7 +190,7 @@ def main():
         meta = {}
     meta.setdefault("sources", {})
 
-    jobs = [(k, "blockchain.com", lambda n=n: fetch_blockchain(n)) for k, n in BLOCKCHAIN.items()]
+    jobs = [(k, "blockchain.com", lambda k=k, n=n: with_fallback(k, n)) for k, n in BLOCKCHAIN.items()]
     jobs += [(k, "Yahoo Finance", lambda s=s: fetch_yahoo(s)) for k, s in YAHOO.items()]
     jobs += [(k + "_vol", "Yahoo Finance", lambda s=YAHOO[k]: fetch_yahoo(s, "dollar_volume")) for k in sorted(WITH_VOLUME)]
 
@@ -167,6 +199,8 @@ def main():
         now = datetime.now(timezone.utc).isoformat(timespec="seconds")
         try:
             series = fn()
+            if isinstance(series, tuple):
+                series, source = series
             if len(series) < 30:
                 raise RuntimeError(f"too few points ({len(series)})")
             write_series(key, series)
