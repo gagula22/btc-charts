@@ -262,6 +262,97 @@ def fetch_coingecko_snapshots(meta):
             meta["sources"]["cg_" + name] = m
 
 
+# ---------- Altcoin Season Index, full history (computed here, refreshed every 6 h) ----------
+# For every day: share of the altcoins (from a fixed list of large, long-lived coins that had at least 90 days of
+# history on that day) whose 90-day return beat Bitcoin's. Daily USD closes from CryptoCompare (back to 2013/2014);
+# Binance spot (from 2017) as fallback. Note: survivorship bias - coins that died are not in the list.
+ALT_LIST = ["ETH", "XRP", "LTC", "DOGE", "BCH", "XLM", "XMR", "DASH", "ETC", "ZEC", "ADA", "TRX", "BNB", "EOS", "NEO", "XTZ", "LINK",
+            "ATOM", "VET", "IOTA", "XEM", "WAVES", "QTUM", "ZRX", "BAT", "OMG", "ICX", "ONT", "NANO", "DGB", "SC", "LSK", "STEEM", "MKR",
+            "DCR", "ALGO", "HBAR", "FIL", "SOL", "AVAX", "DOT", "UNI", "AAVE", "NEAR", "MATIC", "SHIB", "TON", "SUI", "APT", "ARB",
+            "OP", "INJ", "HYPE", "TAO", "SEI", "ICP", "KAS", "RNDR", "GRT", "SAND", "MANA", "CRV", "THETA", "FTM", "KSM", "EGLD"]
+
+
+def _cc_series(sym):
+    url = f"https://min-api.cryptocompare.com/data/v2/histoday?fsym={sym}&tsym=USD&allData=true"
+    j = get_json(url, tries=2)
+    rows = (j.get("Data") or {}).get("Data") or []
+    return {int(r["time"]) // 86400 * 86400: float(r["close"]) for r in rows if r.get("close")}
+
+
+def _bn_series(sym):
+    out, start = {}, 1500000000000
+    while True:
+        j = get_json(f"https://data-api.binance.vision/api/v3/klines?symbol={sym}USDT&interval=1d&limit=1000&startTime={start}", tries=2)
+        if not j:
+            break
+        for k in j:
+            out[int(k[0]) // 1000 // 86400 * 86400] = float(k[4])
+        if len(j) < 1000:
+            break
+        start = int(j[-1][0]) + 86400000
+        time.sleep(0.2)
+    return out
+
+
+def fetch_altseason_history(meta):
+    path = os.path.join(DATA, "altseason.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            if time.time() - json.load(f).get("fetched", 0) < 6 * 3600:
+                return
+    except Exception:  # noqa: BLE001
+        pass
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    src = None
+    for name, fn in (("CryptoCompare", _cc_series), ("Binance", _bn_series)):
+        try:
+            btc = fn("BTC")
+            if len(btc) < 500:
+                raise RuntimeError("btc too short")
+            series = {}
+            for s in ALT_LIST:
+                try:
+                    d = fn(s)
+                    if len(d) > 120:
+                        series[s] = d
+                except Exception:  # noqa: BLE001
+                    pass
+                time.sleep(0.25)
+            if len(series) < 15:
+                raise RuntimeError(f"only {len(series)} coins")
+            src = name
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"altseason via {name} failed: {e}", file=sys.stderr)
+    if not src:
+        m = meta["sources"].get("altseason", {}); m.update({"source": "altseason", "ok": False, "failed_at": now}); meta["sources"]["altseason"] = m
+        return
+    days = sorted(btc)
+    first = {s: min(d) for s, d in series.items()}
+    out = []
+    for t in days:
+        t0 = t - 90 * 86400
+        b1, b0 = btc.get(t), btc.get(t0)
+        if not (b1 and b0):
+            continue
+        rb = b1 / b0 - 1
+        n = beat = 0
+        for s, d in series.items():
+            if first[s] > t0:
+                continue
+            a1, a0 = d.get(t), d.get(t0)
+            if a1 and a0 and a0 > 0:
+                n += 1
+                if a1 / a0 - 1 > rb:
+                    beat += 1
+        if n >= 8:
+            out.append([t, round(beat / n * 100, 1), n])
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump({"fetched": int(time.time()), "updated": now, "source": src, "coins": len(series), "series": out}, f, separators=(",", ":"))
+    meta["sources"]["altseason"] = {"source": src, "ok": True, "updated": now, "points": len(out), "first": out[0][0] if out else None}
+    print(f"altseason {len(out)} days via {src}, {len(series)} coins")
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     meta_path = os.path.join(DATA, "meta.json")
@@ -278,7 +369,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k == "cmc" or k.startswith("cg_")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_")}
 
     ok = 0
     for key, source, fn in jobs:
@@ -300,6 +391,10 @@ def main():
             meta["sources"][key] = prev
             print(f"FAIL {key:15s} {e}", file=sys.stderr)
 
+    try:
+        fetch_altseason_history(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"altseason failed: {e}", file=sys.stderr)
     try:
         fetch_coingecko_snapshots(meta)
     except Exception as e:  # noqa: BLE001
