@@ -375,6 +375,84 @@ def fetch_altseason_history(meta):
     print(f"altseason {len(out)} days via {src}, {len(series)} coins")
 
 
+# ---------- macro (FRED) + market-cap series (CoinMetrics) + dominance history (CoinMarketCap) ----------
+# Saved as normal series files so the site loads them like the rest. Refreshed every 2 hours.
+FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF", "cpi": "CPIAUCSL", "mortgage30": "MORTGAGE30US"}
+CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD")}
+
+
+def _fred(series_id):
+    url = f"https://fred.stlouisfed.org/graph/fredgraph.csv?id={series_id}"
+    req = urllib.request.Request(url, headers={"User-Agent": UA})
+    with urllib.request.urlopen(req, timeout=60) as r:
+        lines = r.read().decode("utf-8").strip().splitlines()[1:]
+    pts = []
+    for ln in lines:
+        d, _, v = ln.partition(",")
+        try:
+            t = datetime.strptime(d, "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+            pts.append((t, float(v)))
+        except ValueError:
+            continue
+    return to_daily(pts, positive=False)
+
+
+def fetch_macro(meta):
+    stamp = os.path.join(DATA, "macro_stamp.json")
+    try:
+        with open(stamp, encoding="utf-8") as f:
+            if time.time() - json.load(f).get("fetched", 0) < 2 * 3600:
+                return
+    except Exception:  # noqa: BLE001
+        pass
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    jobs = [(k, "FRED", (lambda s=s: _fred(s))) for k, s in FRED.items()]
+    jobs += [(k, "CoinMetrics", (lambda a=a, m=m: fetch_coinmetrics_asset(a, m))) for k, (a, m) in CM_CAPS.items()]
+    for key, source, fn in jobs:
+        try:
+            series = fn()
+            if len(series) < 30:
+                raise RuntimeError(f"too few points ({len(series)})")
+            write_series(key, series)
+            meta["sources"][key] = {"source": source, "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
+        except Exception as e:  # noqa: BLE001
+            m = meta["sources"].get(key, {}); m.update({"source": source, "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"][key] = m
+        time.sleep(0.5)
+    # BTC dominance history: CoinMarketCap global-metrics historical (needs the free key)
+    key = re.sub(r"[^A-Za-z0-9-]", "", os.environ.get("CMC_API_KEY", ""))
+    if key:
+        try:
+            url = "https://pro-api.coinmarketcap.com/v1/global-metrics/quotes/historical?interval=daily&count=10000&time_start=2013-04-28"
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", "X-CMC_PRO_API_KEY": key})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                j = json.loads(r.read().decode("utf-8"))
+            quotes = (j.get("data") or {}).get("quotes") or []
+            pts = [(datetime.fromisoformat(q["timestamp"].replace("Z", "+00:00")).timestamp(), q.get("btc_dominance")) for q in quotes]
+            series = to_daily(pts)
+            if len(series) < 30:
+                raise RuntimeError(f"too few points ({len(series)}): {str(j.get('status'))[:120]}")
+            write_series("btc_dom", series)
+            meta["sources"]["btc_dom"] = {"source": "CoinMarketCap", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
+        except Exception as e:  # noqa: BLE001
+            m = meta["sources"].get("btc_dom", {}); m.update({"source": "CoinMarketCap", "ok": False, "error": str(e)[:240], "failed_at": now}); meta["sources"]["btc_dom"] = m
+    with open(stamp, "w", encoding="utf-8") as f:
+        json.dump({"fetched": int(time.time())}, f)
+
+
+def fetch_coinmetrics_asset(asset, metric):
+    url = ("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+           f"?assets={asset}&metrics={metric}&frequency=1d&page_size=10000&start_time=2010-01-01")
+    points, pages = [], 0
+    while url and pages < 5:
+        payload = get_json(url)
+        for row in payload.get("data", []):
+            t = datetime.strptime(row["time"][:10], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+            points.append((t, row.get(metric)))
+        url = payload.get("next_page_url")
+        pages += 1
+    return to_daily(points)
+
+
 def main():
     os.makedirs(DATA, exist_ok=True)
     meta_path = os.path.join(DATA, "meta.json")
@@ -391,7 +469,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k == "btc_dom"}
 
     ok = 0
     for key, source, fn in jobs:
@@ -413,6 +491,10 @@ def main():
             meta["sources"][key] = prev
             print(f"FAIL {key:15s} {e}", file=sys.stderr)
 
+    try:
+        fetch_macro(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"macro failed: {e}", file=sys.stderr)
     try:
         fetch_altseason_history(meta)
     except Exception as e:  # noqa: BLE001
