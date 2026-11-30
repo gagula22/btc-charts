@@ -451,4 +451,24 @@ Note: fees and taxes are not included.`]);
 How to use it: pick a date and the calculator gives the model price, the support line and the resistance line on that day, plus the gap between the model and today's price.
 
 Note: this extrapolates a line from the past; it is not a forecast. The further the date, the larger the possible error.`]);
+
+  // ===== BEAM (added 2026-12-01) =====
+  E('beam', ['BEAM (מכפיל אדפטיבי)', 'BEAM indicator'],
+    ['המחיר ביחס לממוצע 1,400 הימים (200 שבועות), בסקאלה לוגריתמית. מתחת ל-0.07 אזור קנייה, מעל 0.96 אזור מכירה.', 'Price relative to its 1,400-day (200-week) average on a log scale. Below 0.07 is the buy zone, above 0.96 the sell zone.'],
+    [`מה זה: BEAM הוא ראשי תיבות של Bitcoin Economics Adaptive Multiple, מדד של BitcoinEconomics.io. כמו מכפיל מאייר, הוא משווה את המחיר של היום לממוצע נע של מחירי העבר, אבל לממוצע ארוך מאוד: 1,400 ימים, שהם בערך מחזור האלווינג אחד.
+
+איך מחשבים: BEAM = ln(מחיר ÷ ממוצע 1,400 ימים) ÷ 2.5. בתחילת ההיסטוריה, כשעוד אין 1,400 ימים, הממוצע מחושב על כל הימים שהיו עד אז. החלוקה ב-2.5 מכווצת את הערכים כך ששיאי המחזורים יוצאים סביב 1.
+
+איך לקרוא: אזור ירוק (0.07 ומטה): המחיר קרוב לממוצע ארוך הטווח או מתחתיו. היסטורית אלה היו אזורי קנייה טובים בתחתיות המחזורים. אזור אדום (0.96 ומעלה): המחיר רחוק מאוד מעל הממוצע, כמו בשיאי 2013 ו-2017. צבע הנקודות מראה כמה ימים נשארו להאלווינג הבא.
+
+מגבלות: עם כל מחזור השיאים נמוכים יותר, ובמחזורים האחרונים המדד לא הגיע לאזור האדום. אל תחכה לאות מכירה שאולי לא יגיע.`,
+    `What it is: BEAM stands for Bitcoin Economics Adaptive Multiple, an indicator from BitcoinEconomics.io. Like the Mayer Multiple it compares today's price with a moving average of past prices, but a very long one: 1,400 days, roughly one halving cycle.
+
+How it is calculated: BEAM = ln(price ÷ 1,400-day average) ÷ 2.5. Early in the history, before 1,400 days exist, the average uses all days so far. Dividing by 2.5 scales the values so that cycle tops land near 1.
+
+How to read it: green zone (0.07 and below): price is near or below its long-term average — historically good buying areas at cycle bottoms. Red zone (0.96 and above): price is far above the average, as at the 2013 and 2017 tops. Dot colour shows the days left until the next halving.
+
+Limits: each cycle's peak is lower, and in recent cycles the indicator did not reach the red zone. Don't wait for a sell signal that may never come.`]);
+  // the S&P correlation chart now shows 50- and 200-day windows (Bitbo layout)
+  if (TX.corrspx) TX.corrspx.t = ['קורלציה בין ביטקוין ל-S&P 500 (50 ו-200 יום)', 'Bitcoin–S&P 500 correlation (50 and 200 days)'];
 })(window.TX);

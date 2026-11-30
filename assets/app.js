@@ -939,6 +939,19 @@
       layout: { legend: Object.assign({}, legendBelow, { y: -0.15 }), yaxis: linAx('MACD', { zeroline: true, zerolinewidth: 1, tickformat: ',.0f', nticks: 11, showgrid: false }),
         yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate({ title: { text: nm('שבוע', 'Week') }, showgrid: false }) } };
     }, { defRange: '4Y' });
+    // BEAM = ln(price / MA(min(n, 1400))) / 2.5 — BitcoinEconomics.io, layout from charts.bitbo.io/beam
+    add('indicators', 'beam', null);
+    ov('beam', () => {
+      const v = P.v, ma = new Array(v.length).fill(NaN); let s = 0;
+      for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= 1400) s -= v[i - 1400]; ma[i] = s / Math.min(i + 1, 1400); }
+      const b = ser(P, v.map((x, i) => Math.log(x / ma[i]) / 2.5), toT('2014-07-01'));
+      return { traces: [halvMarkers(nm('מדד BEAM', 'BEAM indicator'), b, 5, { hovertemplate: 'BEAM %{y:.2f}<extra></extra>' })],
+        layout: { legend: { x: 0.98, y: 0.1 }, yaxis: linAx(nm('מדד BEAM', 'BEAM Indicator'), { tickformat: ',.2f', range: [-0.5, 1.5] }), xaxis: xDate(),
+          shapes: [{ type: 'rect', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: 0.96, y1: 1.5, fillcolor: '#ff0000', opacity: 0.12, line: { width: 0 }, layer: 'below' },
+            { type: 'rect', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: -0.5, y1: 0.07, fillcolor: '#00ff00', opacity: 0.15, line: { width: 0 }, layer: 'below' }],
+          annotations: [{ x: 0.5, y: 1.3, xref: 'paper', yref: 'y', text: nm('אזור מכירה', 'SHORT ZONE'), bgcolor: '#dc2626', font: { color: 'rgb(255,255,255)', size: 14 }, borderpad: 6 },
+            { x: 0.5, y: -0.3, xref: 'paper', yref: 'y', text: nm('אזור קנייה', 'LONG ZONE'), bgcolor: '#16a34a', font: { color: 'rgb(255,255,255)', size: 14 }, borderpad: 6 }] } };
+    });
     ov('sharpe', () => ({ traces: [ln(nm('מחיר ביטקוין', 'BTC Price'), sp(P, F12), '#f2a900', { ht: priceHT }),
       ln(nm('יחס שארפ', 'Sharpe Ratio'), ser(P, mR365.map((m, i) => (m * 365) / (sdR365[i] * Math.sqrt(365))), F12), '#00F294', { y2: true, ht: '%{y:.2f}' })],
     layout: { legend: { x: 0.68, y: 0.08 }, yaxis: logAx(nm('מחיר ביטקוין (דולר)', 'BTC Price (USD)'), { tickformat: ',.2f', nticks: 5, showgrid: false }),
@@ -1339,7 +1352,7 @@
     cycle: 'cycle-repeat', cycle2012: 'cycle-repeat', models: 'price-prediction',
     wma200: 'ma-200w', mayer: 'mayer-multiple', mayerbands: 'mayer-bands', pi: 'pi-cycle-top-estimate', golden: 'golden-ratio', goldencross: '50-200-day-ma', ma4y: '4y-multiple',
     rsid: 'daily-rsi', rsim: 'monthly-rsi', macdw: 'macd', sharpe: 'sharpe-ratio', roi1y: 'price-year-over-year', cagr4y: 'cagr',
-    realized: 'realized-price', mvrv: 'mvrv', nupl: 'net-unrealized-profit-loss', mvrvbands: 'mvrv-bands', thermomult: 'thermocap-multiple', nvt: 'nvt', ntx: 'tx-per-day', utxo: 'unspent-outputs',
+    beam: 'beam', realized: 'realized-price', mvrv: 'mvrv', nupl: 'net-unrealized-profit-loss', mvrvbands: 'mvrv-bands', thermomult: 'thermocap-multiple', nvt: 'nvt', ntx: 'tx-per-day', utxo: 'unspent-outputs',
     hash: 'hash-ribbons', puell: 'puell-multiple', hashprice: 'hash-price', fees: 'fees-per-day', feeshare: 'fees-percent-of-reward',
     history: 'price-history', drawdown: 'price-drawdown-from-all-time-high', daysath: 'days-since-all-time-high', returns: 'monthly-performance', yearly: 'yearly-roi',
     supply: 'inflation', halvingprog: 'price-after-halving', halvingtable: 'halving-dates',
