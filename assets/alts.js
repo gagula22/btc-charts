@@ -173,13 +173,15 @@
       autoSize: true,
       layout: { background: { type: 'solid', color: 'transparent' }, textColor: '#5E503F', fontFamily: 'Crimson Pro, Georgia, serif', fontSize: 12 },
       grid: { vertLines: { color: 'rgba(120,100,70,.07)' }, horzLines: { color: 'rgba(120,100,70,.10)' } },
-      rightPriceScale: { borderColor: '#E4D6BC', mode: o.log ? LW.PriceScaleMode.Logarithmic : LW.PriceScaleMode.Normal },
-      timeScale: { borderColor: '#E4D6BC', timeVisible: !!o.intraday, secondsVisible: false, rightOffset: 4 },
+      timeScale: { borderColor: '#E4D6BC', timeVisible: !!o.intraday, secondsVisible: false, rightOffset: 4, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
+      rightPriceScale: { borderColor: '#E4D6BC', autoScale: true, mode: o.log ? LW.PriceScaleMode.Logarithmic : LW.PriceScaleMode.Normal },
       crosshair: { mode: LW.CrosshairMode.Normal }, localization: { locale: 'en-US' }
     });
     st.charts[container.id] = c;
     return c;
   }
+  // fit the whole history once the chart has its real size (autoSize measures after the first frame)
+  function fitLater(c) { const go = () => { try { c.timeScale().fitContent(); } catch (_) { /* removed */ } }; go(); requestAnimationFrame(go); setTimeout(go, 250); }
   const fmtP = { type: 'custom', formatter: price, minMove: 1e-8 };
   function legend(chart, lg, items) {
     const render = (p) => {
@@ -271,7 +273,7 @@
     const s2 = c.addLineSeries({ color: COL.gold, lineWidth: 1.3, priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', formatter: fB, minMove: 1e-6 } });
     s2.setData(k.map((x, i) => ({ time: x.time, value: m[i] })).filter((p) => fin(p.value)));
     legend(c, $('lg-ethbtc'), [{ s, name: 'ETH/BTC', color: COL.purple, fmt: fB }, { s: s2, name: 'MA200', color: COL.gold, fmt: fB }]);
-    c.timeScale().fitContent();
+    fitLater(c);
   }
 
   // ---------- altseason ----------
@@ -283,7 +285,7 @@
       const maps = {};
       const all = ['BTC'].concat(list);
       for (let i = 0; i < all.length; i += 8) {
-        await Promise.all(all.slice(i, i + 8).map(async (b) => { try { const k = await klines(b + 'USDT', '1d', 460); maps[b] = new Map(k.map((x) => [x.time, x.close])); } catch (_) { maps[b] = new Map(); } }));
+        await Promise.all(all.slice(i, i + 8).map(async (b) => { try { const k = await klines(b + 'USDT', '1d', 1000); maps[b] = new Map(k.map((x) => [x.time, x.close])); } catch (_) { maps[b] = new Map(); } }));
       }
       const btc = maps.BTC; const days = [...btc.keys()].sort((a, b) => a - b);
       const series = [];
@@ -309,7 +311,7 @@
     s.setData(series);
     [[75, COL.green], [25, COL.red]].forEach(([lv, col]) => s.createPriceLine({ price: lv, color: col, lineWidth: 1, lineStyle: LW.LineStyle.Dashed, axisLabelVisible: true, title: '' }));
     legend(c, $('lg-alt'), [{ s, name: t('altIndex'), color: COL.teal, fmt: (v) => (fin(v) ? v.toFixed(0) : '—') }]);
-    c.timeScale().fitContent();
+    fitLater(c);
   }
 
   // ---------- correlations ----------
