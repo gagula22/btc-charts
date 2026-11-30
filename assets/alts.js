@@ -277,6 +277,7 @@
   }
 
   // ---------- altseason ----------
+  function dataBases() { const h = location.hostname, out = []; if (h.endsWith('.github.io')) out.push('https://raw.githubusercontent.com/' + h.split('.')[0] + '/' + location.pathname.split('/').filter(Boolean)[0] + '/main/data/'); out.push('data/'); return out; }
   async function renderAltseason(force) {
     const box = $('altseason-stats');
     if (!st.altCache || force) {
@@ -297,7 +298,17 @@
       }
       st.altCache = series;
     }
-    const series = st.altCache;
+    let series = st.altCache;
+    // full history (back to 2014 where available) computed every 6 h by GitHub Actions; today's live value is appended
+    if (!st.altHist) {
+      st.altHist = 'none';
+      for (const u of dataBases()) { try { const r = await fetch(u + 'altseason.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.series && j.series.length > 200) { st.altHist = j; break; } } } catch (_) { /* next */ } }
+    }
+    if (st.altHist && st.altHist !== 'none') {
+      const hist = st.altHist.series.map(([tm, v]) => ({ time: tm, value: v }));
+      const lastT = hist[hist.length - 1].time;
+      series = hist.concat(series.filter((p) => p.time > lastT));
+    }
     box.replaceChildren();
     const now = series.length ? series[series.length - 1].value : NaN;
     const season = now >= 75 ? t('altSeason') : now <= 25 ? t('btcSeason') : t('neutralSeason');

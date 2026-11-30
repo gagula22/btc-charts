@@ -264,8 +264,8 @@ def fetch_coingecko_snapshots(meta):
 
 # ---------- Altcoin Season Index, full history (computed here, refreshed every 6 h) ----------
 # For every day: share of the altcoins (from a fixed list of large, long-lived coins that had at least 90 days of
-# history on that day) whose 90-day return beat Bitcoin's. Daily USD closes from CryptoCompare (back to 2013/2014);
-# Binance spot (from 2017) as fallback. Note: survivorship bias - coins that died are not in the list.
+# history on that day) whose 90-day return beat Bitcoin's. Daily USD closes from CoinMetrics community API (back to
+# 2010-2014 for the oldest coins); CryptoCompare, then Binance spot (from 2017) as fallbacks. Note: survivorship bias - coins that died are not in the list.
 ALT_LIST = ["ETH", "XRP", "LTC", "DOGE", "BCH", "XLM", "XMR", "DASH", "ETC", "ZEC", "ADA", "TRX", "BNB", "EOS", "NEO", "XTZ", "LINK",
             "ATOM", "VET", "IOTA", "XEM", "WAVES", "QTUM", "ZRX", "BAT", "OMG", "ICX", "ONT", "NANO", "DGB", "SC", "LSK", "STEEM", "MKR",
             "DCR", "ALGO", "HBAR", "FIL", "SOL", "AVAX", "DOT", "UNI", "AAVE", "NEAR", "MATIC", "SHIB", "TON", "SUI", "APT", "ARB",
@@ -277,6 +277,23 @@ def _cc_series(sym):
     j = get_json(url, tries=2)
     rows = (j.get("Data") or {}).get("Data") or []
     return {int(r["time"]) // 86400 * 86400: float(r["close"]) for r in rows if r.get("close")}
+
+
+def _cm_series(sym):
+    url = ("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+           f"?assets={sym.lower()}&metrics=PriceUSD&frequency=1d&page_size=10000&start_time=2010-01-01")
+    out, pages = {}, 0
+    while url and pages < 5:
+        j = get_json(url, tries=2)
+        for r in j.get("data", []):
+            v = r.get("PriceUSD")
+            if v:
+                t = datetime.strptime(r["time"][:10], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()
+                out[int(t)] = float(v)
+        url = j.get("next_page_url")
+        pages += 1
+    time.sleep(0.5)
+    return out
 
 
 def _bn_series(sym):
@@ -298,13 +315,14 @@ def fetch_altseason_history(meta):
     path = os.path.join(DATA, "altseason.json")
     try:
         with open(path, encoding="utf-8") as f:
-            if time.time() - json.load(f).get("fetched", 0) < 6 * 3600:
+            old = json.load(f)
+            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600:
                 return
     except Exception:  # noqa: BLE001
         pass
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     src = None
-    for name, fn in (("CryptoCompare", _cc_series), ("Binance", _bn_series)):
+    for name, fn in (("CoinMetrics", _cm_series), ("CryptoCompare", _cc_series), ("Binance", _bn_series)):
         try:
             btc = fn("BTC")
             if len(btc) < 500:
@@ -345,7 +363,7 @@ def fetch_altseason_history(meta):
                 n += 1
                 if a1 / a0 - 1 > rb:
                     beat += 1
-        if n >= 8:
+        if n >= 10:
             out.append([t, round(beat / n * 100, 1), n])
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"fetched": int(time.time()), "updated": now, "source": src, "coins": len(series), "series": out}, f, separators=(",", ":"))
