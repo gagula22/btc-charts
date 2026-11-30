@@ -600,7 +600,7 @@
     }, { defRange: '4Y' });
     add('price', 'drawdown', chart({ fmt: pctv(1), lines: () => [{ n: 'Drawdown', c: COL.red, data: pts(d.P, d.dd, F11), fmt: pctv(1), area: true, top: 'rgba(168,50,45,.05)', bottom: 'rgba(168,50,45,.35)' }] }), { short: true });
     add('price', 'daysath', chart({ fmt: num(0), lines: () => [{ n: N('ימים מאז השיא', 'Days since ATH'), c: COL.navy, data: pts(d.P, d.daysAth, F11), fmt: num(0), area: true, top: 'rgba(31,58,95,.3)', bottom: 'rgba(31,58,95,.02)' }] }), { short: true });
-    add('price', 'returns', (box) => { box.replaceChildren(monthlyHeat(d)); return { html: true }; }, { wide: true, html: true });
+    add('price', 'returns', (box) => { if (state.thumbMode) box.replaceChildren(monthlyHeat(d)); else returnsView(box, d); return { html: true }; }, { wide: true, html: true });
     add('price', 'yearly', (box) => {
       const rows = []; const yrs = {};
       d.monthly.t.forEach((tm, i) => { const y = new Date(tm * 1000).getUTCFullYear(); yrs[y] = d.monthly.v[i]; });
@@ -1215,12 +1215,50 @@
     });
     return wrap;
   }
+  // every title names its coin (the whole Bitcoin page is about BTC; the returns table can switch coins)
+  function titleOf(id) {
+    const base = pick((TX[id] || {}).t) || id;
+    if (id === 'returns' && state.retCoin && state.retCoin !== 'BTC') return base + ' · ' + coinName(state.retCoin);
+    if (/ביטקוין|bitcoin|\bBTC\b|₿/i.test(base)) return base;
+    return base + ' · ' + coinName('BTC');
+  }
+  function coinName(sym) { const c = RET_COINS.find((x) => x[0] === sym); return (c ? pick(c[1]) : sym) + ' (' + sym + ')'; }
+  const RET_COINS = [['BTC', ['ביטקוין', 'Bitcoin']], ['ETH', ['אתריום', 'Ethereum']], ['SOL', ['סולנה', 'Solana']], ['BNB', ['BNB', 'BNB']], ['XRP', ['XRP', 'XRP']],
+    ['DOGE', ['דוג׳קוין', 'Dogecoin']], ['ADA', ['קרדנו', 'Cardano']], ['AVAX', ['אבלאנץ׳', 'Avalanche']], ['LINK', ['צ׳יינלינק', 'Chainlink']], ['DOT', ['פולקדוט', 'Polkadot']],
+    ['LTC', ['לייטקוין', 'Litecoin']], ['TRX', ['טרון', 'Tron']], ['SUI', ['סוי', 'Sui']], ['TON', ['טון', 'Toncoin']], ['HYPE', ['הייפרליקוויד', 'Hyperliquid']]];
   function monthlyHeat(d) {
     const months = {};
     for (let i = 0; i < d.P.v.length; i++) { const dt = new Date(tAt(d.P, i) * 1000); months[dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0')] = d.P.v[i]; }
+    return heatTable(months, 2011);
+  }
+  // coin selector + table; BTC from our data (since 2010), other coins from Binance monthly candles
+  function returnsView(box, d) {
+    const bar = el('div', 'ret-bar'); const lab = el('label', null, I.lang === 'he' ? 'מטבע: ' : 'Coin: ');
+    const sel = el('select', 'cp-range'); RET_COINS.forEach(([s, n]) => sel.append(new Option(pick(n) + ' (' + s + ')', s)));
+    sel.value = state.retCoin || 'BTC'; lab.append(sel); bar.append(lab);
+    const out = el('div'); box.replaceChildren(bar, out);
+    const paintTitle = () => { const h = document.querySelector('.cp-top h1'); if (h) h.textContent = titleOf('returns'); document.title = titleOf('returns') + ' · ' + t('siteTitle'); };
+    async function show() {
+      state.retCoin = sel.value; paintTitle();
+      if (sel.value === 'BTC') { out.replaceChildren(monthlyHeat(d)); return; }
+      out.replaceChildren(el('div', 'empty', I.lang === 'he' ? 'טוען…' : 'Loading…'));
+      try {
+        const sym = sel.value + 'USDT';
+        let k = [];
+        for (const base of ['https://data-api.binance.vision', 'https://api.binance.com']) { try { k = await fetchJSON(base + '/api/v3/klines?symbol=' + sym + '&interval=1M&limit=1000'); break; } catch (_) { /* next */ } }
+        if (!k.length) throw new Error('no data');
+        const months = {}; k.forEach((r) => { const dt = new Date(r[0]); months[dt.getUTCFullYear() + '-' + String(dt.getUTCMonth() + 1).padStart(2, '0')] = +r[4]; });
+        const first = Object.keys(months).sort()[0];
+        out.replaceChildren(heatTable(months, +first.slice(0, 4)), el('p', 'cp-hint', (I.lang === 'he' ? 'מקור: Binance (' + sym + '), מחודש המסחר הראשון שם: ' : 'Source: Binance (' + sym + '), from its first trading month: ') + first));
+      } catch (e) { out.replaceChildren(el('div', 'empty', t('noData'))); }
+    }
+    sel.addEventListener('change', show);
+    show();
+  }
+  function heatTable(months, fromYear) {
     const keys = Object.keys(months).sort(); const ret = {};
     for (let i = 1; i < keys.length; i++) ret[keys[i]] = months[keys[i]] / months[keys[i - 1]] - 1;
-    const years = [...new Set(keys.map((k) => +k.slice(0, 4)))].filter((y) => y >= 2011).sort((a, b) => b - a);
+    const years = [...new Set(keys.map((k) => +k.slice(0, 4)))].filter((y) => y >= fromYear).sort((a, b) => b - a);
     const tbl = el('table', 'heat'); const hr = tbl.createTHead().insertRow();
     hr.append(el('th', null, '')); pick(I.UI.months).forEach((m) => hr.append(el('th', null, m))); hr.append(el('th', null, t('year')));
     const tb = tbl.createTBody();
@@ -1357,7 +1395,7 @@
     if (spec.html) th.append(el('span', 'tthumb-ico', spec.cat === 'calc' ? '⌗' : '▦'));
     th.dataset.id = spec.id;
     const body = el('div', 'tbody');
-    body.append(el('h3', null, pick(tx.t) || spec.id), el('p', null, pick(tx.d) || ''));
+    body.append(el('h3', null, titleOf(spec.id)), el('p', null, pick(tx.d) || ''));
     a.append(th, body);
     if (!spec.html) state.thumbIO.observe(th);
     return a;
@@ -1381,7 +1419,7 @@
   }
   function showHome() {
     purgeView(); newThumbIO();
-    document.getElementById('cards').hidden = false;
+    document.getElementById('cards').hidden = false; document.getElementById('mkt').hidden = false;
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const f = favs().filter((id) => state.specById[id]);
     if (f.length) { const sec = el('section', 'sec'); sec.append(el('h2', null, t('favorites'))); const g = el('div', 'tgrid'); f.forEach((id) => g.append(thumbCard(state.specById[id]))); sec.append(g); wrap.append(sec); }
@@ -1390,7 +1428,7 @@
   }
   function showCategory(cat) {
     purgeView(); newThumbIO();
-    document.getElementById('cards').hidden = true;
+    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const [title, desc] = pick(I.CATS[cat]);
     const head = el('div', 'cat-head'); head.append(el('h1', null, title), el('p', 'sec-desc', desc));
@@ -1414,12 +1452,12 @@
   function showChart(id) {
     const spec = state.specById[id]; if (!spec) { showHome(); return; }
     purgeView();
-    document.getElementById('cards').hidden = true;
+    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
     const tx = TX[id] || {};
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const page = el('section', 'cp'); page.id = 'c-' + id;
     const top = el('div', 'cp-top');
-    const h = el('h1', null, pick(tx.t) || id);
+    const h = el('h1', null, titleOf(id));
     const status = el('div', 'cp-status');
     top.append(h, status);
     const bar = el('div', 'cp-bar');
@@ -1451,7 +1489,7 @@
     more.append(ml); page.append(more);
     wrap.append(page);
     window.scrollTo(0, 0);
-    document.title = (pick(tx.t) || id) + ' · ' + t('siteTitle');
+    document.title = titleOf(id) + ' · ' + t('siteTitle');
 
     const built = buildSpec(spec, box, false);
     if (!built) box.replaceChildren(el('div', 'empty', t('noData')));
@@ -1530,41 +1568,167 @@
   }
 
   // ---------- metric cards ----------
-  function setCard(key, value, zoneText, zone) {
+  // ---------- visual metric cards (gauge / progress bar + 1-year sparkline) ----------
+  const SVGNS = 'http://www.w3.org/2000/svg';
+  const ZC = { g: '#16a34a', lg: '#84cc16', y: '#eab308', o: '#f97316', r: '#dc2626' };
+  // semicircle gauge: bands = [[upTo, color], ...] over [min, max]; value drawn as a needle
+  function gaugeSVG(v, min, max, bands, w = 120) {
+    const h = w * 0.58, cx = w / 2, cy = w * 0.52, R = w * 0.42, sw = w * 0.1;
+    const ang = (x) => Math.PI * (1 - (Math.min(max, Math.max(min, x)) - min) / (max - min));
+    const pt = (a, r) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+    let from = min, out = '';
+    bands.forEach(([to, col]) => {
+      const a0 = ang(from), a1 = ang(Math.min(to, max)); const [x0, y0] = pt(a0, R), [x1, y1] = pt(a1, R);
+      out += '<path d="M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + '" stroke="' + col + '" stroke-width="' + sw + '" fill="none"/>';
+      from = to;
+    });
+    if (fin(v)) { const [nx, ny] = pt(ang(v), R - sw * 0.2); out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="#1f2430" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (sw * 0.45) + '" fill="#1f2430"/>'; }
+    return '<svg class="gauge" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + out + '</svg>';
+  }
+  function sparkSVG(vals, color, w = 120, h = 30) {
+    const v = (vals || []).filter(fin); if (v.length < 2) return '';
+    const lo = Math.min(...v), hi = Math.max(...v), k = (hi - lo) || 1;
+    const pts = v.map((x, i) => (i / (v.length - 1) * w).toFixed(1) + ',' + (h - 2 - (x - lo) / k * (h - 4)).toFixed(1)).join(' ');
+    return '<svg class="spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" width="100%" height="' + h + '" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + color + '" stroke-width="1.6" stroke-linejoin="round"/></svg>';
+  }
+  function barHTML(frac, color) { return '<div class="pbar"><span style="width:' + Math.max(0, Math.min(100, frac * 100)).toFixed(1) + '%;background:' + color + '"></span></div>'; }
+  const last365 = (c, arr) => { if (!arr) return []; const n = arr.length, out = []; for (let i = Math.max(0, n - 365); i < n; i += 3) out.push(arr[i]); return out; };
+  // o = { value, text, zone: 'ok'|'bad'|'', gauge: [v,min,max,bands], bar: [frac,color], spark: [] }
+  function setCard(key, o) {
     const c = document.querySelector('[data-card="' + key + '"]'); if (!c) return;
-    c.querySelector('.v').textContent = value;
-    const z = c.querySelector('.z'); z.textContent = zoneText || '';
-    z.style.color = zone === 'ok' ? 'var(--ok)' : zone === 'bad' ? 'var(--bad)' : 'var(--muted)';
+    if (typeof o !== 'object') o = { value: o };
+    c.querySelector('.v').textContent = o.value;
+    const z = c.querySelector('.z'); z.textContent = o.text || '';
+    z.className = 'z ' + (o.zone === 'ok' ? 'zok' : o.zone === 'bad' ? 'zbad' : 'zneu');
+    let vis = c.querySelector('.vis'); if (!vis) { vis = el('div', 'vis'); c.insertBefore(vis, z); }
+    let html = '';
+    if (o.gauge) html += gaugeSVG.apply(null, o.gauge);
+    if (o.bar) html += barHTML(o.bar[0], o.bar[1]);
+    vis.innerHTML = html;
+    let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
+    sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
+    c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; c.addEventListener('click', () => { location.hash = '#c-' + id; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-' + id; }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
     const d = state.d; if (!d) return;
     const price = fin(state.live.price) ? state.live.price : d.P.v[d.P.v.length - 1];
     const tt = todayT();
+    const GRY = [[1, ZC.g], [2, ZC.y], [99, ZC.r]];
     const mayer = price / lastFin(d.sma200);
-    setCard('mayer', mayer.toFixed(2), mayer < 0.8 ? t('zCheap') : mayer > 2.4 ? t('zExp') : t('zNeutral'), mayer < 0.8 ? 'ok' : mayer > 2.4 ? 'bad' : '');
+    setCard('mayer', { value: mayer.toFixed(2), text: mayer < 0.8 ? t('zCheap') : mayer > 2.4 ? t('zExp') : t('zNeutral'), zone: mayer < 0.8 ? 'ok' : mayer > 2.4 ? 'bad' : '',
+      gauge: [mayer, 0, 3, [[0.8, ZC.g], [1.6, ZC.lg], [2.4, ZC.y], [3, ZC.r]]], spark: last365(d.P, d.mayer) });
     const w = price / lastFin(d.sma1400) - 1;
-    setCard('wma', pctFmt(w, 0), w < 0 ? t('zBelowWma') : t('avg') + ': ' + usd(lastFin(d.sma1400)), w < 0 ? 'ok' : '');
+    setCard('wma', { value: pctFmt(w, 0), text: w < 0 ? t('zBelowWma') : t('avg') + ': ' + usd(lastFin(d.sma1400)), zone: w < 0 ? 'ok' : w > 3 ? 'bad' : '',
+      gauge: [w, -0.5, 4, [[0, ZC.g], [1, ZC.lg], [2.5, ZC.y], [4, ZC.r]]], spark: last365(d.P, d.P.v.map((x, i) => x / d.sma1400[i] - 1)) });
     if (d.RP) {
       const rp = lastFin(d.RP), mv = price / rp;
-      setCard('mvrv', mv.toFixed(2), mv < 1 ? t('zBelowCost') : mv > 3.5 ? t('zTop') : 'Realized: ' + usd(rp), mv < 1 ? 'ok' : mv > 3.5 ? 'bad' : '');
+      setCard('mvrv', { value: mv.toFixed(2), text: mv < 1 ? t('zBelowCost') : mv > 3.5 ? t('zTop') : 'Realized: ' + usd(rp), zone: mv < 1 ? 'ok' : mv > 3.5 ? 'bad' : '',
+        gauge: [mv, 0, 4, [[1, ZC.g], [2, ZC.lg], [3, ZC.y], [4, ZC.r]]], spark: last365(d.c.mvrv, d.c.mvrv.v) });
       const nu = 1 - 1 / mv; const zones = pick(I.UI.nuplZones); const zi = nu < 0 ? 0 : nu < 0.25 ? 1 : nu < 0.5 ? 2 : nu < 0.75 ? 3 : 4;
-      setCard('nupl', nu.toFixed(2), zones[zi], zi <= 1 ? 'ok' : zi === 4 ? 'bad' : '');
-    } else { setCard('mvrv', '—', ''); setCard('nupl', '—', ''); }
+      setCard('nupl', { value: nu.toFixed(2), text: zones[zi], zone: zi <= 1 ? 'ok' : zi === 4 ? 'bad' : '',
+        gauge: [nu, -0.25, 1, [[0, ZC.g], [0.25, ZC.lg], [0.5, ZC.y], [0.75, ZC.o], [1, ZC.r]]], spark: last365(d.c.mvrv, d.nupl) });
+    } else { setCard('mvrv', '—'); setCard('nupl', '—'); }
     if (d.Z && d.c.supply && d.c.mvrv) {
       const z = (price * lastFin(d.c.supply.v) - lastFin(d.c.market_cap.v) / lastFin(d.c.mvrv.v)) / d.mcSd;
-      setCard('mvrvz', z.toFixed(2), z < 0 ? t('zBottom') : z > 7 ? t('zTop') : t('zNeutral'), z < 0 ? 'ok' : z > 7 ? 'bad' : '');
-    } else setCard('mvrvz', '—', '');
-    if (d.puell) { const p = lastFin(d.puell); setCard('puell', p.toFixed(2), p < 0.5 ? t('zCheap') : p > 4 ? t('zExp') : t('zNeutral'), p < 0.5 ? 'ok' : p > 4 ? 'bad' : ''); }
-    else setCard('puell', '—', '');
+      setCard('mvrvz', { value: z.toFixed(2), text: z < 0 ? t('zBottom') : z > 7 ? t('zTop') : t('zNeutral'), zone: z < 0 ? 'ok' : z > 7 ? 'bad' : '',
+        gauge: [z, -1, 9, [[0, ZC.g], [3, ZC.lg], [5, ZC.y], [7, ZC.o], [9, ZC.r]]], spark: last365(d.c.market_cap, d.Z) });
+    } else setCard('mvrvz', '—');
+    if (d.puell) { const p = lastFin(d.puell); setCard('puell', { value: p.toFixed(2), text: p < 0.5 ? t('zCheap') : p > 4 ? t('zExp') : t('zNeutral'), zone: p < 0.5 ? 'ok' : p > 4 ? 'bad' : '',
+      gauge: [p, 0, 5, [[0.5, ZC.g], [1.5, ZC.lg], [3, ZC.y], [4, ZC.o], [5, ZC.r]]], spark: last365(d.c.miners_revenue, d.puell) }); }
+    else setCard('puell', '—');
     const fit = d.plFit(tt), pos = (Math.log10(price) - Math.log10(fit) - d.plMin) / (d.plMax - d.plMin);
-    setCard('pl', pctFmt(price / fit - 1, 0), t('model') + ': ' + usd(fit) + ' · ' + Math.round(pos * 100) + '% ' + t('ofRange'), pos < 0.2 ? 'ok' : pos > 0.8 ? 'bad' : '');
+    setCard('pl', { value: pctFmt(price / fit - 1, 0), text: t('model') + ': ' + usd(fit) + ' · ' + Math.round(pos * 100) + '% ' + t('ofRange'), zone: pos < 0.2 ? 'ok' : pos > 0.8 ? 'bad' : '',
+      gauge: [pos, 0, 1, [[0.2, ZC.g], [0.4, ZC.lg], [0.6, ZC.y], [0.8, ZC.o], [1, ZC.r]]], spark: last365(d.P, d.plRes.map((r) => (r - d.plMin) / (d.plMax - d.plMin))) });
     const pi = lastFin(d.sma111) / (2 * lastFin(d.sma350));
-    setCard('pi', Math.round(pi * 100) + '%', pi >= 0.98 ? t('zNearPi') : t('zFarPi'), pi >= 0.98 ? 'bad' : '');
-    const wv = d.weekly.v.slice(); wv[wv.length - 1] = price; const rw = lastFin(rsiArr(wv));
-    setCard('rsiw', rw.toFixed(1), rw >= 70 ? t('rsiHigh') : rw <= 30 ? t('rsiLow') : t('zNeutral'), rw >= 70 ? 'bad' : rw <= 30 ? 'ok' : '');
-    const H = HALVINGS[HALVINGS.length - 1], toNext = Math.round((NEXT_HALVING_EST - tt) / DAY);
-    setCard('halving', Math.round((tt - H) / DAY).toLocaleString('en-US'), toNext > 0 ? t('nextHalving', { n: toNext.toLocaleString('en-US') }) : '');
+    setCard('pi', { value: Math.round(pi * 100) + '%', text: pi >= 0.98 ? t('zNearPi') : t('zFarPi'), zone: pi >= 0.98 ? 'bad' : '',
+      bar: [pi, pi >= 0.9 ? ZC.r : pi >= 0.75 ? ZC.y : ZC.g], spark: last365(d.P, d.sma111.map((x, i) => x / (2 * d.sma350[i]))) });
+    const wv = d.weekly.v.slice(); wv[wv.length - 1] = price; const rwArr = rsiArr(wv); const rw = lastFin(rwArr);
+    setCard('rsiw', { value: rw.toFixed(1), text: rw >= 70 ? t('rsiHigh') : rw <= 30 ? t('rsiLow') : t('zNeutral'), zone: rw >= 70 ? 'bad' : rw <= 30 ? 'ok' : '',
+      gauge: [rw, 0, 100, [[30, ZC.g], [45, ZC.lg], [55, ZC.y], [70, ZC.o], [100, ZC.r]]], spark: rwArr.slice(-52) });
+    const H = HALVINGS[HALVINGS.length - 1], toNext = Math.round((NEXT_HALVING_EST - tt) / DAY), since = Math.round((tt - H) / DAY), frac = since / ((NEXT_HALVING_EST - H) / DAY);
+    setCard('halving', { value: since.toLocaleString('en-US'), text: toNext > 0 ? t('nextHalving', { n: toNext.toLocaleString('en-US') }) : '', bar: [frac, '#f7931a'] });
+    const hc = document.querySelector('[data-card="halving"] .vis'); if (hc) hc.insertAdjacentHTML('beforeend', '<div class="pcap">' + t('cycleProg', { n: Math.round(frac * 100) }) + '</div>');
+    updateSentiment(price);
+  }
+
+
+  // ---------- hover popups: what each tile / card means ----------
+  (function hoverTips() {
+    const box = el('div', 'tipbox'); box.setAttribute('role', 'tooltip'); document.body.append(box);
+    const MT = { cap: 'tipCap', vol: 'tipVol', fng: 'tipFng', dom: 'tipDom', sent: 'tipSent', movers: 'tipMovers' };
+    const textFor = (n) => {
+      if (n.dataset.m) return t(MT[n.dataset.m]);
+      if (n.dataset.tipId) { const tx = TX[n.dataset.tipId] || {}; return (pick(tx.d) || '') + '\n' + t('tipClick'); }
+      return '';
+    };
+    let cur = null;
+    const show = (n) => {
+      const txt = textFor(n); if (!txt) return; cur = n;
+      box.textContent = txt; box.classList.add('on');
+      const r = n.getBoundingClientRect(), bw = Math.min(320, window.innerWidth - 16);
+      box.style.maxWidth = bw + 'px';
+      const left = Math.max(8, Math.min(window.innerWidth - bw - 8, r.left + r.width / 2 - bw / 2));
+      box.style.left = left + 'px';
+      const below = r.bottom + 8 + box.offsetHeight < window.innerHeight;
+      box.style.top = (below ? r.bottom + 8 : r.top - box.offsetHeight - 8) + window.scrollY + 'px';
+    };
+    const hide = () => { cur = null; box.classList.remove('on'); };
+    const pickNode = (e) => e.target.closest && e.target.closest('.mtile[data-m], .cards .card[data-tip-id]');
+    document.addEventListener('mouseover', (e) => { const n = pickNode(e); if (n && n !== cur) show(n); else if (!n && cur) hide(); });
+    document.addEventListener('focusin', (e) => { const n = pickNode(e); if (n) show(n); });
+    document.addEventListener('focusout', hide);
+    window.addEventListener('scroll', hide, { passive: true });
+    window.addEventListener('hashchange', hide);
+  })();
+
+  // ---------- market strip (CoinGecko global + top-100, alternative.me Fear & Greed, own BTC sentiment) ----------
+  function mset(key, o) {
+    const c = document.querySelector('[data-m="' + key + '"]'); if (!c) return;
+    if (o.value != null) c.querySelector('.mv').textContent = o.value;
+    if (o.valueColor) c.querySelector('.mv').style.color = o.valueColor;
+    if (o.side != null) c.querySelector('.mside').innerHTML = o.side;
+    if (o.foot != null) c.querySelector('.mfoot').innerHTML = o.foot;
+  }
+  const chip = (x) => (fin(x) ? '<span class="chip ' + (x >= 0 ? 'up' : 'dn') + '">' + (x >= 0 ? '+' : '') + x.toFixed(2) + '%</span>' : '');
+  const bigUsd = (v) => (fin(v) ? '$' + (v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : (v / 1e9).toFixed(2) + 'B') : '—');
+  const FNG_BANDS = [[25, ZC.r], [45, ZC.o], [55, ZC.y], [75, ZC.lg], [100, ZC.g]];
+  const scoreWord = (words, s) => words[s < 20 ? 0 : s < 40 ? 1 : s <= 60 ? 2 : s <= 80 ? 3 : 4];
+  const scoreColor = (s) => (s < 25 ? ZC.r : s < 45 ? ZC.o : s <= 55 ? '#a16207' : s <= 75 ? '#65a30d' : ZC.g);
+  function updateSentiment(price) {
+    const d = state.d; if (!d) return;
+    const i = d.P.v.length - 1, wv = d.weekly.v.slice(); wv[wv.length - 1] = price;
+    const e12 = ema(wv, 12), e26 = ema(wv, 26), macd = wv.map((_, k) => e12[k] - e26[k]), sig = ema(macd.map((x) => (fin(x) ? x : NaN)), 9);
+    const rd = rsiArr(d.P.v), rw = rsiArr(wv);
+    const votes = [price > d.sma20[i], price > d.sma50[i], price > d.sma200[i], d.sma50[i] > d.sma200[i], price > d.sma1400[i],
+      lastFin(rd) > 50, lastFin(rw) > 50, macd[macd.length - 1] > sig[sig.length - 1], price / d.sma200[i] > 1];
+    const up = votes.filter(Boolean).length, s = Math.round(up / votes.length * 100);
+    mset('sent', { value: scoreWord(pick(I.UI.sentWords), s), valueColor: scoreColor(s), side: gaugeSVG(s, 0, 100, FNG_BANDS, 92) + '<b class="gnum">' + s + '</b>', foot: t('mSignals', { u: up, n: votes.length }) });
+  }
+  async function loadMarket() {
+    try {
+      const g = (await fetchJSON('https://api.coingecko.com/api/v3/global')).data;
+      const cap = g.total_market_cap.usd, vol = g.total_volume.usd;
+      mset('cap', { value: bigUsd(cap), side: chip(g.market_cap_change_percentage_24h_usd), foot: t('m24') });
+      mset('vol', { value: bigUsd(vol), foot: t('mOfCap', { n: (vol / cap * 100).toFixed(1) }) + barHTML(vol / cap / 0.15, '#3b82f6') });
+      const btc = g.market_cap_percentage.btc, eth = g.market_cap_percentage.eth;
+      mset('dom', { value: btc.toFixed(2) + '%', side: '', foot: t('mEth', { n: eth.toFixed(1) }) + '<div class="pbar dual"><span style="width:' + btc.toFixed(1) + '%;background:#f7931a"></span><span style="width:' + eth.toFixed(1) + '%;background:#627eea"></span></div>' });
+    } catch (e) { ['cap', 'vol', 'dom'].forEach((k) => mset(k, { foot: t('mUnavailable') })); }
+    try {
+      const f = (await fetchJSON('https://api.alternative.me/fng/?limit=30')).data;
+      const v = +f[0].value;
+      mset('fng', { value: scoreWord(pick(I.UI.fngWords), v), valueColor: scoreColor(v), side: gaugeSVG(v, 0, 100, FNG_BANDS, 92) + '<b class="gnum">' + v + '</b>',
+        foot: sparkSVG(f.map((x) => +x.value).reverse(), scoreColor(v), 120, 22) + '<span class="mcap">' + t('mFng30') + '</span>' });
+    } catch (e) { mset('fng', { foot: t('mUnavailable') }); }
+    try {
+      const m = await fetchJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h');
+      const ch = m.map((x) => x.price_change_percentage_24h).filter(fin); const g = ch.filter((x) => x > 0).length, frac = g / ch.length;
+      const best = m.filter((x) => fin(x.price_change_percentage_24h)).sort((a, b) => b.price_change_percentage_24h - a.price_change_percentage_24h);
+      mset('movers', { value: t('mGainers') + ' ' + Math.round(frac * 100) + '%', valueColor: frac >= 0.5 ? ZC.g : ZC.r,
+        foot: '<div class="pbar dual"><span style="width:' + (frac * 100).toFixed(1) + '%;background:#16a34a"></span><span style="width:' + ((1 - frac) * 100).toFixed(1) + '%;background:#dc2626"></span></div>' +
+          '<span class="mcap">▲ ' + best[0].symbol.toUpperCase() + ' ' + chip(best[0].price_change_percentage_24h) + ' ▼ ' + best[best.length - 1].symbol.toUpperCase() + ' ' + chip(best[best.length - 1].price_change_percentage_24h) + '</span>' });
+    } catch (e) { mset('movers', { foot: t('mUnavailable') }); }
   }
 
   // ---------- live price ----------
@@ -1641,7 +1805,7 @@
 
   // ---------- init ----------
   I.apply();
-  document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); if (state.raw) buildAll(); }));
+  document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); if (state.raw) buildAll(); loadMarket(); }));
   window.addEventListener('hashchange', route);
   document.querySelector('.index-toggle').addEventListener('click', (e) => {
     const box = document.querySelector('.index'); const open = !box.classList.contains('open');
@@ -1649,6 +1813,7 @@
   });
   refreshData(true);
   setInterval(() => refreshData(false), DATA_REFRESH_MS);
+  loadMarket(); setInterval(loadMarket, 5 * 60 * 1000);
   startLive();
   setTimeout(() => { if (!fin(state.live.price)) startPolling(); }, 8000);
 })();

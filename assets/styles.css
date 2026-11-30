@@ -224,3 +224,44 @@ body { background: var(--bg); }
 @media (max-width: 600px) { .cp-chart { height: 420px; } .tgrid { grid-template-columns: 1fr; } .cp-top h1 { font-size: 21px; } }
 
 [hidden] { display: none !important; }
+
+/* ---------- market strip + visual metric cards (v2.3) ---------- */
+.mkt { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 18px 0 6px; }
+.mtile { background: #fff; border: 1px solid #e6e8ee; border-radius: 12px; padding: 14px 16px 12px; box-shadow: 0 1px 2px rgba(16,24,40,.04); min-height: 118px; display: flex; flex-direction: column; }
+.mtile h4 { margin: 0 0 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #8a93a6; }
+.mrow { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex: 1; }
+.mv { font-size: 24px; font-weight: 700; color: #1f2430; direction: ltr; }
+.mv.mword { font-size: 20px; line-height: 1.15; direction: inherit; }
+.mside { display: flex; flex-direction: column; align-items: center; }
+.mside .gnum { font-size: 15px; font-weight: 700; color: #1f2430; line-height: 1; margin-top: 2px; }
+.mfoot { font-size: 12.5px; color: #8a93a6; margin-top: 6px; }
+.mfoot .mcap { display: block; margin-top: 4px; }
+.chip { display: inline-block; padding: 2px 8px; border-radius: 6px; font-size: 13px; font-weight: 700; direction: ltr; }
+.chip.up { background: #dcfce7; color: #15803d; } .chip.dn { background: #fee2e2; color: #b91c1c; }
+.pbar { height: 8px; border-radius: 6px; background: #eef0f4; overflow: hidden; margin-top: 8px; display: flex; direction: ltr; }
+.pbar span { display: block; height: 100%; }
+.pbar.dual span:first-child { border-radius: 6px 0 0 6px; }
+.cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1100px) { .cards { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .mkt { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.cards .card { background: #fff; border: 1px solid #e6e8ee; border-radius: 12px; padding: 12px 14px 8px; box-shadow: 0 1px 2px rgba(16,24,40,.04); cursor: pointer; transition: box-shadow .15s, transform .15s; position: relative; overflow: hidden; display: flex; flex-direction: column; }
+.cards .card:hover, .cards .card:focus-visible { box-shadow: 0 6px 18px rgba(16,24,40,.10); transform: translateY(-1px); outline: none; }
+.cards .card::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 3px; background: #f7931a; }
+.cards .card.c-ok::before { background: #16a34a; } .cards .card.c-bad::before { background: #dc2626; }
+.cards .card h3 { font-size: 12px; font-weight: 700; letter-spacing: .04em; color: #8a93a6; min-height: 2.4em; }
+.cards .card .v { font-size: 26px; font-weight: 700; color: #1f2430; text-align: center; }
+.cards .card .vis { display: flex; flex-direction: column; align-items: center; margin: 4px 0 2px; min-height: 8px; }
+.cards .card .vis .pbar { width: 100%; height: 10px; margin-top: 10px; }
+.cards .card .pcap { font-size: 11.5px; color: #8a93a6; margin-top: 4px; }
+.cards .card .z { text-align: center; font-size: 12.5px; font-weight: 600; }
+.cards .card .z.zok { color: #15803d; } .cards .card .z.zbad { color: #b91c1c; } .cards .card .z.zneu { color: #8a93a6; }
+.cards .card .sp { margin-top: auto; padding-top: 6px; opacity: .9; }
+.gauge { display: block; }
+
+.ret-bar { display: flex; align-items: center; gap: 10px; margin: 0 0 12px; font-weight: 600; }
+.ret-bar select { min-width: 200px; }
+.cards .card h3::after { content: "BTC"; display: inline-block; margin-inline-start: 6px; padding: 1px 6px; border-radius: 5px; background: #fff4e6; color: #c2410c; font-size: 10.5px; letter-spacing: .04em; vertical-align: 1px; }
+
+.tipbox { position: absolute; z-index: 9999; background: #1f2430; color: #fff; font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); pointer-events: none; opacity: 0; transition: opacity .12s; white-space: pre-line; }
+.tipbox.on { opacity: 1; }
+.mtile { cursor: help; }
