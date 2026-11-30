@@ -352,3 +352,7 @@ body { background: var(--bg); }
 
 .cpanel h4[data-src]::after { content: attr(data-src); float: left; font-size: 11px; font-weight: 500; color: #8a93a6; margin-top: 4px; }
 [dir="ltr"] .cpanel h4[data-src]::after { float: right; }
+
+.cp-srcline { width: 100%; font-size: 13px; color: #6b7385; margin-top: 4px; }
+.cp-srcline a { color: #c2410c; direction: ltr; unicode-bidi: isolate; }
+.cp-variant { margin-inline-start: 8px; }

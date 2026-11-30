@@ -471,4 +471,21 @@ How to read it: green zone (0.07 and below): price is near or below its long-ter
 Limits: each cycle's peak is lower, and in recent cycles the indicator did not reach the red zone. Don't wait for a sell signal that may never come.`]);
   // the S&P correlation chart now shows 50- and 200-day windows (Bitbo layout)
   if (TX.corrspx) TX.corrspx.t = ['קורלציה בין ביטקוין ל-S&P 500 (50 ו-200 יום)', 'Bitcoin–S&P 500 correlation (50 and 200 days)'];
+
+  E('cyclelow', ['מכפיל שפל המחזור (Cycle Low Multiple)', 'Cycle Low Multiple'],
+    ['כמה פעמים המחיר גבוה מהמחיר הנמוך ביותר בעידן שלו. כל עידן הוא 730 ימים לפני ואחרי האלווינג, וכך אפשר להשוות בין מחזורים.', 'How many times the price is above the lowest price of its era. Each era spans 730 days before and after a halving, so cycles can be compared.'],
+    [`מה זה: מודל של ‎@ChartsBtc שמחלק את היסטוריית המחיר ל"עידנים". כל עידן מתחיל 730 ימים לפני האלווינג ונגמר 730 ימים אחריו. עידן 1 סביב 2012, עידן 2 סביב 2016, עידן 3 סביב 2020, עידן 4 סביב 2024, ועידן 5, הנוכחי, סביב ההאלווינג המשוער של 2028.
+
+איך מחשבים: לוקחים את המחיר בכל יום ומחלקים אותו במחיר הנמוך ביותר שהיה באותו עידן. בעידן הנוכחי, השפל הוא הנמוך ביותר עד היום, ולכן הוא עוד יכול להשתנות.
+
+איך לקרוא: הציר האופקי הוא מספר הימים מההאלווינג, כך שכל המחזורים מיושרים יחד. אפשר לראות, למשל, שביום 100 אחרי האלווינג של 2024 המחיר היה בערך פי 4 מהשפל של העידן. כל מחזור הגיע למכפיל נמוך יותר מהקודם.
+
+מגבלות: רק ארבעה מחזורים מלאים, והתשואות קטנות מעידן לעידן. זה כלי להשוואה, לא תחזית.`,
+    `What it is: a model by @ChartsBtc that splits the price history into "eras". Each era starts 730 days before a halving and ends 730 days after it. Era 1 is around 2012, era 2 around 2016, era 3 around 2020, era 4 around 2024, and era 5, the current one, around the estimated 2028 halving.
+
+How it is calculated: take the price on any day and divide it by the lowest price of that era. In the current era the low is the lowest price so far, so it can still change.
+
+How to read it: the horizontal axis is days from the halving, so all cycles are lined up. For example, 100 days after the 2024 halving the price was about 4 times the era low. Each cycle reached a lower multiple than the one before.
+
+Limits: only four full cycles, and returns shrink from era to era. It is a comparison tool, not a forecast.`]);
 })(window.TX);

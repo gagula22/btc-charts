@@ -745,7 +745,7 @@
       shapes: HALVINGS.map((h) => vline(h, color, 'dot', 1.5)),
       annotations: HALVINGS.map((h) => ({ x: isoD(h), y, xref: 'x', yref: 'paper', text: nm('האלווינג', 'Halving') }))
     });
-    const logAx = (title, o = {}) => Object.assign({ type: 'log', title: { text: title }, tickformat: ',.0f', nticks: 10 }, o);
+    const logAx = (title, o = {}) => Object.assign({ type: 'log', title: { text: title }, tickformat: ',.2~f', nticks: 10 }, o);
     const linAx = (title, o = {}) => Object.assign({ type: 'linear', title: { text: title }, nticks: 10 }, o);
     const y2 = (ax) => Object.assign({ overlaying: 'y', side: 'right', showgrid: false }, ax);
     const xDate = (o = {}) => Object.assign({ type: 'date', nticks: 20, showgrid: true }, o);
@@ -801,17 +801,38 @@
       layout: { legend: { x: 0.98, y: 0.1 }, yaxis: linAx(nm('מתנד', 'USD oscillator'), { tickformat: ',.2f', nticks: 20, range: [-1.05, 1.05] }),
         yaxis2: y2({ type: 'log', title: { text: nm('מחיר בדולר', 'USD price') }, tickformat: ',.0f' }), xaxis: xDate() } };
     });
+    // Rainbow: two source versions. Bitbo = Power Law Rainbow (bands fitted to charts.bitbo.io/power-law-rainbow,
+    // regression & support are exact power laws); CoinCodex = classic log-regression rainbow (lines fitted to
+    // coincodex.com/bitcoin-rainbow-chart data: log10(p) = a + b·ln(days since 2009-07-03), error < 1%).
     ov('rainbow', () => {
-      const names = [nm('תחתית', 'Low'), nm('סגול', 'Purple'), nm('כחול', 'Blue'), nm('ירוק', 'Green'), nm('צהוב', 'Yellow'), nm('כתום', 'Orange'), nm('אדום', 'Red')];
-      const cols = ['#b868f5', '#b868f5', '#00f', '#0f0', '#ff0', '#ffa500', '#f00'];
-      const grid = []; for (let tm = toT('2011-01-01'); tm <= toT('2030-12-31'); tm += 3 * DAY) grid.push(tm);
-      const band = (m) => ({ x: grid, y: grid.map((tm) => d.plFit(tm) * m) });
-      const tr = names.map((n, j) => ln(n, band(Math.pow(10, d.plMin + (d.plMax - d.plMin) * j / 6)), cols[j], { w: 1, ht: priceHT, extra: j ? { fill: 'tonexty' } : {} }));
+      const spec = L.find((x) => x.id === 'rainbow');
+      const v = curVariant(spec);
+      const grid = (from, to, step = 3) => { const g = []; for (let tm = from; tm <= to; tm += step * DAY) g.push(tm); return g; };
+      const ld = (tm) => Math.log10((tm - GENESIS) / DAY);
+      if (v.key === 'coincodex') {
+        const O = Date.UTC(2009, 6, 3, 12) / 1000;
+        const L10 = [[-15.533983, 2.290896], [-15.032574, 2.248927], [-14.531166, 2.206959], [-14.029757, 2.16499], [-13.528348, 2.123021], [-13.026939, 2.081052], [-12.52553, 2.039083], [-12.024121, 1.997114], [-11.522713, 1.955145], [-11.021304, 1.913176]];
+        const names = [nm('כחול', 'Blue'), nm('תכלת', 'Light Blue'), nm('ירוק', 'Green'), nm('ירוק בהיר', 'Light Green'), nm('צהוב', 'Yellow'), nm('כתום בהיר', 'Light Orange'), nm('כתום כהה', 'Dark Orange'), nm('אדום', 'Red'), nm('אדום כהה', 'Dark Red')];
+        const cols = ['#3f7fb5', '#5fb0b4', '#5cb85c', '#a8d26a', '#f2d64b', '#f4b04b', '#ef7a35', '#e2412b', '#b3121e'];
+        const g = grid(toT('2010-07-17'), toT('2031-12-31'));
+        const line = (k) => ({ x: g, y: g.map((tm) => Math.pow(10, L10[k][0] + L10[k][1] * Math.log((tm - O) / DAY))) });
+        const tr = [ln('', line(0), cols[0], { w: 0.5, extra: { showlegend: false, hoverinfo: 'skip' } })];
+        for (let k = 1; k < L10.length; k++) tr.push(ln(names[k - 1], line(k), cols[k - 1], { w: 0.5, ht: priceHT, extra: { fill: 'tonexty', fillcolor: cols[k - 1] } }));
+        tr.push(ln(nm('מחיר', 'Price'), sp(P, toT('2010-07-17')), '#111111', { w: 1.6, ht: priceHT }));
+        return { traces: tr, layout: { legend: { x: 0.99, y: 0.05, traceorder: 'reversed' }, yaxis: logAx(USD_T), xaxis: xDate() }, end: toT('2031-12-31') };
+      }
+      const Q = { Low: [-42.7344051, 18.8848209, -1.665895418, '2012-09-24'], Purple: [-24.55880112, 9.670401613, -0.4892625052, '2011-09-25'], Blue: [-10.40825994, 2.511421063, 0.4247153653, '2011-01-01'],
+        Green: [-1.720462935, -1.731389223, 0.9491455467, '2011-01-01'], Yellow: [3.694966781, -4.242473845, 1.24401693, '2011-01-01'], Orange: [7.286244485, -5.806633671, 1.415596372, '2011-01-01'], Red: [9.76577013, -6.805647993, 1.515049347, '2011-01-01'] };
+      const he = { Low: 'תחתית', Purple: 'סגול', Blue: 'כחול', Green: 'ירוק', Yellow: 'צהוב', Orange: 'כתום', Red: 'אדום' };
+      const cols = { Low: '#b868f5', Purple: '#b868f5', Blue: '#0000ff', Green: '#00c800', Yellow: '#e6d200', Orange: '#ffa500', Red: '#ff0000' };
+      const end30 = toT('2030-12-31');
+      const tr = Object.entries(Q).map(([k, c], j) => { const g = grid(toT(c[3]), end30); return ln(nm(he[k], k), { x: g, y: g.map((tm) => { const x = ld(tm); return Math.pow(10, c[0] + c[1] * x + c[2] * x * x); }) }, cols[k], { w: 1, ht: priceHT, extra: j ? { fill: 'tonexty' } : {} }); });
+      const g = grid(toT('2011-01-01'), end30);
       tr.push(ln(nm('מחיר', 'Price'), sp(P, F11), '#ffffff', { w: 1, ht: priceHT }));
-      tr.push(ln(nm('קו רגרסיית חוק החזקה', 'Power Law Regression Line'), band(1), '#FF5733', { w: 1, ht: priceHT }));
-      tr.push(ln(nm('תמיכת חוק החזקה', 'Power Law Support'), band(Math.pow(10, d.plMin)), 'red', { hide: true, ht: priceHT }));
-      return { traces: tr, layout: { legend: { x: 0.99, y: 0.05 }, yaxis: logAx(USD_T), xaxis: xDate({ range: ['2012-09-01', '2030-12-31'] }) } };
-    });
+      tr.push(ln(nm('קו רגרסיית חוק החזקה', 'Power Law Regression Line'), { x: g, y: g.map((tm) => Math.pow(10, -16.9903 + 5.83862 * ld(tm))) }, '#FF5733', { w: 1, ht: priceHT }));
+      tr.push(ln(nm('תמיכת חוק החזקה', 'Power Law Support'), { x: g, y: g.map((tm) => Math.pow(10, -17.44214 + 5.83912 * ld(tm))) }, 'red', { hide: true, ht: priceHT }));
+      return { traces: tr, layout: { legend: { x: 0.99, y: 0.05 }, yaxis: logAx(USD_T, { range: [Math.log10(5), Math.log10(3e6)] }), xaxis: xDate({ range: ['2012-09-01', '2030-12-31'] }) }, end: end30 };
+    }, { variants: [{ key: 'bitbo', label: 'Bitbo (Power Law Rainbow)', url: 'https://charts.bitbo.io/power-law-rainbow/' }, { key: 'coincodex', label: 'CoinCodex (Rainbow Chart)', url: 'https://coincodex.com/bitcoin-rainbow-chart/' }] });
     ov('s2f', () => {
       if (!s2f463) return null;
       const m463 = ser(supX, s2f463, toT('2010-01-01'), toT('2030-01-01')), m10 = ser(supX, s2f10, toT('2010-01-01'), end);
@@ -1140,6 +1161,24 @@
       return { traces: [ln(nm('אינפלציה % לשנה', 'Inflation % p.a.'), { x, y }, '#f2a900', { ht: '%{y:.2%}' })],
         layout: { showlegend: false, yaxis: { type: 'log', title: { text: nm('קצב אינפלציה % לשנה', 'Inflation rate % p.a.') }, tickformat: ',.2%' }, xaxis: xDate() }, end: toT('2040-12-01') };
     }, { defRange: null });
+    // Cycle Low Multiple (charts.bitbo.io/cycle-low-multiple, model by @ChartsBtc): each era = 730 days either side of a
+    // halving; value = price / lowest price of that era so far
+    add('halving', 'cyclelow', null);
+    ov('cyclelow', () => {
+      const H = HALVINGS.concat([NEXT_HALVING_EST]); const tr = [];
+      H.forEach((h, j) => {
+        const from = Math.max(h - 730 * DAY, j === 0 ? toT('2012-01-01') : 0), to = Math.min(h + 730 * DAY, end);
+        if (from > end) return;
+        let lo = Infinity; for (let tm = from; tm <= h + 730 * DAY && tm <= end; tm += DAY) { const v = at(P, tm); if (v > 0 && v < lo) lo = v; }
+        const x = [], y = [], cd = [];
+        for (let tm = from; tm <= to; tm += DAY) { const v = at(P, tm); if (v > 0) { x.push(Math.round((tm - h) / DAY)); y.push(v / lo); cd.push(isoD(tm) + ' · ' + usdFull(v)); } }
+        tr.push({ type: 'scatter', mode: 'lines', name: nm('עידן ', 'Era ') + (j + 1) + ' (' + new Date(h * 1000).getUTCFullYear() + ')', x, y, customdata: cd, line: { color: DEF[j % DEF.length], width: 1.6 },
+          hovertemplate: nm('מכפיל: ', 'Mult: ') + '%{y:,.2f}<br>%{customdata}<extra></extra>' });
+      });
+      return { xNum: true, xTitle: nm('ימים מההאלווינג', 'Days from halving'), traces: tr,
+        layout: { legend: { x: 0.98, y: 0.1 }, yaxis: { type: 'log', title: { text: nm('מכפיל (מחיר נוכחי / מחיר השפל של העידן)', 'Multiple (current price / cycle low price)') }, tickformat: ',.1f' },
+          xaxis: { type: 'linear', title: { text: nm('ימים מההאלווינג', 'Days from halving') }, nticks: 16, range: [-730, 730] }, shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: 0, x1: 0, y0: 0, y1: 1, line: { color: '#9aa3b5', width: 1, dash: 'dot' } }] } };
+    });
     ov('halvingprog', () => {
       const H4 = HALVINGS[3], base4 = at(P, H4); if (!(base4 > 0)) return null;
       const cols = ['#c084fc', '#00F294', '#00BFFF', 'orange'];
@@ -1352,7 +1391,7 @@
     cycle: 'cycle-repeat', cycle2012: 'cycle-repeat', models: 'price-prediction',
     wma200: 'ma-200w', mayer: 'mayer-multiple', mayerbands: 'mayer-bands', pi: 'pi-cycle-top-estimate', golden: 'golden-ratio', goldencross: '50-200-day-ma', ma4y: '4y-multiple',
     rsid: 'daily-rsi', rsim: 'monthly-rsi', macdw: 'macd', sharpe: 'sharpe-ratio', roi1y: 'price-year-over-year', cagr4y: 'cagr',
-    beam: 'beam', realized: 'realized-price', mvrv: 'mvrv', nupl: 'net-unrealized-profit-loss', mvrvbands: 'mvrv-bands', thermomult: 'thermocap-multiple', nvt: 'nvt', ntx: 'tx-per-day', utxo: 'unspent-outputs',
+    beam: 'beam', cyclelow: 'cycle-low-multiple', realized: 'realized-price', mvrv: 'mvrv', nupl: 'net-unrealized-profit-loss', mvrvbands: 'mvrv-bands', thermomult: 'thermocap-multiple', nvt: 'nvt', ntx: 'tx-per-day', utxo: 'unspent-outputs',
     hash: 'hash-ribbons', puell: 'puell-multiple', hashprice: 'hash-price', fees: 'fees-per-day', feeshare: 'fees-percent-of-reward',
     history: 'price-history', drawdown: 'price-drawdown-from-all-time-high', daysath: 'days-since-all-time-high', returns: 'monthly-performance', yearly: 'yearly-roi',
     supply: 'inflation', halvingprog: 'price-after-halving', halvingtable: 'halving-dates',
@@ -1361,7 +1400,9 @@
     ibit: 'ibit-holdings', fbtc: 'fbtc-holdings', gbtc: 'gbtc-holdings', arkb: 'arkb-holdings',
     dca: 'dca', roicalc: 'cagr-calculator'
   };
-  const srcUrl = (id) => (SRC[id] ? BITBO + SRC[id] + '/' : null);
+  const srcUrl = (id) => { const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };
+  // charts with several source versions (e.g. Rainbow: Bitbo / CoinCodex) remember the choice per chart
+  function curVariant(spec) { let k = null; try { k = localStorage.getItem('btc-charts-var-' + spec.id); } catch (_) { /* ignore */ } return spec.variants.find((v) => v.key === k) || spec.variants[0]; }
 
   const ICON = {
     star: '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M12 17.3l-6.2 3.7 1.6-7L2 9.2l7.1-.6L12 2l2.9 6.6 7.1.6-5.4 4.8 1.6 7z"/></svg>',
@@ -1487,6 +1528,16 @@
     const full = el('button', 'cp-btn cp-ico'); full.type = 'button'; full.title = t('fullscreen'); full.innerHTML = ICON.full;
     actions.append(fav, cam, full);
     if (!spec.html) bar.append(range);
+    if (spec.variants) {
+      const vs = el('select', 'cp-range cp-variant'); vs.setAttribute('aria-label', I.lang === 'he' ? 'מקור התצוגה' : 'Version');
+      spec.variants.forEach((v) => vs.append(new Option((I.lang === 'he' ? 'תצוגת ' : 'View: ') + v.label, v.key)));
+      const cv = curVariant(spec); vs.value = cv.key;
+      vs.addEventListener('change', () => { try { localStorage.setItem('btc-charts-var-' + id, vs.value); } catch (_) { /* ignore */ } showChart(id); });
+      bar.append(vs);
+      const sl = el('div', 'cp-srcline'); sl.append(document.createTextNode((I.lang === 'he' ? 'מקור המודל: ' : 'Model source: ') + cv.label + ' · '));
+      const la = el('a', null, cv.url.replace('https://', '')); la.href = cv.url; la.target = '_blank'; la.rel = 'noopener'; sl.append(la);
+      top.append(sl);
+    }
     bar.append(actions);
     const box = el('div', spec.html ? 'cp-html' : 'cp-chart');
     const frame = el('div', 'cp-frame'); frame.append(box);
