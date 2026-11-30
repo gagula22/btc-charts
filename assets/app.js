@@ -960,6 +960,8 @@
       layout: { legend: Object.assign({}, legendBelow, { y: -0.15 }), yaxis: linAx('MACD', { zeroline: true, zerolinewidth: 1, tickformat: ',.0f', nticks: 11, showgrid: false }),
         yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate({ title: { text: nm('שבוע', 'Week') }, showgrid: false }) } };
     }, { defRange: '4Y' });
+    // Liquidation heatmap (model estimate from Binance futures OI + candles; assets/liqheat.js)
+    add('indicators', 'liqheat', (box) => { if (state.thumbMode || !window.LiqHeat) return null; window.LiqHeat.mount(box, I.lang); return { html: true }; }, { html: true, wide: true });
     // BEAM = ln(price / MA(min(n, 1400))) / 2.5 — BitcoinEconomics.io, layout from charts.bitbo.io/beam
     add('indicators', 'beam', null);
     ov('beam', () => {

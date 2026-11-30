@@ -488,4 +488,21 @@ How it is calculated: take the price on any day and divide it by the lowest pric
 How to read it: the horizontal axis is days from the halving, so all cycles are lined up. For example, 100 days after the 2024 halving the price was about 4 times the era low. Each cycle reached a lower multiple than the one before.
 
 Limits: only four full cycles, and returns shrink from era to era. It is a comparison tool, not a forecast.`]);
+
+  E('liqheat', ['מפת חום של חיסולים (Liquidation Heatmap)', 'Liquidation heatmap'],
+    ['הערכה איפה מצטברות רמות חיסול של פוזיציות ממונפות בחוזים העתידיים, על גבי גרף נרות, בזמן אמת.', 'An estimate of where leveraged futures positions would be liquidated, drawn over a candlestick chart, live.'],
+    [`מה זה: כשסוחר פותח פוזיציה ממונפת, יש מחיר שבו הבורסה סוגרת לו אותה בכוח (חיסול). כשהרבה פוזיציות נפתחות סביב אותו מחיר, נוצרים "אשכולות" של רמות חיסול. המפה מראה איפה האשכולות האלה נמצאים: כל תא הוא זמן ומחיר, וככל שהצבע צהוב יותר, יש שם יותר חיסולים משוערים.
+
+איך מחשבים: לכל נר לוקחים את הגידול ב-Open Interest ב-Binance Futures, כלומר כמה כסף חדש נכנס לפוזיציות. מניחים חצי לונג וחצי שורט, ומפזרים על מינופים של 10x, 25x, 50x ו-100x. מכאן מחשבים את מחיר החיסול של כל קבוצה. רמה נשארת על המפה עד שהמחיר עובר דרכה, ואז היא "מחוסלת" ונעלמת. לטווחים של 3 ו-6 חודשים, שבהם ל-Binance אין היסטוריית OI, המודל משתמש בנפח המסחר במקום.
+
+איך לקרוא: אשכולות חזקים משמשים לעתים "מגנט" למחיר, כי שוק נוטה לחפש נזילות. ירידה חדה לתוך אשכול לונגים יכולה להאיץ מכירות, ועלייה לתוך אשכול שורטים יכולה להאיץ קניות. ברשימה מתחת לגרף מופיעים אזורי החיסול החזקים מעל ומתחת למחיר הנוכחי.
+
+מגבלות: זו הערכת מודל, לא חיסולים שקרו בפועל ולא פקודות שמונחות בספר. היא מבוססת על Binance בלבד, ובהנחות קבועות על מינוף. אזור חזק לא מבטיח שהמחיר יגיע אליו.`,
+    `What it is: when a trader opens a leveraged position there is a price at which the exchange force-closes it (liquidation). When many positions open around the same price, liquidation levels cluster. The map shows where those clusters are: each cell is a time and a price, and the more yellow it is, the more estimated liquidations sit there.
+
+How it is calculated: for every candle we take the increase in Binance Futures open interest, i.e. how much new money entered positions. We assume half long and half short, spread over 10x, 25x, 50x and 100x leverage, and compute each group's liquidation price. A level stays on the map until price trades through it, then it is "liquidated" and disappears. For the 3- and 6-month ranges, where Binance has no OI history, the model uses trading volume instead.
+
+How to read it: strong clusters often act as a magnet for price because the market seeks liquidity. A sharp drop into a cluster of longs can accelerate selling; a rise into a cluster of shorts can accelerate buying. The list below the chart shows the strongest zones above and below the current price.
+
+Limits: this is a model estimate, not realized liquidations or resting orders. It uses Binance only and fixed leverage assumptions. A strong zone does not guarantee price will reach it.`]);
 })(window.TX);
