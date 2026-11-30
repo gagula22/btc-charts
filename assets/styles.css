@@ -335,3 +335,17 @@ body { background: var(--bg); }
 @media (prefers-reduced-motion: reduce) { .ticker-track { animation-duration: 400s; } }
 
 .tk-fx { background: #13213d; } .tk-fx b { color: #fde68a; }
+
+/* ---------- bitcoin treasuries ---------- */
+.trs { margin: 22px 0 8px; }
+.tr-head h2 { margin: 0 0 4px; font-size: 22px; }
+.tr-grid { display: grid; grid-template-columns: minmax(260px, 1fr) 2.2fr; gap: 14px; margin-top: 10px; cursor: zoom-in; }
+@media (max-width: 900px) { .tr-grid { grid-template-columns: 1fr; } }
+.tr-left { display: flex; flex-direction: column; gap: 14px; }
+.tr-big { font-size: 38px; font-weight: 800; color: #1f2430; direction: ltr; text-align: right; margin: 6px 0; }
+[dir="ltr"] .tr-big { text-align: left; }
+.tr-ctry { display: flex; flex-direction: column; gap: 10px; }
+.tr-crow { display: grid; grid-template-columns: 56px 1fr 52px; align-items: center; gap: 8px; direction: ltr; font-size: 13.5px; }
+.tr-ck { color: #6b7385; text-align: right; }
+.tr-cbar { height: 16px; } .tr-cbar i { display: block; height: 100%; border-radius: 3px; min-width: 3px; }
+.tr-donut { width: 100%; min-height: 400px; }

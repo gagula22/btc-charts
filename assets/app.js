@@ -1419,7 +1419,7 @@
   }
   function showHome() {
     purgeView(); newThumbIO();
-    document.getElementById('cards').hidden = false; document.getElementById('mkt').hidden = false;
+    document.getElementById('cards').hidden = false; document.getElementById('mkt').hidden = false; document.getElementById('trs').hidden = false;
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const f = favs().filter((id) => state.specById[id]);
     if (f.length) { const sec = el('section', 'sec'); sec.append(el('h2', null, t('favorites'))); const g = el('div', 'tgrid'); f.forEach((id) => g.append(thumbCard(state.specById[id]))); sec.append(g); wrap.append(sec); }
@@ -1428,7 +1428,7 @@
   }
   function showCategory(cat) {
     purgeView(); newThumbIO();
-    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
+    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true; document.getElementById('trs').hidden = true;
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const [title, desc] = pick(I.CATS[cat]);
     const head = el('div', 'cat-head'); head.append(el('h1', null, title), el('p', 'sec-desc', desc));
@@ -1452,7 +1452,7 @@
   function showChart(id) {
     const spec = state.specById[id]; if (!spec) { showHome(); return; }
     purgeView();
-    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
+    document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true; document.getElementById('trs').hidden = true;
     const tx = TX[id] || {};
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
     const page = el('section', 'cp'); page.id = 'c-' + id;
@@ -1657,7 +1657,7 @@
   // ---------- hover popups: what each tile / card means ----------
   (function hoverTips() {
     const box = el('div', 'tipbox'); box.setAttribute('role', 'tooltip'); document.body.append(box);
-    const MT = { cap: 'tipCap', vol: 'tipVol', fng: 'tipFng', dom: 'tipDom', sent: 'tipSent', movers: 'tipMovers', alt: 'tipAlt', trend: 'tipTrend', deriv: 'tipDeriv' };
+    const MT = { tr: 'tipTr', cap: 'tipCap', vol: 'tipVol', fng: 'tipFng', dom: 'tipDom', sent: 'tipSent', movers: 'tipMovers', alt: 'tipAlt', trend: 'tipTrend', deriv: 'tipDeriv' };
     const textFor = (n) => {
       if (n.dataset.m) return t(MT[n.dataset.m]);
       if (n.dataset.tipId) { const tx = TX[n.dataset.tipId] || {}; return (pick(tx.d) || '') + '\n' + t('tipClick'); }
@@ -1675,7 +1675,7 @@
       box.style.top = (below ? r.bottom + 8 : r.top - box.offsetHeight - 8) + window.scrollY + 'px';
     };
     const hide = () => { cur = null; box.classList.remove('on'); };
-    const pickNode = (e) => e.target.closest && e.target.closest('#mkt [data-m], .cards .card[data-tip-id]');
+    const pickNode = (e) => e.target.closest && e.target.closest('#mkt [data-m], #trs [data-m], .cards .card[data-tip-id]');
     document.addEventListener('mouseover', (e) => { const n = pickNode(e); if (n && n !== cur) show(n); else if (!n && cur) hide(); });
     document.addEventListener('focusin', (e) => { const n = pickNode(e); if (n) show(n); });
     document.addEventListener('focusout', hide);
@@ -1684,6 +1684,43 @@
   })();
 
   // ---------- market strip (CoinGecko global + top-100, alternative.me Fear & Greed, own BTC sentiment) ----------
+
+  // ---------- public companies bitcoin treasuries (CoinGecko, every 30 min; double-click → CoinMarketCap) ----------
+  const TR_URL = 'https://coinmarketcap.com/charts/bitcoin-treasuries/';
+  const TR_COLORS = ['#f7931a', '#3b5bdb', '#12b886', '#fab005', '#ff6b6b', '#15aabf', '#7950f2', '#4c6ef5', '#20c997', '#f783ac'];
+  async function loadTreasuries() {
+    const root = document.getElementById('trs'); if (!root) return;
+    let j; try { j = await fetchJSON('https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin'); } catch (e) { if (!root.children.length) root.hidden = true; return; }
+    const cos = (j.companies || []).filter((c) => c.total_holdings > 0).sort((a, b) => b.total_holdings - a.total_holdings);
+    const tot = cos.reduce((s, c) => s + c.total_holdings, 0) || j.total_holdings;
+    const fmtN = (v) => Math.round(v).toLocaleString('en-US');
+    const short = (v) => (v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : (v / 1e3).toFixed(0) + 'K');
+    const byC = {}; cos.forEach((c) => { const k = c.country || '—'; byC[k] = (byC[k] || 0) + c.total_holdings; });
+    const ctry = Object.entries(byC).sort((a, b) => b[1] - a[1]); const top4 = ctry.slice(0, 4), rest = ctry.slice(4).reduce((s, x) => s + x[1], 0);
+    const rows = top4.concat(rest > 0 ? [[t('trOthers'), rest]] : []);
+    const maxC = rows[0][1];
+    const cCols = ['#f7931a', '#3b5bdb', '#15aabf', '#12b886', '#adb5bd'];
+    root.innerHTML = '<div class="tr-head" data-m="tr"><h2>' + t('trTitle') + '</h2><p class="sec-desc">' + t('trDesc') + '</p></div>' +
+      '<div class="tr-grid" title="' + (I.lang === 'he' ? 'לחיצה כפולה: פתיחה ב-CoinMarketCap' : 'Double-click: open on CoinMarketCap') + '">' +
+        '<div class="tr-left"><div class="cpanel tr-total"><h4>' + t('trTotal') + '</h4><div class="tr-big">' + short(tot) + ' / 21.0M</div><div class="lbl">' +
+          t('trOfSupply', { n: (tot / 21e6 * 100).toFixed(2), c: cos.length, v: '$' + (j.total_value_usd / 1e9).toFixed(1) + 'B' }) + '</div></div>' +
+        '<div class="cpanel"><h4>' + t('trCountries') + '</h4><div class="tr-ctry">' + rows.map(([k, v], i) =>
+          '<div class="tr-crow"><span class="tr-ck">' + k + '</span><span class="tr-cbar"><i style="width:' + (v / maxC * 100).toFixed(1) + '%;background:' + cCols[i] + '"></i></span><b>' + (v / tot * 100).toFixed(1) + '%</b></div>').join('') + '</div></div></div>' +
+        '<div class="cpanel tr-pie"><h4>' + t('trByCo') + '</h4><div id="tr-donut" class="tr-donut"></div></div>' +
+      '</div>';
+    const top = cos.slice(0, 10), others = tot - top.reduce((s, c) => s + c.total_holdings, 0);
+    const labels = top.map((c) => c.name).concat([t('trOthers')]), vals = top.map((c) => c.total_holdings).concat([others]);
+    const P = window.Plotly;
+    if (P) P.newPlot('tr-donut', [{ type: 'pie', hole: 0.62, labels, values: vals, sort: false, direction: 'clockwise', rotation: 0,
+      marker: { colors: TR_COLORS.concat(['#495057']), line: { color: '#fff', width: 2 } }, textinfo: 'label+percent', textposition: 'outside', automargin: true,
+      texttemplate: '%{label} <b>%{percent:.2%}</b>', customdata: vals.map(fmtN), hovertemplate: '%{label}<br>%{customdata} BTC · %{percent:.2%}<extra></extra>', showlegend: false }],
+      { margin: { l: 10, r: 10, t: 10, b: 10 }, height: 400, paper_bgcolor: '#fff', font: { family: '"Open Sans", Arial, sans-serif', size: 12, color: '#1f2430' },
+        annotations: [{ text: '<span style="color:#6b7385">' + t('trCenter') + '</span><br><b style="font-size:24px">' + fmtN(tot) + '</b>', showarrow: false, x: 0.5, y: 0.5, font: { size: 13 } }] },
+      { displayModeBar: false, responsive: true });
+    const grid = root.querySelector('.tr-grid');
+    grid.addEventListener('dblclick', () => window.open(TR_URL, '_blank', 'noopener'));
+  }
+
   // ---------- CoinMarketCap-style market panels ----------
   const STABLES = new Set(['USDT', 'USDC', 'DAI', 'FDUSD', 'TUSD', 'USDE', 'USDS', 'PYUSD', 'USDD', 'BUSD', 'USD1', 'RLUSD', 'USDT0', 'BSC-USD', 'WBTC', 'WETH', 'STETH', 'WSTETH', 'WEETH', 'CBBTC', 'XAUT', 'PAXG', 'SUSDE', 'USDTB', 'BUIDL']);
   function buildMarketPanels() {
@@ -1873,6 +1910,7 @@
   refreshData(true);
   setInterval(() => refreshData(false), DATA_REFRESH_MS);
   loadMarket(); setInterval(loadMarket, 5 * 60 * 1000);
+  loadTreasuries(); setInterval(loadTreasuries, 30 * 60 * 1000);
   startLive();
   setTimeout(() => { if (!fin(state.live.price)) startPolling(); }, 8000);
 })();
