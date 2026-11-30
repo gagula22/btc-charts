@@ -1131,9 +1131,11 @@
       const H4 = HALVINGS[3], base4 = at(P, H4); if (!(base4 > 0)) return null;
       const cols = ['#c084fc', '#00F294', '#00BFFF', 'orange'];
       const tr = HALVINGS.map((h, j) => {
-        const b = at(P, h); const x = [], y = [];
-        for (let k = 1; k <= 1402; k++) { const tm = h + k * DAY; if (tm > end) break; const v = at(P, tm); if (fin(v)) { x.push(k); y.push(v / b * base4); } }
-        return { type: 'scatter', mode: 'lines', name: String(new Date(h * 1000).getUTCFullYear()), x, y, line: { color: cols[j] }, hovertemplate: '$%{y:,.0f}' };
+        const b = at(P, h); const x = [], y = [], cd = [];
+        for (let k = 1; k <= 1402; k++) { const tm = h + k * DAY; if (tm > end) break; const v = at(P, tm); if (fin(v)) { x.push(k); y.push(v / b * base4); cd.push([isoD(tm), usdFull(v)]); } }
+        const yr = new Date(h * 1000).getUTCFullYear();
+        return { type: 'scatter', mode: 'lines', name: nm('מחזור ', 'Cycle ') + yr, x, y, customdata: cd, line: { color: cols[j] },
+          hovertemplate: nm('מחזור ', 'Cycle ') + yr + ' · %{customdata[0]}<br>' + nm('יום ', 'Day ') + '%{x} · ' + nm('מנורמל ', 'scaled ') + '$%{y:,.0f} · ' + nm('בפועל ', 'actual ') + '%{customdata[1]}<extra></extra>' };
       });
       return { xNum: true, xTitle: nm('ימים אחרי ההאלווינג', 'Days After Halving'), traces: tr,
         layout: { legend: { x: 0.98, y: 0.1 }, yaxis: { type: 'log', title: { text: nm('מחיר (מנורמל להאלווינג 2024)', 'Price (Scaled to 2024 Halving)') }, tickformat: ',.0f', dtick: 'D2', side: 'right', showgrid: false, zeroline: false },
