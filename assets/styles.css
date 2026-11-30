@@ -309,3 +309,11 @@ body { background: var(--bg); }
 .lsbar .l { background: #16a34a; } .lsbar .s { background: #dc2626; }
 .cmc .pbar.mv { margin-top: 8px; }
 .cmc [data-m] { cursor: help; }
+
+.oibars { display: flex; align-items: stretch; height: 74px; border-bottom: 0; }
+.oibars .ob { flex: 1; display: flex; flex-direction: column; height: 100%; }
+.oibars .top, .oibars .bot { height: 50%; display: flex; }
+.oibars .top { align-items: flex-end; border-bottom: 1px solid #cfd4de; }
+.oibars .bot { align-items: flex-start; }
+.oibars .ob i { width: 100%; border-radius: 2px; }
+.dv-top .lsbar { height: 6px; margin-top: 4px; }

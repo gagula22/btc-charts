@@ -1699,9 +1699,9 @@
       '</div></div>' +
       '<div class="cpanel" data-m="trend"><h4>' + t('pTrend') + ' ›</h4><ol class="tlist"><li class="muted">…</li></ol></div>' +
       '<div class="cpanel" data-m="deriv"><h4>' + t('pDeriv') + ' ›</h4>' +
-        '<div class="dv-top"><div><span class="lbl">' + t('mOI') + '</span><b class="val oi">—</b></div><div><span class="lbl">' + t('mFund') + '</span><b class="val fund">—</b></div><div><span class="lbl">' + t('mLS') + '</span><b class="val ls">—</b></div></div>' +
+        '<div class="dv-top"><div><span class="lbl">' + t('mOI') + '</span><b class="val oi">—</b></div><div><span class="lbl">' + t('mFund') + '</span><b class="val fund">—</b></div><div><span class="lbl">' + t('mLS') + '</span><b class="val ls">—</b><div class="lsbar"><i class="l"></i><i class="s"></i></div></div></div>' +
         '<div class="oibars"></div><div class="lbl mini">' + t('mOIchg') + '</div>' +
-        '<div class="dv-bot"><div class="cell"><span class="lbl">' + t('mFutVol') + '</span><b class="val fv">—</b></div><div class="cell"><span class="lbl">' + t('mLS') + '</span><div class="lsbar"><i class="l"></i><i class="s"></i></div></div></div></div>' +
+        '<div class="dv-bot"><div class="cell"><span class="lbl">' + t('mFutVol') + '</span><b class="val fv">—</b></div><div class="cell"><span class="lbl">' + t('mFundY') + '</span><b class="val fya">—</b></div></div></div>' +
       '<div class="cpanel"><h4>' + t('pSent') + ' ›</h4><div class="ms-grid two">' +
         '<div class="cell" data-m="sent"><span class="lbl">' + t('mSent') + '</span><div class="sentg"></div><div class="lbl mini sfoot"></div></div>' +
         '<div class="cell" data-m="movers"><span class="lbl">' + t('mMovers') + '</span><b class="val">—</b><div class="pbar dual mv"></div><div class="lbl mini mfoot2"></div></div>' +
@@ -1761,7 +1761,8 @@
       const lb = q('.lsbar'); if (lb) { lb.querySelector('.l').style.width = (L * 100) + '%'; lb.querySelector('.s').style.width = (S * 100) + '%'; }
       setTxt('.fv', bigUsd(+tk.quoteVolume));
       const ch = h.slice(1).map((v, k) => v - h[k]), mx = Math.max(...ch.map(Math.abs)) || 1;
-      setHTML('.oibars', ch.map((c) => '<i class="' + (c >= 0 ? 'up' : 'dn') + '" style="height:' + Math.max(4, Math.abs(c) / mx * 100).toFixed(0) + '%"></i>').join(''));
+      setHTML('.oibars', ch.map((c) => { const hgt = Math.max(6, Math.abs(c) / mx * 100).toFixed(0) + '%'; return '<div class="ob"><div class="top">' + (c >= 0 ? '<i class="up" style="height:' + hgt + '"></i>' : '') + '</div><div class="bot">' + (c < 0 ? '<i class="dn" style="height:' + hgt + '"></i>' : '') + '</div></div>'; }).join(''));
+      setTxt('.fya', (fr * 3 * 365 >= 0 ? '+' : '') + (fr * 3 * 365).toFixed(1) + '%', fr >= 0 ? '#15803d' : '#b91c1c');
     })().catch(() => setTxt('.oi', t('mUnavailable'))));
     jobs.push((async () => {
       const m = await fetchJSON('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=100&page=1&price_change_percentage=24h');
