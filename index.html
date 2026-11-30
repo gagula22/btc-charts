@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>גרפי ביטקוין · Bitcoin Charts</title>
+<meta name="description" content="גרפי ביטקוין חינמיים שמתעדכנים אוטומטית: Power Law, Rainbow, Stock-to-Flow, ממוצעים נעים, RSI, MVRV, NUPL, Realized Price, Puell, Hash Ribbons, מאקרו, ETF ואלטקוינים. Free, auto-updating Bitcoin charts.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="siteTitle">גרפי ביטקוין</h1>
+      <p class="tagline" data-t="tagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" aria-current="page" data-t="navBtc">ביטקוין</a>
+      <a href="alts.html" data-t="navAlts">אלטקוינים</a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+    <div class="live" aria-live="polite">
+      <div class="live-label"><span class="dot" id="live-dot"></span> BTC/USD <span id="live-src" class="muted"></span></div>
+      <div class="live-price num" id="live-price">—</div>
+      <div class="live-change num" id="live-change">—</div>
+    </div>
+  </div>
+</header>
+
+<main class="wrap">
+  <section class="cards" id="cards" aria-label="Key metrics">
+    <div class="card" data-card="mayer"><h3 data-t="cMayer"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="mvrv"><h3 data-t="cMvrv"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="mvrvz"><h3 data-t="cZ"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="nupl"><h3 data-t="cNupl"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="puell"><h3 data-t="cPuell"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="pl"><h3 data-t="cPl"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="pi"><h3 data-t="cPi"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="wma"><h3 data-t="cWma"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="rsiw"><h3 data-t="cRsi"></h3><div class="v num">—</div><div class="z"></div></div>
+    <div class="card" data-card="halving"><h3 data-t="cHalv"></h3><div class="v num">—</div><div class="z"></div></div>
+  </section>
+
+  <div id="status" class="status" role="status"></div>
+
+  <div class="layout">
+    <aside class="index" aria-label="Index">
+      <button type="button" class="index-toggle" aria-expanded="false"><span data-t="index"></span> ▾</button>
+      <nav id="index-nav"></nav>
+    </aside>
+    <div id="sections" class="sections"></div>
+  </div>
+
+  <details class="about">
+    <summary data-t="sourcesTitle"></summary>
+    <ul>
+      <li data-th="src1"></li>
+      <li data-th="src2"></li>
+      <li data-th="src3"></li>
+      <li data-th="src4"></li>
+      <li data-th="src5"></li>
+    </ul>
+    <p class="muted" id="meta-line"></p>
+  </details>
+</main>
+
+<footer class="wrap foot">
+  <span><span data-t="builtWith"></span> <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/vendor/plotly.min.js"></script>
+<script src="assets/vendor/xlsx.mini.min.js"></script>
+<script src="assets/plotly-adapter.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/texts-btc-1.js"></script>
+<script src="assets/texts-btc-2.js"></script>
+<script src="assets/texts-btc-3.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

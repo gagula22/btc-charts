@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>אלטקוינים · Altcoins</title>
+<meta name="description" content="רוחב שוק הקריפטו, Altseason, קורלציות, חוק הביטקוין, ETH/BTC וגרף לכל מטבע. Crypto market breadth, altseason index, correlations and per-coin charts. Live Binance data, free.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="aTitle"></h1>
+      <p class="tagline" data-t="aTagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="alts.html" aria-current="page" data-t="navAlts"></a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="status" class="status" role="status"></div>
+
+  <div class="layout">
+    <aside class="index" aria-label="Index">
+      <button type="button" class="index-toggle" aria-expanded="false"><span data-t="index"></span> ▾</button>
+      <nav id="index-nav">
+        <a class="cat" href="#breadth" data-target="breadth" data-t="sBreadth"></a>
+        <a class="sub" href="#c-breadth" data-target="c-breadth" data-t="xBreadth"></a>
+        <a class="sub" href="#c-movers" data-target="c-movers" data-t="xMovers"></a>
+        <a class="sub" href="#c-volatile" data-target="c-volatile" data-t="xVolatile"></a>
+        <a class="sub" href="#c-altseason" data-target="c-altseason" data-t="xAltseason"></a>
+        <a class="sub" href="#c-ethbtc" data-target="c-ethbtc" data-t="xEthbtc"></a>
+        <a class="cat" href="#coin" data-target="coin" data-t="sCoin"></a>
+        <a class="sub" href="#c-coin" data-target="c-coin" data-t="xCoin"></a>
+        <a class="sub" href="#c-coinbtc" data-target="c-coinbtc" data-t="xCoinbtc"></a>
+        <a class="cat" href="#correl" data-target="correl" data-t="sCorrel"></a>
+        <a class="sub" href="#c-btclaw" data-target="c-btclaw" data-t="xBtclaw"></a>
+        <a class="sub" href="#c-topcorr" data-target="c-topcorr" data-t="xTopcorr"></a>
+        <a class="sub" href="#c-heat" data-target="c-heat" data-t="xHeat"></a>
+      </nav>
+    </aside>
+
+    <div class="sections">
+      <section class="sec" id="breadth">
+        <h2 data-t="sBreadth"></h2>
+        <p class="sec-desc" data-t="sBreadthD"></p>
+        <div class="grid">
+          <article class="chart-card wide" id="c-breadth" data-x="breadth">
+            <div class="chart-head"><h2 data-t="xBreadth"></h2><a class="cp-btn cp-src" href="https://coincodex.com/market-overview/" target="_blank" rel="noopener"><span data-t="onCoinCodex"></span> ↗</a></div>
+            <div class="breadth-bar" id="breadth-bar"><span class="b-up"></span><span class="b-down"></span></div>
+            <div class="calc-out" id="breadth-stats"></div>
+            <p class="note" id="breadth-note"></p>
+          </article>
+          <article class="chart-card" id="c-movers" data-x="movers">
+            <h2 data-t="xMovers"></h2>
+            <p class="desc" data-t="moversD"></p>
+            <div class="two-col"><table class="mini" id="t-gainers"></table><table class="mini" id="t-losers"></table></div>
+          </article>
+          <article class="chart-card" id="c-volatile" data-x="volatile">
+            <h2 data-t="xVolatile"></h2>
+            <p class="desc" data-t="volatileD"></p>
+            <table class="mini" id="t-volatile"></table>
+          </article>
+          <article class="chart-card wide" id="c-altseason" data-x="altseason">
+            <h2 data-t="xAltseason"></h2>
+            <p class="desc" data-t="altseasonD"></p>
+            <div class="calc-out" id="altseason-stats"></div>
+            <div class="legend" id="lg-alt"></div>
+            <div class="chart short" id="ch-alt"></div>
+          </article>
+          <article class="chart-card wide" id="c-ethbtc" data-x="ethbtc">
+            <h2 data-t="xEthbtc"></h2>
+            <p class="desc" data-t="ethbtcD"></p>
+            <div class="legend" id="lg-ethbtc"></div>
+            <div class="chart" id="ch-ethbtc"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="sec" id="coin">
+        <h2 data-t="sCoin"></h2>
+        <p class="sec-desc" data-t="sCoinD"></p>
+        <div class="coin-pick">
+          <label><span data-t="coinLbl"></span>
+            <input id="coin-input" list="coin-list" value="ETH" autocomplete="off" spellcheck="false">
+            <datalist id="coin-list"></datalist>
+          </label>
+          <label><span data-t="tfLbl"></span>
+            <select id="tf"><option value="1d" data-t="tf1d"></option><option value="4h" data-t="tf4h"></option><option value="1w" data-t="tf1w"></option></select>
+          </label>
+          <div class="coin-quote"><b id="coin-price" class="num">—</b><span id="coin-chg" class="num"></span></div>
+          <a id="cc-link" class="cp-btn cp-src" target="_blank" rel="noopener" hidden><span data-t="onCoinCodex"></span> ↗</a>
+        </div>
+        <div class="grid">
+          <article class="chart-card wide" id="c-coin" data-x="coin">
+            <h2 id="coin-title"></h2>
+            <p class="desc" data-t="coinD"></p>
+            <div class="legend" id="lg-coin"></div>
+            <div class="chart" id="ch-coin"></div>
+            <div class="legend" id="lg-rsi"></div>
+            <div class="chart short" id="ch-rsi"></div>
+            <div class="calc-out" id="coin-ind"></div>
+          </article>
+          <article class="chart-card wide" id="c-coinbtc" data-x="coinbtc">
+            <h2 id="coinbtc-title"></h2>
+            <p class="desc" data-t="coinbtcD"></p>
+            <div class="legend" id="lg-coinbtc"></div>
+            <div class="chart" id="ch-coinbtc"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="sec" id="correl">
+        <h2 data-t="sCorrel"></h2>
+        <p class="sec-desc" data-t="sCorrelD"></p>
+        <div class="coin-pick">
+          <label><span data-t="winLbl"></span>
+            <select id="win"><option value="7" data-t="win7"></option><option value="30" data-t="win30"></option><option value="90" data-t="win90"></option></select>
+          </label>
+          <span class="muted" id="corr-progress"></span>
+        </div>
+        <div class="grid">
+          <article class="chart-card wide" id="c-btclaw" data-x="btclaw">
+            <h2 id="btclaw-title"></h2>
+            <p class="desc" data-t="btclawD"></p>
+            <div class="calc-out" id="btclaw"></div>
+            <p class="note" id="btclaw-verdict"></p>
+          </article>
+          <article class="chart-card" id="c-topcorr" data-x="topcorr">
+            <h2 id="topcorr-title"></h2>
+            <p class="desc" data-t="topcorrD"></p>
+            <div class="two-col"><table class="mini" id="t-pos"></table><table class="mini" id="t-neg"></table></div>
+          </article>
+          <article class="chart-card" id="c-heat" data-x="heat">
+            <h2 data-t="xHeat"></h2>
+            <p class="desc" data-t="heatD"></p>
+            <div class="heat-wrap"><table class="heat corr" id="t-heat"></table></div>
+          </article>
+        </div>
+      </section>
+
+      <details class="about">
+        <summary data-t="sourcesTitle"></summary>
+        <ul>
+          <li data-th="aSrc1"></li>
+          <li data-th="aSrc2"></li>
+          <li data-th="src5"></li>
+        </ul>
+      </details>
+    </div>
+  </div>
+</main>
+
+<footer class="wrap foot">
+  <span><span data-t="builtWith"></span> <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a>.</span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="assets/i18n.js"></script>
+<script src="assets/texts-alts.js"></script>
+<script src="assets/alts.js"></script>
+</body>
+</html>

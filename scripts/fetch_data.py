@@ -1,0 +1,192 @@
+#!/usr/bin/env python3
+"""
+Fetches free public data for the BTC charts site and writes it to data/*.json.
+
+Runs every 15 minutes from GitHub Actions (.github/workflows/update-data.yml).
+Uses only the Python standard library.
+
+Output format for every series file:  {"series": [[unix_seconds, value], ...]}
+One point per UTC day, sorted, values > 0 only where that makes sense.
+If a source fails, the previous file is kept untouched (the site keeps working
+on the last good data) and the failure is recorded in data/meta.json.
+"""
+import json
+import os
+import sys
+import time
+import urllib.request
+from datetime import datetime, timezone
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+UA = "Mozilla/5.0 (compatible; btc-charts-bot/1.0; +https://github.com)"
+
+# blockchain.com charts API (free, no key)
+BLOCKCHAIN = {
+    "price": "market-price",          # BTC/USD daily
+    "market_cap": "market-cap",       # USD
+    "mvrv": "mvrv",                   # market value / realized value
+    "hash_rate": "hash-rate",         # TH/s
+    "miners_revenue": "miners-revenue",  # USD per day
+    "supply": "total-bitcoins",       # BTC in circulation
+    "difficulty": "difficulty",
+    "fees_usd": "transaction-fees-usd",          # USD per day
+    "fees_btc": "transaction-fees",              # BTC per day
+    "n_tx": "n-transactions",                    # confirmed tx per day
+    "addresses": "n-unique-addresses",           # unique addresses used per day
+    "tx_volume_usd": "estimated-transaction-volume-usd",
+    "block_size": "avg-block-size",              # MB
+    "cost_per_tx": "cost-per-transaction",       # USD
+    "utxo": "utxo-count",
+    "nvt": "nvt",
+    "nvts": "nvts",
+    "trade_volume": "trade-volume",              # exchange volume USD
+}
+
+# Yahoo Finance chart API (free, no key)
+YAHOO = {
+    "dxy": "DX-Y.NYB", "spx": "^GSPC", "gold": "GC=F", "mstr": "MSTR",
+    "ndx": "^IXIC", "dji": "^DJI", "rut": "^RUT", "silver": "SI=F", "oil": "CL=F",
+    "copper": "HG=F", "tnx": "^TNX", "vix": "^VIX", "eurusd": "EURUSD=X", "tlt": "TLT",
+    "aapl": "AAPL", "tsla": "TSLA", "nvda": "NVDA", "msft": "MSFT", "amzn": "AMZN",
+    "googl": "GOOGL", "meta_stock": "META", "coin": "COIN", "mara": "MARA", "riot": "RIOT",
+    "ibit": "IBIT", "fbtc": "FBTC", "gbtc": "GBTC", "arkb": "ARKB",
+}
+# for these Yahoo symbols the daily dollar volume is saved too, as <key>_vol
+WITH_VOLUME = {"ibit", "fbtc", "gbtc", "arkb"}
+
+
+def get_json(url, tries=3):
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(3 * (i + 1))
+    raise RuntimeError(f"{url}: {last}")
+
+
+def to_daily(points, positive=True):
+    """points: iterable of (unix_seconds, value). Keeps the last value per UTC day."""
+    by_day = {}
+    for t, v in points:
+        if v is None:
+            continue
+        try:
+            v = float(v)
+        except (TypeError, ValueError):
+            continue
+        if v != v:  # NaN
+            continue
+        if positive and v <= 0:
+            continue
+        day = int(t) // 86400 * 86400
+        by_day[day] = v
+    return [[d, round(by_day[d], 6)] for d in sorted(by_day)]
+
+
+def parse_blockchain(payload):
+    return to_daily((p["x"], p["y"]) for p in payload.get("values", []))
+
+
+def parse_yahoo(payload, field="close"):
+    res = payload["chart"]["result"][0]
+    ts = res.get("timestamp") or []
+    quote = res["indicators"]["quote"][0]
+    closes = quote.get("close") or []
+    if field == "dollar_volume":
+        vols = quote.get("volume") or []
+        return to_daily((t, (c or 0) * (v or 0)) for t, c, v in zip(ts, closes, vols))
+    adj = (res["indicators"].get("adjclose") or [{}])[0].get("adjclose")
+    vals = adj if adj and len(adj) == len(ts) else closes
+    return to_daily(zip(ts, vals))
+
+
+def fetch_blockchain(name):
+    last = None
+    for span in ("all", "20years"):
+        url = f"https://api.blockchain.info/charts/{name}?timespan={span}&sampled=false&format=json"
+        try:
+            series = parse_blockchain(get_json(url))
+            if len(series) >= 30:
+                return series
+            last = RuntimeError(f"too few points ({len(series)})")
+        except Exception as e:  # noqa: BLE001
+            last = e
+    raise last
+
+
+_YCACHE = {}
+
+
+def yahoo_payload(symbol):
+    if symbol in _YCACHE:
+        return _YCACHE[symbol]
+    sym = urllib.request.quote(symbol, safe="")
+    url = f"https://query1.finance.yahoo.com/v8/finance/chart/{sym}?range=max&interval=1d&includeAdjustedClose=true"
+    try:
+        payload = get_json(url)
+    except Exception:  # noqa: BLE001
+        payload = get_json(url.replace("query1", "query2"))
+    _YCACHE[symbol] = payload
+    return payload
+
+
+def fetch_yahoo(symbol, field="close"):
+    time.sleep(0.4)  # be gentle with Yahoo
+    return parse_yahoo(yahoo_payload(symbol), field)
+
+
+def write_series(key, series):
+    path = os.path.join(DATA, f"{key}.json")
+    # one point per line keeps git diffs small (only the newest lines change between runs)
+    body = ",\n".join(json.dumps(p, separators=(",", ":")) for p in series)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write('{"series":[\n' + body + '\n]}\n')
+
+
+def main():
+    os.makedirs(DATA, exist_ok=True)
+    meta_path = os.path.join(DATA, "meta.json")
+    try:
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
+    except Exception:  # noqa: BLE001
+        meta = {}
+    meta.setdefault("sources", {})
+
+    jobs = [(k, "blockchain.com", lambda n=n: fetch_blockchain(n)) for k, n in BLOCKCHAIN.items()]
+    jobs += [(k, "Yahoo Finance", lambda s=s: fetch_yahoo(s)) for k, s in YAHOO.items()]
+    jobs += [(k + "_vol", "Yahoo Finance", lambda s=YAHOO[k]: fetch_yahoo(s, "dollar_volume")) for k in sorted(WITH_VOLUME)]
+
+    ok = 0
+    for key, source, fn in jobs:
+        now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        try:
+            series = fn()
+            if len(series) < 30:
+                raise RuntimeError(f"too few points ({len(series)})")
+            write_series(key, series)
+            meta["sources"][key] = {"source": source, "ok": True, "updated": now,
+                                    "points": len(series), "last": series[-1][0]}
+            ok += 1
+            print(f"ok   {key:15s} {len(series)} points")
+        except Exception as e:  # noqa: BLE001
+            prev = meta["sources"].get(key, {})
+            prev.update({"source": source, "ok": False, "error": str(e)[:300], "failed_at": now})
+            meta["sources"][key] = prev
+            print(f"FAIL {key:15s} {e}", file=sys.stderr)
+
+    meta["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with open(meta_path, "w", encoding="utf-8") as f:
+        json.dump(meta, f, ensure_ascii=False, indent=1)
+    print(f"{ok}/{len(jobs)} sources updated")
+    # Fail the run only if everything failed (so a single flaky source doesn't spam errors)
+    return 0 if ok else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

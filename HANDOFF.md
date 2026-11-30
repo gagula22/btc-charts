@@ -1,0 +1,40 @@
+# HANDOFF — btc-charts (for the next agent)
+
+## What this is
+Moshe's own free, self-updating crypto charts site, inspired by the category structure of charts.bitbo.io (his Bitbo plan is limited to ~20 views/month). Bitbo's branding, design, text and data were deliberately NOT copied: own design (gold #B8762A, parchment palette, Frank Ruhl Libre + Crimson Pro), own computations from free public data, and our own explanations.
+Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, public, Pages from `main` / root).
+
+## Requirements Moshe set (2026-11-30)
+- At least 50% of Bitbo's ~245 charts → the site has 130 items (120 on the Bitcoin page + 10 on the Altcoins page) in 14 categories, with a sidebar index of categories and sub-items like Bitbo.
+- A thorough explanation under every chart (what it is / how it is calculated / how to read it / limits), in Hebrew and English, with a language toggle (localStorage key `btc-charts-lang`, default Hebrew).
+- Data must update at least every 30 minutes → the Actions cron runs every 15 minutes (`2,17,32,47 * * * *`); the page re-checks data every 5 minutes; the live BTC price updates in seconds.
+- Phase 2 (approved): CoinCodex-inspired altcoin features: per-coin correlations with top/bottom 5 and top-10/top-100 baskets, altcoin coverage (chart, MAs, RSI), market breadth, plus altseason and ETH/BTC. The low-priority technical-signals counter was NOT built.
+- Decided for after the first real data check: NUPL (already added), difficulty and fees (already added), and Telegram alerts from GitHub Actions (NOT built yet; needs a bot token as a repo secret).
+
+## v2 (2026-11-30 evening) — reference-site layout, white theme
+- Chart layer is now Plotly 2.35.2 (assets/vendor/plotly.min.js) through `assets/plotly-adapter.js`, a small Lightweight-Charts-style API (addLineSeries/addAreaSeries/addHistogramSeries/addCandlestickSeries/addBaselineSeries, setData, update, createPriceLine, setMarkers, priceScale().applyOptions, timeScale().setVisibleRange) so the chart specs in app.js stay unchanged. White theme, box zoom (drag), double-click reset, unified hover, legend inside the plot, log price axis with 1-2-5 ticks, "MVRV = 1"-style labelled reference lines, green/red baseline fills (MVRV, Z-Score, NUPL, PL oscillator).
+- Like the reference site, an indicator without its own price line is drawn on the left axis with BTC price (orange, log) on the right; `overlay: false` turns this off (supply, assets, btcgold, ETF charts, priced-in-BTC charts).
+- Hash routing (one view at a time): `#` home = metric cards + every category as a grid of thumbnail cards (static mini Plotly, rendered lazily); `#cat-<key>` one category; `#c-<id>` one chart page: title, status line ("price updated Ns ago · data updated Nm ago"), range dropdown (Unlimited/10y/8y/4y/2y/1y/6m/3m), "On Bitbo ↗" link (exact page, from the sitemap; `SRC` map in app.js), favorite (localStorage `btc-charts-favs`, shown in the sidebar and on home), PNG screenshot, full screen, CSV/XLSX/JSON downloads (SheetJS mini, assets/vendor/xlsx.mini.min.js), explanation split into headed sections (paragraph "Label: text" → h2 Label), "more in this category" links. Sidebar shows categories; only the active category expands its charts.
+- Exact Bitbo matches: 56 of 120 charts (list in `SRC`). 64 charts have no exact page on Bitbo (Moshe to decide: keep without link / remove / link to the closest page labelled "similar chart").
+- Altcoins page: white theme fonts; "On CoinCodex ↗" link per coin (coincodex.com/crypto/<coingecko-id>/price-prediction/) and on the breadth card (coincodex.com/market-overview/). Its charts still use Lightweight Charts.
+- Bitbo pages could not be inspected live: Cloudflare blocks automated browsers; the layout follows Moshe's full screenshot of /mvrv/ and the public sitemap.
+
+## Status
+- Tested only with synthetic data (Playwright, desktop and mobile, Hebrew and English): all 130 items render, no JS errors; live-price path and offline API mocks are tested. NOT yet run against the real APIs (the build sandbox had no network access to them).
+- A preview artifact with sample data exists (separate copy with `assets/preview-shim.js`, a banner and fetch mocks; NOT part of this repo).
+- Not yet on GitHub: Moshe uploads it himself, or creates the empty repo and Claude pushes after `add_repo`.
+
+## Files
+- `index.html` + `assets/app.js`: Bitcoin page. `specs(d)` holds every chart as `add(category, id, build, opts)`. Factories: `chart({need, price, log, left, from, lines, levels, markers, fmt})`, `vsBtc`, `inBtc`, `corrWith`, `etf`, `metric`. HTML widgets: `monthlyHeat`, `barList`, `dcaCalc`, `roiCalc`, `plCalc`. A card's DOM id is `c-<id>`; its texts come from `TX[id] = {t, d, x}`, each `[he, en]`.
+- `alts.html` + `assets/alts.js`: Altcoins page. Data comes straight from `data-api.binance.vision` (ticker/24hr, klines) and CoinGecko (`coins/markets`, `global`). Universe = USDT pairs minus stablecoins, wrapped tokens and leveraged tokens; rank by CoinGecko market cap, falling back to Binance volume. Correlation windows: 7d on 1h candles, 30d on 4h, 90d on 1d. Altseason = % of the top 50 alts beating BTC over 90 days (history from 460 daily candles).
+- `assets/i18n.js`: `window.I18N` (UI strings, category names and descriptions, `t()`, `pick()`, `apply()` for `data-t` and `data-th`). `assets/texts-btc-1/2/3.js`: chart texts. `assets/texts-alts.js`: altcoin UI strings and `window.TXA` explanations.
+- `scripts/fetch_data.py` (stdlib only): writes `data/<key>.json` = `{"series":[[unix_day, value], ...]}` with one point per line (small git diffs), plus `data/meta.json`. A failing source keeps its previous file. The key `meta` is reserved for meta.json, which is why Meta stock is `meta_stock`.
+  - blockchain.com: price, market_cap, mvrv, hash_rate, miners_revenue, supply, difficulty, fees_usd, fees_btc, n_tx, addresses, tx_volume_usd, block_size, cost_per_tx, utxo, nvt, nvts, trade_volume.
+  - Yahoo: dxy, spx, gold, mstr, ndx, dji, rut, silver, oil, copper, tnx, vix, eurusd, tlt, aapl, tsla, nvda, msft, amzn, googl, meta_stock, coin, mara, riot, ibit, fbtc, gbtc, arkb, plus dollar volume `<etf>_vol` for the 4 ETFs.
+- `.github/workflows/update-data.yml`: every 15 minutes, plus manual runs and runs on push of the script or workflow. Commits `data/` only when it changed.
+- `assets/vendor/lightweight-charts.standalone.production.js`: v4.2.3 (v4 API; do not swap in v5 without porting).
+
+## Known risks / next steps
+1. First real run: check `data/meta.json`. Yahoo may block GitHub runners; if it does, switch to Stooq or FRED (FRED needs a key as a repo secret). If blockchain.com renamed a chart, the key's `ok` will be false.
+2. Possible renames on blockchain.com's side (`utxo-count`, `nvts`, `trade-volume`): verify on the first run.
+3. Next: Telegram alerts (thresholds on MVRV, Pi Cycle, NUPL zones, Mayer, weekly RSI) from the workflow using a `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` secret; then possibly the technical-signals counter on the Altcoins page.

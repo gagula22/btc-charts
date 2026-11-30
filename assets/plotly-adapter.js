@@ -1,0 +1,207 @@
+/* plotly-adapter.js — a small Lightweight-Charts-style API on top of Plotly.
+ * app.js describes charts with addLineSeries / setData / createPriceLine / setMarkers …;
+ * this adapter collects those calls and draws one Plotly figure (white theme, box zoom,
+ * unified hover, legend inside the plot). Exposed as window.LW_PX.
+ */
+(function () {
+  'use strict';
+  const DAY = 86400;
+  const GENESIS = Date.UTC(2009, 0, 3) / 1000;
+  const fin = (x) => typeof x === 'number' && isFinite(x);
+  const iso = (t) => new Date(t * 1000).toISOString().slice(0, 10);
+  const PriceScaleMode = { Normal: 0, Logarithmic: 1 };
+  const LineStyle = { Solid: 0, Dotted: 1, Dashed: 2 };
+  const CrosshairMode = { Normal: 0 };
+
+  function thin(arr, max) {
+    if (arr.length <= max) return arr;
+    const step = arr.length / max, out = [];
+    for (let i = 0; i < max; i++) out.push(arr[Math.floor(i * step)]);
+    out.push(arr[arr.length - 1]);
+    return out;
+  }
+  function rgbaFill(c) { return c; }
+
+  function createChart(container, options) {
+    options = options || {};
+    const chart = {
+      container, options, series: [], scaleOpts: {}, rendered: false, timer: null, range: null,
+      thumb: !!options._thumb, dayAxis: !!options._dayAxis, logDays: !!options._logDays, yLeft: !!options._yLeft, axisTitles: options._axisTitles || {}, lang: options._lang || 'he',
+      addLineSeries(o) { return addSeries('line', o); },
+      addAreaSeries(o) { return addSeries('area', o); },
+      addHistogramSeries(o) { return addSeries('bar', o); },
+      addBaselineSeries(o) { return addSeries('baseline', o); },
+      addCandlestickSeries(o) { return addSeries('candle', o); },
+      priceScale(id) { return { applyOptions(o) { chart.scaleOpts[id] = Object.assign(chart.scaleOpts[id] || {}, o); chart.dirty(); } }; },
+      applyOptions(o) {
+        if (o.leftPriceScale) chart.options.leftPriceScale = Object.assign(chart.options.leftPriceScale || {}, o.leftPriceScale);
+        if (o.rightPriceScale) chart.options.rightPriceScale = Object.assign(chart.options.rightPriceScale || {}, o.rightPriceScale);
+        chart.dirty();
+      },
+      timeScale() {
+        return {
+          fitContent() { chart.range = null; chart.relayoutRange(); },
+          setVisibleRange(r) { chart.range = [r.from, r.to]; chart.relayoutRange(); },
+          setVisibleLogicalRange() {}, subscribeVisibleLogicalRangeChange() {}
+        };
+      },
+      subscribeCrosshairMove() {},
+      remove() { try { window.Plotly.purge(container); } catch (_) { /* ignore */ } chart.rendered = false; },
+      dirty() { if (!chart.rendered) return; clearTimeout(chart.timer); chart.timer = setTimeout(() => chart.render(), 250); },
+      relayoutRange() {
+        if (!chart.rendered || chart.dayAxis) return;
+        const rx = (t) => (chart.logDays ? Math.log10((t - GENESIS) / DAY) : iso(t));
+        const upd = chart.range ? { 'xaxis.range': [rx(chart.range[0]), rx(chart.range[1])], 'xaxis.autorange': false } : { 'xaxis.autorange': true };
+        // let y axes re-fit to the visible window
+        upd['yaxis.autorange'] = true; upd['yaxis2.autorange'] = true;
+        window.Plotly.relayout(container, upd);
+      },
+      xOf(t) { return chart.dayAxis ? Math.round(t / DAY - 1) : chart.logDays ? (t - GENESIS) / DAY : iso(t); },
+      keyOf(t) { return chart.dayAxis ? Math.round(t / DAY - 1) : iso(t); },
+      exportRows() {
+        const cols = chart.series.filter((s) => s.data.length && s.kind !== 'candle');
+        const map = new Map();
+        cols.forEach((s, j) => s.data.forEach((p) => { const k = chart.keyOf(p.time); if (!map.has(k)) map.set(k, {}); map.get(k)[j] = p.value; }));
+        chart.series.filter((s) => s.kind === 'candle').forEach((s) => s.data.forEach((p) => { const k = chart.keyOf(p.time); if (!map.has(k)) map.set(k, {}); Object.assign(map.get(k), { o: p.open, h: p.high, l: p.low, c: p.close }); }));
+        const keys = [...map.keys()].sort((a, b) => (a > b ? 1 : a < b ? -1 : 0));
+        const head = [chart.dayAxis ? (chart.lang === 'he' ? 'יום' : 'Day') : (chart.lang === 'he' ? 'תאריך' : 'Date')].concat(cols.map((s) => s.title || 'series'));
+        const hasCandle = chart.series.some((s) => s.kind === 'candle');
+        if (hasCandle) head.push('Open', 'High', 'Low', 'Close');
+        const rows = keys.map((k) => { const r = map.get(k); const row = [k].concat(cols.map((_, j) => (fin(r[j]) ? r[j] : ''))); if (hasCandle) row.push(r.o ?? '', r.h ?? '', r.l ?? '', r.c ?? ''); return row; });
+        return { head, rows };
+      },
+      render() {
+        const P = window.Plotly; if (!P) return;
+        const fig = build(chart);
+        const config = chart.thumb
+          ? { staticPlot: true, responsive: true, displayModeBar: false }
+          : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'], locale: chart.lang === 'he' ? 'en' : 'en' };
+        P.react(container, fig.data, fig.layout, config);
+        chart.rendered = true;
+      }
+    };
+    function addSeries(kind, o) {
+      o = o || {};
+      const s = {
+        kind, o, data: [], markers: [], priceLines: [],
+        scale: o.priceScaleId || 'right',
+        color: o.color || o.lineColor || '#2B2116',
+        width: o.lineWidth || 2,
+        dash: o.lineStyle === LineStyle.Dashed ? 'dash' : o.lineStyle === LineStyle.Dotted ? 'dot' : 'solid',
+        fmt: (o.priceFormat && o.priceFormat.formatter) || ((v) => (fin(v) ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : '—')),
+        title: o.title || '',
+        showInLegend: o.lastValueVisible !== false || o.title,
+        setData(d) { s.data = (d || []).slice(); chart.dirty(); },
+        update(p) { const last = s.data[s.data.length - 1]; if (last && last.time === p.time) s.data[s.data.length - 1] = p; else s.data.push(p); chart.dirty(); },
+        data() { return s.data; },
+        setMarkers(m) { s.markers = m || []; chart.dirty(); },
+        createPriceLine(pl) { s.priceLines.push(pl); chart.dirty(); },
+        applyOptions(x) { Object.assign(s.o, x); if (x.title) s.title = x.title; chart.dirty(); }
+      };
+      chart.series.push(s);
+      return s;
+    }
+    return chart;
+  }
+
+  const AX = { right: 'y', left: 'y2' };
+  function build(chart) {
+    const thumb = chart.thumb, data = [], shapes = [], annotations = [];
+    const extra = {}; let extraN = 3;
+    const axisOf = (id) => { if (AX[id]) return AX[id]; if (!extra[id]) extra[id] = 'y' + (extraN++); return extra[id]; };
+    const usedAxes = new Set();
+    chart.series.forEach((s) => {
+      if (!s.data.length) return;
+      const ax = axisOf(s.scale); usedAxes.add(ax);
+      const pts = thumb ? thin(s.data, 260) : s.data;
+      const x = pts.map((p) => chart.xOf(p.time));
+      const name = s.title || '';
+      const common = { x, name, yaxis: ax, showlegend: !thumb && !!name };
+      if (s.kind === 'candle') {
+        data.push(Object.assign(common, { type: 'candlestick', open: pts.map((p) => p.open), high: pts.map((p) => p.high), low: pts.map((p) => p.low), close: pts.map((p) => p.close),
+          increasing: { line: { color: s.o.upColor || '#2F7D4F' }, fillcolor: s.o.upColor || '#2F7D4F' }, decreasing: { line: { color: s.o.downColor || '#A8322D' }, fillcolor: s.o.downColor || '#A8322D' }, showlegend: false }));
+        delete common.y;
+        return;
+      }
+      const y = pts.map((p) => p.value);
+      const text = thumb ? undefined : chart.logDays ? pts.map((p) => iso(p.time) + ' · ' + s.fmt(p.value)) : pts.map((p) => s.fmt(p.value));
+      if (s.kind === 'baseline') {
+        // filled above/below a base value (e.g. MVRV around 1): green above, red below
+        const base = s.o.baseValue || 0, hi = y.map((v) => (fin(v) ? Math.max(v, base) : null)), lo = y.map((v) => (fin(v) ? Math.min(v, base) : null));
+        const bl = { x, y: x.map(() => base), yaxis: ax, type: 'scatter', mode: 'lines', line: { width: 0, color: 'rgba(0,0,0,0)' }, hoverinfo: 'skip', showlegend: false };
+        data.push(Object.assign({}, bl));
+        data.push({ x, y: hi, yaxis: ax, type: 'scatter', mode: 'lines', line: { width: 0.6, color: s.o.topLineColor || '#16c60c' }, fill: 'tonexty', fillcolor: s.o.topFillColor || 'rgba(0,214,0,0.85)', name, showlegend: !thumb && !!name, legendgroup: name, customdata: text, hovertemplate: thumb ? undefined : (name ? name + ': ' : '') + '%{customdata}<extra></extra>', hoverinfo: thumb ? 'skip' : undefined });
+        data.push(Object.assign({}, bl));
+        data.push({ x, y: lo, yaxis: ax, type: 'scatter', mode: 'lines', line: { width: 0.6, color: s.o.bottomLineColor || '#e01010' }, fill: 'tonexty', fillcolor: s.o.bottomFillColor || 'rgba(235,0,0,0.85)', showlegend: false, legendgroup: name, hoverinfo: 'skip' });
+        return;
+      }
+      if (s.kind === 'bar') {
+        data.push(Object.assign(common, { type: 'bar', y, marker: { color: pts.map((p) => p.color || s.color) }, customdata: text, hovertemplate: thumb ? undefined : (name ? name + ': ' : '') + '%{customdata}<extra></extra>' }));
+      } else {
+        const tr = Object.assign(common, { type: 'scatter', mode: 'lines', y, line: { color: s.color, width: thumb ? Math.min(s.width, 1.4) : s.width, dash: s.dash }, customdata: text,
+          hovertemplate: thumb ? undefined : (name ? name + ': ' : '') + '%{customdata}<extra></extra>', hoverinfo: thumb ? 'skip' : undefined, connectgaps: false });
+        if (s.kind === 'area') { tr.fill = 'tozeroy'; tr.fillcolor = s.o.bottomColor || s.o.topColor || 'rgba(0,0,0,.1)'; }
+        data.push(tr);
+      }
+      if (!thumb && s.markers.length) {
+        const vmap = new Map(s.data.map((p) => [p.time, p.value]));
+        const mk = s.markers.filter((m) => vmap.has(m.time));
+        data.push({ type: 'scatter', mode: 'markers+text', x: mk.map((m) => chart.xOf(m.time)), y: mk.map((m) => vmap.get(m.time)), yaxis: ax, showlegend: false, hoverinfo: 'skip',
+          text: mk.map((m) => m.text || ''), textposition: mk.map((m) => (m.position === 'belowBar' ? 'bottom center' : 'top center')), textfont: { size: 10, color: mk.map((m) => m.color) },
+          marker: { size: 10, color: mk.map((m) => m.color), symbol: mk.map((m) => (m.shape === 'arrowDown' ? 'triangle-down' : m.shape === 'arrowUp' ? 'triangle-up' : 'circle')) } });
+      }
+      if (!thumb) s.priceLines.forEach((pl) => {
+        const yref = ax;
+        shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, yref, y0: pl.price, y1: pl.price, line: { color: pl.color || '#999', width: 1, dash: pl.lineStyle === LineStyle.Solid ? 'solid' : 'dash' } });
+        const label = (pl.title ? pl.title : (name ? name + ' = ' : '') + pl.price);
+        annotations.push({ xref: 'paper', x: 0.5, yref, y: pl.price, text: label, showarrow: false, yshift: -9, font: { size: 11, color: pl.color || '#666' } });
+      });
+    });
+    const o = chart.options;
+    const rightLog = o.rightPriceScale && o.rightPriceScale.mode === PriceScaleMode.Logarithmic;
+    const leftLog = o.leftPriceScale && o.leftPriceScale.mode === PriceScaleMode.Logarithmic;
+    const font = { family: '"Open Sans", "Segoe UI", Arial, sans-serif', size: 12, color: '#1f2430' };
+    const grid = '#e9ecf1';
+    const yTitle = (id) => (thumb ? '' : chart.axisTitles[id] || '');
+    // decades covered per axis: 1-2-5 ticks for up to 7 decades, otherwise one tick per power of ten
+    const span = {};
+    chart.series.forEach((sr) => { const ax = axisOf(sr.scale); sr.data.forEach((p) => { const v = p.value != null ? p.value : p.close; if (fin(v) && v > 0) { const e = span[ax] || (span[ax] = [Infinity, 0]); if (v < e[0]) e[0] = v; if (v > e[1]) e[1] = v; } }); });
+    const decades = (ax) => (span[ax] ? Math.log10(span[ax][1] / span[ax][0]) : 0);
+    const axisFmt = (log, ax) => (log ? { type: 'log', dtick: decades(ax) > 7 ? 1 : 'D2', tickformat: ',' } : { type: 'linear', tickformat: ',~r' });
+    const layout = {
+      paper_bgcolor: '#ffffff', plot_bgcolor: '#ffffff', font,
+      margin: thumb ? { l: 4, r: 4, t: 4, b: 4 } : { l: 60, r: 95, t: 20, b: 50 },
+      hovermode: thumb ? false : 'x unified', dragmode: 'zoom',
+      hoverlabel: { bgcolor: '#ffffff', bordercolor: '#c9ced8', font: { family: font.family, size: 12, color: '#1f2430' } },
+      showlegend: !thumb,
+      legend: { x: 0.985, xanchor: 'right', y: 0.42, yanchor: 'middle', bgcolor: 'rgba(255,255,255,0.88)', bordercolor: '#c9ced8', borderwidth: 1, font: { size: 12 } },
+      xaxis: Object.assign({ showgrid: true, gridcolor: grid, zeroline: false, linecolor: '#c9ced8', showline: true, ticks: 'outside', tickcolor: '#c9ced8', visible: !thumb,
+        title: thumb ? '' : { text: chart.dayAxis ? (chart.lang === 'he' ? 'ימים מאז ההאלווינג' : 'Days since halving') : (chart.lang === 'he' ? 'יום' : 'Day'), standoff: 8 },
+        rangeslider: { visible: false }, hoverformat: chart.dayAxis ? '' : '%d %b %Y' }, chart.dayAxis || chart.logDays ? { type: 'linear' } : { type: 'date' }),
+      yaxis: Object.assign({ side: 'right', showgrid: true, gridcolor: grid, zeroline: false, linecolor: '#c9ced8', showline: true, ticks: 'outside', tickcolor: '#c9ced8', visible: !thumb, title: { text: yTitle('right'), standoff: 14 }, automargin: true }, axisFmt(rightLog, 'y')),
+      shapes, annotations
+    };
+    if (usedAxes.has('y2')) {
+      layout.yaxis2 = Object.assign({ side: 'left', overlaying: 'y', showgrid: false, zeroline: false, linecolor: '#c9ced8', showline: true, ticks: 'outside', tickcolor: '#c9ced8', visible: !thumb, title: { text: yTitle('left'), standoff: 14 }, automargin: true }, axisFmt(leftLog, 'y2'));
+    }
+    Object.entries(extra).forEach(([id, ax]) => {
+      const so = chart.scaleOpts[id] || {}; const top = so.scaleMargins ? so.scaleMargins.top : 0.7;
+      let mx = 0; chart.series.filter((s) => s.scale === id).forEach((s) => s.data.forEach((p) => { if (fin(p.value) && p.value > mx) mx = p.value; }));
+      layout['yaxis' + ax.slice(1)] = { overlaying: 'y', side: 'right', visible: false, showgrid: false, range: [0, mx > 0 ? mx / Math.max(0.05, 1 - top) : 1], fixedrange: false };
+    });
+    if (chart.logDays) {
+      const tv = [], tt = [];
+      const labelled = new Set([2010, 2011, 2012, 2013, 2014, 2016, 2018, 2020, 2022, 2024, 2026, 2028, 2032, 2036, 2040]);
+      for (let y = 2010; y <= 2045; y++) { tv.push((Date.UTC(y, 0, 1) / 1000 - GENESIS) / DAY); tt.push(labelled.has(y) ? String(y) : ''); }
+      Object.assign(layout.xaxis, { type: 'log', tickvals: tv, ticktext: tt, title: thumb ? '' : { text: chart.lang === 'he' ? 'שנה (סקאלה לוגריתמית של הימים מאז בלוק הג\'נסיס)' : 'Year (log scale of days since the genesis block)', standoff: 8 } });
+      delete layout.xaxis.hoverformat;
+      layout.hovermode = thumb ? false : 'closest';
+    }
+    if (chart.yLeft) { layout.yaxis.side = 'left'; layout.margin = thumb ? layout.margin : { l: 95, r: 30, t: 20, b: 50 }; }
+    if (!thumb && !chart.dayAxis && chart.range) layout.xaxis.range = chart.logDays ? [Math.log10((chart.range[0] - GENESIS) / DAY), Math.log10((chart.range[1] - GENESIS) / DAY)] : [iso(chart.range[0]), iso(chart.range[1])];
+    if (!thumb && chart.watermark) annotations.push({ xref: 'paper', yref: 'paper', x: 0.5, y: 0.93, text: chart.watermark, showarrow: false, font: { size: 18, color: 'rgba(31,36,48,0.18)', family: font.family } });
+    return { data, layout };
+  }
+
+  window.LW_PX = { createChart, PriceScaleMode, LineStyle, CrosshairMode };
+})();
