@@ -265,3 +265,6 @@ body { background: var(--bg); }
 .tipbox { position: absolute; z-index: 9999; background: #1f2430; color: #fff; font-size: 13px; line-height: 1.5; padding: 10px 12px; border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); pointer-events: none; opacity: 0; transition: opacity .12s; white-space: pre-line; }
 .tipbox.on { opacity: 1; }
 .mtile { cursor: help; }
+
+.index .cat2 { font-size: 13.5px; font-weight: 700; color: var(--ink); padding: 6px 10px 2px; margin-inline-start: 8px; }
+.index .cat2.on { background: none; color: #c2410c; }
