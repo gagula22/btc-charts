@@ -23,6 +23,7 @@
     'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol'];
   const DATA_REFRESH_MS = 5 * 60 * 1000;
   const LIVE_CHART_THROTTLE_MS = 5000;
+  const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
   const CAT_ORDER = ['projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc'];
   const UNAVAILABLE = { onchain: ['HODL Waves', 'SOPR', 'Reserve Risk', 'STH Realized Price'], etf: ['ETF Flows'] };
 
@@ -755,7 +756,8 @@
       if (!f || !f.traces || !f.traces.some((t) => (t.x && t.x.length) || t.z)) return null;
       const c = LW.createFigure(box, { thumb: !!state.thumbMode, lang: I.lang });
       c.set(f);
-      if (!state.thumbMode) state.charts.push(c);
+      // live price: the open chart is rebuilt from the updated price array (zoom is kept via uirevision)
+      if (!state.thumbMode) { c.rebuild = () => { let g = null; try { g = build(); } catch (_) { g = null; } if (g) { c.set(g); c.render(); } }; state.charts.push(c); }
       return { chart: c, end: f.xNum ? 0 : (f.end || d.end) };
     };
     const ov = (id, build, opts) => { const s = L.find((x) => x.id === id); if (s) { s.build = figure(build); delete s.html; Object.assign(s, opts || {}); } };
@@ -1585,6 +1587,7 @@
       state.liveSeries.forEach((s) => { try { s.update({ time: tt, value: price }); } catch (_) { /* ignore */ } });
       if (state.candleSeries && state.candleSeries.last) { const c = state.candleSeries.last; c.close = price; c.high = Math.max(c.high, price); c.low = Math.min(c.low, price); try { state.candleSeries.s.update(c); } catch (_) { /* ignore */ } }
       state.legendRenders.forEach((r) => { try { r(null); } catch (_) { /* ignore */ } });
+      if (now - (state.lastFigRebuild || 0) >= LIVE_FIG_MS) { state.lastFigRebuild = now; state.charts.forEach((c) => { if (c.rebuild && c.rendered) c.rebuild(); }); }
       updateCards();
     }
   }

@@ -288,7 +288,7 @@
         L.annotations = (L.annotations || []).map((a) => Object.assign({ showarrow: false, font: { size: 12, color: DARK } }, a, a.font ? { font: Object.assign({}, a.font, { color: rc(a.font.color) || DARK }) } : {}));
         if (thumb) { L.annotations = []; L.showlegend = false; }
         Object.assign(L, {
-          paper_bgcolor: '#ffffff', plot_bgcolor: '#ffffff', font,
+          paper_bgcolor: '#ffffff', plot_bgcolor: '#ffffff', font, uirevision: 'keep',
           margin: thumb ? { l: 4, r: 4, t: 4, b: 4 } : Object.assign({ l: 70, r: 70, t: 16, b: 50, pad: 4 }, sp.margin || {}),
           hovermode: thumb ? false : (L.hovermode || 'x'), dragmode: 'zoom',
           hoverlabel: { namelength: -1, bgcolor: '#ffffff', bordercolor: '#c9ced8', font: { family: font.family, size: 12, color: DARK } }
