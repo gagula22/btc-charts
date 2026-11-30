@@ -24,6 +24,8 @@
     xCoinbtc: ['המטבע במונחי ביטקוין', 'Coin priced in bitcoin'],
     coinbtcD: ['מחיר המטבע חלקי מחיר הביטקוין. כשהקו עולה, המטבע חזק מביטקוין.', 'The coin\'s price divided by bitcoin\'s. When the line rises, the coin is stronger than bitcoin.'],
     sCorrel: ['קורלציות', 'Correlations'],
+    sSectors: ['מגזרים', 'Sectors'], sSectorsD: ['מדד לכל קטגוריית קריפטו (DeFi, ממים, AI, שכבה 1 ועוד), מדורג לפי השינוי בשווי השוק ב-24 השעות האחרונות. מקור: CoinGecko, מתעדכן כל 15 דקות.', 'An index per crypto category (DeFi, memes, AI, layer 1 and more), ranked by 24h market-cap change. Source: CoinGecko, updated every 15 minutes.'],
+    xSectors: ['מגזרי קריפטו לפי שינוי 24 שעות', 'Crypto sectors by 24h change'],
     sCorrelD: ['מתאם פירסון בין תשואות המחיר: ‎+1 אומר שהמטבעות נעים יחד, 0 שאין קשר, ו-‎-1 שהם נעים הפוך.', 'Pearson correlation of price returns: +1 means the coins move together, 0 means no relationship, -1 means they move opposite.'],
     winLbl: ['חלון', 'Window'], win7: ['7 ימים (נרות של שעה)', '7 days (hourly candles)'], win30: ['30 ימים (נרות של 4 שעות)', '30 days (4-hour candles)'], win90: ['90 ימים (נרות יומיים)', '90 days (daily candles)'],
     xBtclaw: ['חוק הביטקוין', 'The Bitcoin law'],

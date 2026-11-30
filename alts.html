@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=44">
+<link rel="stylesheet" href="assets/styles.css?v=45">
 </head>
 <body>
 <header class="top">
@@ -41,6 +41,8 @@
         <a class="cat" href="#coin" data-target="coin" data-t="sCoin"></a>
         <a class="sub" href="#c-coin" data-target="c-coin" data-t="xCoin"></a>
         <a class="sub" href="#c-coinbtc" data-target="c-coinbtc" data-t="xCoinbtc"></a>
+        <a class="cat" href="#sectors" data-target="sectors" data-t="sSectors"></a>
+        <a class="sub" href="#c-sectors" data-target="c-sectors" data-t="xSectors"></a>
         <a class="cat" href="#correl" data-target="correl" data-t="sCorrel"></a>
         <a class="sub" href="#c-btclaw" data-target="c-btclaw" data-t="xBtclaw"></a>
         <a class="sub" href="#c-topcorr" data-target="c-topcorr" data-t="xTopcorr"></a>
@@ -118,6 +120,18 @@
         </div>
       </section>
 
+      <section class="sec" id="sectors">
+        <h2 data-t="sSectors"></h2>
+        <p class="sec-desc" data-t="sSectorsD"></p>
+        <div class="grid">
+          <article class="chart-card wide" id="c-sectors">
+            <div class="chart-head"><h2 data-t="xSectors"></h2><a class="cp-btn cp-src" href="https://coinmarketcap.com/cryptocurrency-category/" target="_blank" rel="noopener">CoinMarketCap ↗</a></div>
+            <div class="sec-tools"><input type="search" id="sec-q" class="sec-q"><select id="sec-sort" class="cp-range"></select></div>
+            <div class="sec-table-wrap"><table class="sec-table" id="sec-table"></table></div>
+          </article>
+        </div>
+      </section>
+
       <section class="sec" id="correl">
         <h2 data-t="sCorrel"></h2>
         <p class="sec-desc" data-t="sCorrelD"></p>
@@ -165,9 +179,9 @@
 </footer>
 
 <script src="assets/vendor/lightweight-charts.standalone.production.js"></script>
-<script src="assets/i18n.js?v=44"></script>
-<script src="assets/texts-alts.js?v=44"></script>
-<script src="assets/alts.js?v=44"></script>
-<script src="assets/ticker.js?v=44"></script>
+<script src="assets/i18n.js?v=45"></script>
+<script src="assets/texts-alts.js?v=45"></script>
+<script src="assets/alts.js?v=45"></script>
+<script src="assets/ticker.js?v=45"></script>
 </body>
 </html>

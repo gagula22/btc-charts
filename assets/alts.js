@@ -112,7 +112,7 @@
     st.top100 = base.slice(0, 100);
     if (!st.top100.includes('BTC')) st.top100.unshift('BTC');
     st.top10 = st.top100.slice(0, 10); st.top20 = st.top100.slice(0, 20);
-    try { const g = await getJSON(CG_GLOBAL); st.global = g && g.data ? g.data.market_cap_percentage : null; } catch (_) { st.global = null; }
+    try { const g = await getJSON(CG_GLOBAL); st.global = g && g.data ? Object.assign({}, g.data.market_cap_percentage, { cap: g.data.total_market_cap && g.data.total_market_cap.usd }) : null; } catch (_) { st.global = null; }
   }
 
   // ---------- explanations ----------
@@ -325,6 +325,37 @@
     fitLater(c);
   }
 
+
+  // ---------- sectors (CoinGecko categories, saved by GitHub Actions every 15 min) ----------
+  async function renderSectors() {
+    const tbl = $('sec-table'); if (!tbl) return;
+    let cats = null;
+    for (const u of dataBases()) { try { const r = await fetch(u + 'categories.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) { cats = (await r.json()).categories; break; } } catch (_) { /* next */ } }
+    if (!cats) { try { cats = await (await fetch('https://api.coingecko.com/api/v3/coins/categories')).json(); } catch (_) { tbl.innerHTML = '<tr><td class="muted">—</td></tr>'; return; } }
+    const he = I.lang === 'he';
+    const total = st.global && st.global.cap ? st.global.cap : null;
+    const q = $('sec-q'), sortSel = $('sec-sort');
+    if (!sortSel.options.length) {
+      [['chg', he ? 'מיון: שינוי 24ש׳' : 'Sort: 24h change'], ['cap', he ? 'מיון: שווי שוק' : 'Sort: market cap'], ['vol', he ? 'מיון: נפח' : 'Sort: volume']].forEach(([v, l]) => sortSel.append(new Option(l, v)));
+      q.placeholder = he ? 'חיפוש מגזר…' : 'Search sector…';
+      q.addEventListener('input', () => renderSectors()); sortSel.addEventListener('change', () => renderSectors());
+    }
+    const term = q.value.trim().toLowerCase(), key = sortSel.value || 'chg';
+    const big = (v) => (v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : '$' + (v / 1e6).toFixed(1) + 'M');
+    const capSum = cats.reduce((s, c) => Math.max(s, c.market_cap || 0), 0);
+    const list = cats.filter((c) => c.market_cap > 5e7 && (!term || c.name.toLowerCase().includes(term)))
+      .sort((a, b) => (key === 'cap' ? b.market_cap - a.market_cap : key === 'vol' ? (b.volume_24h || 0) - (a.volume_24h || 0) : (b.market_cap_change_24h || 0) - (a.market_cap_change_24h || 0))).slice(0, 100);
+    const head = he ? ['#', 'מגזר', 'שינוי 24ש׳', 'המטבעות המובילים', 'שווי שוק', 'דומיננטיות', 'נפח 24ש׳'] : ['#', 'Sector', '24h change', 'Top coins', 'Market cap', 'Dominance', '24h volume'];
+    tbl.innerHTML = '<thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + list.map((c, i) => {
+      const ch = c.market_cap_change_24h, up = ch >= 0;
+      const dom = total ? (c.market_cap / total * 100) : (c.market_cap / capSum * 100);
+      return '<tr><td class="muted">' + (i + 1) + '</td><td><a href="https://www.coingecko.com/en/categories/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener"><b>' + c.name + '</b></a></td>' +
+        '<td class="num ' + (up ? 'up' : 'down') + '">' + (ch == null ? '—' : (up ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2) + '%') + '</td>' +
+        '<td class="tops">' + (c.top_3_coins || []).map((u) => '<img src="' + u + '" alt="" loading="lazy" width="22" height="22">').join('') + '</td>' +
+        '<td class="num">' + big(c.market_cap) + '</td><td class="num">' + dom.toFixed(2) + '%</td><td class="num">' + (c.volume_24h ? big(c.volume_24h) : '—') + '</td></tr>';
+    }).join('') + '</tbody>';
+  }
+
   // ---------- correlations ----------
   async function ensureKlines(win, list) {
     const { interval, limit } = WIN[win];
@@ -444,6 +475,7 @@
     await selectCoin(q && st.bySym.has(q.toUpperCase()) ? q : 'ETH');
     renderEthBtc();
     renderAltseason(true);
+    renderSectors(); setInterval(renderSectors, 15 * 60 * 1000);
     setInterval(refreshTickers, 60 * 1000);
     setInterval(() => { st.kl = {}; renderCorr(); }, 15 * 60 * 1000);
     setInterval(() => { renderAltseason(true); renderEthBtc(); }, 30 * 60 * 1000);

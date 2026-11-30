@@ -240,6 +240,7 @@ def fetch_coingecko_snapshots(meta):
     jobs = {
         "markets": "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=120&page=1&sparkline=true&price_change_percentage=24h",
         "treasuries": "https://api.coingecko.com/api/v3/companies/public_treasury/bitcoin",
+        "categories": "https://api.coingecko.com/api/v3/coins/categories?order=market_cap_change_24h_desc",
     }
     for name, url in jobs.items():
         try:
@@ -252,6 +253,8 @@ def fetch_coingecko_snapshots(meta):
                                 "price": c.get("current_price"), "ch24": c.get("price_change_percentage_24h"), "mcap": c.get("market_cap"),
                                 "spark": [round(x, 8) for x in sp[::4]] if sp else []})
                 body = {"updated": now, "coins": out}
+            elif name == "categories":
+                body = {"updated": now, "categories": [{k: c.get(k) for k in ("id", "name", "market_cap", "market_cap_change_24h", "volume_24h", "top_3_coins")} for c in j if c.get("market_cap")]}
             else:
                 body = {"updated": now, **j}
             with open(os.path.join(DATA, name + ".json"), "w", encoding="utf-8") as f:
