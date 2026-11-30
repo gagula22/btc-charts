@@ -1,0 +1,36 @@
+/* ticker.js — a thin, always-moving band at the very top of every page:
+ * the 30 largest coins by market cap (CoinGecko), with logo, symbol, price, 24h change and a 7-day sparkline.
+ * Refreshes every 60 s; the scroll pauses while hovered. Click opens the coin on CoinGecko.
+ */
+(function () {
+  'use strict';
+  const URL = 'https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=30&page=1&sparkline=true&price_change_percentage=24h';
+  const bar = document.createElement('div'); bar.className = 'ticker'; bar.setAttribute('aria-label', 'Top 30 cryptocurrencies');
+  const track = document.createElement('div'); track.className = 'ticker-track'; bar.append(track);
+  document.body.prepend(bar);
+  const fin = (x) => typeof x === 'number' && isFinite(x);
+  const price = (v) => (!fin(v) ? '—' : '$' + (v >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(2) : v >= 0.01 ? v.toFixed(4) : v.toPrecision(3)));
+  const spark = (arr, up) => {
+    const v = (arr || []).filter(fin); if (v.length < 2) return '';
+    const s = v.filter((_, i) => i % 4 === 0).concat([v[v.length - 1]]); const lo = Math.min(...s), hi = Math.max(...s), k = (hi - lo) || 1;
+    const pts = s.map((x, i) => (i / (s.length - 1) * 44).toFixed(1) + ',' + (14 - (x - lo) / k * 12).toFixed(1)).join(' ');
+    return '<svg width="44" height="16" viewBox="0 0 44 16" aria-hidden="true"><polyline points="' + pts + '" fill="none" stroke="' + (up ? '#16a34a' : '#dc2626') + '" stroke-width="1.3"/></svg>';
+  };
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function load() {
+    try {
+      const r = await fetch(URL, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status);
+      const m = await r.json();
+      const items = m.map((c, i) => {
+        const ch = c.price_change_percentage_24h, up = fin(ch) && ch >= 0;
+        return '<a class="tk" href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="' + esc(c.name) + '">' +
+          '<span class="tk-rk">' + (i + 1) + '</span><img src="' + esc(c.image) + '" alt="" width="16" height="16" loading="lazy">' +
+          '<b>' + esc(c.symbol.toUpperCase()) + '</b><span class="tk-p">' + price(c.current_price) + '</span>' +
+          '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (fin(ch) ? (up ? '▲' : '▼') + Math.abs(ch).toFixed(2) + '%' : '') + '</span>' +
+          spark(c.sparkline_in_7d && c.sparkline_in_7d.price, up) + '</a>';
+      }).join('');
+      track.innerHTML = '<div class="tk-run">' + items + '</div><div class="tk-run" aria-hidden="true">' + items + '</div>';
+    } catch (e) { if (!track.children.length) track.innerHTML = '<span class="tk-err">—</span>'; }
+  }
+  load(); setInterval(load, 60 * 1000);
+})();
