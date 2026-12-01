@@ -2120,6 +2120,53 @@
     paintStatus(); state.statusTimer = setInterval(paintStatus, 1000);
   }
 
+  // ---------- hover preview in the side menu (like Look Into Bitcoin) ----------
+  const PREV = { cache: {}, el: null, timer: null, cur: null };
+  function previewEl() {
+    if (PREV.el) return PREV.el;
+    const p = el('div', 'nav-prev'); p.setAttribute('role', 'tooltip'); p.hidden = true;
+    p.innerHTML = '<div class="nav-prev-img"></div><div class="nav-prev-cat"></div><div class="nav-prev-t"></div><div class="nav-prev-d"></div>';
+    document.body.append(p); PREV.el = p; return p;
+  }
+  function hidePreview() { clearTimeout(PREV.timer); PREV.cur = null; if (PREV.el) PREV.el.hidden = true; }
+  function showPreview(a, id) {
+    const spec = state.specById[id]; if (!spec || window.innerWidth <= 900) return;
+    const p = previewEl(), tx = TX[id] || {};
+    PREV.cur = id;
+    p.querySelector('.nav-prev-cat').textContent = pick(I.CATS[spec.cat])[0];
+    p.querySelector('.nav-prev-t').textContent = pick(tx.t) || id;
+    p.querySelector('.nav-prev-d').textContent = pick(tx.d) || '';
+    const imgBox = p.querySelector('.nav-prev-img'), key = id + '|' + (window.LW_PX ? window.LW_PX.chartStyle() : '');
+    imgBox.replaceChildren();
+    if (PREV.cache[key]) { const im = new Image(); im.src = PREV.cache[key]; im.alt = ''; imgBox.append(im); }
+    else if (spec.html) imgBox.append(el('div', 'nav-prev-none', I.lang === 'he' ? 'כלי אינטראקטיבי' : 'Interactive tool'));
+    else {
+      // draw a thumbnail off-screen once, keep it as an image, then free the chart
+      const box = el('div', 'nav-prev-plot'); document.body.append(box);
+      const built = buildSpec(spec, box, true);
+      if (built && built.chart && window.Plotly) {
+        state.thumbs = (state.thumbs || []).filter((c) => c !== built.chart);
+        window.Plotly.toImage(box, { format: 'png', width: 520, height: 300 }).then((url) => {
+          PREV.cache[key] = url; try { built.chart.remove(); } catch (_) { /* ignore */ } box.remove();
+          if (PREV.cur === id) { const im = new Image(); im.src = url; im.alt = ''; imgBox.replaceChildren(im); }
+        }).catch(() => box.remove());
+        imgBox.append(el('div', 'nav-prev-none', '…'));
+      } else { box.remove(); imgBox.append(el('div', 'nav-prev-none', t('noData'))); }
+    }
+    const r = a.getBoundingClientRect(), W = 300, H = p.offsetHeight || 290;
+    let left = document.dir === 'rtl' || document.documentElement.dir === 'rtl' ? r.left - W - 12 : r.right + 12;
+    if (left < 8) left = r.right + 12; if (left + W > window.innerWidth - 8) left = r.left - W - 12;
+    p.style.left = Math.max(8, left) + 'px';
+    p.style.top = Math.max(8, Math.min(r.top - 20, window.innerHeight - H - 8)) + 'px';
+    p.hidden = false;
+  }
+  function hookPreview(a, id) {
+    a.addEventListener('mouseenter', () => { clearTimeout(PREV.timer); PREV.timer = setTimeout(() => showPreview(a, id), 160); });
+    a.addEventListener('mouseleave', hidePreview);
+    a.addEventListener('click', hidePreview);
+  }
+  window.addEventListener('scroll', hidePreview, { passive: true });
+
   function buildNav() {
     const nav = document.getElementById('index-nav'); nav.replaceChildren();
     const q = (state.navQ || '').trim().toLowerCase();
@@ -2127,6 +2174,7 @@
       const hits = state.specs.filter((s) => { const tt = (TX[s.id] || {}).t || []; return (tt.join(' ') + ' ' + s.id).toLowerCase().includes(q); });
       hits.forEach((s) => { const b = el('a', 'sub'); b.append(el('bdi', null, pick((TX[s.id] || {}).t) || s.id)); b.href = '#c-' + s.id; nav.append(b); });
       if (!hits.length) nav.append(el('span', 'soon', I.lang === 'he' ? 'לא נמצאו גרפים' : 'No charts found'));
+      nav.querySelectorAll('a.sub').forEach((a) => hookPreview(a, a.getAttribute('href').replace('#c-', '')));
       nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { document.querySelector('.index').classList.remove('open'); }));
       return;
     }
@@ -2149,6 +2197,7 @@
     });
     const altsA = el('a', 'cat'); altsA.href = 'alts.html'; altsA.textContent = t('navAlts'); nav.append(altsA);
     nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { document.querySelector('.index').classList.remove('open'); }));
+    nav.querySelectorAll('a.sub').forEach((a) => { const id = (a.getAttribute('href') || '').replace('#c-', ''); if (state.specById[id]) hookPreview(a, id); });
     const on = nav.querySelector('a.sub.on'); if (on && window.innerWidth > 900) on.scrollIntoView({ block: 'nearest' });
   }
   function route() {

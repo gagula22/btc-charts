@@ -403,3 +403,13 @@ body { background: var(--bg); }
 html[data-style="lib"] .cp-frame { background: #fff; border: 1px solid #e3e6ec; border-radius: 16px; padding: 14px 10px 6px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
 html[data-style="lib"] .cp-top h1 { font-family: Archivo, Heebo, sans-serif; font-weight: 600; letter-spacing: -0.01em; }
 html[data-style="lib"] .cp-chart { background: transparent; }
+
+/* ---------- side-menu hover preview ---------- */
+.nav-prev { position: fixed; z-index: 60; width: 300px; box-sizing: border-box; background: #fff; border: 1px solid #e3e6ec; border-radius: 14px; box-shadow: 0 12px 32px rgba(16,24,40,.16); padding: 12px; pointer-events: none; }
+.nav-prev-img { height: 150px; border: 1px solid #eef0f4; border-radius: 10px; overflow: hidden; display: flex; align-items: center; justify-content: center; background: #fff; }
+.nav-prev-img img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.nav-prev-none { color: var(--muted); font-size: 13px; }
+.nav-prev-cat { margin-top: 10px; font-size: 11px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); font-weight: 600; }
+.nav-prev-t { font-weight: 700; font-size: 15px; margin-top: 2px; color: var(--ink); }
+.nav-prev-d { font-size: 13px; line-height: 1.45; color: var(--muted); margin-top: 6px; }
+.nav-prev-plot { position: fixed; left: -9999px; top: 0; width: 520px; height: 300px; }
