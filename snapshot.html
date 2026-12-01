@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>תמונת מצב · Market Snapshot · BTC ETH</title>
+<meta name="description" content="תמונת מצב לביטקוין ואיתריום ב-4 שעות, יומי ושבועי: מגמה, מומנטום, Funding, Open Interest, חיסולים, תזרים לבורסות, MVRV, M2 ו-DXY, עם הסבר מלא. BTC and ETH market snapshot on three timeframes.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=59">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="snTitle"></h1>
+      <p class="tagline" data-t="snTagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="snapshot.html" aria-current="page" data-t="navSnap"></a>
+      <a href="alts.html" data-t="navAlts"></a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap">
+  <div id="snap" class="snap"></div>
+</main>
+
+<footer class="wrap foot">
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/vendor/plotly.min.js"></script>
+<script src="assets/i18n.js?v=59"></script>
+<script src="assets/liqheat.js?v=59"></script>
+<script src="assets/snapshot.js?v=59"></script>
+<script>
+  (function () {
+    var I = window.I18N; I.apply();
+    document.querySelectorAll('.lang-btn').forEach(function (b) { b.addEventListener('click', function () { I.set(I.lang === 'he' ? 'en' : 'he'); }); });
+    window.Snap.renderPage(document.getElementById('snap'));
+  })();
+</script>
+</body>
+</html>

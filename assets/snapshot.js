@@ -1,0 +1,594 @@
+/* snapshot.js — "תמונת מצב" (market snapshot) for BTC and ETH on three timeframes (4H, daily, weekly),
+ * plus the home-page dashboard rows that share the same live data.
+ *
+ * Everything is computed in the browser from free sources:
+ *  - Binance spot klines (4h / 1d / 1w) and USDⓈ-M futures: funding, open interest history, long/short and taker ratios;
+ *  - CoinMetrics community API: exchange inflow / outflow / balance, MVRV, market cap (BTC and ETH);
+ *  - the site's own data files (data/*.json, refreshed by GitHub Actions): Fear & Greed, stablecoin caps,
+ *    BTC dominance, DXY, M2 of the US / euro area / China / Japan / UK with FX, altseason index;
+ *  - the liquidation-zone model in assets/liqheat.js (window.LiqHeat.zones).
+ *
+ * Each signal scores −2..+2 with a weight. Per timeframe: weighted score S in [−1, 1] → bias + confidence,
+ * key levels (pivots, moving averages, liquidation clusters), invalidation level, and a written explanation.
+ * Not investment advice: a rules-based reading of indicators.
+ */
+(function () {
+  'use strict';
+  const I = window.I18N;
+  const lang = () => (I ? I.lang : 'he');
+  const tr = (pair) => (Array.isArray(pair) ? pair[lang() === 'he' ? 0 : 1] : pair);
+  const L = (he, en) => [he, en];
+  const fin = Number.isFinite;
+  const SPOT = 'https://api.binance.com', FUT = 'https://fapi.binance.com';
+  const CM = 'https://community-api.coinmetrics.io/v4/timeseries/asset-metrics';
+  const DAY = 86400;
+
+  // ---------- small helpers ----------
+  async function getJSON(u) { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); }
+  function bases() {
+    const out = [], h = location.hostname;
+    if (h.endsWith('.github.io')) { const user = h.split('.')[0], seg = location.pathname.split('/').filter(Boolean)[0]; const repo = seg && !seg.includes('.') ? seg : h; out.push('https://raw.githubusercontent.com/' + user + '/' + repo + '/main/data/'); }
+    out.push('data/'); return out;
+  }
+  const siteCache = {};
+  function siteData(name) {
+    if (!siteCache[name]) siteCache[name] = (async () => { for (const b of bases()) { try { const j = await getJSON(b + name + '.json?t=' + Math.floor(Date.now() / 600000)); if (j && j.series) return j.series; } catch (_) { /* next */ } } return null; })();
+    return siteCache[name];
+  }
+  const sma = (a, n) => a.map((_, i) => { if (i < n - 1) return NaN; let s = 0; for (let k = i - n + 1; k <= i; k++) s += a[k]; return s / n; });
+  function ema(a, n) { const k = 2 / (n + 1), o = []; let e = NaN; a.forEach((x, i) => { if (!fin(x)) { o.push(e); return; } e = fin(e) ? x * k + e * (1 - k) : (i >= n - 1 ? a.slice(i - n + 1, i + 1).reduce((p, q) => p + q, 0) / n : NaN); o.push(e); }); return o; }
+  function rsi(a, n = 14) {
+    const o = new Array(a.length).fill(NaN); let g = 0, l = 0;
+    for (let i = 1; i < a.length; i++) {
+      const d = a[i] - a[i - 1], up = Math.max(0, d), dn = Math.max(0, -d);
+      if (i <= n) { g += up; l += dn; if (i === n) { g /= n; l /= n; o[i] = 100 - 100 / (1 + g / (l || 1e-12)); } }
+      else { g = (g * (n - 1) + up) / n; l = (l * (n - 1) + dn) / n; o[i] = 100 - 100 / (1 + g / (l || 1e-12)); }
+    }
+    return o;
+  }
+  function macd(a) { const e12 = ema(a, 12), e26 = ema(a, 26), m = a.map((_, i) => e12[i] - e26[i]), s = ema(m.map((x) => (fin(x) ? x : NaN)), 9); return { m, s, h: m.map((x, i) => x - s[i]) }; }
+  function stdev(a) { const v = a.filter(fin); const mu = v.reduce((p, q) => p + q, 0) / v.length; return Math.sqrt(v.reduce((p, q) => p + (q - mu) * (q - mu), 0) / Math.max(1, v.length - 1)); }
+  function atr(c, n = 14) { const tr0 = c.map((k, i) => (i ? Math.max(k.h - k.l, Math.abs(k.h - c[i - 1].c), Math.abs(k.l - c[i - 1].c)) : k.h - k.l)); return sma(tr0, n); }
+  const lastF = (a) => { for (let i = a.length - 1; i >= 0; i--) if (fin(a[i])) return a[i]; return NaN; };
+  const pct = (x, d = 1) => (fin(x) ? (x >= 0 ? '+' : '−') + Math.abs(x * 100).toFixed(d) + '%' : '—');
+  const usd = (v) => (fin(v) ? '$' + (v >= 1000 ? Math.round(v).toLocaleString('en-US') : v >= 1 ? v.toFixed(2) : v.toPrecision(4)) : '—');
+  const big = (x) => { const a = Math.abs(x); return (x < 0 ? '−' : '') + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : a >= 1e6 ? (a / 1e6).toFixed(2) + 'M' : a >= 1e3 ? (a / 1e3).toFixed(1) + 'K' : a.toFixed(0)); };
+  const clampS = (s) => Math.max(-2, Math.min(2, s));
+  // pivots: lows/highs that are the extreme of k bars on each side
+  function pivots(c, k) { const lo = [], hi = []; for (let i = k; i < c.length - k; i++) { let isL = true, isH = true; for (let j = i - k; j <= i + k; j++) { if (c[j].l < c[i].l) isL = false; if (c[j].h > c[i].h) isH = false; } if (isL) lo.push(c[i].l); if (isH) hi.push(c[i].h); } return { lo, hi }; }
+
+  // ---------- data ----------
+  async function klines(sym, iv, n) { const k = await getJSON(SPOT + '/api/v3/klines?symbol=' + sym + '&interval=' + iv + '&limit=' + n); return k.map((x) => ({ t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[7] })); }
+  async function cmSeries(asset) {
+    const u = CM + '?assets=' + asset + '&metrics=FlowInExNtv,FlowOutExNtv,SplyExNtv,CapMVRVCur,CapMrktCurUSD,PriceUSD&frequency=1d&page_size=10000&start_time=2010-01-01';
+    const rows = []; let url = u, pages = 0;
+    while (url && pages < 3) { const j = await getJSON(url); (j.data || []).forEach((r) => rows.push(r)); url = j.next_page_url; pages++; }
+    const t = [], fin_ = [], fout = [], ex = [], mvrv = [], mc = [], px = [];
+    rows.forEach((r) => { t.push(Date.parse(r.time) / 1000); fin_.push(+r.FlowInExNtv); fout.push(+r.FlowOutExNtv); ex.push(+r.SplyExNtv); mvrv.push(+r.CapMVRVCur); mc.push(+r.CapMrktCurUSD); px.push(+r.PriceUSD); });
+    return { t, fin: fin_, fout, ex, mvrv, mc, px };
+  }
+  const safe = (p) => p.catch((e) => { console.warn('snapshot:', e && e.message); return null; });
+  const cache = {}, cmCache = {};
+  function gather(A, force) {
+    const now = Date.now();
+    if (!force && cache[A] && now - cache[A].at < 60 * 1000) return cache[A].p;
+    const sym = A + 'USDT';
+    if (!cmCache[A] || now - cmCache[A].at > 30 * 60 * 1000) cmCache[A] = { at: now, p: safe(cmSeries(A.toLowerCase())) }; // CoinMetrics is daily: refresh every 30 min
+    const p = (async () => {
+      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp] = await Promise.all([
+        klines(sym, '4h', 500), klines(sym, '1d', 1000), klines(sym, '1w', 1000),
+        safe(getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + sym)), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + sym + '&limit=100')),
+        safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=30')), safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=4h&limit=60')),
+        safe(getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=' + sym + '&period=1h&limit=24')), safe(getJSON(FUT + '/futures/data/takerlongshortRatio?symbol=' + sym + '&period=1h&limit=24')),
+        safe(klines('ETHBTC', '1d', 200)), safe(window.LiqHeat && window.LiqHeat.zones ? window.LiqHeat.zones(sym, '3d') : Promise.reject(new Error('no liqheat'))),
+        cmCache[A].p, siteData('fng_hist'), siteData('usdt_cap'), siteData('usdc_cap'), siteData('btc_dom_seed'), siteData('dom_daily'), siteData('dxy'),
+        siteData('us_m2'), siteData('m2_ez'), siteData('m2_cn'), siteData('m2_jp'), siteData('m2_gb'), siteData('fx_usd_eur'), siteData('fx_cny_usd'), siteData('fx_jpy_usd'), siteData('fx_usd_gbp')]);
+      if (!cm) delete cmCache[A];
+      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, at: new Date() };
+    })();
+    cache[A] = { at: now, p };
+    p.catch(() => { delete cache[A]; });
+    return p;
+  }
+  // value of a [t, v] series at (or before) time tm
+  function valAt(s, tm) { if (!s || !s.length) return NaN; let lo = 0, hi = s.length - 1; if (tm < s[0][0]) return NaN; while (lo < hi) { const m = (lo + hi + 1) >> 1; if (s[m][0] <= tm) lo = m; else hi = m - 1; } return s[lo][1]; }
+  function globalM2(M) {
+    if (!M.usm2) return null;
+    const last = M.usm2[M.usm2.length - 1][0];
+    const tot = (tm) => {
+      const fx = (s, tm2) => valAt(s, Math.min(tm2, s ? s[s.length - 1][0] : tm2));
+      const cmp = [[M.usm2, 1e9, 1], [M.m2ez, 1, fx(M.fxeur, tm)], [M.m2cn, 1, 1 / fx(M.fxcny, tm)], [M.m2jp, 1, 1 / fx(M.fxjpy, tm)], [M.m2gb, 1, fx(M.fxgbp, tm)]];
+      let s = 0; cmp.forEach(([ser, u, f]) => { if (!ser) return; const v = valAt(ser, Math.min(tm, ser[ser.length - 1][0])); if (fin(v) && fin(f)) s += v * u * f; }); return s;
+    };
+    return { now: tot(last), m3: tot(last - 91 * DAY), y1: tot(last - 365 * DAY), last };
+  }
+
+  // ---------- signal builders (each returns {name, val, s, w, txt, spark?, link?, grp}) ----------
+  const S = (o) => Object.assign({ s: 0, w: 1, grp: 'off' }, o, { s: clampS(o.s || 0) });
+  function sigMaStack(c, ps, tfLbl, w) {
+    const cl = c.map((k) => k.c), p = cl[cl.length - 1];
+    const ma = ps.map(([kind, n]) => (kind === 'e' ? ema(cl, n) : sma(cl, n)));
+    const lv = ma.map(lastF);
+    let above = lv.filter((v) => p > v).length; const n = lv.length;
+    let s = above === n ? 2 : above === 0 ? -2 : above >= n / 2 ? 1 : -1;
+    const nm = ps.map(([kind, k]) => (kind === 'e' ? 'EMA' : 'MA') + k).join('/');
+    const det = ps.map(([kind, k], i) => (kind === 'e' ? 'EMA' : 'MA') + k + ' ' + usd(lv[i])).join(', ');
+    const txt = s === 2 ? L(`המחיר מעל כל הממוצעים (${det}): מגמה עולה ברורה ב${tfLbl[0]}.`, `Price is above every average (${det}): a clear uptrend on the ${tfLbl[1]} chart.`)
+      : s === -2 ? L(`המחיר מתחת לכל הממוצעים (${det}): מגמה יורדת ברורה ב${tfLbl[0]}.`, `Price is below every average (${det}): a clear downtrend on the ${tfLbl[1]} chart.`)
+      : s === 1 ? L(`המחיר מעל ${above} מתוך ${n} ממוצעים (${det}): מגמה חיובית אך לא מלאה.`, `Price is above ${above} of ${n} averages (${det}): positive but not a full uptrend.`)
+      : L(`המחיר מעל ${above} בלבד מתוך ${n} ממוצעים (${det}): המגמה חלשה.`, `Price is above only ${above} of ${n} averages (${det}): a weak trend.`);
+    return S({ id: 'ma', name: L('מגמה: ' + nm, 'Trend: ' + nm), val: above + '/' + n, s, w, txt, spark: cl.slice(-60), lv, ma });
+  }
+  function sigRsi(c, w, link) {
+    const r = rsi(c.map((k) => k.c)), v = lastF(r);
+    let s = v >= 55 ? 1 : v <= 45 ? -1 : 0;
+    const txt = v >= 70 ? L(`RSI ${v.toFixed(1)}: מומנטום חזק, אבל באזור קניית יתר (מעל 70). ייתכן תיקון קצר.`, `RSI ${v.toFixed(1)}: strong momentum, but overbought (above 70). A short pullback is possible.`)
+      : v >= 55 ? L(`RSI ${v.toFixed(1)}: מומנטום חיובי (מעל 55), הקונים שולטים.`, `RSI ${v.toFixed(1)}: positive momentum (above 55), buyers in control.`)
+      : v > 45 ? L(`RSI ${v.toFixed(1)}: אזור ניטרלי (45–55), אין מומנטום ברור.`, `RSI ${v.toFixed(1)}: neutral zone (45–55), no clear momentum.`)
+      : v > 30 ? L(`RSI ${v.toFixed(1)}: מומנטום שלילי (מתחת ל-45), המוכרים שולטים.`, `RSI ${v.toFixed(1)}: negative momentum (below 45), sellers in control.`)
+      : L(`RSI ${v.toFixed(1)}: מכירת יתר (מתחת ל-30). המגמה שלילית אבל ייתכן ריבאונד.`, `RSI ${v.toFixed(1)}: oversold (below 30). The trend is negative but a bounce is possible.`);
+    return S({ id: 'rsi', name: L('RSI (14)', 'RSI (14)'), val: v.toFixed(1), s, w, txt, spark: r.slice(-60), sparkRef: [30, 70], link });
+  }
+  function sigMacd(c, w, link) {
+    const { h } = macd(c.map((k) => k.c)), a = h[h.length - 1], b = h[h.length - 2];
+    const s = a > 0 && a >= b ? 2 : a > 0 ? 1 : a < 0 && a > b ? -1 : -2;
+    const txt = s === 2 ? L('היסטוגרמת MACD חיובית ומתרחבת: המומנטום העולה מתחזק.', 'MACD histogram positive and widening: upward momentum is building.')
+      : s === 1 ? L('היסטוגרמת MACD חיובית אך מצטמצמת: העלייה מאבדת תאוצה.', 'MACD histogram positive but shrinking: the rise is losing steam.')
+      : s === -1 ? L('היסטוגרמת MACD שלילית אך מצטמצמת: הלחץ היורד נחלש.', 'MACD histogram negative but shrinking: selling pressure is fading.')
+      : L('היסטוגרמת MACD שלילית ומתרחבת: המומנטום היורד מתחזק.', 'MACD histogram negative and widening: downward momentum is building.');
+    return S({ id: 'macd', name: L('MACD (12,26,9)', 'MACD (12,26,9)'), val: (a >= 0 ? '+' : '') + a.toPrecision(3), s, w, txt, spark: h.slice(-60), sparkRef: [0], link });
+  }
+  function sigVolume(c, w) {
+    const v = c.map((k) => k.v), n = v.length, rec = v.slice(n - 6).reduce((p, q) => p + q, 0) / 6, base = v.slice(n - 56, n - 6).reduce((p, q) => p + q, 0) / 50;
+    const vr = rec / base, chg = c[n - 1].c / c[n - 7].c - 1;
+    const s = vr > 1.2 ? (chg > 0 ? 1 : -1) : 0;
+    const txt = vr > 1.2 ? (chg > 0 ? L(`נפח 24 השעות האחרונות גבוה פי ${vr.toFixed(2)} מהממוצע והמחיר עלה ${pct(chg)}: העלייה מגובה בנפח.`, `Last 24h volume is ${vr.toFixed(2)}× the average and price rose ${pct(chg)}: the rise is backed by volume.`)
+      : L(`נפח 24 השעות האחרונות גבוה פי ${vr.toFixed(2)} מהממוצע והמחיר ירד ${pct(chg)}: לחץ מכירה אמיתי.`, `Last 24h volume is ${vr.toFixed(2)}× the average and price fell ${pct(chg)}: real selling pressure.`))
+      : L(`נפח 24 השעות האחרונות ×${vr.toFixed(2)} מהממוצע: אין אישור נפח לתנועה (${pct(chg)}).`, `Last 24h volume is ${vr.toFixed(2)}× average: no volume confirmation for the move (${pct(chg)}).`);
+    return S({ id: 'vol', name: L('נפח מסחר', 'Volume'), val: '×' + vr.toFixed(2), s, w, txt, spark: v.slice(-60), bars: true });
+  }
+  function sigBoll(c, w, link) {
+    const cl = c.map((k) => k.c), m = sma(cl, 20), sd = cl.map((_, i) => (i < 19 ? NaN : stdev(cl.slice(i - 19, i + 1))));
+    const i = cl.length - 1, up = m[i] + 2 * sd[i], lo = m[i] - 2 * sd[i], pb = (cl[i] - lo) / (up - lo);
+    const bw = cl.map((_, k) => 4 * sd[k] / m[k]), recent = bw.slice(-120).filter(fin).sort((a, b) => a - b), rank = recent.indexOf(bw[i]) / recent.length;
+    const s = pb > 0.5 ? 1 : -1;
+    let txt = pb > 1 ? L(`המחיר מעל הרצועה העליונה (%B ${pb.toFixed(2)}): פריצה חזקה אבל מתוחה.`, `Price is above the upper band (%B ${pb.toFixed(2)}): a strong but stretched breakout.`)
+      : pb > 0.5 ? L(`המחיר בחצי העליון של הרצועות (%B ${pb.toFixed(2)}): מעל הממוצע של 20 יום.`, `Price is in the upper half of the bands (%B ${pb.toFixed(2)}): above the 20-day average.`)
+      : pb >= 0 ? L(`המחיר בחצי התחתון של הרצועות (%B ${pb.toFixed(2)}): מתחת לממוצע של 20 יום.`, `Price is in the lower half of the bands (%B ${pb.toFixed(2)}): below the 20-day average.`)
+      : L(`המחיר מתחת לרצועה התחתונה (%B ${pb.toFixed(2)}): ירידה חדה, מתוחה כלפי מטה.`, `Price is below the lower band (%B ${pb.toFixed(2)}): a sharp, stretched drop.`);
+    if (rank <= 0.15) txt = [txt[0] + ' הרצועות מכווצות במיוחד: לרוב באה אחרי זה תנועה חדה.', txt[1] + ' The bands are unusually tight: a sharp move often follows.'];
+    return S({ id: 'bb', name: L('רצועות בולינג׳ר (20,2)', 'Bollinger Bands (20,2)'), val: '%B ' + pb.toFixed(2), s, w, txt, spark: cl.slice(-60), lv: [up, lo], link });
+  }
+  function sigFunding(D, mode, w) {
+    if (mode === 'now') {
+      if (!D.prem) return null;
+      const f = +D.prem.lastFundingRate * 100;
+      const s = f > 0.05 ? -2 : f > 0.02 ? -1 : f < -0.03 ? 2 : f < -0.005 ? 1 : 0;
+      const txt = s < 0 ? L(`Funding ${f.toFixed(4)}% ל-8 שעות: הלונגים משלמים ביוקר, השוק עמוס בלונגים ממונפים. סיכון לניקוי לונגים.`, `Funding ${f.toFixed(4)}% per 8h: longs pay a lot, the market is crowded with leveraged longs. Long-squeeze risk.`)
+        : s > 0 ? L(`Funding שלילי (${f.toFixed(4)}%): השורטים משלמים, השוק עמוס בשורטים. סיכון לסחיטת שורטים כלפי מעלה.`, `Negative funding (${f.toFixed(4)}%): shorts are paying, the market is crowded with shorts. Short-squeeze risk to the upside.`)
+        : L(`Funding ${f.toFixed(4)}%: רגיל (סביב 0.01%), אין עומס מינוף לאף צד.`, `Funding ${f.toFixed(4)}%: normal (around 0.01%), no leverage crowding on either side.`);
+      return S({ id: 'fund', name: L('Funding Rate עכשווי', 'Funding rate now'), val: f.toFixed(4) + '%', s, w, txt, link: 'funding', spark: D.fund ? D.fund.slice(-30).map((x) => +x.fundingRate * 100) : null, sparkRef: [0] });
+    }
+    if (!D.fund || D.fund.length < 21) return null;
+    const r = D.fund.slice(-21).map((x) => +x.fundingRate * 100), f = r.reduce((p, q) => p + q, 0) / r.length;
+    const s = f > 0.03 ? -2 : f > 0.015 ? -1 : f < -0.02 ? 2 : f < -0.003 ? 1 : 0;
+    const txt = s < 0 ? L(`ממוצע Funding ל-7 ימים ${f.toFixed(4)}%: לונגים ממונפים מצטברים כבר שבוע, וזה הופך את השוק לפגיע לירידה חדה.`, `7-day average funding ${f.toFixed(4)}%: leveraged longs have built up for a week, leaving the market vulnerable to a sharp drop.`)
+      : s > 0 ? L(`ממוצע Funding ל-7 ימים שלילי (${f.toFixed(4)}%): השוק מוטה לשורט כבר שבוע. היסטורית זה דלק לעליות.`, `7-day average funding is negative (${f.toFixed(4)}%): the market has leaned short for a week. Historically fuel for rallies.`)
+      : L(`ממוצע Funding ל-7 ימים ${f.toFixed(4)}%: מאוזן.`, `7-day average funding ${f.toFixed(4)}%: balanced.`);
+    return S({ id: 'fund7', name: L('Funding ממוצע 7 ימים', 'Funding 7-day average'), val: f.toFixed(4) + '%', s, w, txt, link: 'funding', spark: D.fund.slice(-60).map((x) => +x.fundingRate * 100), sparkRef: [0] });
+  }
+  function sigOI(D, hours, w) {
+    const arr = hours <= 24 ? D.oi1 : D.oi4; if (!arr || arr.length < 3) return null;
+    const step = hours <= 24 ? 1 : 4, back = Math.min(arr.length - 1, Math.round(hours / step));
+    const a = +arr[arr.length - 1].sumOpenInterestValue, b = +arr[arr.length - 1 - back].sumOpenInterestValue, oc = a / b - 1;
+    const kl = hours <= 24 ? D.k4 : D.k1, n = kl.length, pc = kl[n - 1].c / kl[n - 1 - (hours <= 24 ? 6 : 7)].c - 1;
+    const th = hours <= 24 ? 0.02 : 0.05, lbl = hours <= 24 ? L('24 שעות', '24h') : L('7 ימים', '7 days');
+    let s = 0, txt;
+    if (oc > th && pc > 0.005) { s = 1; txt = L(`ה-OI עלה ${pct(oc)} ב-${lbl[0]} יחד עם המחיר (${pct(pc)}): לונגים חדשים נכנסים, העלייה מגובה בכסף חדש.`, `OI rose ${pct(oc)} over ${lbl[1]} together with price (${pct(pc)}): new longs are entering, the rise is backed by fresh money.`); }
+    else if (oc > th && pc < -0.005) { s = -1; txt = L(`ה-OI עלה ${pct(oc)} ב-${lbl[0]} בזמן שהמחיר ירד (${pct(pc)}): שורטים חדשים נכנסים ודוחפים למטה. אם המחיר יתהפך, עלולה להיות סחיטת שורטים.`, `OI rose ${pct(oc)} over ${lbl[1]} while price fell (${pct(pc)}): new shorts are pushing it down. If price turns, a short squeeze may follow.`); }
+    else if (oc < -th && pc > 0.005) { s = 0; txt = L(`ה-OI ירד ${pct(oc)} בזמן שהמחיר עלה (${pct(pc)}): העלייה מגיעה מסגירת שורטים ולא מקונים חדשים, ולכן היא פחות יציבה.`, `OI fell ${pct(oc)} while price rose (${pct(pc)}): the rise comes from shorts closing, not new buyers, so it is less durable.`); }
+    else if (oc < -th && pc < -0.005) { s = 0; txt = L(`ה-OI ירד ${pct(oc)} יחד עם המחיר (${pct(pc)}): לונגים נסגרים (ניקוי מינוף). לרוב זה מסמן התשה של לחץ המכירה.`, `OI fell ${pct(oc)} together with price (${pct(pc)}): longs are being flushed (deleveraging). This often marks seller exhaustion.`); }
+    else txt = L(`ה-OI השתנה ${pct(oc)} ב-${lbl[0]} והמחיר ${pct(pc)}: אין שינוי משמעותי בפוזיציות.`, `OI changed ${pct(oc)} over ${lbl[1]} and price ${pct(pc)}: no meaningful change in positioning.`);
+    return S({ id: 'oi' + hours, name: L('Open Interest מול מחיר (' + lbl[0] + ')', 'Open interest vs price (' + lbl[1] + ')'), val: pct(oc), s, w, txt, spark: arr.map((x) => +x.sumOpenInterestValue) });
+  }
+  function sigTaker(D, w) {
+    if (!D.taker || D.taker.length < 6) return null;
+    const r = D.taker.slice(-6).map((x) => +x.buySellRatio), v = r.reduce((p, q) => p + q, 0) / r.length;
+    const s = v > 1.15 ? 2 : v > 1.04 ? 1 : v < 0.87 ? -2 : v < 0.96 ? -1 : 0;
+    const txt = s > 0 ? L(`יחס קונים/מוכרים אגרסיביים (Taker) ב-6 השעות האחרונות ${v.toFixed(2)}: הקונים מכים במחיר השוק יותר מהמוכרים.`, `Aggressive buy/sell (taker) ratio over the last 6h is ${v.toFixed(2)}: buyers are hitting the market harder than sellers.`)
+      : s < 0 ? L(`יחס Taker ב-6 השעות האחרונות ${v.toFixed(2)}: המוכרים האגרסיביים שולטים.`, `Taker ratio over the last 6h is ${v.toFixed(2)}: aggressive sellers dominate.`)
+      : L(`יחס Taker ${v.toFixed(2)}: מאוזן.`, `Taker ratio ${v.toFixed(2)}: balanced.`);
+    return S({ id: 'taker', name: L('יחס Taker (קונים/מוכרים)', 'Taker buy/sell ratio'), val: v.toFixed(2), s, w, txt, spark: D.taker.map((x) => +x.buySellRatio), sparkRef: [1] });
+  }
+  function sigLsr(D, w) {
+    if (!D.lsr || !D.lsr.length) return null;
+    const v = +D.lsr[D.lsr.length - 1].longShortRatio, la = +D.lsr[D.lsr.length - 1].longAccount;
+    const s = v > 2.6 ? -1 : v < 1 ? 1 : 0;
+    const txt = s < 0 ? L(`${(la * 100).toFixed(0)}% מהחשבונות ב-Binance בלונג (יחס ${v.toFixed(2)}): ההמון מוטה ללונג, וזה סימן נגדי (קונטרריאני).`, `${(la * 100).toFixed(0)}% of Binance accounts are long (ratio ${v.toFixed(2)}): the crowd leans long, a contrarian warning.`)
+      : s > 0 ? L(`רוב החשבונות בשורט (יחס ${v.toFixed(2)}): ההמון מוטה לשורט, סימן נגדי חיובי.`, `Most accounts are short (ratio ${v.toFixed(2)}): the crowd leans short, a contrarian positive.`)
+      : L(`יחס לונג/שורט של החשבונות ${v.toFixed(2)} (${(la * 100).toFixed(0)}% לונג): בטווח הרגיל.`, `Account long/short ratio ${v.toFixed(2)} (${(la * 100).toFixed(0)}% long): within the usual range.`);
+    return S({ id: 'lsr', name: L('יחס לונג/שורט (חשבונות)', 'Long/short ratio (accounts)'), val: v.toFixed(2), s, w, txt, spark: D.lsr.map((x) => +x.longShortRatio) });
+  }
+  function sigLiq(D, w) {
+    const z = D.liq; if (!z || !z.above.length || !z.below.length) return null;
+    const A = z.above.reduce((p, q) => p + q.amt, 0), B = z.below.reduce((p, q) => p + q.amt, 0);
+    const up = z.above[0], dn = z.below[0];
+    const s = A > B * 1.3 ? 1 : B > A * 1.3 ? -1 : 0;
+    const lv = L(`האזור החזק מעל: ${usd(up.p)} (${pct(up.p / z.last - 1)}), מתחת: ${usd(dn.p)} (${pct(dn.p / z.last - 1)}).`, `Strongest zone above: ${usd(up.p)} (${pct(up.p / z.last - 1)}), below: ${usd(dn.p)} (${pct(dn.p / z.last - 1)}).`);
+    const txt = s > 0 ? L(`יש יותר חיסולים פוטנציאליים מעל המחיר (${'$' + big(A)}) מאשר מתחתיו (${'$' + big(B)}). המחיר נוטה להימשך לאזורים האלה כמו מגנט. ` + lv[0], `More potential liquidations sit above price ($${big(A)}) than below ($${big(B)}). Price tends to be pulled toward them like a magnet. ` + lv[1])
+      : s < 0 ? L(`יש יותר חיסולים פוטנציאליים מתחת למחיר (${'$' + big(B)}) מאשר מעליו (${'$' + big(A)}). המחיר עלול להימשך למטה כדי לנקות אותם. ` + lv[0], `More potential liquidations sit below price ($${big(B)}) than above ($${big(A)}). Price may be pulled down to clear them. ` + lv[1])
+      : L(`החיסולים הפוטנציאליים מאוזנים מעל ומתחת למחיר. ` + lv[0], `Potential liquidations are balanced above and below price. ` + lv[1]);
+    return S({ id: 'liq', name: L('אזורי חיסול (מודל, 3 ימים)', 'Liquidation zones (model, 3d)'), val: (A / (B || 1)).toFixed(2), s, w, txt, link: 'liqheat', zones: z });
+  }
+  function sigNetflow(D, days, w) {
+    const C = D.cm; if (!C) return null;
+    const nf = C.fin.map((x, i) => x - C.fout[i]); const n = nf.length;
+    let k = n - 1; while (k > 0 && !fin(nf[k])) k--;
+    const cur = nf.slice(k - days + 1, k + 1).reduce((p, q) => p + q, 0);
+    const hist = []; for (let i = k - 90; i <= k - days; i++) hist.push(nf.slice(i - days + 1, i + 1).reduce((p, q) => p + q, 0));
+    const z = cur / (stdev(hist) || 1);
+    const s = z > 1.5 ? -2 : z > 0.5 ? -1 : z < -1.5 ? 2 : z < -0.5 ? 1 : 0;
+    const u = D.A, d = new Date(C.t[k] * 1000).toISOString().slice(0, 10), lbl = days === 1 ? L('ביום האחרון', 'on the last day') : L(`ב-${days} הימים האחרונים`, `over the last ${days} days`);
+    const txt = cur > 0 ? L(`נכנסו לבורסות נטו ${big(cur)} ${u} ${lbl[0]} (${d}). מטבעות שנכנסים לבורסה הם לרוב מטבעות שמיועדים למכירה${s < 0 ? ', והכמות גבוהה מהרגיל' : ''}.`, `A net ${big(cur)} ${u} flowed into exchanges ${lbl[1]} (${d}). Coins moving to exchanges are usually meant for selling${s < 0 ? ', and the amount is above normal' : ''}.`)
+      : L(`יצאו מהבורסות נטו ${big(-cur)} ${u} ${lbl[0]} (${d}). מטבעות שיוצאים לארנקים פרטיים הם לרוב החזקה לטווח ארוך${s > 0 ? ', והכמות גבוהה מהרגיל' : ''}.`, `A net ${big(-cur)} ${u} left exchanges ${lbl[1]} (${d}). Coins moving to private wallets usually mean long-term holding${s > 0 ? ', and the amount is above normal' : ''}.`);
+    return S({ id: 'nf' + days, grp: 'on', name: L('זרימה נטו לבורסות (' + (days === 1 ? 'יום' : days + ' ימים') + ')', 'Exchange netflow (' + (days === 1 ? '1 day' : days + ' days') + ')'), val: (cur >= 0 ? '+' : '') + big(cur), s, w, txt, spark: nf.slice(k - 59, k + 1), sparkRef: [0], bars: true, link: D.A === 'BTC' ? 'exbal' : null, note: L('נתון יומי של CoinMetrics, באיחור של יום.', 'Daily CoinMetrics figure, one day behind.') });
+  }
+  function sigExBal(D, w) {
+    const C = D.cm; if (!C) return null;
+    let k = C.ex.length - 1; while (k > 0 && !fin(C.ex[k])) k--;
+    const a = C.ex[k], b = C.ex[k - 30], ch = a / b - 1;
+    const s = ch < -0.02 ? 2 : ch < -0.003 ? 1 : ch > 0.02 ? -2 : ch > 0.003 ? -1 : 0;
+    const txt = ch < 0 ? L(`היתרה בבורסות ירדה ${pct(ch)} ב-30 יום (ל-${big(a)} ${D.A}): פחות היצע זמין למכירה.`, `Exchange balance fell ${pct(ch)} in 30 days (to ${big(a)} ${D.A}): less supply available to sell.`)
+      : L(`היתרה בבורסות עלתה ${pct(ch)} ב-30 יום (ל-${big(a)} ${D.A}): יותר היצע זמין למכירה.`, `Exchange balance rose ${pct(ch)} in 30 days (to ${big(a)} ${D.A}): more supply available to sell.`);
+    return S({ id: 'exbal', grp: 'on', name: L('יתרה בבורסות (30 יום)', 'Exchange balance (30 days)'), val: pct(ch), s, w, txt, spark: C.ex.slice(k - 119, k + 1), link: D.A === 'BTC' ? 'exbal' : null });
+  }
+  function sigFng(D, w) {
+    const f = D.fng; if (!f) return null; const v = f[f.length - 1][1];
+    const s = v < 20 ? 2 : v < 35 ? 1 : v > 80 ? -2 : v > 65 ? -1 : 0;
+    const txt = s > 0 ? L(`מדד פחד ותאוות בצע ${v}: ${v < 20 ? 'פחד קיצוני' : 'פחד'}. היסטורית אזורי פחד היו הזדמנויות קנייה (סימן נגדי).`, `Fear & Greed ${v}: ${v < 20 ? 'extreme fear' : 'fear'}. Historically fear zones were buying opportunities (contrarian).`)
+      : s < 0 ? L(`מדד פחד ותאוות בצע ${v}: ${v > 80 ? 'תאוות בצע קיצונית' : 'תאוות בצע'}. אזור שבו כדאי להיזהר.`, `Fear & Greed ${v}: ${v > 80 ? 'extreme greed' : 'greed'}. A zone to be careful in.`)
+      : L(`מדד פחד ותאוות בצע ${v}: ניטרלי.`, `Fear & Greed ${v}: neutral.`);
+    return S({ id: 'fng', grp: 'on', name: L('פחד ותאוות בצע', 'Fear & Greed'), val: String(v), s, w, txt, spark: f.slice(-60).map((x) => x[1]), sparkRef: [25, 75], link: 'fng' });
+  }
+  function stableSeries(D) {
+    if (!D.usdt || !D.usdc) return null;
+    const t = D.usdt.map((x) => x[0]).filter((tm) => tm >= D.usdt[D.usdt.length - 1][0] - 200 * DAY);
+    return t.map((tm) => [tm, valAt(D.usdt, tm) + valAt(D.usdc, tm)]);
+  }
+  function sigStable(D, w) {
+    const s0 = stableSeries(D); if (!s0 || s0.length < 40) return null;
+    const a = s0[s0.length - 1][1], b = valAt(s0, s0[s0.length - 1][0] - 30 * DAY), ch = a / b - 1;
+    const s = ch > 0.03 ? 2 : ch > 0.01 ? 1 : ch < -0.03 ? -2 : ch < -0.005 ? -1 : 0;
+    const txt = ch > 0 ? L(`שווי USDT+USDC עלה ${pct(ch)} ב-30 יום (ל-$${big(a)}): נזילות חדשה נכנסת לשוק הקריפטו ויכולה לשמש לקניות.`, `USDT+USDC supply rose ${pct(ch)} in 30 days (to $${big(a)}): new liquidity is entering crypto and can be used to buy.`)
+      : L(`שווי USDT+USDC ירד ${pct(ch)} ב-30 יום (ל-$${big(a)}): נזילות יוצאת מהשוק.`, `USDT+USDC supply fell ${pct(ch)} in 30 days (to $${big(a)}): liquidity is leaving the market.`);
+    return S({ id: 'stable', grp: 'on', name: L('מטבעות יציבים (30 יום)', 'Stablecoins (30 days)'), val: pct(ch), s, w, txt, spark: s0.slice(-90).map((x) => x[1]), link: 'tetheryoy' });
+  }
+  function domSeries(D) { if (!D.dom) return null; const s0 = D.dom.slice(); (D.domD || []).forEach((r) => { if (r[0] > s0[s0.length - 1][0]) s0.push([r[0], r[1]]); }); return s0; }
+  function sigRotation(D, w) {
+    if (D.A === 'ETH') {
+      const k = D.ethbtc; if (!k) return null; const cl = k.map((x) => x.c), m = sma(cl, 50), p = cl[cl.length - 1], mm = lastF(m), ch = p / cl[cl.length - 31] - 1;
+      const s = p > mm && ch > 0 ? 1 : p < mm && ch < 0 ? -1 : 0;
+      const txt = s > 0 ? L(`ETH/BTC ${p.toFixed(5)} מעל הממוצע של 50 יום ועלה ${pct(ch)} בחודש: ETH מנצח את ביטקוין.`, `ETH/BTC ${p.toFixed(5)} is above its 50-day average and up ${pct(ch)} in a month: ETH is beating bitcoin.`)
+        : s < 0 ? L(`ETH/BTC ${p.toFixed(5)} מתחת לממוצע של 50 יום וירד ${pct(ch)} בחודש: הכסף מעדיף את ביטקוין.`, `ETH/BTC ${p.toFixed(5)} is below its 50-day average and down ${pct(ch)} in a month: money prefers bitcoin.`)
+        : L(`ETH/BTC ${p.toFixed(5)}: אין כיוון ברור מול ביטקוין (${pct(ch)} בחודש).`, `ETH/BTC ${p.toFixed(5)}: no clear direction against bitcoin (${pct(ch)} in a month).`);
+      return S({ id: 'rot', grp: 'on', name: L('ETH/BTC מול ממוצע 50', 'ETH/BTC vs 50-day MA'), val: p.toFixed(5), s, w, txt, spark: cl.slice(-90), link: null });
+    }
+    const s0 = domSeries(D); if (!s0) return null;
+    const a = s0[s0.length - 1][1], b = valAt(s0, s0[s0.length - 1][0] - 28 * DAY), ch = a - b;
+    const s = ch > 1 ? 1 : ch < -1 ? -1 : 0;
+    const txt = s > 0 ? L(`הדומיננטיות של ביטקוין עלתה ${ch.toFixed(1)} נקודות בחודש (${a.toFixed(1)}%): הכסף בשוק מעדיף את ביטקוין.`, `Bitcoin dominance rose ${ch.toFixed(1)} points in a month (${a.toFixed(1)}%): money in the market prefers bitcoin.`)
+      : s < 0 ? L(`הדומיננטיות של ביטקוין ירדה ${Math.abs(ch).toFixed(1)} נקודות בחודש (${a.toFixed(1)}%): רוטציה לאלטקוינים.`, `Bitcoin dominance fell ${Math.abs(ch).toFixed(1)} points in a month (${a.toFixed(1)}%): rotation into altcoins.`)
+      : L(`הדומיננטיות של ביטקוין יציבה (${a.toFixed(1)}%, ${ch >= 0 ? '+' : ''}${ch.toFixed(1)} בחודש).`, `Bitcoin dominance is stable (${a.toFixed(1)}%, ${ch >= 0 ? '+' : ''}${ch.toFixed(1)} in a month).`);
+    return S({ id: 'rot', grp: 'on', name: L('דומיננטיות ביטקוין (חודש)', 'Bitcoin dominance (month)'), val: a.toFixed(1) + '%', s, w, txt, spark: s0.slice(-26).map((x) => x[1]), link: 'dominance' });
+  }
+  function sigBullBand(c, w) {
+    const cl = c.map((k) => k.c), s20 = lastF(sma(cl, 20)), e21 = lastF(ema(cl, 21)), p = cl[cl.length - 1], top = Math.max(s20, e21), bot = Math.min(s20, e21);
+    const s = p > top ? 2 : p < bot ? -2 : 0;
+    const txt = s > 0 ? L(`המחיר מעל ה-Bull Market Support Band (‏20W SMA ${usd(s20)}, 21W EMA ${usd(e21)}): במחזורים קודמים זו הייתה רצפת השוק השורי.`, `Price is above the Bull Market Support Band (20W SMA ${usd(s20)}, 21W EMA ${usd(e21)}): in past cycles this was the floor of bull markets.`)
+      : s < 0 ? L(`המחיר מתחת ל-Bull Market Support Band (‏20W SMA ${usd(s20)}, 21W EMA ${usd(e21)}): כל עוד הוא מתחת, המבנה השבועי דובי.`, `Price is below the Bull Market Support Band (20W SMA ${usd(s20)}, 21W EMA ${usd(e21)}): while below it, the weekly structure is bearish.`)
+      : L(`המחיר בתוך ה-Bull Market Support Band (${usd(bot)}–${usd(top)}): אזור הכרעה.`, `Price is inside the Bull Market Support Band (${usd(bot)}–${usd(top)}): a decision zone.`);
+    return S({ id: 'bmsb', name: L('Bull Market Support Band', 'Bull Market Support Band'), val: pct(p / top - 1), s, w, txt, lv: [s20, e21], link: 'bmsb' });
+  }
+  function sigWma(c, n, w, link) {
+    const cl = c.map((k) => k.c), m = lastF(sma(cl, n)), p = cl[cl.length - 1];
+    if (!fin(m)) return null;
+    const r = p / m - 1; let s = p > m ? 1 : -1, txt;
+    if (n === 200) txt = p > m ? L(`המחיר ${pct(r, 0)} מעל ממוצע 200 שבועות (${usd(m)}): המגמה ארוכת הטווח חיובית.`, `Price is ${pct(r, 0)} above the 200-week MA (${usd(m)}): the long-term trend is positive.`)
+      : L(`המחיר מתחת לממוצע 200 שבועות (${usd(m)}): היסטורית אזור ערך נדיר, אבל המגמה שלילית.`, `Price is below the 200-week MA (${usd(m)}): historically a rare value zone, but the trend is negative.`);
+    else txt = p > m ? L(`המחיר מעל ממוצע ${n} שבועות (${usd(m)}).`, `Price is above the ${n}-week MA (${usd(m)}).`) : L(`המחיר מתחת לממוצע ${n} שבועות (${usd(m)}): סימן לשוק דובי.`, `Price is below the ${n}-week MA (${usd(m)}): a bear-market sign.`);
+    return S({ id: 'wma' + n, name: L('ממוצע ' + n + ' שבועות', n + '-week MA'), val: pct(r, 0), s, w, txt, lv: [m], link });
+  }
+  function sigMvrvZ(D, w) {
+    const C = D.cm; if (!C) return null;
+    let cnt = 0, mean = 0, m2 = 0, z = NaN, zs = [];
+    for (let i = 0; i < C.mc.length; i++) { const mc = C.mc[i], mv = C.mvrv[i]; if (!(mc > 0)) continue; cnt++; const d = mc - mean; mean += d / cnt; m2 += d * (mc - mean); if (cnt < 365 || !(mv > 0)) continue; z = (mc - mc / mv) / Math.sqrt(m2 / (cnt - 1)); zs.push(z); }
+    if (!fin(z)) return null;
+    const btc = D.A === 'BTC', s = btc ? (z < 0 ? 2 : z < 1.5 ? 1 : z > 7 ? -2 : z > 5 ? -1 : 0) : (z < 0 ? 2 : z < 1 ? 1 : z > 4 ? -2 : z > 3 ? -1 : 0);
+    const txt = s > 0 ? L(`MVRV Z-Score ${z.toFixed(2)}: שווי השוק קרוב לבסיס העלות של המחזיקים${z < 0 ? ' ואף מתחתיו' : ''}. היסטורית אזור צבירה ולא אזור שיא.`, `MVRV Z-Score ${z.toFixed(2)}: market value is close to holders' cost basis${z < 0 ? ', even below it' : ''}. Historically an accumulation zone, not a top.`)
+      : s < 0 ? L(`MVRV Z-Score ${z.toFixed(2)}: השוק מתומחר הרבה מעל בסיס העלות. היסטורית אזור שיאים.`, `MVRV Z-Score ${z.toFixed(2)}: the market is priced far above cost basis. Historically a top zone.`)
+      : L(`MVRV Z-Score ${z.toFixed(2)}: הערכת שווי באמצע הטווח, לא זולה ולא יקרה.`, `MVRV Z-Score ${z.toFixed(2)}: mid-range valuation, neither cheap nor expensive.`);
+    return S({ id: 'mvrvz', grp: 'on', name: L('MVRV Z-Score', 'MVRV Z-Score'), val: z.toFixed(2), s, w, txt, spark: zs.slice(-365).filter((_, i) => i % 3 === 0), sparkRef: [0], link: btc ? 'mvrvz' : null });
+  }
+  function sigNupl(D, w) {
+    const C = D.cm; if (!C) return null; const mv = lastF(C.mvrv), nu = 1 - 1 / mv;
+    const s = nu < 0 ? 2 : nu < 0.25 ? 1 : nu > 0.75 ? -2 : nu > 0.6 ? -1 : 0;
+    const zone = nu < 0 ? L('כניעה (Capitulation)', 'capitulation') : nu < 0.25 ? L('תקווה/פחד', 'hope/fear') : nu < 0.5 ? L('אופטימיות', 'optimism') : nu < 0.75 ? L('אמונה', 'belief') : L('אופוריה', 'euphoria');
+    const txt = L(`NUPL ${nu.toFixed(2)}: שלב ${zone[0]}. ${nu < 0 ? 'המחזיק הממוצע בהפסד, וזה קרה רק בתחתיות מחזור.' : nu > 0.6 ? 'רוב המחזיקים ברווח גדול, יש תמריץ למימוש.' : 'הרווח הלא ממומש של השוק מתון.'}`, `NUPL ${nu.toFixed(2)}: the ${zone[1]} phase. ${nu < 0 ? 'The average holder is at a loss, which happened only at cycle bottoms.' : nu > 0.6 ? 'Most holders sit on large profits, an incentive to sell.' : 'The market\'s unrealized profit is moderate.'}`);
+    return S({ id: 'nupl', grp: 'on', name: L('NUPL (רווח/הפסד לא ממומש)', 'NUPL (net unrealized P/L)'), val: nu.toFixed(2), s, w, txt, spark: C.mvrv.slice(-365).filter((_, i) => i % 3 === 0).map((m) => 1 - 1 / m), sparkRef: [0], link: D.A === 'BTC' ? 'nupl' : null });
+  }
+  function sigCycle(w) {
+    const H = Date.parse('2024-04-20') / 1000, m = (Date.now() / 1000 - H) / (30.44 * DAY);
+    let s, ph;
+    if (m < 12) { s = 1; ph = L('שנה ראשונה אחרי ההאלווינג: שלב ההתרחבות של המחזור.', 'First year after the halving: the expansion phase of the cycle.'); }
+    else if (m < 16) { s = 1; ph = L('שלב מאוחר של שוק שורי.', 'Late bull-market phase.'); }
+    else if (m < 20) { s = -1; ph = L('אזור השיאים ההיסטורי (16–18 חודשים אחרי ההאלווינג).', 'The historical top zone (16–18 months after the halving).'); }
+    else if (m < 26) { s = -1; ph = L('שלב השוק הדובי ההיסטורי.', 'The historical bear-market phase.'); }
+    else if (m < 34) { s = 1; ph = L('אזור התחתיות ההיסטורי: התחתיות של 2015, 2018 ו-2022 היו 26–30 חודשים אחרי ההאלווינג.', 'The historical bottom zone: the 2015, 2018 and 2022 bottoms came 26–30 months after the halving.'); }
+    else { s = 1; ph = L('שלב צבירה לקראת ההאלווינג הבא.', 'Accumulation ahead of the next halving.'); }
+    return S({ id: 'cycle', grp: 'on', name: L('מיקום במחזור ההאלווינג', 'Halving-cycle position'), val: m.toFixed(1) + (lang() === 'he' ? ' ח׳' : ' mo'), s, w, txt: L(`${m.toFixed(1)} חודשים מההאלווינג של אפריל 2024. ${ph[0]}`, `${m.toFixed(1)} months since the April 2024 halving. ${ph[1]}`), link: 'halvingprog' });
+  }
+  function sigM2(D, w) {
+    const g = globalM2(D.m2); if (!g || !fin(g.now) || !fin(g.m3)) return null;
+    const c3 = g.now / g.m3 - 1, cy = g.now / g.y1 - 1, mo = new Date(g.last * 1000).toISOString().slice(0, 7);
+    const s = c3 > 0.03 ? 2 : c3 > 0.008 ? 1 : c3 < -0.02 ? -2 : c3 < -0.008 ? -1 : 0;
+    const txt = s > 0 ? L(`ה-M2 הגלובלי (ארה״ב, גוש האירו, סין, יפן ובריטניה בדולרים) עלה ${pct(c3)} ב-3 חודשים (${pct(cy)} בשנה, נכון ל-${mo}). נזילות עולה תמכה היסטורית בביטקוין, בפיגור של כמה חודשים.`, `Global M2 (US, euro area, China, Japan and UK in USD) rose ${pct(c3)} in 3 months (${pct(cy)} YoY, as of ${mo}). Rising liquidity has historically supported bitcoin with a lag of a few months.`)
+      : s < 0 ? L(`ה-M2 הגלובלי ירד ${pct(c3)} ב-3 חודשים (נכון ל-${mo}): הנזילות מתכווצת, רוח נגדית לנכסי סיכון.`, `Global M2 fell ${pct(c3)} in 3 months (as of ${mo}): liquidity is contracting, a headwind for risk assets.`)
+      : L(`ה-M2 הגלובלי כמעט לא השתנה ב-3 חודשים (${pct(c3)}, נכון ל-${mo}).`, `Global M2 barely changed in 3 months (${pct(c3)}, as of ${mo}).`);
+    return S({ id: 'm2', grp: 'on', name: L('M2 גלובלי (3 חודשים)', 'Global M2 (3 months)'), val: pct(c3), s, w, txt, link: 'gliq', note: L('נתון חודשי, מתפרסם באיחור של כחודש.', 'Monthly data, published about a month late.') });
+  }
+  function sigDxy(D, w) {
+    const x = D.dxy; if (!x) return null; const a = x[x.length - 1][1], b = valAt(x, x[x.length - 1][0] - 91 * DAY), ch = a / b - 1;
+    const s = ch < -0.04 ? 2 : ch < -0.015 ? 1 : ch > 0.04 ? -2 : ch > 0.015 ? -1 : 0;
+    const txt = s > 0 ? L(`מדד הדולר (DXY) ירד ${pct(ch)} ב-3 חודשים (${a.toFixed(1)}): דולר חלש היסטורית טוב לביטקוין.`, `The dollar index (DXY) fell ${pct(ch)} in 3 months (${a.toFixed(1)}): a weak dollar has historically been good for bitcoin.`)
+      : s < 0 ? L(`מדד הדולר (DXY) עלה ${pct(ch)} ב-3 חודשים (${a.toFixed(1)}): דולר חזק הוא רוח נגדית לקריפטו.`, `The dollar index (DXY) rose ${pct(ch)} in 3 months (${a.toFixed(1)}): a strong dollar is a headwind for crypto.`)
+      : L(`מדד הדולר (DXY) ${a.toFixed(1)}, ${pct(ch)} ב-3 חודשים: ללא כיוון חזק.`, `Dollar index (DXY) ${a.toFixed(1)}, ${pct(ch)} in 3 months: no strong direction.`);
+    return S({ id: 'dxy', grp: 'on', name: L('מדד הדולר DXY (3 חודשים)', 'Dollar index DXY (3 months)'), val: a.toFixed(1), s, w, txt, spark: x.slice(-90).map((q) => q[1]), link: 'dxy' });
+  }
+
+  // ---------- timeframe evaluation ----------
+  const TF = {
+    h4: { key: 'h4', name: L('4 שעות', '4 hours'), short: L('4ש׳', '4H'), lbl: L('גרף 4 השעות', '4-hour') },
+    d1: { key: 'd1', name: L('יומי', 'Daily'), short: L('יומי', '1D'), lbl: L('גרף היומי', 'daily') },
+    w1: { key: 'w1', name: L('שבועי', 'Weekly'), short: L('שבועי', '1W'), lbl: L('גרף השבועי', 'weekly') }
+  };
+  function levelsFor(c, k, extra, look) {
+    const p = c[c.length - 1].c, a = lastF(atr(c)), pv = pivots(c.slice(-look), k);
+    const cands = pv.lo.concat(pv.hi, extra.filter(fin));
+    const below = cands.filter((x) => x < p - 0.5 * a).sort((x, y) => y - x), above = cands.filter((x) => x > p + 0.5 * a).sort((x, y) => x - y);
+    // nothing above (fresh highs) or below (fresh lows): project 2 ATR so the view always has an invalidation level
+    const sup = fin(below[0]) ? below[0] : p - 2 * a, res = fin(above[0]) ? above[0] : p + 2 * a;
+    return { p, atr: a, sup, sup2: below.find((x) => x < sup - a), res, res2: above.find((x) => x > res + a) };
+  }
+  function evaluate(tf, sigs, lv) {
+    sigs = sigs.filter(Boolean);
+    const W = sigs.reduce((p, x) => p + x.w * 2, 0), sc = sigs.reduce((p, x) => p + x.w * x.s, 0) / (W || 1);
+    const sign = sc > 0.05 ? 1 : sc < -0.05 ? -1 : 0;
+    const nz = sigs.filter((x) => x.s !== 0), agreeW = nz.filter((x) => Math.sign(x.s) === sign).reduce((p, x) => p + x.w, 0), nzW = nz.reduce((p, x) => p + x.w, 0);
+    const agree = nzW ? agreeW / nzW : 0;
+    const bias = sc >= 0.4 ? 2 : sc >= 0.15 ? 1 : sc <= -0.4 ? -2 : sc <= -0.15 ? -1 : 0;
+    const conf = Math.abs(sc) >= 0.35 && agree >= 0.75 ? 2 : Math.abs(sc) >= 0.15 && agree >= 0.6 ? 1 : 0;
+    sigs.forEach((x) => { x.role = x.s === 0 ? 'neu' : bias === 0 ? (x.s > 0 ? 'pos' : 'neg') : Math.sign(x.s) === Math.sign(bias) ? 'for' : 'against'; });
+    return { tf, sigs, score: sc, bias, conf, agree, lv, pos: sigs.filter((x) => x.s > 0).length, neg: sigs.filter((x) => x.s < 0).length, neu: sigs.filter((x) => x.s === 0).length };
+  }
+  const BIAS = { 2: L('שורי', 'Bullish'), 1: L('נוטה לשורי', 'Leaning bullish'), 0: L('ניטרלי', 'Neutral'), '-1': L('נוטה לדובי', 'Leaning bearish'), '-2': L('דובי', 'Bearish') };
+  const CONF = { 2: L('גבוה', 'high'), 1: L('בינוני', 'medium'), 0: L('נמוך', 'low') };
+  function summary(R, A) {
+    const he = lang() === 'he', b = tr(BIAS[R.bias]), c = tr(CONF[R.conf]);
+    const fors = R.sigs.filter((x) => x.role === 'for' || (R.bias === 0 && x.s !== 0)).sort((p, q) => Math.abs(q.s * q.w) - Math.abs(p.s * p.w)).slice(0, 3).map((x) => tr(x.name));
+    const ag = R.sigs.filter((x) => x.role === 'against').sort((p, q) => Math.abs(q.s * q.w) - Math.abs(p.s * p.w)).slice(0, 3).map((x) => tr(x.name));
+    const lv = R.lv, sup = fin(lv.sup) ? usd(lv.sup) : '—', res = fin(lv.res) ? usd(lv.res) : '—';
+    const inv = R.bias > 0 ? (fin(lv.sup) ? (he ? `המסקנה מתבטלת בסגירת נר ${tr(R.tf.name)} מתחת ל-${sup}.` : `The view is invalidated by a ${tr(R.tf.name).toLowerCase()} close below ${sup}.`) : '')
+      : R.bias < 0 ? (fin(lv.res) ? (he ? `המסקנה מתבטלת בסגירת נר ${tr(R.tf.name)} מעל ${res}.` : `The view is invalidated by a ${tr(R.tf.name).toLowerCase()} close above ${res}.`) : '')
+      : (he ? `פריצה וסגירה מעל ${res} תטה את התמונה לשורית, ושבירה מתחת ל-${sup} לדובית.` : `A break and close above ${res} would tilt the picture bullish, a break below ${sup} bearish.`);
+    if (he) return `${A} ב${tr(R.tf.name) === 'יומי' ? 'טווח היומי' : tr(R.tf.name) === 'שבועי' ? 'טווח השבועי' : 'טווח של 4 שעות'}: ${b}, ביטחון ${c}. ${R.pos} סימנים תומכים בעלייה, ${R.neg} בירידה ו-${R.neu} ניטרליים (ציון משוקלל ${(R.score * 100).toFixed(0)} מתוך ±100). ` +
+      (fors.length ? `הסימנים החזקים${R.bias === 0 ? '' : ' לטובת המסקנה'}: ${fors.join(', ')}. ` : '') + (ag.length ? `מה שסותר: ${ag.join(', ')}. ` : (R.bias !== 0 ? 'אין סימנים משמעותיים שסותרים את המסקנה. ' : '')) +
+      `מחיר ${usd(lv.p)}, תמיכה קרובה ${sup}, התנגדות קרובה ${res}. ${inv}`;
+    return `${A}, ${tr(R.tf.name).toLowerCase()} timeframe: ${b}, ${c} confidence. ${R.pos} signals point up, ${R.neg} down and ${R.neu} are neutral (weighted score ${(R.score * 100).toFixed(0)} of ±100). ` +
+      (fors.length ? `Strongest signals${R.bias === 0 ? '' : ' for the view'}: ${fors.join(', ')}. ` : '') + (ag.length ? `Against it: ${ag.join(', ')}. ` : (R.bias !== 0 ? 'No meaningful signal contradicts the view. ' : '')) +
+      `Price ${usd(lv.p)}, nearest support ${sup}, nearest resistance ${res}. ${inv}`;
+  }
+  async function analyze(A, force) {
+    const D = await gather(A, force);
+    const zx = D.liq ? [D.liq.above[0] && D.liq.above[0].p, D.liq.below[0] && D.liq.below[0].p] : [];
+    const m4 = sigMaStack(D.k4, [['e', 20], ['e', 50], ['e', 200]], TF.h4.lbl, 2);
+    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1)],
+      levelsFor(D.k4, 3, m4.lv.concat(zx), 120));
+    const md = sigMaStack(D.k1, [['s', 50], ['s', 200]], TF.d1.lbl, 2);
+    const cl1 = D.k1.map((k) => k.c), ma50 = sma(cl1, 50), ma200 = sma(cl1, 200), gc = lastF(ma50) > lastF(ma200);
+    md.txt = [md.txt[0] + (gc ? ' ממוצע 50 מעל ממוצע 200 (Golden Cross).' : ' ממוצע 50 מתחת לממוצע 200 (Death Cross).'), md.txt[1] + (gc ? ' The 50-day is above the 200-day (golden cross).' : ' The 50-day is below the 200-day (death cross).')];
+    if (md.s === 2 && !gc) md.s = 1; if (md.s === -2 && gc) md.s = -1;
+    const bb = sigBoll(D.k1, 1, 'boll');
+    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5)],
+      levelsFor(D.k1, 5, md.lv.concat(bb.lv), 200));
+    const bm = sigBullBand(D.kw, 2);
+    const w50 = sigWma(D.kw, 50, 1, null), w200 = sigWma(D.kw, 200, 1, D.A === 'BTC' ? 'wma200' : null);
+    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1)],
+      levelsFor(D.kw, 3, bm.lv.concat(w50 ? w50.lv : [], w200 ? w200.lv : []), 150));
+    return { A, D, tfs: [h4, d1, w1], at: D.at };
+  }
+
+  // ---------- rendering helpers ----------
+  const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const BCOL = { 2: '#15803d', 1: '#65a30d', 0: '#a16207', '-1': '#ea580c', '-2': '#dc2626' };
+  function spark(vals, ref, bars, w = 110, h = 28) {
+    const v = (vals || []).filter(fin); if (v.length < 2) return '';
+    let lo = Math.min(...v), hi = Math.max(...v); (ref || []).forEach((r) => { lo = Math.min(lo, r); hi = Math.max(hi, r); }); const k = (hi - lo) || 1;
+    const Y = (x) => (h - 2 - (x - lo) / k * (h - 4)).toFixed(1);
+    let out = (ref || []).map((r) => '<line x1="0" x2="' + w + '" y1="' + Y(r) + '" y2="' + Y(r) + '" stroke="#c9ced8" stroke-dasharray="2 2"/>').join('');
+    if (bars) { const bw = w / v.length, z0 = Y(Math.max(lo, Math.min(hi, 0))); out += v.map((x, i) => '<rect x="' + (i * bw).toFixed(1) + '" width="' + Math.max(1, bw - 0.6).toFixed(1) + '" y="' + Math.min(Y(x), z0) + '" height="' + Math.abs(Y(x) - z0).toFixed(1) + '" fill="' + (x >= 0 ? '#94a3b8' : '#f87171') + '"/>').join(''); }
+    else out += '<polyline points="' + v.map((x, i) => (i / (v.length - 1) * w).toFixed(1) + ',' + Y(x)).join(' ') + '" fill="none" stroke="#f7931a" stroke-width="1.5"/>';
+    return '<svg class="sn-spark" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" preserveAspectRatio="none" aria-hidden="true">' + out + '</svg>';
+  }
+  const chip = (s) => '<span class="sn-chip" style="background:' + BCOL[String(Math.sign(s) * Math.min(2, Math.ceil(Math.abs(s))))] + '">' + (s > 0 ? '+' : '') + s + '</span>';
+  const T = {
+    title: L('תמונת מצב', 'Market snapshot'),
+    run: L('הרץ תמונת מצב', 'Run snapshot'), running: L('מחשב…', 'Computing…'),
+    upd: L('חושב ב-', 'Computed at '), copy: L('העתק סיכום', 'Copy summary'), copied: L('הועתק', 'Copied'),
+    sig: L('סימן', 'Signal'), val: L('ערך', 'Value'), score: L('ציון', 'Score'), why: L('מה רואים ולמה', 'What we see and why'),
+    lv: L('רמות מפתח', 'Key levels'), sup: L('תמיכה', 'Support'), res: L('התנגדות', 'Resistance'), inv: L('נקודת ביטול', 'Invalidation'),
+    against: L('סותר את המסקנה', 'Against the view'), full: L('לתמונת המצב המלאה ›', 'Full snapshot ›'), conf: L('ביטחון', 'Confidence'),
+    disc: L('ניתוח אוטומטי מבוסס חוקים של אינדיקטורים ציבוריים. לא המלצת השקעה ולא תחזית מובטחת. כלי שעוזר לך לחשוב, וההחלטה שלך. נתוני On-chain של CoinMetrics הם יומיים ומתעדכנים באיחור של יום; M2 חודשי.',
+      'Automatic rules-based reading of public indicators. Not investment advice and not a guaranteed forecast. A tool to help you think; the decision is yours. CoinMetrics on-chain data is daily and one day behind; M2 is monthly.'),
+    fail: L('לא הצלחתי לטעון את נתוני השוק כרגע (Binance). נסה שוב בעוד דקה.', 'Could not load market data right now (Binance). Try again in a minute.'),
+    method: L('איך זה מחושב', 'How it is computed'),
+    methodTxt: L('לכל טווח זמן נבדקים 9–11 סימנים: טכניים ונגזרים (Off-chain), On-chain ומאקרו. כל סימן מקבל ציון בין −2 ל-+2 ומשקל לפי החשיבות שלו בטווח. הציון המשוקלל (−100 עד +100) קובע את הכיוון: מעל 40 שורי, 15–40 נוטה לשורי, בין −15 ל-15 ניטרלי, וכן הלאה כלפי מטה. הביטחון נקבע לפי עוצמת הציון וכמה מהסימנים מסכימים. רמות המפתח נלקחות מנקודות מפנה (Pivots), ממוצעים נעים ואזורי חיסול, במרחק של לפחות חצי ATR מהמחיר.',
+      'Each timeframe checks 9–11 signals: technicals and derivatives (off-chain), on-chain and macro. Every signal scores −2 to +2 with a weight by its importance on that timeframe. The weighted score (−100 to +100) sets the direction: above 40 bullish, 15–40 leaning bullish, −15 to 15 neutral, and so on down. Confidence comes from the score\'s strength and how many signals agree. Key levels come from pivots, moving averages and liquidation zones, at least half an ATR away from price.'),
+    off: L('Off-chain', 'Off-chain'), on: L('On-chain / מאקרו', 'On-chain / macro')
+  };
+  function pillHTML(R, link) {
+    return '<a class="sn-pill" ' + (link ? 'href="' + link + '"' : '') + ' style="--c:' + BCOL[R.bias] + '"><span class="sn-tf">' + tr(R.tf.name) + '</span><b>' + tr(BIAS[R.bias]) + '</b><span class="sn-cf">' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + '</span><span class="sn-meter"><i style="' + (R.score >= 0 ? 'inset-inline-start:50%' : 'inset-inline-end:50%') + ';width:' + Math.abs(R.score * 50).toFixed(1) + '%"></i></span></a>';
+  }
+  function miniChart(div, R, D) {
+    if (!window.Plotly) return;
+    const c = R.tf.key === 'h4' ? D.k4.slice(-120) : R.tf.key === 'd1' ? D.k1.slice(-180) : D.kw.slice(-156);
+    const x = c.map((k) => new Date(k.t * 1000).toISOString()), cl = (R.tf.key === 'h4' ? D.k4 : R.tf.key === 'd1' ? D.k1 : D.kw).map((k) => k.c), n = c.length;
+    const mas = R.tf.key === 'h4' ? [['EMA20', ema(cl, 20), '#3b82f6'], ['EMA50', ema(cl, 50), '#a855f7'], ['EMA200', ema(cl, 200), '#111827']]
+      : R.tf.key === 'd1' ? [['MA50', sma(cl, 50), '#3b82f6'], ['MA200', sma(cl, 200), '#111827']] : [['20W', sma(cl, 20), '#3b82f6'], ['21W EMA', ema(cl, 21), '#22c55e'], ['50W', sma(cl, 50), '#a855f7'], ['200W', sma(cl, 200), '#111827']];
+    const traces = [{ type: 'candlestick', x, open: c.map((k) => k.o), high: c.map((k) => k.h), low: c.map((k) => k.l), close: c.map((k) => k.c), increasing: { line: { color: '#26a69a', width: 1 }, fillcolor: '#26a69a' }, decreasing: { line: { color: '#ef5350', width: 1 }, fillcolor: '#ef5350' }, name: D.A, showlegend: false, hoverinfo: 'x+y' }]
+      .concat(mas.map(([nm, a, col]) => ({ type: 'scatter', mode: 'lines', x, y: a.slice(-n), name: nm, line: { color: col, width: 1.3 }, hovertemplate: nm + ' %{y:,.0f}<extra></extra>' })));
+    const lv = R.lv, shapes = [], ann = [];
+    const hl = (y, col, txt, dash) => { if (!fin(y)) return; shapes.push({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: y, y1: y, line: { color: col, width: 1.2, dash } }); ann.push({ xref: 'paper', x: 0, xanchor: 'left', y, yanchor: 'bottom', text: txt + ' ' + usd(y), showarrow: false, font: { size: 10, color: col } }); };
+    hl(lv.sup, '#16a34a', tr(T.sup), 'dash'); hl(lv.res, '#dc2626', tr(T.res), 'dash');
+    const lo = Math.min(...c.map((k) => k.l)), hi = Math.max(...c.map((k) => k.h)), pad = (hi - lo) * 0.06;
+    const ys = [lo, hi, lv.sup, lv.res].filter(fin);
+    window.Plotly.react(div, traces, { height: 300, margin: { l: 8, r: 56, t: 8, b: 28 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: true, legend: { orientation: 'h', y: 1.08, x: 0, font: { size: 10 } },
+      font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 11, color: '#1f2430' }, xaxis: { type: 'date', rangeslider: { visible: false }, showgrid: false }, hovermode: 'x unified',
+      yaxis: { side: 'right', type: R.tf.key === 'w1' ? 'log' : 'linear', gridcolor: '#eef0f4', tickformat: ',.0f', range: R.tf.key === 'w1' ? [Math.log10(Math.min(...ys) * 0.95), Math.log10(Math.max(...ys) * 1.05)] : [Math.min(...ys) - pad, Math.max(...ys) + pad] }, shapes, annotations: ann },
+    { displayModeBar: false, responsive: true });
+  }
+  const NEUTRAL = new Set(['fng', 'tetheryoy', 'gliq', 'dxy', 'liqheat', 'dominance', 'halvingprog']); // charts that are not BTC-specific
+  function chartLink(id, A) { return id && (A === 'BTC' || NEUTRAL.has(id)) ? 'index.html#c-' + id : ''; }
+  function plainSummary(res) {
+    const he = lang() === 'he', lines = [(he ? 'תמונת מצב ' : 'Snapshot ') + res.A + ' · ' + res.at.toLocaleString(he ? 'he-IL' : 'en-GB')];
+    res.tfs.forEach((R) => { lines.push(''); lines.push('■ ' + tr(R.tf.name) + ': ' + tr(BIAS[R.bias]) + ' (' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + ')'); lines.push(summary(R, res.A)); });
+    lines.push(''); lines.push(tr(T.disc)); return lines.join('\n');
+  }
+
+  // ---------- snapshot page ----------
+  let pageState = { A: 'BTC', res: null };
+  function renderPage(root) {
+    try { const q = new URLSearchParams(location.search).get('a'); pageState.A = q === 'ETH' ? 'ETH' : (localStorage.getItem('snap-asset') === 'ETH' ? 'ETH' : 'BTC'); } catch (_) { /* ignore */ }
+    root.innerHTML = '<div class="sn-bar"><div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div>' +
+      '<button type="button" class="sn-run"></button><button type="button" class="sn-copy"></button><span class="sn-at muted"></span></div>' +
+      '<div class="sn-pills"></div><div class="sn-body"></div><details class="sn-method"><summary></summary><p></p></details><p class="sn-disc"></p>';
+    const run = async (force) => {
+      const btn = root.querySelector('.sn-run'); btn.disabled = true; btn.textContent = tr(T.running);
+      try { pageState.res = await analyze(pageState.A, force); paintPage(root); }
+      catch (e) { console.warn(e); root.querySelector('.sn-body').innerHTML = '<div class="empty">' + tr(T.fail) + '</div>'; }
+      btn.disabled = false; btn.textContent = tr(T.run);
+    };
+    root.querySelectorAll('.sn-seg button').forEach((b) => b.addEventListener('click', () => { pageState.A = b.dataset.a; try { localStorage.setItem('snap-asset', pageState.A); } catch (_) { /* ignore */ } paintChrome(root); run(false); }));
+    root.querySelector('.sn-run').addEventListener('click', () => run(true));
+    root.querySelector('.sn-copy').addEventListener('click', async (e) => { if (!pageState.res) return; try { await navigator.clipboard.writeText(plainSummary(pageState.res)); e.target.textContent = tr(T.copied); setTimeout(() => { e.target.textContent = tr(T.copy); }, 1500); } catch (_) { /* ignore */ } });
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintChrome(root); if (pageState.res) paintPage(root); }, 0)));
+    paintChrome(root); run(false);
+  }
+  function paintChrome(root) {
+    root.querySelectorAll('.sn-seg button').forEach((b) => b.classList.toggle('on', b.dataset.a === pageState.A));
+    const r = root.querySelector('.sn-run'); if (!r.disabled) r.textContent = tr(T.run);
+    root.querySelector('.sn-copy').textContent = tr(T.copy);
+    root.querySelector('.sn-method summary').textContent = tr(T.method); root.querySelector('.sn-method p').textContent = tr(T.methodTxt);
+    root.querySelector('.sn-disc').textContent = tr(T.disc);
+  }
+  function paintPage(root) {
+    const res = pageState.res; if (!res) return; const he = lang() === 'he';
+    root.querySelector('.sn-at').textContent = tr(T.upd) + res.at.toLocaleTimeString(he ? 'he-IL' : 'en-GB') + ' · ' + res.A + ' ' + usd(res.tfs[0].lv.p);
+    root.querySelector('.sn-pills').innerHTML = res.tfs.map((R) => pillHTML(R, '#tf-' + R.tf.key)).join('');
+    const body = root.querySelector('.sn-body');
+    body.innerHTML = res.tfs.map((R) => {
+      const rows = (grp) => R.sigs.filter((x) => x.grp === grp).map((x) => '<tr class="r-' + x.role + '"' + (chartLink(x.link, res.A) ? ' data-link="' + chartLink(x.link, res.A) + '" tabindex="0"' : '') + '><td class="sn-n">' + esc(tr(x.name)) + (x.role === 'against' ? ' <span class="sn-ag">' + tr(T.against) + '</span>' : '') + '</td><td class="sn-v num">' + esc(x.val) + '</td><td>' + chip(x.s) + '</td><td class="sn-t">' + esc(tr(x.txt)) + (x.note ? ' <span class="muted">' + esc(tr(x.note)) + '</span>' : '') + '</td><td class="sn-s">' + spark(x.spark, x.sparkRef, x.bars) + '</td></tr>').join('');
+      const lv = R.lv, inv = R.bias > 0 ? lv.sup : R.bias < 0 ? lv.res : NaN;
+      return '<section class="sn-tfbox" id="tf-' + R.tf.key + '" style="--c:' + BCOL[R.bias] + '"><header><h2>' + tr(R.tf.name) + ' · <span style="color:' + BCOL[R.bias] + '">' + tr(BIAS[R.bias]) + '</span></h2><span class="sn-cf">' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + ' · ' + R.pos + '↑ ' + R.neg + '↓ ' + R.neu + '→</span></header>' +
+        '<p class="sn-sum">' + esc(summary(R, res.A)) + '</p>' +
+        '<div class="sn-grid"><div class="sn-chart" data-tf="' + R.tf.key + '"></div><div class="sn-lv"><h4>' + tr(T.lv) + '</h4><dl>' +
+        '<dt>' + tr(T.res) + ' 2</dt><dd class="num">' + usd(lv.res2) + '</dd><dt>' + tr(T.res) + '</dt><dd class="num dn">' + usd(lv.res) + '</dd><dt>' + (he ? 'מחיר' : 'Price') + '</dt><dd class="num"><b>' + usd(lv.p) + '</b></dd><dt>' + tr(T.sup) + '</dt><dd class="num up">' + usd(lv.sup) + '</dd><dt>' + tr(T.sup) + ' 2</dt><dd class="num">' + usd(lv.sup2) + '</dd>' +
+        (fin(inv) ? '<dt>' + tr(T.inv) + '</dt><dd class="num"><b>' + usd(inv) + '</b></dd>' : '') + '<dt>ATR</dt><dd class="num">' + usd(lv.atr) + '</dd></dl></div></div>' +
+        '<table class="sn-tab"><thead><tr><th>' + tr(T.sig) + '</th><th>' + tr(T.val) + '</th><th>' + tr(T.score) + '</th><th>' + tr(T.why) + '</th><th></th></tr></thead>' +
+        '<tbody><tr class="sn-grp"><td colspan="5">' + tr(T.off) + '</td></tr>' + rows('off') + (R.sigs.some((x) => x.grp === 'on') ? '<tr class="sn-grp"><td colspan="5">' + tr(T.on) + '</td></tr>' + rows('on') : '') + '</tbody></table></section>';
+    }).join('');
+    body.querySelectorAll('.sn-chart').forEach((div) => miniChart(div, res.tfs.find((R) => R.tf.key === div.dataset.tf), res.D));
+    body.querySelectorAll('tr[data-link]').forEach((tr0) => { const go = () => { location.href = tr0.dataset.link; }; tr0.addEventListener('click', go); tr0.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); });
+  }
+
+  // ---------- home dashboard (index.html) ----------
+  let dashA = 'BTC', dashTimer = null;
+  const DT = {
+    rowDeriv: L('נגזרים · 4 שעות', 'Derivatives · 4 hours'), rowMom: L('מומנטום ו-On-chain · יומי', 'Momentum & on-chain · daily'), rowCycle: L('מחזור · שבועי (BTC)', 'Cycle · weekly (BTC)'),
+    trend: L('מגמה 4H / 1D / 1W', 'Trend 4H / 1D / 1W'), fund: L('Funding Rate', 'Funding rate'), oi: L('Open Interest 24ש׳', 'Open interest 24h'), lsr: L('לונג/שורט · Taker', 'Long/short · taker'),
+    liq: L('חיסולים קרובים', 'Nearest liquidations'), nf: L('זרימה נטו לבורסות 7 ימים', 'Exchange netflow 7d'), exb: L('יתרה בבורסות', 'Exchange balance'), stab: L('מטבעות יציבים 30 יום', 'Stablecoins 30d'),
+    rsid: L('RSI יומי', 'Daily RSI'), rot: L('דומיננטיות / ETH-BTC', 'Dominance / ETH-BTC'), snap: L('תמונת מצב', 'Snapshot'),
+    heat: L('מפת חום חיסולים', 'Liquidation heatmap'), alt: L('מדד עונת האלטקוינים', 'Altcoin season index'),
+    btcSeason: L('עונת ביטקוין', 'Bitcoin Season'), altSeason: L('עונת אלטקוינים', 'Altcoin Season'),
+    altNote: L('כמה מ-50 האלטקוינים הגדולים עלו יותר מביטקוין ב-90 יום (שיטת Blockchain Center ו-CoinGlass). מעל 75 = עונת אלטים, מתחת ל-25 = עונת ביטקוין. מחושב אצלנו מנתוני CoinMetrics.', 'How many of the 50 largest altcoins beat bitcoin over 90 days (the Blockchain Center / CoinGlass method). Above 75 = altcoin season, below 25 = bitcoin season. Computed by us from CoinMetrics data.'),
+    up: L('מעל', 'above'), dn: L('מתחת', 'below'), loading: L('טוען…', 'Loading…'), nodata: L('אין נתונים כרגע', 'No data right now')
+  };
+  function dashCard(key, title, val, txt, zone, sparkHTML, link) {
+    const c = document.querySelector('[data-sn="' + key + '"]'); if (!c) return;
+    c.innerHTML = '<h3>' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
+    c.classList.toggle('c-ok', zone > 0); c.classList.toggle('c-bad', zone < 0);
+    if (link) { c.tabIndex = 0; c.onclick = () => { location.href = link; }; c.onkeydown = (e) => { if (e.key === 'Enter') location.href = link; }; c.style.cursor = 'pointer'; }
+  }
+  async function paintDash(force) {
+    const root = document.getElementById('dash'); if (!root) return;
+    const he = lang() === 'he';
+    root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
+    root.querySelectorAll('.sn-seg button').forEach((b) => b.classList.toggle('on', b.dataset.a === dashA));
+    const strip = root.querySelector('.dash-snap'); if (strip && !strip.innerHTML) strip.innerHTML = '<span class="muted">' + tr(DT.loading) + '</span>';
+    let res; try { res = await analyze(dashA, force); } catch (e) { console.warn(e); if (strip) strip.innerHTML = '<span class="muted">' + tr(T.fail) + '</span>'; return; }
+    if (res.A !== dashA) return;
+    const D = res.D, [h4, d1, w1] = res.tfs, g = (R, id) => R.sigs.find((x) => x.id === id);
+    if (strip) strip.innerHTML = '<span class="dash-snap-h">' + tr(T.title) + ' ' + res.A + '</span>' + res.tfs.map((R) => pillHTML(R, 'snapshot.html?a=' + res.A + '#tf-' + R.tf.key)).join('') + '<a class="sn-full" href="snapshot.html?a=' + res.A + '">' + tr(T.full) + '</a>';
+    // row 1: derivatives
+    const dots = [[TF.h4, g(h4, 'ma')], [TF.d1, g(d1, 'ma')], [TF.w1, g(w1, 'bmsb')]].map(([tf, x]) => '<span class="tdot"><i style="background:' + BCOL[x ? x.s : 0] + '"></i>' + tr(tf.short) + '</span>').join('');
+    const tsum = [g(h4, 'ma'), g(d1, 'ma'), g(w1, 'bmsb')].reduce((p, x) => p + (x ? x.s : 0), 0);
+    dashCard('trend', tr(DT.trend), '<span class="tdots">' + dots + '</span>', tr(g(h4, 'ma').txt).split(':')[0] + '.', tsum, '', 'snapshot.html?a=' + res.A);
+    const fn = g(h4, 'fund'), f7 = g(d1, 'fund7');
+    if (fn) dashCard('fund', tr(DT.fund), fn.val, (he ? 'ממוצע 7 ימים: ' : '7d avg: ') + (f7 ? f7.val : '—'), fn.s + (f7 ? f7.s : 0), spark(fn.spark, [0], false, 120, 30), res.A === 'BTC' ? 'index.html#c-funding' : null);
+    const oi = g(h4, 'oi24');
+    if (oi) dashCard('oi', tr(DT.oi), oi.val, (he ? 'מחיר 24ש׳: ' : 'Price 24h: ') + pct(D.k4[D.k4.length - 1].c / D.k4[D.k4.length - 7].c - 1) + ' · ' + (oi.s > 0 ? (he ? 'לונגים נכנסים' : 'longs entering') : oi.s < 0 ? (he ? 'שורטים נכנסים' : 'shorts entering') : (he ? 'ללא אישור' : 'no confirmation')), oi.s, spark(oi.spark, null, false, 120, 30), null);
+    const ls = g(h4, 'lsr'), tk = g(h4, 'taker');
+    if (ls || tk) dashCard('lsr', tr(DT.lsr), (ls ? ls.val : '—') + ' · ' + (tk ? tk.val : '—'), (he ? 'Taker 6ש׳: ' : 'Taker 6h: ') + (tk ? (tk.s > 0 ? (he ? 'קונים שולטים' : 'buyers lead') : tk.s < 0 ? (he ? 'מוכרים שולטים' : 'sellers lead') : (he ? 'מאוזן' : 'balanced')) : '—'), (ls ? ls.s : 0) + (tk ? tk.s : 0), tk ? spark(tk.spark, [1], false, 120, 30) : '', null);
+    const lq = g(h4, 'liq');
+    if (lq) { const z = lq.zones; dashCard('liq', tr(DT.liq), '<span class="lq"><span class="dn">▲ ' + usd(z.above[0].p) + '</span><span class="up">▼ ' + usd(z.below[0].p) + '</span></span>', pct(z.above[0].p / z.last - 1) + ' / ' + pct(z.below[0].p / z.last - 1) + ' · $' + big(z.above[0].amt) + ' / $' + big(z.below[0].amt), lq.s, '', 'index.html#c-liqheat'); }
+    else dashCard('liq', tr(DT.liq), '—', tr(DT.nodata), 0, '', 'index.html#c-liqheat');
+    // row 2: momentum / on-chain
+    const nf = g(d1, 'nf7'); if (nf) dashCard('nf', tr(DT.nf), nf.val + ' ' + res.A, nf.s > 0 ? (he ? 'יציאה מהבורסות (החזקה)' : 'leaving exchanges (holding)') : nf.s < 0 ? (he ? 'כניסה לבורסות (לחץ מכירה)' : 'entering exchanges (sell pressure)') : (he ? 'בטווח הרגיל' : 'within normal range'), nf.s, spark(nf.spark, [0], true, 120, 30), null); else dashCard('nf', tr(DT.nf), '—', tr(DT.nodata), 0);
+    const eb = g(d1, 'exbal'); if (eb) dashCard('exb', tr(DT.exb) + ' ' + res.A, big(lastF(D.cm.ex)), (he ? '30 יום: ' : '30d: ') + eb.val, eb.s, spark(eb.spark, null, false, 120, 30), res.A === 'BTC' ? 'index.html#c-exbal' : null); else dashCard('exb', tr(DT.exb), '—', tr(DT.nodata), 0);
+    const st = g(d1, 'stable'); if (st) dashCard('stab', tr(DT.stab), st.val, 'USDT + USDC: $' + big(stableSeries(D).slice(-1)[0][1]), st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy');
+    const rd = g(d1, 'rsi'); if (rd) dashCard('rsid', tr(DT.rsid) + ' ' + res.A, rd.val, tr(rd.txt).split(':')[1].split('.')[0].split('(')[0].trim(), rd.s, spark(rd.spark, [30, 70], false, 120, 30), res.A === 'BTC' ? 'index.html#c-rsid' : null);
+    const ro = g(d1, 'rot'); if (ro) dashCard('rot', tr(ro.name), ro.val, tr(ro.txt).split(':').slice(-1)[0].trim().replace(/\.$/, ''), res.A === 'ETH' ? ro.s : 0, spark(ro.spark, null, false, 120, 30), ro.link ? 'index.html#c-' + ro.link : null);
+  }
+  async function paintAlt() {
+    const box = document.getElementById('dash-alt'); if (!box) return;
+    const s0 = await siteData('altseason'); if (!s0 || !s0.length) { box.innerHTML = '<div class="empty">' + tr(DT.nodata) + '</div>'; return; }
+    const v = s0[s0.length - 1][1], he = lang() === 'he';
+    box.innerHTML = '<h3>' + tr(DT.alt) + ' <a class="muted" href="alts.html#c-altseason">›</a></h3><div class="as-top"><span class="as-end">' + tr(DT.btcSeason) + '</span><div class="as-bar"><i style="inset-inline-start:' + v + '%"></i></div><span class="as-end">' + tr(DT.altSeason) + '</span><b class="as-v num">' + Math.round(v) + '</b></div><div class="as-plot"></div><p class="lh-note">' + tr(DT.altNote) + '</p>';
+    const pts = s0.slice(-400), x = pts.map((p) => new Date(p[0] * 1000).toISOString().slice(0, 10)), y = pts.map((p) => p[1]);
+    if (window.Plotly) window.Plotly.react(box.querySelector('.as-plot'), [{ type: 'scatter', mode: 'lines', x, y, line: { color: '#16a34a', width: 1.6 }, name: he ? 'מדד עונת אלטים' : 'Altseason index', hovertemplate: '%{x}<br>%{y:.0f}<extra></extra>' }],
+      { height: 260, margin: { l: 34, r: 10, t: 6, b: 26 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: false, font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 11, color: '#1f2430' },
+        xaxis: { type: 'date', showgrid: false }, yaxis: { range: [0, 100], tickvals: [0, 25, 50, 75, 100], gridcolor: '#eef0f4' },
+        shapes: [{ type: 'rect', xref: 'paper', x0: 0, x1: 1, y0: 75, y1: 100, fillcolor: 'rgba(99,102,241,0.14)', line: { width: 0 }, layer: 'below' }, { type: 'rect', xref: 'paper', x0: 0, x1: 1, y0: 0, y1: 25, fillcolor: 'rgba(249,115,22,0.14)', line: { width: 0 }, layer: 'below' }],
+        annotations: [{ xref: 'paper', x: 0.01, xanchor: 'left', y: 97, text: tr(DT.altSeason), showarrow: false, font: { size: 10, color: '#4f46e5' } }, { xref: 'paper', x: 0.01, xanchor: 'left', y: 3, text: tr(DT.btcSeason), showarrow: false, font: { size: 10, color: '#c2410c' } }] },
+      { displayModeBar: false, responsive: true });
+  }
+  function mountHeat() {
+    const box = document.getElementById('dash-heat'); if (!box || !window.LiqHeat) return;
+    box.innerHTML = '<h3>' + tr(DT.heat) + ' · ' + dashA + ' <a class="muted" href="index.html#c-liqheat">›</a></h3><div class="dh-body"></div>';
+    window.LiqHeat.mount(box.querySelector('.dh-body'), lang(), { sym: dashA + 'USDT', range: '3d', height: 360, compact: true });
+  }
+  function renderDash() {
+    const root = document.getElementById('dash'); if (!root) return;
+    try { dashA = localStorage.getItem('snap-asset') === 'ETH' ? 'ETH' : 'BTC'; } catch (_) { /* ignore */ }
+    root.querySelectorAll('.sn-seg button').forEach((b) => b.addEventListener('click', () => {
+      if (dashA === b.dataset.a) return; dashA = b.dataset.a; try { localStorage.setItem('snap-asset', dashA); } catch (_) { /* ignore */ }
+      root.querySelectorAll('[data-sn]').forEach((c) => { const v = c.querySelector('.v'); if (v) v.textContent = '…'; });
+      paintDash(false); mountHeat();
+    }));
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintDash(false); paintAlt(); mountHeat(); }, 0)));
+    paintDash(false); paintAlt(); mountHeat();
+    if (dashTimer) clearInterval(dashTimer);
+    dashTimer = setInterval(() => { if (!document.hidden) paintDash(true); }, 5 * 60 * 1000);
+  }
+
+  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary };
+})();

@@ -63,3 +63,20 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
 - Global M2 data: OECD series on FRED stopped (CN 2018, others 2023), so m2_cn/jp/gb/ez come from TradingView seeds (data/m2_*_seed.json, monthly to 2026-10, loaded via the TradingView MCP). The euro area is extended live from the ECB API; CN/JP/UK need a manual seed refresh (TradingView ECONOMICS:CNM2/JPM2/GBM2) every few months. FX from FRED (DEXUSEU, DEXJPUS, DEXCHUS, DEXUSUK).
 - Lightning: mempool.space /api/v1/lightning/statistics/{3y,1y,1m}; history rows have no node_count -> sum of tor/clearnet/unannounced/clearnet_tor. mempool's own stats stopped updating at 2026-08-30.
 - Glassnode set (2026-12-01): exbal (CoinMetrics SplyExNtv, key ex_bal) and mcapthermo charts; home cards added: exbal, thermo, heat200, s2f, s2fdef, hashrate (7-day avg), adrbal. Entity-Adjusted Dormancy Flow and Realized Cap HODL Waves need paid on-chain data (coin-age / CDD) and were not added.
+
+## Snapshot page + 3-row dashboard (2026-12-01)
+- **`snapshot.html` + `assets/snapshot.js`** (`window.Snap`): "תמונת מצב" for BTC/ETH on 4H, daily and weekly. Everything runs in the browser:
+  Binance spot klines (4h×500, 1d×1000, 1w×1000), Binance futures (premiumIndex, fundingRate×100, openInterestHist 1h×30 / 4h×60, globalLongShortAccountRatio, takerlongshortRatio), ETHBTC daily,
+  CoinMetrics community API live (FlowInExNtv, FlowOutExNtv, SplyExNtv, CapMVRVCur, CapMrktCurUSD, PriceUSD; CORS works; cached 30 min), site data files (fng_hist, usdt/usdc caps, btc_dom_seed+dom_daily, dxy, M2 of US/EZ/CN/JP/GB + FX), and `LiqHeat.zones(sym,'3d')`.
+- Signals score −2..+2 with weights (see `analyze()`): 4H = EMA20/50/200 stack, RSI, MACD, volume, funding now, OI 24h vs price, taker, L/S (contrarian), liquidation magnet, 1-day netflow.
+  Daily = MA50/200 + golden/death cross, RSI, MACD, Bollinger, funding 7d, OI 7d, 7d netflow, exchange balance 30d, F&G (contrarian), stablecoins 30d, BTC dominance (BTC, w 0.5) or ETH/BTC vs MA50 (ETH).
+  Weekly = Bull Market Support Band, 50W, 200W, weekly RSI, MVRV Z (computed from CM: sample std of market cap since 365 days in), NUPL, halving-cycle phase, global M2 3-month, DXY 3-month.
+- Weighted score S∈[−1,1]: ≥0.4 bullish, ≥0.15 leaning bullish, |S|<0.15 neutral. Confidence: high if |S|≥0.35 and ≥75% of non-zero weight agrees, medium if ≥0.15 and ≥60%.
+  Levels: pivots + MAs (+ liquidation clusters on 4H), at least ½ ATR from price, 2-ATR projection if none. Invalidation = support (bullish) / resistance (bearish).
+- Signal rows link to the matching full chart; for ETH only asset-neutral charts are linked (`NEUTRAL` set). Copy button gives a plain-text summary. Not-advice note is fixed at the bottom.
+- **Home dashboard** (`index.html` `#cards` → `#dash`): BTC/ETH switch (localStorage `snap-asset`, shared with the snapshot page) + snapshot pills; row "נגזרים · 4 שעות" (trend dots, funding, OI 24h, L/S·taker, nearest liquidations) + compact liquidation heatmap (`LiqHeat.mount(box, lang, {sym, range, height, compact})`);
+  row "מומנטום ו-On-chain · יומי" (7d netflow, exchange balance, stablecoins, daily RSI, dominance/ETH-BTC) + altcoin-season panel (data/altseason.json, bands 75/25 like CoinGlass/Blockchain Center);
+  row "מחזור · שבועי (BTC)" = app.js cards: MVRV Z, NUPL, Mayer, 200W, weekly RSI, 200W heatmap, S2F, S2F deflection, thermocap, cycle position (halving card now shows the phase), hash rate, addresses.
+  Removed cards (user's decision): MVRV, Pi Cycle, Puell, Power Law deviation. NUPL kept at the user's request. Snap cards refresh every 5 minutes.
+- `liqheat.js`: `cluster()` + `zones()` exported; timers are per-mount (`box.dataset.gen`) so the compact dashboard heatmap and the full chart don't stop each other.
+- Engine smoke test with mocked APIs: /home/claude/test/snap/t.js (`node t.js`).

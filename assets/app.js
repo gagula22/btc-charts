@@ -2300,7 +2300,9 @@
     setCard('rsiw', { value: rw.toFixed(1), text: rw >= 70 ? t('rsiHigh') : rw <= 30 ? t('rsiLow') : t('zNeutral'), zone: rw >= 70 ? 'bad' : rw <= 30 ? 'ok' : '',
       gauge: [rw, 0, 100, [[30, ZC.g], [45, ZC.lg], [55, ZC.y], [70, ZC.o], [100, ZC.r]]], spark: rwArr.slice(-52) });
     const H = HALVINGS[HALVINGS.length - 1], toNext = Math.round((NEXT_HALVING_EST - tt) / DAY), since = Math.round((tt - H) / DAY), frac = since / ((NEXT_HALVING_EST - H) / DAY);
-    setCard('halving', { value: since.toLocaleString('en-US'), text: toNext > 0 ? t('nextHalving', { n: toNext.toLocaleString('en-US') }) : '', bar: [frac, '#f7931a'] });
+    const mo = since / 30.44, he = I.lang === 'he'; // historical phases: bottoms came 26-30 months after the halving, tops 16-18
+    const phase = mo < 12 ? (he ? 'התרחבות' : 'expansion') : mo < 16 ? (he ? 'שוק שורי מאוחר' : 'late bull') : mo < 20 ? (he ? 'אזור שיאים היסטורי' : 'historical top zone') : mo < 26 ? (he ? 'שוק דובי' : 'bear market') : mo < 34 ? (he ? 'אזור תחתית היסטורי' : 'historical bottom zone') : (he ? 'צבירה' : 'accumulation');
+    setCard('halving', { value: since.toLocaleString('en-US'), text: phase + (toNext > 0 ? ' · ' + t('nextHalving', { n: toNext.toLocaleString('en-US') }) : ''), zone: mo >= 26 || mo < 16 ? 'ok' : 'bad', bar: [frac, '#f7931a'] });
     const hc = document.querySelector('[data-card="halving"] .vis'); if (hc) hc.insertAdjacentHTML('beforeend', '<div class="pcap">' + t('cycleProg', { n: Math.round(frac * 100) }) + '</div>');
     // glassnode-style cards
     const chg30 = (c) => { const v = c.v, a = lastFin(v); let b = NaN; for (let i = v.length - 31; i >= 0; i--) if (fin(v[i])) { b = v[i]; break; } return [a, a - b, a / b - 1]; };

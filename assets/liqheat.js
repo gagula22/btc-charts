@@ -80,11 +80,28 @@
     return { yb, z: zs, step, live };
   }
 
-  function mount(box, lang) {
+  // strongest live clusters above / below price (levels within 0.5% merged)
+  function cluster(m, last, n) {
+    const groups = [];
+    m.live.slice().sort((p, q) => p.p - q.p).forEach((L) => { const g = groups[groups.length - 1]; if (g && Math.abs(L.p / g.p - 1) < 0.005) { g.amt += L.amt; g.p = (g.p * (g.amt - L.amt) + L.p * L.amt) / g.amt; } else groups.push({ p: L.p, amt: L.amt }); });
+    return { above: groups.filter((g) => g.p > last).sort((p, q) => q.amt - p.amt).slice(0, n || 3),
+      below: groups.filter((g) => g.p < last).sort((p, q) => q.amt - p.amt).slice(0, n || 3) };
+  }
+  // used by the snapshot page and the home dashboard (assets/snapshot.js)
+  async function zones(sym, range) {
+    const c = await load(sym, range || '3d'); const last = c[c.length - 1].c;
+    return Object.assign({ last }, cluster(model(c), last, 3));
+  }
+
+  // opts (home dashboard): { sym, range, height, compact }
+  function mount(box, lang, opts) {
+    opts = opts || {};
     const t = T[lang] || T.en;
-    if (timer) clearInterval(timer); if (tick) clearInterval(tick);
+    if (!opts.compact) { if (timer) clearInterval(timer); if (tick) clearInterval(tick); }
     let sym = 'BTCUSDT', range = '3d';
     try { sym = localStorage.getItem('liq-sym') || sym; range = localStorage.getItem('liq-range') || range; } catch (_) { /* ignore */ }
+    if (opts.sym) sym = opts.sym; if (opts.range) range = opts.range;
+    const gen = String(Math.random()); box.dataset.gen = gen; // a new mount on the same box stops the old timers
     box.innerHTML = '';
     const bar = document.createElement('div'); bar.className = 'lh-bar';
     const s1 = document.createElement('select'); s1.className = 'cp-range';
@@ -94,7 +111,7 @@
     s1.value = sym; s2.value = range;
     const status = document.createElement('span'); status.className = 'lh-status';
     const lab = (txt, el) => { const l = document.createElement('label'); l.textContent = txt + ' '; l.append(el); return l; };
-    bar.append(lab(t.sym, s1), lab(t.range, s2), status);
+    if (opts.compact) bar.append(lab(t.range, s2), status); else bar.append(lab(t.sym, s1), lab(t.range, s2), status);
     const plot = document.createElement('div'); plot.className = 'lh-plot';
     const radar = document.createElement('div'); radar.className = 'lh-radar';
     const note = document.createElement('p'); note.className = 'lh-note';
@@ -121,7 +138,7 @@
         ];
         const last = c[c.length - 1].c;
         const layout = {
-          paper_bgcolor: '#ffffff', plot_bgcolor: '#2b0f4c', margin: { l: 10, r: 70, t: 10, b: 40 }, height: 560, uirevision: sym + range,
+          paper_bgcolor: '#ffffff', plot_bgcolor: '#2b0f4c', margin: { l: 10, r: 70, t: 10, b: 40 }, height: opts.height || 560, uirevision: sym + range,
           font: { family: '"Open Sans", Arial, sans-serif', size: 12, color: '#1f2430' }, dragmode: 'zoom', hovermode: 'closest',
           xaxis: { type: 'date', rangeslider: { visible: false }, showgrid: false, linecolor: '#c9ced8' },
           yaxis: { side: 'right', showgrid: false, tickformat: ',.6~g', linecolor: '#c9ced8', range: [m.yb[0], m.yb[m.yb.length - 1]] },
@@ -131,10 +148,7 @@
         if (!plot.dataset.drawn) plot.innerHTML = '';
         await window.Plotly.react(plot, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'] });
         // radar: strongest live clusters above / below price (merge levels within 0.5%)
-        const groups = [];
-        m.live.slice().sort((p, q) => p.p - q.p).forEach((L) => { const g = groups[groups.length - 1]; if (g && Math.abs(L.p / g.p - 1) < 0.005) { g.amt += L.amt; g.p = (g.p * (g.amt - L.amt) + L.p * L.amt) / g.amt; } else groups.push({ p: L.p, amt: L.amt }); });
-        const above = groups.filter((g) => g.p > last).sort((p, q) => q.amt - p.amt).slice(0, 3);
-        const below = groups.filter((g) => g.p < last).sort((p, q) => q.amt - p.amt).slice(0, 3);
+        const { above, below } = cluster(m, last, 3);
         const row = (g, up) => '<li><b>' + fmtP(g.p) + '</b><span class="' + (up ? 'dn' : 'up') + '">' + (up ? '+' : '') + ((g.p / last - 1) * 100).toFixed(2) + '%</span><span>' + fmtUsd(g.amt) + '</span></li>';
         radar.innerHTML = '<h4>' + t.top + '</h4><div class="lh-cols"><div><h5>▲ ' + t.up + '</h5><ol>' + above.map((g) => row(g, true)).join('') + '</ol></div><div><h5>▼ ' + t.dn + '</h5><ol>' + below.map((g) => row(g, false)).join('') + '</ol></div></div>';
         plot.dataset.drawn = '1';
@@ -146,11 +160,12 @@
     }
     const paint = () => { status.textContent = t.auto + ' · ' + t.next.replace('{n}', countdown) + (status.dataset.upd ? ' · ' + t.upd + ' ' + status.dataset.upd : ''); };
     s1.addEventListener('change', () => { sym = s1.value; try { localStorage.setItem('liq-sym', sym); } catch (_) { /* ignore */ } draw(); });
-    s2.addEventListener('change', () => { range = s2.value; try { localStorage.setItem('liq-range', range); } catch (_) { /* ignore */ } draw(); });
+    s2.addEventListener('change', () => { range = s2.value; if (!opts.compact) try { localStorage.setItem('liq-range', range); } catch (_) { /* ignore */ } draw(); });
     draw();
-    timer = setInterval(draw, 60 * 1000);
-    tick = setInterval(() => { if (!document.body.contains(box)) { clearInterval(tick); clearInterval(timer); return; } countdown = Math.max(0, countdown - 1); paint(); }, 1000);
+    const iv = setInterval(draw, 60 * 1000);
+    const tk = setInterval(() => { if (!document.body.contains(box) || box.dataset.gen !== gen) { clearInterval(tk); clearInterval(iv); return; } countdown = Math.max(0, countdown - 1); paint(); }, 1000);
+    if (!opts.compact) { timer = iv; tick = tk; }
     paint();
   }
-  window.LiqHeat = { mount };
+  window.LiqHeat = { mount, zones };
 })();

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=58">
+<link rel="stylesheet" href="assets/styles.css?v=59">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
@@ -21,6 +21,7 @@
     </div>
     <nav class="sitenav" aria-label="Site">
       <a href="index.html" aria-current="page" data-t="navBtc">ביטקוין</a>
+      <a href="snapshot.html" data-t="navSnap">תמונת מצב</a>
       <a href="alts.html" data-t="navAlts">אלטקוינים</a>
       <button type="button" class="lang-btn">English</button>
       <button type="button" class="style-btn">סגנון: Bitbo</button>
@@ -36,24 +37,43 @@
 <main class="wrap">
   <section class="cmc" id="mkt" aria-label="Market overview"></section>
 
-  <section class="cards" id="cards" aria-label="Key metrics">
-    <div class="card" data-card="mayer"><h3 data-t="cMayer"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="mvrv"><h3 data-t="cMvrv"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="mvrvz"><h3 data-t="cZ"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="nupl"><h3 data-t="cNupl"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="puell"><h3 data-t="cPuell"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="pl"><h3 data-t="cPl"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="pi"><h3 data-t="cPi"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="wma"><h3 data-t="cWma"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="rsiw"><h3 data-t="cRsi"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="halving"><h3 data-t="cHalv"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="exbal"><h3 data-t="cExbal"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="thermo"><h3 data-t="cThermo"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="heat200"><h3 data-t="cHeat"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="s2f"><h3 data-t="cS2f"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="s2fdef"><h3 data-t="cS2fdef"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="hashrate"><h3 data-t="cHash"></h3><div class="v num">—</div><div class="z"></div></div>
-    <div class="card" data-card="adrbal"><h3 data-t="cAdrbal"></h3><div class="v num">—</div><div class="z"></div></div>
+  <section class="dash" id="cards" aria-label="Dashboard">
+    <div id="dash">
+    <div class="dash-top"><div class="sn-seg" role="group" aria-label="Asset"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div><div class="dash-snap"></div></div>
+    <h2 class="row-h"><span data-dt="rowDeriv"></span></h2>
+    <div class="cards">
+      <div class="card sn-card" data-sn="trend"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="fund"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="oi"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="lsr"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="liq"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+    </div>
+    <div class="dash-panel" id="dash-heat"></div>
+    <h2 class="row-h"><span data-dt="rowMom"></span></h2>
+    <div class="cards">
+      <div class="card sn-card" data-sn="nf"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="exb"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="stab"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="rsid"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+      <div class="card sn-card" data-sn="rot"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
+    </div>
+    <div class="dash-panel" id="dash-alt"></div>
+    <h2 class="row-h"><span data-dt="rowCycle"></span></h2>
+    <div class="cards">
+      <div class="card" data-card="mvrvz"><h3 data-t="cZ"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="nupl"><h3 data-t="cNupl"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="mayer"><h3 data-t="cMayer"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="wma"><h3 data-t="cWma"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="rsiw"><h3 data-t="cRsi"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="heat200"><h3 data-t="cHeat"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="s2f"><h3 data-t="cS2f"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="s2fdef"><h3 data-t="cS2fdef"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="thermo"><h3 data-t="cThermo"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="halving"><h3 data-t="cHalv"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="hashrate"><h3 data-t="cHash"></h3><div class="v num">—</div><div class="z"></div></div>
+      <div class="card" data-card="adrbal"><h3 data-t="cAdrbal"></h3><div class="v num">—</div><div class="z"></div></div>
+    </div>
+    </div>
   </section>
 
   <div id="status" class="status" role="status"></div>
@@ -87,14 +107,16 @@
 
 <script src="assets/vendor/plotly.min.js"></script>
 <script src="assets/vendor/xlsx.mini.min.js"></script>
-<script src="assets/plotly-adapter.js?v=58"></script>
-<script src="assets/i18n.js?v=58"></script>
+<script src="assets/plotly-adapter.js?v=59"></script>
+<script src="assets/i18n.js?v=59"></script>
 <script src="assets/texts-btc-1.js?v=47"></script>
 <script src="assets/texts-btc-2.js?v=47"></script>
 <script src="assets/texts-btc-3.js?v=47"></script>
 <script src="assets/texts-btc-4.js?v=58"></script>
-<script src="assets/liqheat.js?v=47"></script>
-<script src="assets/app.js?v=58"></script>
+<script src="assets/liqheat.js?v=59"></script>
+<script src="assets/snapshot.js?v=59"></script>
+<script src="assets/app.js?v=59"></script>
 <script src="assets/ticker.js?v=47"></script>
+<script>window.Snap && window.Snap.renderDash();</script>
 </body>
 </html>
