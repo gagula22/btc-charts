@@ -482,7 +482,7 @@
     // back / ✕: a tab opened from the home page ("open in a new window") closes; otherwise go back to the page it came from
     const goBack = () => {
       const ref = document.referrer, same = ref && new URL(ref).origin === location.origin;
-      if (history.length <= 1) { window.close(); // a tab with a single history entry may be closed by script setTimeout(() => { location.href = 'index.html'; }, 300); return; }
+      if (history.length <= 1) { window.close(); /* a tab with a single history entry may be closed by script */ setTimeout(() => { location.href = 'index.html'; }, 300); return; }
       if (same && history.length > 1) history.back(); else location.href = 'index.html';
     };
     root.querySelector('.sn-close').addEventListener('click', goBack); root.querySelector('.sn-back').addEventListener('click', goBack);
