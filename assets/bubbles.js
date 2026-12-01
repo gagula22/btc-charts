@@ -91,7 +91,10 @@
     addTo: ['הוסף לרשימה', 'Add to list'], emptyList: ['הרשימה ריקה. הוסף נכסים עם ☆ בחלון של כל נכס או בתצוגת הרשימה.', 'The list is empty. Add assets with ☆ in an asset window or the list view.'],
     otherMode: ['ברשימה יש גם נכסים מהלשונית השנייה (קריפטו / מניות).', 'This list also has assets from the other tab (crypto / stocks).'],
     allNews: ['הכל', 'All'], cryptoNews: ['קריפטו', 'Crypto'], stockNews: ['מניות', 'Stocks'], watchNews: ['שלי', 'Mine'],
-    noData: ['אין נתונים', 'No data'], industries: ['תעשיות', 'Industries'], noIntra: ['למניה הזאת אין נתונים תוך-יומיים, מוצגים 5 ימי מסחר', 'No intraday data for this stock, showing 5 sessions'], stocksNoH: [' מניות בלי נתון לטווח הזה (שעה ו-4 שעות זמינים לטופ 200).', ' stocks have no value on this timeframe (1H and 4H cover the top 200).'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
+    noData: ['אין נתונים', 'No data'], addAssets: ['הוסף נכסים', 'Add assets'], pickCoin: ['חפש מטבע (שם או סימול)…', 'Search a coin (name or symbol)…'], pickStock: ['חפש מניה (שם או סימול)…', 'Search a stock (name or symbol)…'],
+    inList: ['ברשימה', 'in the list'], allStocks: ['כל 1,000 המניות מהגדולה לקטנה', 'all 1,000 stocks, largest first'], topCoins: ['250 המטבעות הגדולים; לכל השאר חפש בשם', 'top 250 coins; search by name for any other'],
+    newCryptoList: ['רשימה שנוצרת כאן היא של מטבעות קריפטו בלבד. ללשונית STOCKS יש רשימות משלה.', 'A list created here holds crypto only. The STOCKS tab has its own lists.'],
+    newStockList: ['רשימה שנוצרת כאן היא של מניות בלבד. ללשונית CRYPTO יש רשימות משלה.', 'A list created here holds stocks only. The CRYPTO tab has its own lists.'], industries: ['תעשיות', 'Industries'], noIntra: ['למניה הזאת אין נתונים תוך-יומיים, מוצגים 5 ימי מסחר', 'No intraday data for this stock, showing 5 sessions'], stocksNoH: [' מניות בלי נתון לטווח הזה (שעה ו-4 שעות זמינים לטופ 200).', ' stocks have no value on this timeframe (1H and 4H cover the top 200).'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
     helpTitle: ['איך משתמשים', 'How to use'],
     helpBody: [
       'גודל הבועה = גודל השינוי בטווח שבחרת (או שווי שוק / מחזור, לפי התצוגה). ירוק עלה, אדום ירד.\n• לחיצה על בועה פותחת חלון עם גרף, נתונים, חדשות, בורסות, מטבעות דומים ותיאור.\n• אפשר לגרור בועות.\n• ＋ למעלה יוצר תצוגה משלך: טווח (מדקה עד שנה) ותוכן הבועה.\n• סינון (משפך): דירוג 1–1,200, אקוסיסטמים, נרטיבים, רשימות מעקב, או "השווה הכל" לקטגוריות.\n• רשימות מעקב נשמרות בדפדפן שלך בלבד.\n• כלי הפיצוץ מוציא בועות מהמסך; רענון מחזיר אותן.',
@@ -143,6 +146,17 @@
   const saveWatch = () => ls.set('bub-watch-v1', S.watch);
   const view = () => S.views[S.vi] || DEF_VIEWS[1];
   const listName = (L) => L.name || t('favs');
+  // every list belongs to one tab: kind 'c' (crypto) or 's' (stocks); the built-in Favourites exists once per tab
+  function modeLists() {
+    const k = S.mode === 'stocks' ? 's' : 'c';
+    if (!S.watch.lists.some((L) => L.kind === k && L.fav)) {
+      const old = S.watch.lists.find((L) => L.id === 'fav');
+      if (old && !old.kind) { old.kind = 'c'; old.fav = true; old.items = old.items.filter((x) => x.startsWith('c:')); }
+      if (!S.watch.lists.some((L) => L.kind === k && L.fav)) S.watch.lists.unshift({ id: 'fav-' + k, name: '', items: [], kind: k, fav: true });
+      saveWatch();
+    }
+    return S.watch.lists.filter((L) => !L.kind || L.kind === k);
+  }
 
   // ---------------------------------------------------------------- formatting
   // display currencies (as on the original site, plus ILS); rates from CoinGecko (USDC price in each currency)
@@ -780,7 +794,7 @@
 
   // ---------------------------------------------------------------- left panels
   const left = $('#bb-left');
-  function closeLeft() { left.hidden = true; S.leftKind = null; $$('.bb-side button[data-tool="filter"],.bb-side button[data-tool="watch"],.bb-side button[data-tool="settings"],.bb-side button[data-tool="help"]').forEach((b) => b.classList.remove('on')); }
+  function closeLeft() { left.hidden = true; S.leftKind = null; if (S.pick) { S.pick = null; syncWatchView(); } $$('.bb-side button[data-tool="filter"],.bb-side button[data-tool="watch"],.bb-side button[data-tool="settings"],.bb-side button[data-tool="help"]').forEach((b) => b.classList.remove('on')); }
   function openLeft(kind, tab) {
     S.leftKind = kind; S.leftTab = tab;
     $$('.bb-side button[data-tool="filter"],.bb-side button[data-tool="watch"],.bb-side button[data-tool="settings"],.bb-side button[data-tool="help"]').forEach((b) => b.classList.toggle('on', b.dataset.tool === kind));
@@ -808,7 +822,7 @@
       const n = crypto ? 12 : Math.max(1, Math.min(10, Math.ceil(((S.stocks && S.stocks.rows.length) || 100) / 100)));
       body = '<div class="bb-chips">' + Array.from({ length: n }, (_, i) => '<button type="button" class="bb-chip' + (f.type === 'rank' && (f.range || 0) === i ? ' on' : '') + '" data-range="' + i + '">' + (i * 100 + 1) + ' - ' + (i * 100 + 100) + '</button>').join('') + '</div>';
     } else if (tab === 'watch') {
-      body = '<div class="bb-chips">' + S.watch.lists.map((L) => '<button type="button" class="bb-chip' + (f.type === 'watch' && f.id === L.id ? ' on' : '') + '" data-watch="' + esc(L.id) + '">' + esc(listName(L)) + ' (' + L.items.length + ')</button>').join('') +
+      body = '<div class="bb-chips">' + modeLists().map((L) => '<button type="button" class="bb-chip' + (f.type === 'watch' && f.id === L.id ? ' on' : '') + '" data-watch="' + esc(L.id) + '">' + esc(listName(L)) + ' (' + L.items.length + ')</button>').join('') +
         '<button type="button" class="bb-chip" data-newlist>＋ ' + t('create') + '</button></div>';
     } else if (tab === 'eco' || tab === 'narr') {
       const L = tab === 'eco' ? ECOS : NARR;
@@ -834,7 +848,7 @@
     if ((b = g('data-tab'))) paintFilter(b.dataset.tab);
     else if ((b = g('data-range'))) { applyFilter({ type: 'rank', range: +b.dataset.range }); paintFilter('rank'); }
     else if ((b = g('data-watch'))) { applyFilter({ type: 'watch', id: b.dataset.watch }); paintFilter('watch'); }
-    else if (g('data-newlist')) openLeft('watch');
+    else if (g('data-newlist')) { S.pick = null; openLeft('watch'); setTimeout(() => { const i = $('#bb-newname'); if (i) i.focus(); }, 30); }
     else if ((b = g('data-compare'))) { applyFilter({ type: 'compare', set: b.dataset.compare }); paintFilter(S.leftTab); }
     else if ((b = g('data-cat'))) { applyFilter({ type: 'cat', id: b.dataset.cat, name: b.dataset.name }); paintFilter(S.leftTab); }
     else if ((b = g('data-sector'))) { applyFilter({ type: 'sector', id: b.dataset.sector, name: b.dataset.sector }); paintFilter('sec'); }
@@ -860,24 +874,80 @@
     try { if (!S.stocks) S.stocks = await siteData('stocks.json'); (S.stocks.rows || []).forEach((r) => { S.wlCache['s:' + r.s] = { k: 's:' + r.s, sym: r.s, img: 'https://financialmodelingprep.com/image-stock/' + r.s + '.png', ch: Object.assign({}, r.c) }; }); } catch (_) { /* ignore */ }
   }
   function paintWatch() {
-    let html = head(t('watchlists')) + '<div class="bb-card"><div style="display:flex;gap:8px"><input class="bb-in" id="bb-newname" placeholder="' + t('createNew') + '"><button type="button" class="bb-btn pri" data-mk>＋</button></div></div>';
-    S.watch.lists.forEach((L) => {
-      const a = wlAvg(L), logos = L.items.slice(0, 8).map((k) => { const it = (S.wlCache || {})[k] || S.items.find((x) => x.k === k); return it && it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy">' : ''; }).join('');
-      html += '<div class="bb-card" data-l="' + esc(L.id) + '"><h3><span class="nm">' + esc(listName(L)) + '</span><span class="acts"><button type="button" title="' + t('rename') + '" data-ren>✎</button><button type="button" title="' + t('open') + '" data-open>⤢</button>' +
-        (L.id !== 'fav' ? '<button type="button" title="' + t('del') + '" data-del>🗑</button>' : '') + '</span></h3>' +
-        '<div class="row"><span class="' + cls(a) + '">' + (fin(a) ? pct(a) + ' · ' + TF[view().tf].l : L.items.length + ' ·') + '</span><span class="logos">' + logos + (L.items.length > 8 ? ' <small class="muted">(+' + (L.items.length - 8) + ')</small>' : '') + '</span></div>' +
-        (!L.items.length ? '<p class="muted" style="font-size:12px;margin:8px 0 0">' + t('emptyList') + '</p>' : '') + '</div>';
+    if (S.pick) return paintPicker();
+    const kind = S.mode === 'stocks' ? 's' : 'c';
+    let html = head(t('watchlists') + ' · ' + (kind === 's' ? t('stockNews') : t('cryptoNews'))) +
+      '<div class="bb-card"><div style="display:flex;gap:8px"><input class="bb-in" id="bb-newname" placeholder="' + t('createNew') + '"><button type="button" class="bb-btn pri" data-mk>＋</button></div>' +
+      '<p class="muted" style="font-size:12px;margin:8px 0 0">' + (kind === 's' ? t('newStockList') : t('newCryptoList')) + '</p></div>';
+    modeLists().forEach((L) => {
+      const a = wlAvg(L), logos = L.items.slice(0, 8).map((k) => { const it = (S.wlCache || {})[k] || S.items.find((x) => x.k === k); return it && it.img ? '<img src="' + esc(it.img) + '" alt="" loading="lazy" onerror="this.remove()">' : ''; }).join('');
+      html += '<div class="bb-card" data-l="' + esc(L.id) + '"><h3><span class="nm">' + esc(listName(L)) + ' <small class="muted">(' + L.items.length + ')</small></span><span class="acts"><button type="button" title="' + t('addAssets') + '" data-pick>＋</button><button type="button" title="' + t('rename') + '" data-ren>✎</button><button type="button" title="' + t('open') + '" data-open>⤢</button>' +
+        (!L.fav && L.id !== 'fav' ? '<button type="button" title="' + t('del') + '" data-del>🗑</button>' : '') + '</span></h3>' +
+        '<div class="row"><span class="' + cls(a) + '">' + (fin(a) ? pct(a) + ' · ' + TF[view().tf].l : '') + '</span><span class="logos">' + logos + (L.items.length > 8 ? ' <small class="muted">(+' + (L.items.length - 8) + ')</small>' : '') + '</span></div>' +
+        (!L.items.length ? '<button type="button" class="bb-btn" data-pick style="width:100%;margin-top:10px">＋ ' + t('addAssets') + '</button>' : '') + '</div>';
     });
     left.innerHTML = html;
+  }
+  // asset picker: coins (top 250 by market cap, and a search over all of CoinGecko) or stocks (all 1-1000), largest first
+  async function pickerPool(q) {
+    if (S.pick.kind === 's') {
+      if (!S.stocks) S.stocks = await siteData('stocks.json');
+      const ql = q.toLowerCase();
+      return (S.stocks.rows || []).filter((r) => !ql || r.s.toLowerCase().startsWith(ql) || (r.n || '').toLowerCase().includes(ql)).slice(0, ql ? 60 : 1000).map(stockFromRow);
+    }
+    const top = (await getJSON(MK('&per_page=250&page=1'), 120000).catch(() => [])).map(cgItem).filter((it) => !flat(it));
+    top.forEach(refreshLive);
+    if (!q) return top;
+    const ql = q.toLowerCase();
+    const loc = top.filter((it) => it.sym.toLowerCase().startsWith(ql) || it.name.toLowerCase().includes(ql));
+    let rem = [];
+    try {
+      const j = await getJSON(CG + '/search?query=' + encodeURIComponent(q), 300000);
+      rem = (j.coins || []).slice(0, 25).filter((c) => !loc.some((x) => x.id === c.id)).map((c) => ({ k: 'c:' + c.id, type: 'c', id: c.id, sym: String(c.symbol).toUpperCase(), name: c.name, img: c.large || c.thumb, rank: c.market_cap_rank, ch: {}, ch0: {} }));
+    } catch (_) { rem = []; }
+    return loc.concat(rem);
+  }
+  async function paintPicker() {
+    const L = S.watch.lists.find((x) => x.id === S.pick.id);
+    if (!L) { S.pick = null; return paintWatch(); }
+    if (!left.querySelector('.bb-pick')) {
+      left.innerHTML = '<div class="bb-pick"><div class="bb-ph"><h2><button type="button" class="bb-back" data-pback>‹</button> ' + esc(listName(L)) + '</h2><button type="button" class="bb-x" data-close>✕</button></div>' +
+        '<input class="bb-in" id="bb-pq" placeholder="' + (S.pick.kind === 's' ? t('pickStock') : t('pickCoin')) + '" autocomplete="off"><p class="muted bb-pn" style="font-size:12px;margin:8px 2px"></p><div class="bb-plist"><p class="bb-empty">' + t('loading') + '</p></div></div>';
+      const inp = left.querySelector('#bb-pq'); inp.value = S.pick.q || ''; inp.focus();
+      inp.addEventListener('input', () => { clearTimeout(S.pickT); S.pickT = setTimeout(() => { if (S.pick) { S.pick.q = inp.value.trim(); paintPicker(); } }, 250); });
+    }
+    const q = S.pick.q || '', pid = S.pick.id;
+    let pool = [];
+    try { pool = await pickerPool(q); } catch (_) { pool = []; }
+    if (!S.pick || S.pick.id !== pid || !left.querySelector('.bb-pick')) return;
+    S.pick.pool = pool;
+    left.querySelector('.bb-pn').textContent = L.items.length + ' ' + t('inList') + (q ? '' : ' · ' + (S.pick.kind === 's' ? t('allStocks') : t('topCoins')));
+    left.querySelector('.bb-plist').innerHTML = pool.length ? pool.map((it) => {
+      const on = L.items.includes(it.k);
+      return '<div class="bb-sr' + (on ? ' on' : '') + '" data-pk="' + esc(it.k) + '"><img src="' + esc(it.img || '') + '" alt="" loading="lazy" onerror="this.style.visibility=\'hidden\'"><div class="nm"><b>' + esc(it.name) + ' <small class="muted">' + esc(it.sym) + '</small>' + (it.rank ? '<span class="rk">#' + it.rank + '</span>' : '') + '</b><small>' + (fin(it.cap) ? t('mcap') + ' ' + big(it.cap) : '') + '</small></div>' +
+        '<div class="pr">' + (fin(it.price) ? money(it.price) : '') + (fin(it.ch.d) ? '<div class="' + cls(it.ch.d) + '">' + pct(it.ch.d) + '</div>' : '') + '</div><button type="button" class="bb-add' + (on ? ' on' : '') + '">' + (on ? '✓' : '＋') + '</button></div>';
+    }).join('') : '<p class="bb-empty">—</p>';
   }
   left.addEventListener('click', (e) => {
     if (S.leftKind !== 'watch') return;
     if (e.target.closest('[data-mk]')) {
       const nm = ($('#bb-newname').value || '').trim(); if (!nm) { $('#bb-newname').focus(); return; }
-      S.watch.lists.push({ id: 'l' + Date.now().toString(36), name: nm, items: [] }); saveWatch(); paintWatch(); return;
+      const nl = { id: 'l' + Date.now().toString(36), name: nm, items: [], kind: S.mode === 'stocks' ? 's' : 'c' };
+      S.watch.lists.push(nl); saveWatch(); S.pick = { id: nl.id, kind: nl.kind, q: '' }; paintPicker(); return;
+    }
+    if (e.target.closest('[data-pback]')) { S.pick = null; paintWatch(); syncWatchView(); return; }
+    const pr = e.target.closest('[data-pk]');
+    if (pr && S.pick) {
+      const L0 = S.watch.lists.find((x) => x.id === S.pick.id); if (!L0) return;
+      const k = pr.dataset.pk; toggleIn(L0, k);
+      const it = (S.pick.pool || []).find((x) => x.k === k); if (it) { S.wlCache = S.wlCache || {}; S.wlCache[k] = it; }
+      const on = L0.items.includes(k); pr.classList.toggle('on', on); const b0 = pr.querySelector('.bb-add'); b0.classList.toggle('on', on); b0.textContent = on ? '✓' : '＋';
+      left.querySelector('.bb-pn').textContent = L0.items.length + ' ' + t('inList');
+      return;
     }
     const card = e.target.closest('[data-l]'); if (!card) return;
     const L = S.watch.lists.find((x) => x.id === card.dataset.l); if (!L) return;
+    if (e.target.closest('[data-pick]')) { S.pick = { id: L.id, kind: L.kind || (S.mode === 'stocks' ? 's' : 'c'), q: '' }; paintPicker(); return; }
     if (e.target.closest('[data-open]')) { applyFilter({ type: 'watch', id: L.id }); return; }
     if (e.target.closest('[data-del]')) {
       const b = e.target.closest('[data-del]');
@@ -894,6 +964,8 @@
     }
   });
   left.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.id === 'bb-newname') left.querySelector('[data-mk]').click(); });
+  // after editing a list that is shown as bubbles, reload it
+  function syncWatchView() { if (S.filter.type === 'watch') reload({ quiet: true }); }
   function inList(L, k) { return L.items.includes(k); }
   function toggleIn(L, k) { if (inList(L, k)) L.items = L.items.filter((x) => x !== k); else L.items.push(k); saveWatch(); }
   const starred = (k) => S.watch.lists.some((L) => L.items.includes(k));
@@ -964,7 +1036,7 @@
     const b = e.target.closest('button'); if (!b) return;
     const k = b.dataset.tool;
     if (k === 'filter' || k === 'settings' || k === 'help') { if (S.leftKind === k) closeLeft(); else openLeft(k); }
-    else if (k === 'watch') { if (S.leftKind === 'watch') closeLeft(); else { openLeft('watch'); warmWatch().then(() => { if (S.leftKind === 'watch') paintWatch(); }); } }
+    else if (k === 'watch') { if (S.leftKind === 'watch') closeLeft(); else { S.pick = null; openLeft('watch'); warmWatch().then(() => { if (S.leftKind === 'watch') paintWatch(); }); } }
     else if (k === 'news') toggleNews();
     else if (k === 'list') { S.list = !S.list; b.classList.toggle('on', S.list); $('#bb-list').hidden = !S.list; cv.style.visibility = S.list ? 'hidden' : ''; if (S.list) paintList(); }
     else if (k === 'trend') { if (S.filter.type === 'trend') applyFilter({ type: 'rank', range: 0 }); else applyFilter({ type: 'trend' }); }
@@ -1001,7 +1073,7 @@
     if (th) { const k = th.dataset.sort; if (S.sort.k === k) S.sort.asc = !S.sort.asc; else { S.sort.k = k; S.sort.asc = k === 'rank' || k === 'name'; } paintList(); return; }
     const tr = e.target.closest('tr[data-k]'); if (!tr) return;
     const it = S.items.find((x) => x.k === tr.dataset.k); if (!it) return;
-    if (e.target.closest('[data-star]')) { toggleIn(S.watch.lists[0], it.k); paintList(); return; }
+    if (e.target.closest('[data-star]')) { toggleIn(modeLists().find((L) => L.fav) || modeLists()[0], it.k); paintList(); return; }
     if (e.target.closest('[data-open]')) { if (it.type === 'g') openGroup(it); else openAsset(it); }
   });
 
@@ -1222,7 +1294,7 @@
     closeMenu();
     const it = S.cur.it;
     menu = document.createElement('div'); menu.className = 'bb-menu'; menu.dir = dirAttr();
-    const paint = () => { menu.innerHTML = '<h5>' + t('addTo') + '</h5>' + S.watch.lists.map((L) => '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer"><input type="checkbox" data-wl="' + esc(L.id) + '"' + (inList(L, it.k) ? ' checked' : '') + '>' + esc(listName(L)) + '</label>').join(''); };
+    const paint = () => { menu.innerHTML = '<h5>' + t('addTo') + '</h5>' + S.watch.lists.filter((L) => !L.kind || L.kind === (it.type === 's' ? 's' : 'c')).map((L) => '<label style="display:flex;gap:8px;align-items:center;padding:5px 0;cursor:pointer"><input type="checkbox" data-wl="' + esc(L.id) + '"' + (inList(L, it.k) ? ' checked' : '') + '>' + esc(listName(L)) + '</label>').join(''); };
     paint();
     menu.addEventListener('change', (e) => { const L = S.watch.lists.find((x) => x.id === e.target.dataset.wl); if (L) { toggleIn(L, it.k); btn.classList.toggle('on', starred(it.k)); btn.textContent = starred(it.k) ? '★' : '☆'; if (S.leftKind === 'watch') paintWatch(); } });
     document.body.append(menu);

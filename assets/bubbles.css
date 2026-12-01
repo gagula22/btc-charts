@@ -232,3 +232,9 @@ body.no-ticker .bb-body { height: calc(100% - 56px); }
 .bb-cur { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; font-size: 15px; letter-spacing: .04em; }
 .bb-cur:hover { border-color: #3b4452; }
 .bb-cur.on { background: var(--blue); border-color: var(--blue); }
+
+/* watchlist asset picker */
+.bb-plist .bb-sr { border-bottom: 1px solid #161a21; }
+.bb-plist .bb-sr.on { background: rgba(47,123,246,.12); }
+.bb-add { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: transparent; font-size: 16px; }
+.bb-add.on { background: var(--blue); border-color: var(--blue); color: #fff; }
