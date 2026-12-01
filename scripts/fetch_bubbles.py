@@ -394,9 +394,8 @@ def post_follow(url, body, headers, hops=4):
     raise RuntimeError("too many redirects")
 
 
-def translate_gemini(items, key):
+def translate_gemini(items, key, model):
     """Google Gemini (free API key in the GEMINI_API_KEY secret): simple Hebrew, JSON answer"""
-    model = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": TR_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps({"items": items}, ensure_ascii=False)}]}],
@@ -417,8 +416,19 @@ def translate_batch(batch):
     items0 = [{"i": i, "t": n["t"], "x": n.get("x", "")} for i, n in enumerate(batch)]
     gk = os.environ.get("GEMINI_API_KEY")
     if gk:
-        res = translate_gemini(items0, gk)
-        return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
+        # busy models answer 503: retry, then fall back to lighter models
+        last = None
+        for model in (os.environ.get("GEMINI_MODEL", "gemini-flash-latest"), "gemini-flash-lite-latest", "gemini-2.5-flash"):
+            for wait in (0, 6):
+                time.sleep(wait)
+                try:
+                    os.environ["GEMINI_MODEL_TRY"] = model
+                    res = translate_gemini(items0, gk, model)
+                    return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
+                except Exception as e:  # noqa: BLE001
+                    last = e
+                    print(f"bubbles: gemini {model}: {str(e)[:120]}", file=sys.stderr)
+        raise RuntimeError(str(last)[:300])
 
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
