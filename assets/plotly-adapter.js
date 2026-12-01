@@ -61,6 +61,56 @@
     });
   }
 
+  // ---------- chart styles ----------
+  // 'bitbo' = the default look (layouts copied from charts.bitbo.io). 'lib' = Look Into Bitcoin's look:
+  // Archivo font, horizontal grid only, compact $1k / $1M ticks, dotted crosshair, legend under the plot,
+  // thicker lines, faint watermark. Chosen on the page (localStorage 'btc-charts-style').
+  function chartStyle() { try { return localStorage.getItem('btc-charts-style') === 'lib' ? 'lib' : 'bitbo'; } catch (_) { return 'bitbo'; } }
+  const compact = (v) => { const a = Math.abs(v); const f = (x, u) => (Math.round(x * 100) / 100).toString() + u;
+    return a >= 1e12 ? f(v / 1e12, 'T') : a >= 1e9 ? f(v / 1e9, 'B') : a >= 1e6 ? f(v / 1e6, 'M') : a >= 1e3 ? f(v / 1e3, 'k') : a >= 1 ? f(v, '') : String(+v.toPrecision(2)); };
+  const MONEY = /USD|\$|price|מחיר|דולר|value|cap|שווי/i;
+  function applyStyle(data, L, thumb, opts) {
+    opts = opts || {};
+    const axes = Object.keys(L).filter((k) => /^[xy]axis\d*$/.test(k));
+    // log / linear switch for the main price axis (per chart, from the toolbar)
+    if (opts.yType && L.yaxis && L.yaxis.type !== opts.yType && (L.yaxis.type === 'log' || L.yaxis.type === 'linear' || !L.yaxis.type)) {
+      L.yaxis.type = opts.yType; delete L.yaxis.range; delete L.yaxis.dtick; delete L.yaxis.tickvals; delete L.yaxis.ticktext; L.yaxis.autorange = true;
+      if (opts.yType === 'linear') L.yaxis.tickformat = ',.0f';
+    }
+    if (chartStyle() !== 'lib' || thumb) return;
+    const font = { family: 'Archivo, Heebo, "Segoe UI", Arial, sans-serif', size: 12, color: '#000000' };
+    L.font = font;
+    L.paper_bgcolor = 'rgba(0,0,0,0)'; L.plot_bgcolor = 'rgba(0,0,0,0)';
+    L.hoverlabel = { bgcolor: 'rgba(255,255,255,0.95)', bordercolor: '#d0d4dc', font: { family: font.family, size: 12, color: '#000000' }, namelength: -1 };
+    if (L.hovermode === 'x unified') L.hovermode = 'x';
+    const spikes = { showspikes: true, spikemode: 'across', spikedash: 'dot', spikecolor: 'rgba(0,0,0,0.35)', spikethickness: 1, spikesnap: 'cursor' };
+    // data span per y axis, to place compact $1k / $1M ticks on log axes
+    const span = {};
+    data.forEach((t) => { if (t.visible === 'legendonly') return; const k = 'yaxis' + (t.yaxis && t.yaxis !== 'y' ? t.yaxis.slice(1) : ''); (t.y || []).forEach((v) => { if (typeof v === 'number' && isFinite(v) && v > 0) { const e = span[k] || (span[k] = [Infinity, 0]); if (v < e[0]) e[0] = v; if (v > e[1]) e[1] = v; } }); });
+    axes.forEach((a) => {
+      const ax = L[a]; const isX = a.startsWith('x');
+      Object.assign(ax, spikes, { linecolor: '#333333', showline: true, ticks: '', zeroline: false });
+      if (ax.title && ax.title.font) ax.title.font = Object.assign({}, ax.title.font, { color: '#333333' });
+      ax.tickfont = { color: '#333333', size: 12 };
+      if (isX) { ax.showgrid = false; return; }
+      if (ax.showgrid !== false || a === 'yaxis') { ax.showgrid = true; ax.gridcolor = 'rgba(0,0,0,0.1)'; }
+      const e = span[a];
+      if (ax.type === 'log' && e && !ax.tickvals) {
+        const lo = Math.floor(Math.log10(e[0])), hi = Math.ceil(Math.log10(e[1])), money = MONEY.test(((ax.title && ax.title.text) || '') + ' ' + (ax.tickprefix || ''));
+        const step = hi - lo > 8 ? 2 : 1, vals = [];
+        for (let k = lo; k <= hi; k += step) vals.push(Math.pow(10, k));
+        ax.tickvals = vals; ax.ticktext = vals.map((v) => (money ? '$' : '') + compact(v)); delete ax.dtick;
+      }
+    });
+    // legend: one horizontal row under the plot, no box (charts that use their own coloured legend keep its colours)
+    const leg = L.legend || {};
+    L.legend = { orientation: 'h', x: 0.5, xanchor: 'center', y: -0.14, yanchor: 'top', bgcolor: 'rgba(0,0,0,0)', borderwidth: 0, font: { size: 13, color: '#000000' }, traceorder: leg.traceorder || 'normal' };
+    L.margin = Object.assign({}, L.margin || {}, { t: 35, r: Math.max(72, (L.margin && L.margin.r) || 0), b: 70 });
+    data.forEach((t) => { if (t.line && t.mode !== 'markers' && t.type !== 'bar') { const w = t.line.width == null ? 1.5 : t.line.width; if (w > 0.3) t.line = Object.assign({}, t.line, { width: Math.min(2.6, Math.max(1.6, w * 1.3)) }); } });
+    // faint watermark in the middle of the plot
+    if (!opts.noMark) L.annotations = (L.annotations || []).concat([{ text: 'BTC Charts', xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, showarrow: false, font: { family: 'Archivo, sans-serif', size: 64, color: 'rgba(0,0,0,0.06)' } }]);
+  }
+
   function createChart(container, options) {
     options = options || {};
     const chart = {
@@ -116,6 +166,7 @@
         const config = chart.thumb
           ? { staticPlot: true, responsive: true, displayModeBar: false }
           : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'], locale: chart.lang === 'he' ? 'en' : 'en' };
+        applyStyle(fig.data, fig.layout, chart.thumb, { yType: chart.yType });
         P.react(container, fig.data, fig.layout, config);
         chart.rendered = true;
         if (!chart.thumb && !chart.dayAxis && !chart.logDays) {
@@ -343,6 +394,7 @@
         const config = thumb
           ? { staticPlot: true, responsive: true, displayModeBar: false }
           : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'] };
+        applyStyle(data, L, thumb, { yType: fig.yType });
         P.react(container, data, L, config);
         fig.rendered = true;
         if (!thumb && !sp.xNum) {
@@ -354,5 +406,5 @@
     return fig;
   }
 
-  window.LW_PX = { createChart, createFigure, PriceScaleMode, LineStyle, CrosshairMode };
+  window.LW_PX = { chartStyle, createChart, createFigure, PriceScaleMode, LineStyle, CrosshairMode };
 })();

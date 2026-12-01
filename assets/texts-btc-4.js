@@ -314,4 +314,90 @@ How to read it: a run of increases means miners keep adding hash power. Sharp dr
     `What it is: the NASDAQ Composite divided by the bitcoin price, on trading days only, as on Bitbo. A falling line means bitcoin is outpacing the Nasdaq.
 
 How to read it: since 2011 the line has fallen by several orders of magnitude. Periods when it rises are periods of bitcoin weakness against tech stocks. The Nasdaq in dollars is in the legend.`]);
+
+  // ===== Look Into Bitcoin set (2026-12-01) =====
+  E('heat200', ['מפת חום של ממוצע 200 שבועות', '200 Week Moving Average Heatmap'],
+    ['המחיר (נקודה לכל שבוע) צבוע לפי קצב העלייה החודשי של ממוצע 200 השבועות.', 'Price (one dot a week) coloured by the monthly rate of increase of the 200-week moving average.'],
+    [`מה זה: גרף מוכר של Look Into Bitcoin. הקו הסגול הוא ממוצע 200 שבועות. כל נקודה היא מחיר של שבוע, והצבע הוא כמה אחוזים עלה הממוצע בחודש האחרון.
+
+איך לקרוא: סגול וכחול = הממוצע עולה לאט, השוק רגוע או בתחתית. אדום וכתום = הממוצע עולה מהר, השוק חם. היסטורית המחיר כמעט לא שהה מתחת לקו הסגול, ונקודות אדומות הופיעו סביב שיאי מחזור.`,
+    `What it is: a well-known Look Into Bitcoin chart. The purple line is the 200-week moving average. Each dot is a week's price, coloured by how much the average rose over the last month.
+
+How to read it: purple and blue = the average is rising slowly, a calm market or a bottom. Red and orange = it is rising fast, a hot market. Price has rarely stayed below the purple line, and red dots appeared around cycle tops.`]);
+  E('pitopbottom', ['Pi Cycle Top & Bottom', 'Pi Cycle Top & Bottom Indicator'],
+    ['שני זוגות ה-Pi Cycle בגרף אחד: חציות של שיא (משולש אדום) ושל תחתית (משולש ירוק).', 'Both Pi Cycle pairs on one chart: top crosses (red triangles) and bottom crosses (green triangles).'],
+    [`מה זה: שילוב של Pi Cycle Top (ממוצע 111 יום מול פעמיים ממוצע 350 יום) ו-Pi Cycle Bottom (ממוצע מעריכי 150 יום מול ממוצע 471 יום ×0.745), כמו ב-Look Into Bitcoin.
+
+איך לקרוא: משולש אדום = חציית שיא (111 מעל 350×2). משולש ירוק = חציית תחתית (150EMA מתחת ל-471×0.745). שניהם תפסו היסטורית את קצוות המחזור בטווח של ימים עד שבועות.`,
+    `What it is: Pi Cycle Top (111-day average vs 2× the 350-day average) and Pi Cycle Bottom (150-day EMA vs 471-day average ×0.745) together, as on Look Into Bitcoin.
+
+How to read it: red triangle = top cross (111 above 350×2). Green triangle = bottom cross (150 EMA below 471×0.745). Both have historically caught the cycle extremes within days to weeks.`]);
+  E('yearhl', ['שיאים ושפלים שנתיים', 'Bitcoin Yearly Highs & Lows'],
+    ['מחיר הסגירה הגבוה והנמוך ביותר בכל שנה, עם המחיר.', 'The highest and the lowest daily close of each year, with the price.'],
+    [`מה זה: לכל שנה מסומנים מחיר הסגירה הגבוה ביותר (משולש אדום) והנמוך ביותר (משולש ירוק). הקו המנוקד מחבר את השפלים השנתיים.
+
+איך לקרוא: השפלים השנתיים של ביטקוין עלו כמעט בכל מחזור, מה שמראה את מגמת העלייה ארוכת הטווח. שנה שבה השפל נמוך מהשפל של השנה הקודמת היא בדרך כלל שנת שוק דובי.`,
+    `What it is: for each year, the highest daily close (red triangle) and the lowest (green triangle). The dotted line connects the yearly lows.
+
+How to read it: bitcoin's yearly lows have risen almost every cycle, showing the long-term uptrend. A year whose low is below the previous year's low is usually a bear-market year.`]);
+  E('profdays', ['ימים רווחיים', 'Bitcoin Profitable Days'],
+    ['איזה אחוז מכל הימים בהיסטוריה היה רווחי לקנות בהם ביטקוין, נכון לכל יום.', 'What share of all days in history it was profitable to have bought bitcoin, as of each day.'],
+    [`מה זה: לכל יום מחשבים כמה אחוזים מכל הימים שלפניו נסגרו במחיר נמוך יותר. זה אחוז הימים שבהם קנייה הייתה מניבה רווח באותו יום.
+
+איך לקרוא: ערך גבוה (מעל 95%) אומר שכמעט כל מי שקנה אי פעם ברווח, מצב שמאפיין שיאים. ירידה חדה בערך מאפיינת שווקים דוביים. המספר בפינה הוא הערך של היום.`,
+    `What it is: for each day, the share of all earlier days that closed lower. That is the share of days on which buying would be in profit on that day.
+
+How to read it: high values (above 95%) mean almost everyone who ever bought is in profit, typical of tops. Sharp falls mark bear markets. The number in the corner is today's value.`]);
+  E('gliq', ['נזילות גלובלית (M2 עולמי)', 'Global Liquidity (Global M2)'],
+    ['סך היצע הכסף M2 של ארה"ב, גוש האירו, סין, יפן ובריטניה בדולרים, מול מחיר הביטקוין.', 'Combined M2 money supply of the US, euro area, China, Japan and the UK in dollars, against the bitcoin price.'],
+    [`מה זה: מדד הנזילות העולמי שבו משתמש Look Into Bitcoin. מחברים את היצע הכסף הרחב של חמש הכלכלות הגדולות, מומר לדולרים לפי שער החליפין של כל חודש. כל רכיב זמין במקרא.
+
+מקורות: FRED (Fed סנט לואיס) לארה"ב, ונתוני OECD ושערי חליפין דרך FRED לשאר המדינות. הנתונים חודשיים ומתפרסמים באיחור, ולכן החודשים האחרונים ממשיכים את הערך האחרון הידוע.
+
+איך לקרוא: הרחבה של הנזילות העולמית ליוותה היסטורית שווקים שוריים בביטקוין, לעתים בפיגור של כמה חודשים.`,
+    `What it is: the global liquidity measure Look Into Bitcoin uses. Broad money of the five largest economies is added up, converted to dollars at each month's exchange rate. Each component is in the legend.
+
+Sources: FRED (St. Louis Fed) for the US, and OECD data and FX rates through FRED for the others. The data is monthly and published with a lag, so recent months carry the last known value.
+
+How to read it: expanding global liquidity has historically accompanied bitcoin bull markets, sometimes with a lag of a few months.`]);
+  E('lncap', ['קיבולת רשת הלייטנינג', 'Lightning Network Capacity'],
+    ['כמה ביטקוין נעולים בערוצי רשת הלייטנינג.', 'How much bitcoin is locked in Lightning Network channels.'],
+    [`מה זה: הלייטנינג היא שכבת תשלומים מהירה מעל ביטקוין. הקיבולת היא סך הביטקוין שנעולים בערוצים הפתוחים. הערך בדולרים זמין במקרא.
+
+מקור: mempool.space, מתעדכן אוטומטית. ההיסטוריה מתחילה בשלוש השנים האחרונות ומתארכת מעכשיו.`,
+    `What it is: Lightning is a fast payment layer on top of bitcoin. Capacity is the total bitcoin locked in open channels. The dollar value is in the legend.
+
+Source: mempool.space, updated automatically. The history starts with the last three years and grows from now on.`]);
+  E('lnnodes', ['צמתים ברשת הלייטנינג', 'Lightning Network Nodes'],
+    ['מספר הצמתים הציבוריים ברשת הלייטנינג, ומספר הערוצים במקרא.', 'The number of public Lightning nodes, with channels in the legend.'],
+    [`מה זה: מספר הצמתים (שרתים) הציבוריים שמפעילים לייטנינג, מדד לאימוץ השכבה. מספר הערוצים ביניהם זמין במקרא.
+
+מקור: mempool.space, מתעדכן אוטומטית.`,
+    `What it is: the number of public nodes running Lightning, a measure of adoption of the layer. The number of channels between them is in the legend.
+
+Source: mempool.space, updated automatically.`]);
+  E('blocksday', ['בלוקים ביום', 'Bitcoin Blocks Mined'],
+    ['כמה בלוקים נמצאו בכל יום. היעד הוא 144 (בלוק כל 10 דקות).', 'How many blocks were found each day. The target is 144 (one every 10 minutes).'],
+    [`מה זה: מספר הבלוקים ביום מחושב מכמות המטבעות החדשים ביום חלקי תגמול הבלוק של אותה תקופה. הקו הכהה הוא ממוצע 30 יום, והמנוקד הוא היעד של 144.
+
+איך לקרוא: מעל 144 = כוח החישוב עלה מאז התאמת הקושי האחרונה. מתחת = ירד. הקושי מתעדכן כל 2,016 בלוקים ומחזיר את הקצב ליעד.`,
+    `What it is: blocks per day, computed as the new coins of each day divided by that period's block subsidy. The dark line is a 30-day average, the dotted line the 144 target.
+
+How to read it: above 144 = hash rate rose since the last difficulty adjustment. Below = it fell. Difficulty adjusts every 2,016 blocks and brings the pace back to target.`]);
+  E('hpvol', ['תנודתיות Hash Price', 'Bitcoin Hash Price Volatility'],
+    ['התנודתיות השנתית (30 יום) של ההכנסה לכורים לכל יחידת כוח חישוב.', 'The 30-day annualised volatility of miner revenue per unit of hash power.'],
+    [`מה זה: Hash price היא ההכנסה היומית של כורים לכל PH/s. הגרף מציג את סטיית התקן של השינויים היומיים בה ב-30 הימים האחרונים, בערך שנתי. ה-Hash price עצמו זמין במקרא.
+
+איך לקרוא: תנודתיות גבוהה = הכנסות הכורים לא יציבות, בדרך כלל בזמן תנודות חדות במחיר או אחרי האלווינג.`,
+    `What it is: hash price is miners' daily revenue per PH/s. The chart shows the standard deviation of its daily changes over the last 30 days, annualised. Hash price itself is in the legend.
+
+How to read it: high volatility = unstable miner revenue, usually during sharp price moves or after a halving.`]);
+  E('adrbal', ['כתובות עם יתרה', 'Addresses with Non-Zero Balance'],
+    ['מספר כתובות הביטקוין שיש בהן יתרה כלשהי, מול המחיר.', 'The number of bitcoin addresses holding any balance, against the price.'],
+    [`מה זה: כמה כתובות ברשת מחזיקות יתרה גדולה מאפס. מדד גס לאימוץ. אדם אחד יכול להחזיק כתובות רבות, והבורסות מחזיקות מיליוני משתמשים בכתובות מעטות.
+
+מקור: CoinMetrics (הגרסה החינמית), מתעדכן אוטומטית.`,
+    `What it is: how many addresses hold a balance above zero. A rough adoption measure: one person can hold many addresses, and exchanges hold millions of users in few addresses.
+
+Source: CoinMetrics (community tier), updated automatically.`]);
 })(window.TX);

@@ -391,3 +391,15 @@ body { background: var(--bg); }
 .asg-bar b.t25 { left: 25%; } .asg-bar b.t75 { left: 75%; }
 .asg-cap { font-size: 13px; color: #6b7385; margin-top: 6px; }
 .as-plot { width: 100%; min-height: 420px; }
+
+/* ---------- chart style switch (Bitbo / Look Into Bitcoin) + log/linear + search ---------- */
+.style-btn { font: inherit; font-size: 14px; background: none; border: 1px solid var(--line); border-radius: 999px; padding: 4px 12px; cursor: pointer; color: var(--ink); white-space: nowrap; }
+.style-btn:hover { border-color: #2563eb; color: #2563eb; }
+.nav-search { display: block; width: 100%; box-sizing: border-box; margin: 0 0 8px; padding: 7px 10px; border: 1px solid var(--line); border-radius: 8px; font: inherit; font-size: 14px; background: #fff; color: var(--ink); }
+.cp-seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.cp-seg-btn { font: inherit; font-size: 13px; border: 0; background: #fff; color: var(--muted); padding: 6px 12px; cursor: pointer; }
+.cp-seg-btn.on { background: #2563eb; color: #fff; }
+.cp-src-lib { border-color: #c7d2fe; }
+html[data-style="lib"] .cp-frame { background: #fff; border: 1px solid #e3e6ec; border-radius: 16px; padding: 14px 10px 6px; box-shadow: 0 1px 2px rgba(16,24,40,.04); }
+html[data-style="lib"] .cp-top h1 { font-family: Archivo, Heebo, sans-serif; font-weight: 600; letter-spacing: -0.01em; }
+html[data-style="lib"] .cp-chart { background: transparent; }

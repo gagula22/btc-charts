@@ -21,7 +21,8 @@
     'dxy', 'spx', 'gold', 'mstr', 'ndx', 'dji', 'rut', 'silver', 'oil', 'copper', 'tnx', 'vix', 'eurusd', 'tlt',
     'aapl', 'tsla', 'nvda', 'msft', 'amzn', 'googl', 'meta_stock', 'coin', 'mara', 'riot', 'ibit', 'fbtc', 'gbtc', 'arkb',
     'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol',
-    'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget'];
+    'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget',
+    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'lightning'];
   const DATA_REFRESH_MS = 5 * 60 * 1000;
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
@@ -1625,6 +1626,111 @@
         yaxis2: y2({ type: 'linear', title: { text: nm('ביטקוין שנכרו', 'Mined BTC') }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
     });
 
+    // ===== Look Into Bitcoin set (2026-12-01): indicators that site has and we did not =====
+    const JET = [[0, 'rgb(150,0,90)'], [0.125, 'rgb(0,0,200)'], [0.25, 'rgb(0,25,255)'], [0.375, 'rgb(0,152,255)'], [0.5, 'rgb(44,255,150)'], [0.625, 'rgb(151,255,0)'], [0.75, 'rgb(255,234,0)'], [0.875, 'rgb(255,111,0)'], [1, 'rgb(255,0,0)']];
+    add('ma', 'heat200', null);
+    ov('heat200', () => {
+      // lookintobitcoin.com/charts/200-week-moving-average-heatmap: weekly price dots coloured by the % monthly increase of the 200-week MA
+      const w = expAvg(1400), x = [], y = [], c = [];
+      for (let i = 30; i < P.v.length; i += 7) { const tm = tAt(P, i); if (tm < F12) continue; const g = (w[i] / w[i - 30] - 1) * 100; if (fin(g)) { x.push(tm); y.push(P.v[i]); c.push(g); } }
+      return { traces: [
+        { type: 'scatter', mode: 'markers', name: nm('מחיר', 'Price'), x, y, customdata: c, hovertemplate: '$%{y:,.0f} · ' + nm('גידול חודשי בממוצע 200 שבועות: ', '200WMA monthly increase: ') + '%{customdata:.1f}%<extra></extra>',
+          marker: { size: 6, color: c, colorscale: JET, cmin: 0, cmax: 16, colorbar: { title: { text: nm('% גידול חודשי בממוצע 200 שבועות', '% Monthly Increase of 200WMA'), side: 'right' }, thickness: 14 } } },
+        ln(nm('ממוצע 200 שבועות', '200 Week Moving Average'), ser(P, w, F12), '#6a1b9a', { w: 2, ht: priceHT })],
+      layout: { legend: legendBelow, yaxis: logAx(USD_T, { tickformat: ',.0f' }), xaxis: xDate() } };
+    });
+    add('ma', 'pitopbottom', null);
+    ov('pitopbottom', () => {
+      // lookintobitcoin.com/charts/pi-cycle-top-bottom-indicator: both Pi Cycle pairs on one chart
+      const s111 = d.sma111, s350 = d.sma350.map((x) => x * 2), e150 = d.ema150 = d.ema150 || ema(P.v, 150), s471 = (d.sma471 = d.sma471 || sma(P.v, 471)).map((x) => x * 0.745);
+      const tops = [], bots = [];
+      for (let i = 1; i < P.v.length; i++) { if (tAt(P, i) < F12) continue; if (s111[i - 1] < s350[i - 1] && s111[i] >= s350[i]) tops.push(i); if (e150[i - 1] > s471[i - 1] && e150[i] <= s471[i]) bots.push(i); }
+      const mk = (idx, name, color, sym) => ({ type: 'scatter', mode: 'markers', name, x: idx.map((i) => tAt(P, i)), y: idx.map((i) => P.v[i]), marker: { color, size: 12, symbol: sym, line: { color: '#000', width: 1 } }, hovertemplate: name + ' %{x|%Y-%m-%d} $%{y:,.0f}<extra></extra>' });
+      return { traces: [ln(PRICE_T, sp(P, F12), '#000000', { w: 1.4, ht: priceHT }), ln('111DMA', ser(P, s111, F12), '#f2a900', { ht: priceHT }), ln('350DMA x2', ser(P, s350, F12), '#228B22', { ht: priceHT }),
+        ln('150EMA', ser(P, e150, F12), '#00BFFF', { ht: priceHT }), ln('471DMA x0.745', ser(P, s471, F12), '#F43030', { ht: priceHT }),
+        mk(tops, 'Pi Top', '#F43030', 'triangle-down'), mk(bots, 'Pi Bottom', '#228B22', 'triangle-up')],
+      layout: { legend: legendBelow, yaxis: logAx(PRICE_T, { tickformat: ',.0f' }), xaxis: xDate() } };
+    });
+    add('price', 'yearhl', null);
+    ov('yearhl', () => {
+      // lookintobitcoin.com/charts/bitcoin-yearly-highs-lows: the highest and lowest daily close of every year
+      const hi = { x: [], y: [] }, lo = { x: [], y: [] };
+      for (let yr = 2011; yr <= new Date(end * 1000).getUTCFullYear(); yr++) {
+        let bh = -1, bl = Infinity, th = 0, tl = 0;
+        for (let tm = Date.UTC(yr, 0, 1) / 1000; tm < Date.UTC(yr + 1, 0, 1) / 1000 && tm <= end; tm += DAY) { const v = at(P, tm); if (v > bh) { bh = v; th = tm; } if (v > 0 && v < bl) { bl = v; tl = tm; } }
+        if (bh > 0) { hi.x.push(th); hi.y.push(bh); lo.x.push(tl); lo.y.push(bl); }
+      }
+      const mk = (s, name, color, sym, pos) => ({ type: 'scatter', mode: 'markers+text', name, x: s.x, y: s.y, text: s.y.map((v) => '$' + (v >= 1000 ? (v / 1000).toFixed(v >= 1e4 ? 0 : 1) + 'k' : v.toFixed(v < 10 ? 2 : 0))), textposition: pos, textfont: { size: 11, color },
+        marker: { color, size: 9, symbol: sym }, hovertemplate: name + ' %{x|%Y-%m-%d}: $%{y:,.2f}<extra></extra>' });
+      return { traces: [ln(PRICE_T, sp(P, F11), '#7d7d7d', { w: 1.2, ht: priceHT }), mk(hi, nm('שיא שנתי', 'Yearly high'), '#F43030', 'triangle-down', 'top center'), mk(lo, nm('שפל שנתי', 'Yearly low'), '#228B22', 'triangle-up', 'bottom center'),
+        ln(nm('קו השפלים', 'Lows line'), lo, '#228B22', { w: 1, dash: 'dot', ht: priceHT })],
+      layout: { legend: legendBelow, yaxis: logAx(USD_T, { tickformat: ',.0f' }), xaxis: xDate() } };
+    });
+    add('price', 'profdays', null);
+    ov('profdays', () => {
+      // lookintobitcoin.com/charts/bitcoin-profitable-days: share of all earlier days whose close was below that day's price
+      const v = P.v, out = new Array(v.length).fill(NaN), sorted = [];
+      for (let i = 0; i < v.length; i++) { const x = v[i]; if (!(x > 0)) continue; let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < x) lo = m + 1; else hi = m; } if (sorted.length > 30) out[i] = lo / sorted.length * 100; sorted.splice(lo, 0, x); }
+      const pr = ser(P, out, F11), now = out[out.length - 1];
+      return { traces: [ln(nm('ימים רווחיים %', 'Profitable days %'), pr, '#228B22', { w: 2, ht: '%{y:.1f}%' }), ln(PRICE_T, sp(P, F11), '#000000', { w: 1.2, y2: true, ht: priceHT })],
+        layout: { legend: legendBelow, yaxis: linAx(nm('ימים רווחיים (%)', 'Profitable days (%)'), { range: [0, 100], ticksuffix: '%' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate(),
+          annotations: [{ x: 0.02, y: 0.06, xref: 'paper', yref: 'paper', xanchor: 'left', text: '<b>' + (fin(now) ? now.toFixed(1) : '—') + '%</b> ' + nm('מימי ההיסטוריה היה רווחי לקנות', 'of all days were profitable to buy'), font: { size: 15 } }] } };
+    });
+    add('macro', 'gliq', null);
+    ov('gliq', () => {
+      // lookintobitcoin.com/charts/global-liquidity: broad money of the US, euro area, China, Japan and the UK in USD (FRED / OECD)
+      const C = d.c, US = C.us_m2; if (!US) return null;
+      const units = (c) => (c && c.v.some((x) => x > 1e7) ? 1 : 1e9);
+      const comp = [['US', US, 1e9, () => 1, '#1f77b4'], [nm('גוש האירו', 'Euro area'), C.m2_ez, units(C.m2_ez), (tm) => at(C.fx_usd_eur, tm), '#2ca02c'],
+        [nm('סין', 'China'), C.m2_cn, units(C.m2_cn), (tm) => 1 / at(C.fx_cny_usd, tm), '#d62728'], [nm('יפן', 'Japan'), C.m2_jp, units(C.m2_jp), (tm) => 1 / at(C.fx_jpy_usd, tm), '#9467bd'],
+        [nm('בריטניה', 'UK'), C.m2_gb, units(C.m2_gb), (tm) => at(C.fx_usd_gbp, tm), '#8c564b']].filter((c) => c[1]);
+      const x = [], last = lastT(US); for (let yr = 2011, m = 0; ; m++) { if (m === 12) { m = 0; yr++; } const tm = Date.UTC(yr, m, 1) / 1000; if (tm > end || tm > last) break; x.push(tm); } // through the latest published US month
+      const parts = comp.map(([name, c, u, fx, col]) => ({ name, col, y: x.map((tm) => { const v = at(c, Math.min(tm, lastT(c))), f = fx(tm); return fin(v) && fin(f) ? v * u * f / 1e12 : NaN; }) }));
+      const tot = x.map((_, i) => parts.reduce((a, p) => a + (fin(p.y[i]) ? p.y[i] : 0), 0));
+      return { traces: [ln(nm('נזילות גלובלית (M2, טריליון $)', 'Global M2 (USD trillions)'), { x, y: tot }, '#000000', { w: 2.2, ht: '$%{y:,.1f}T' })]
+        .concat(parts.map((p) => ln(p.name, { x, y: p.y }, p.col, { hide: true, ht: '$%{y:,.2f}T' })), [ln(PRICE_T, sp(P, F11), '#f2a900', { y2: true, ht: priceHT })]),
+      layout: { legend: legendBelow, yaxis: linAx(nm('טריליון דולר', 'USD trillions'), { tickprefix: '$', ticksuffix: 'T', tickformat: ',.0f' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate() } };
+    });
+    const LN = () => ((state.raw && state.raw.lightning) || []).filter((r) => r[1] > 0);
+    add('onchain', 'lncap', null);
+    ov('lncap', () => {
+      const r = LN(); if (r.length < 10) return null;
+      const x = r.map((q) => q[0]), btc = r.map((q) => q[1]);
+      return { traces: [ln(nm('קיבולת (BTC)', 'Capacity (BTC)'), { x, y: btc }, '#f2a900', { w: 2, ht: '%{y:,.0f} BTC' }), ln(nm('קיבולת (דולר)', 'Capacity (USD)'), { x, y: x.map((tm, i) => btc[i] * at(P, tm)) }, '#228B22', { hide: true, y2: true, ht: '$%{y:,.3s}' })],
+        layout: { legend: legendBelow, yaxis: linAx(nm('ביטקוין', 'BTC'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'linear', title: { text: USD_T }, tickformat: '$,.2s' }), xaxis: xDate() } };
+    });
+    add('onchain', 'lnnodes', null);
+    ov('lnnodes', () => {
+      const r = LN(); if (r.length < 10) return null;
+      const x = r.map((q) => q[0]);
+      return { traces: [ln(nm('צמתים', 'Nodes'), { x, y: r.map((q) => q[2]) }, '#1f77b4', { w: 2, ht: '%{y:,.0f}' }), ln(nm('ערוצים', 'Channels'), { x, y: r.map((q) => q[3]) }, '#9467bd', { hide: true, y2: true, ht: '%{y:,.0f}' })],
+        layout: { legend: legendBelow, yaxis: linAx(nm('צמתים', 'Nodes'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'linear', title: { text: nm('ערוצים', 'Channels') }, tickformat: ',.0f' }), xaxis: xDate() } };
+    });
+    add('mining', 'blocksday', null);
+    ov('blocksday', () => {
+      // lookintobitcoin.com/charts/bitcoin-blocks-mined: blocks found per day (new coins / block subsidy of that day)
+      const S = d.c.supply; if (!S) return null;
+      const b = S.v.map((x, i) => { if (!i) return NaN; const tm = tAt(S, i), era = HALV_ALL.filter((h) => h <= tm).length, sub = 50 / Math.pow(2, era); const n = (x - S.v[i - 1]) / sub; return n > 0 && n < 400 ? n : NaN; });
+      return { traces: [ln(nm('בלוקים ביום', 'Blocks per day'), ser(S, b, F11), 'rgba(242,169,0,0.45)', { w: 1, ht: '%{y:.0f}' }), ln(nm('ממוצע 30 יום', '30-day average'), ser(S, sma(b, 30), F11), '#f2a900', { w: 2, ht: '%{y:.1f}' })],
+        layout: { legend: legendBelow, yaxis: linAx(nm('בלוקים', 'Blocks'), { tickformat: ',.0f' }), xaxis: xDate(), shapes: [hline(144, '#555', 'dot')] } };
+    });
+    add('mining', 'hpvol', null);
+    ov('hpvol', () => {
+      // lookintobitcoin.com/charts/bitcoin-hash-price-volatility: 30-day annualised volatility of hash price
+      const R = d.c.miners_revenue, H = d.c.hash_rate; if (!R || !H) return null;
+      const hp = R.v.map((x, i) => { const h = at(H, tAt(R, i)); return h > 0 ? x / (h / 1000) : NaN; });
+      const lr = hp.map((x, i) => (i && x > 0 && hp[i - 1] > 0 ? Math.log(x / hp[i - 1]) : NaN)), vol = rollStd(lr, 30).map((x) => x * Math.sqrt(365) * 100);
+      return { traces: [ln(nm('תנודתיות Hash Price (30 יום, שנתי)', 'Hash price volatility (30d, annualised)'), ser(R, vol, F12), '#F43030', { w: 1.6, ht: '%{y:.0f}%' }),
+        ln('Hash price', ser(R, hp, F12), '#228B22', { hide: true, y2: true, ht: '$%{y:,.2f}' })],
+      layout: { legend: legendBelow, yaxis: linAx(nm('תנודתיות (%)', 'Volatility (%)'), { ticksuffix: '%', tickformat: ',.0f' }), yaxis2: y2({ type: 'log', title: { text: '$/PH/s' }, tickformat: ',.2f' }), xaxis: xDate() } };
+    });
+    add('onchain', 'adrbal', null);
+    ov('adrbal', () => {
+      const A = d.c.adr_bal; if (!A) return null;
+      return { traces: [ln(nm('כתובות עם יתרה', 'Addresses with balance'), sp(A, F11), '#1f77b4', { w: 2, ht: '%{y:,.0f}' }), ln(PRICE_T, sp(P, F11), '#f2a900', { y2: true, ht: priceHT })],
+        layout: { legend: legendBelow, yaxis: linAx(nm('כתובות', 'Addresses'), { tickformat: ',.3s' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate() } };
+    });
+
     return L;
   }
 
@@ -1781,6 +1887,22 @@
     usm2: 'us-m2', usm1: 'us-m1', fedbs: 'fed-balance-sheet', fedfunds: 'fed-funds', cpi: 'cpi', mortgage: 'us-mortgage-rate',
     tetheryoy: 'tether-mkt-cap-yoy', tethermom: 'tether-mkt-cap-mom'
   };
+  // Look Into Bitcoin page for each chart that exists there (second source button)
+  const LIB = 'https://www.lookintobitcoin.com/charts/', LIBM = 'https://www.lookintobitcoin.com/bitcoin-macro/';
+  const LIB_SRC = {
+    powerlaw: LIB + 'bitcoin-power-law/', rainbow: LIB + 'bitcoin-rainbow-chart/', s2f: LIB + 'stock-to-flow-model/', models: LIB + 'bitcoin-price-prediction/',
+    pi: LIB + 'pi-cycle-top-prediction/', pitop: LIB + 'pi-cycle-top-indicator/', pibottom: LIB + 'pi-cycle-top-bottom-indicator/', pitopbottom: LIB + 'pi-cycle-top-bottom-indicator/',
+    golden: LIB + 'golden-ratio-multiplier/', ma2y: LIB + 'bitcoin-investor-tool/', wma200: LIB + '200-week-moving-average-heatmap/', heat200: LIB + '200-week-moving-average-heatmap/',
+    wma50: LIB + 'bitcoin-50-week-moving-average/', wma100: LIB + 'bitcoin-100-week-moving-average/', ma1y: LIB + 'bitcoin-365-day-moving-average/', goldencross: LIB + 'bitcoin-key-moving-averages/',
+    history: LIB + 'price-history/', yearhl: LIB + 'bitcoin-yearly-highs-lows/', profdays: LIB + 'bitcoin-profitable-days/',
+    mvrvz: LIB + 'mvrv-zscore/', realized: LIB + 'realized-price/', deltatop: LIB + 'delta-top/', nupl: LIB + 'relative-unrealized-profit--loss/', puell: LIB + 'puell-multiple/',
+    hash: LIB + 'hash-ribbons/', difficulty: LIB + 'bitcoin-miner-difficulty/', revenue: LIB + 'bitcoin-miner-revenue-total/', fees: LIB + 'bitcoin-miner-revenue-fees/',
+    feeshare: LIB + 'bitcoin-miner-revenue-fees-vs-rewards/', hashprice: LIB + 'bitcoin-hashprice/', hpvol: LIB + 'bitcoin-hash-price-volatility/', blocksday: LIB + 'bitcoin-blocks-mined/',
+    fng: LIB + 'bitcoin-fear-and-greed-index/', funding: LIB + 'bitcoin-funding-rates/', addresses: LIB + 'bitcoin-active-addresses/', adrbal: LIB + 'addresses-non-zero-balance/',
+    supply: LIB + 'bitcoin-circulating-supply/', treasuries: LIB + 'bitcoin-treasury-tracker/', lncap: LIB + 'lightning-network-capacity/', lnnodes: LIB + 'lightning-network-nodes/',
+    gliq: LIB + 'global-liquidity/', usm2: LIBM + 'm2-vs-btc/', usm1: LIBM + 'm1-vs-btc/', fedbs: LIBM + 'fed-balance-sheet-vs-btc/', fedfunds: LIBM + 'federal-funds-target-range/',
+    cpi: LIBM + 'cpi-vs-btc-yoy/', tnx: LIBM + 'us-treasury-yields-vs-btc/', comparebull: LIBM + 'bull-market-comparison/'
+  };
   const EXT_SRC = { treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map' };
   const srcUrl = (id) => { if (EXT_SRC[id]) return EXT_SRC[id]; const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };
   // charts with several source versions (e.g. Rainbow: Bitbo / CoinCodex) remember the choice per chart
@@ -1903,6 +2025,7 @@
     const actions = el('div', 'cp-actions');
     const url = srcUrl(id);
     if (url) { const a = el('a', 'cp-btn cp-src'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = t('viewSourceTitle'); a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + (/bitbo\.io/.test(url) ? t('viewSource') : (I.lang === 'he' ? 'ב-' : 'On ') + ({ 'coinmarketcap.com': 'CoinMarketCap', 'coinank.com': 'CoinAnk', 'coincodex.com': 'CoinCodex' }[new URL(url).hostname.replace('www.', '')] || new URL(url).hostname)))); actions.append(a); }
+    if (LIB_SRC[id]) { const a = el('a', 'cp-btn cp-src cp-src-lib'); a.href = LIB_SRC[id]; a.target = '_blank'; a.rel = 'noopener'; a.title = I.lang === 'he' ? 'הדף המקביל ב-Look Into Bitcoin' : 'The same chart on Look Into Bitcoin'; a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + (I.lang === 'he' ? 'ב-Look Into Bitcoin' : 'On Look Into Bitcoin'))); actions.append(a); }
     const fav = el('button', 'cp-btn'); fav.type = 'button';
     const paintFav = () => { const on = favs().includes(id); fav.innerHTML = on ? ICON.star : ICON.starO; fav.append(document.createTextNode(' ' + t(on ? 'favOn' : 'fav'))); fav.classList.toggle('on', on); };
     fav.addEventListener('click', () => { const f = favs(); const i = f.indexOf(id); if (i >= 0) f.splice(i, 1); else f.push(id); setFavs(f); paintFav(); buildNav(); });
@@ -1947,6 +2070,13 @@
       range.value = String(def);
       range.addEventListener('change', () => { const dd = +range.value; if (!dd || !built.end) ch.timeScale().fitContent(); else ch.timeScale().setVisibleRange({ from: built.end - dd * DAY, to: built.end + 10 * DAY }); });
       if (!built.end) range.disabled = true;
+      // Log / Linear switch for charts whose main axis is a price-style log or linear axis (as on Look Into Bitcoin)
+      const yt = box.layout && box.layout.yaxis && box.layout.yaxis.type;
+      if ((yt === 'log' || yt === 'linear') && !(box.layout.yaxis.domain && box.layout.yaxis.domain[0] > 0.05) && box.layout.xaxis && box.layout.xaxis.type !== 'category') {
+        const seg = el('div', 'cp-seg'); const mk = (k, lbl) => { const b = el('button', 'cp-seg-btn' + (yt === k ? ' on' : ''), lbl); b.type = 'button'; b.addEventListener('click', () => { if (b.classList.contains('on')) return; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b)); ch.yType = k; ch.render(); }); return b; };
+        seg.append(mk('log', I.lang === 'he' ? 'לוגריתמי' : 'Log'), mk('linear', I.lang === 'he' ? 'לינארי' : 'Linear'));
+        bar.insertBefore(seg, actions);
+      }
       cam.addEventListener('click', () => window.Plotly.downloadImage(box, { format: 'png', width: 1600, height: 900, filename: 'btc-charts-' + id }));
       dl.append(el('span', 'cp-hint', t('zoomHint')));
       [['CSV', 'csv'], ['XLSX', 'xlsx'], ['JSON', 'json']].forEach(([lbl, kind]) => {
@@ -1975,6 +2105,14 @@
 
   function buildNav() {
     const nav = document.getElementById('index-nav'); nav.replaceChildren();
+    const q = (state.navQ || '').trim().toLowerCase();
+    if (q) {
+      const hits = state.specs.filter((s) => { const tt = (TX[s.id] || {}).t || []; return (tt.join(' ') + ' ' + s.id).toLowerCase().includes(q); });
+      hits.forEach((s) => { const b = el('a', 'sub'); b.append(el('bdi', null, pick((TX[s.id] || {}).t) || s.id)); b.href = '#c-' + s.id; nav.append(b); });
+      if (!hits.length) nav.append(el('span', 'soon', I.lang === 'he' ? 'לא נמצאו גרפים' : 'No charts found'));
+      nav.querySelectorAll('a').forEach((a) => a.addEventListener('click', () => { document.querySelector('.index').classList.remove('open'); }));
+      return;
+    }
     const cur = decodeURIComponent(location.hash.slice(1));
     const curSpec = cur.startsWith('c-') ? state.specById[cur.slice(2)] : null;
     const curCat = curSpec ? curSpec.cat : cur.startsWith('cat-') ? cur.slice(4) : null;
@@ -2380,7 +2518,24 @@
 
   // ---------- init ----------
   I.apply();
-  document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); if (state.raw) buildAll(); loadMarket(); }));
+  document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); if (state.raw) buildAll(); loadMarket(); paintStyle(); }));
+  // chart style switch: Bitbo (default) or Look Into Bitcoin
+  function paintStyle() {
+    const lib = window.LW_PX && window.LW_PX.chartStyle() === 'lib';
+    document.documentElement.dataset.style = lib ? 'lib' : 'bitbo';
+    document.querySelectorAll('.style-btn').forEach((b) => { b.textContent = (I.lang === 'he' ? 'סגנון: ' : 'Style: ') + (lib ? 'Look Into Bitcoin' : 'Bitbo'); b.title = I.lang === 'he' ? 'החלפת סגנון התצוגה של הגרפים' : 'Switch the chart style'; });
+  }
+  document.querySelectorAll('.style-btn').forEach((b) => b.addEventListener('click', () => {
+    try { localStorage.setItem('btc-charts-style', window.LW_PX.chartStyle() === 'lib' ? 'bitbo' : 'lib'); } catch (_) { /* ignore */ }
+    paintStyle(); if (state.d) route();
+  }));
+  paintStyle();
+  const navSearch = document.getElementById('nav-search');
+  if (navSearch) {
+    const ph = () => { navSearch.placeholder = I.lang === 'he' ? 'חיפוש גרף…' : 'Search charts…'; };
+    ph(); navSearch.addEventListener('input', () => { state.navQ = navSearch.value; buildNav(); });
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', ph));
+  }
   window.addEventListener('hashchange', route);
   document.querySelector('.index-toggle').addEventListener('click', (e) => {
     const box = document.querySelector('.index'); const open = !box.classList.contains('open');
