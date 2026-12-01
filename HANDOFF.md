@@ -46,3 +46,11 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
 - Funding history is fetched in the browser (`loadFunding`, Binance fapi, paginated from 2022-05) because GitHub's US runners are blocked from fapi.
 - Compare Bull Markets: breakout = first close above the previous cycle top (TOPS list), each era scaled to the current era's breakout price; runs until the next breakout (max 1,242 days).
 - Known cosmetic: Plotly logs "path d NaN" when every trace on an axis is legend-hidden (also on older charts like btcgold); harmless.
+
+## Bitbo audit (2026-12-01)
+- Method: each Bitbo page was loaded in an iframe on charts.bitbo.io and its Plotly `data`/`layout` sampled (trace names, colours, axes, point counts, values at fixed dates); our charts were sampled the same way with Playwright. Notes: /home/claude/test/AUDIT_NOTES.md (sandbox only).
+- Data: price + market cap now CoinMetrics daily closes (CM_FIRST in fetch_data.py); blockchain.com averages were 3-10% off Bitbo.
+- Updates: GitHub cron never fired for this repo -> workflow is now a self-renewing loop (fetch every 15 min for 22 cycles, then `gh workflow run` starts the next run); cron every 2 h is only a safety net. If data stops: Actions tab -> Update data -> Run workflow.
+- Fitted to Bitbo (error): S2F price = e^a·SF^b (463d: a=-1.8273 b=3.0727; 10d: a=-1.8412 b=3.0769; ~6%); Stock to Income = e^1.947·(supply / yearly(issuance+fees) over 1460d)^2.262 (~6%); Rainbow HPR log10 = -18.138+6.1005·log10(days since genesis) (<0.1%); LTPL fit/support/resistance in `LTPL` (exact); MVRV bands = rolling 90d mean/pop-std of MVRV-1 (0.01).
+- Known remaining gaps: Bitbo price starts 2009-10-05 (ours 2010-07-18, so the first months of expanding averages differ); Bitbo daily RSI does not match any standard RSI-14 (kept Wilder RSI-14); NVT/NVTS use a different tx-volume source; ETF holdings in BTC, "unspent outputs by year" and the 1927+ S&P chart need data Bitbo does not publish -> our charts there are different.
+- y axes now auto-fit to the visible time window on every chart (adapter `yFit`, also after box zoom).
