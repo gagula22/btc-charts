@@ -90,7 +90,9 @@
   // ---------- universe ----------
   async function loadTickers() {
     const all = await getJSON(API + 'ticker/24hr');
-    const rows = all.filter((x) => x.symbol.endsWith('USDT')).map((x) => ({
+    // only pairs still trading: a delisted pair (e.g. XMR, Feb 2024) keeps an old closeTime and candles that stop years ago
+    const live = Date.now() - 2 * 86400000;
+    const rows = all.filter((x) => x.symbol.endsWith('USDT') && +x.closeTime > live).map((x) => ({
       sym: x.symbol, base: x.symbol.slice(0, -4), last: +x.lastPrice, chg: +x.priceChangePercent,
       open: +x.openPrice, high: +x.highPrice, low: +x.lowPrice, qv: +x.quoteVolume
     })).filter((r) => r.base && !STABLES.has(r.base) && !isLev(r.base) && r.last > 0);

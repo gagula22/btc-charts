@@ -79,7 +79,7 @@
     if (!coins) return;
     await Promise.all(coins.map(async (c) => {
       const sym = c.symbol.toUpperCase() + 'USDT';
-      try { const r = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=' + sym); if (!r.ok) return; const j = await r.json(); const p = +j.lastPrice; if (p > 0) { c.price = p; c.ch24 = +j.priceChangePercent; } } catch (_) { /* keep CoinGecko value */ }
+      try { const r = await fetch('https://data-api.binance.vision/api/v3/ticker/24hr?symbol=' + sym); if (!r.ok) return; const j = await r.json(); const p = +j.lastPrice; if (p > 0 && +j.closeTime > Date.now() - 2 * 86400000) { // skip delisted Binance pairs (stale price) c.price = p; c.ch24 = +j.priceChangePercent; } } catch (_) { /* keep CoinGecko value */ }
     }));
   }
   function render() {
