@@ -41,6 +41,7 @@
 |---|---|
 | `index.html` | Header with the top ticker, nav and alert bell. Market panels (`#mkt`). Dashboard (`#dash`). Sidebar index with search. Charts by hash route (`#` home, `#cat-<key>` category, `#c-<id>` chart). |
 | `snapshot.html` | Snapshot for BTC/ETH on 4H, daily and weekly. Each timeframe has: verdict, confidence, written summary, candle chart with levels, a signals table (hover → chart popup, double-click → full chart), levels map, track record and trade calculator. |
+| `bubbles.html` | Market bubbles (crypto + stocks), dark full-screen, tool bar on the left. See item 16 in §14. |
 | `alts.html` | Market breadth, altseason, ETH/BTC, a chart per coin, correlations, a top-20 correlation matrix. |
 
 **Charts:** 142 `add()` specs in app.js, plus generated "priced in BTC" and others, for about 162 items in the nav. 11 categories on the Bitcoin page:
@@ -381,6 +382,8 @@
 | `snap-log-v1` | snapshot verdict log (track record "יומן") |
 | `alerts-cfg-v1`, `alerts-state-v1`, `alerts-log-v1` | alerts (§7) |
 | `liq-sym`, `liq-range` | full liquidation heatmap selections |
+| `bub-settings-v1`, `bub-views-v1`, `bub-watch-v1`, `bub-state-v1` | bubbles page: settings (currency, ticker, Binance ring, logos, hidden tokens), custom views, watchlists, last mode/view |
+| `alerts-sig-v1` | last score of every snapshot signal per asset+timeframe (used to say which signals flipped in a bias alert) |
 | `btc-charts-efloor` | Electric Floor custom cost `{jth, kwh}` (extra dashed line on the chart) |
 
 ---
@@ -457,3 +460,9 @@
 13. Header alert bell with log, delete and limits; cycle alerts.
 14. XMR (delisted) fix; treasuries CSS clash fix; this handoff.
 15. Electric Floor Cost (2026-12-01): chart `efloor` in mining (`#c-efloor`), dashboard card `data-card="efloor"` (main row), bell alert item `efloor` (price below / back above the power cost). Computed by us in app.js (`EF_ANCHORS`, `efEff`, `efSubsidy`, `efloor()`): 7-day avg difficulty × 2^32 × J/TH × 24 × $/kWh ÷ (86400·1e12·1000·subsidy); $0.05/kWh, bands $0.02/$0.15, fleet J/TH anchors calibrated to Bitbo's published series (latest day pinned 21.55 J/TH). Texts in texts-btc-4.js. We do NOT scrape Bitbo; only the method and calibration. Value matched Bitbo within ~1–2% on 2026-12-01.
+16. Bubbles page (2026-12-01): `bubbles.html` + `assets/bubbles.js` + `assets/bubbles.css` (own files, no app.js). Built after studying banterbubbles.com; we do NOT use their servers (private API, embedding blocked) — same public sources instead.
+    - Crypto: CoinGecko from the browser (markets with 1h/24h/7d/30d/1y, categories, trending, search, /coins/{id}, tickers, market_chart) + Binance (WebSocket `!miniTicker@arr` for live prices, `/ticker?windowSize=` for 1m/5m/15m/4h, klines for the popup chart). CG % are rebased on the live Binance price. Stablecoins, tokenized gold and flat treasury tokens are hidden (`flat()`).
+    - Stocks + news: `scripts/fetch_bubbles.py`, called at the end of fetch_data.py main() every cycle → `data/stocks.json` (Nasdaq screener top 200 + Yahoo chart per stock, 1H/1D/1W/1M/1Y + NASDAQ/S&P/Dow), `data/stocks-hist.json` (5-min today + 1y daily, popup chart), `data/news.json` (RSS headlines: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine, CryptoSlate, CNBC, MarketWatch, Yahoo Finance, Investing.com). Stock logos: financialmodelingprep image URL.
+    - Features: crypto/stocks, views 1H–1Y + custom views (＋: 1m…1y × performance/price/market cap/volume), ranks 1–1200 (stocks 1–200), ecosystems/narratives (CG category ids in ECOS/NARR) + "compare all", sectors for stocks, watchlists (create/rename/delete/star), newsroom (crypto/stocks/all/mine with related-asset chips), news ticker, list view (sortable, 7-day sparkline, trade links), trending (CG trending + top movers), pop tool, refresh, settings (language, currency USD/EUR/ILS/GBP, ticker, Binance ring, logos, hidden tokens, reset), help. Popup: tiles 1H/4H/1D/1W/1M/1Y, stats, trade links, our-site links, tabs Chart (own SVG / TradingView widget) · News · Markets · Similar · About. URL `?coin=<cg id>` / `?stock=SYM` / `?mode=stocks`.
+    - CoinGecko free limit: calls cached (`getJSON` TTL) and 429 backs off 45 s; do not add per-bubble CG calls.
+17. Bias alerts rewritten (2026-12-01, user found "היה נוטה לשורי / מה זה אומר" unclear): title "עבר מ-X ל-Y", body with price/score/confidence, explanation (`biasExplain` in snapshot.js) = score vs thresholds, which signals flipped (from `alerts-sig-v1`), signal balance, support/resistance with distance, a practical meaning per kind of move. Bell label is now "הסבר:" and keeps line breaks.

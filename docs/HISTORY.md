@@ -123,3 +123,6 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
 
 ## 2026-12-01 — Electric Floor Cost
 Added the Electric Floor Cost chart (mining), dashboard card and bell alert. See HANDOFF.md §14 item 15.
+
+## 2026-12-01 — Bubbles page + clearer bias alerts
+See HANDOFF.md §14 items 16–17.
