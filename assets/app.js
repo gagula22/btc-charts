@@ -20,7 +20,8 @@
     'n_tx', 'addresses', 'tx_volume_usd', 'block_size', 'cost_per_tx', 'utxo', 'nvt', 'nvts', 'trade_volume',
     'dxy', 'spx', 'gold', 'mstr', 'ndx', 'dji', 'rut', 'silver', 'oil', 'copper', 'tnx', 'vix', 'eurusd', 'tlt',
     'aapl', 'tsla', 'nvda', 'msft', 'amzn', 'googl', 'meta_stock', 'coin', 'mara', 'riot', 'ibit', 'fbtc', 'gbtc', 'arkb',
-    'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol'];
+    'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol',
+    'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget'];
   const DATA_REFRESH_MS = 5 * 60 * 1000;
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
@@ -132,6 +133,26 @@
     return new Intl.DateTimeFormat(I.lang === 'he' ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(new Date(tt * 1000));
   }
   function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+
+  // ---------- Binance funding-rate history (browser; GitHub's US runners are blocked from fapi) ----------
+  const FUND = { data: null, p: null };
+  function loadFunding() {
+    if (FUND.p) return FUND.p;
+    FUND.p = (async () => {
+      const byDay = new Map(); let start = Date.parse('2022-05-01T00:00:00Z');
+      for (let k = 0; k < 12; k++) {
+        const r = await fetch('https://fapi.binance.com/fapi/v1/fundingRate?symbol=BTCUSDT&limit=1000&startTime=' + start);
+        if (!r.ok) throw new Error('funding ' + r.status);
+        const j = await r.json(); if (!j.length) break;
+        j.forEach((x) => { const dd = Math.floor(x.fundingTime / 86400000) * DAY; const a = byDay.get(dd) || [0, 0]; a[0] += +x.fundingRate; a[1]++; byDay.set(dd, a); });
+        start = j[j.length - 1].fundingTime + 1; if (j.length < 1000) break;
+      }
+      const ks = [...byDay.keys()].sort((a, b) => a - b);
+      FUND.data = { x: ks, y: ks.map((k) => byDay.get(k)[0] / byDay.get(k)[1] * 100) };
+      const h = location.hash; if (h === '#c-funding' || h === '#cat-indicators') route();
+    })().catch((e) => { console.warn(e); setTimeout(() => { FUND.p = null; }, 60000); });
+    return FUND.p;
+  }
 
   // ---------- data ----------
   function bases() {
@@ -1183,6 +1204,231 @@
         layout: { legend: { x: 0.98, y: 0.1 }, yaxis: { type: 'log', title: { text: nm('מכפיל (מחיר נוכחי / מחיר השפל של העידן)', 'Multiple (current price / cycle low price)') }, tickformat: ',.1f' },
           xaxis: { type: 'linear', title: { text: nm('ימים מההאלווינג', 'Days from halving') }, nticks: 16, range: [-730, 730] }, shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: 0, x1: 0, y0: 0, y1: 1, line: { color: '#9aa3b5', width: 1, dash: 'dot' } }] } };
     });
+    // ===================================================================================
+    // Group 1 (2026-12-01): more Bitbo charts. Layouts follow charts.bitbo.io (Plotly specs read
+    // 2026-12-01); data from our own sources: price history, FRED, CoinMetrics, CMC, alternative.me,
+    // mempool.space (via GitHub Actions) and Binance funding (browser).
+    // ===================================================================================
+    const rawS = (k, from) => { const r = (state.raw && state.raw[k]) || []; const x = [], y = []; r.forEach(([tm, v]) => { if (tm >= (from || 0) && fin(v)) { x.push(tm); y.push(v); } }); return { x, y }; };
+    const pctChg = (s, lag) => { const x = [], y = []; for (let i = lag; i < s.y.length; i++) if (s.y[i - lag] > 0) { x.push(s.x[i]); y.push((s.y[i] / s.y[i - lag] - 1) * 100); } return { x, y }; };
+    const lagIdx = (s, days) => { // index lag that matches `days` for a sparse series (monthly / weekly)
+      if (s.x.length < 3) return 1; const step = (s.x[s.x.length - 1] - s.x[0]) / (s.x.length - 1) / DAY; return Math.max(1, Math.round(days / step));
+    };
+    const barsPN = (name, s, o = {}) => Object.assign({ type: 'bar', name, x: s.x, y: s.y, yaxis: 'y2', marker: { color: s.y.map((v) => (v >= 0 ? '#00c853' : '#ff3d3d')) }, hovertemplate: '%{y:.2f}%' }, o);
+    const right2 = { xaxis: xDate({ title: { text: nm('יום', 'Day') }, domain: [0, 0.9] }) };
+    // macro layout shared by M2 / M1 / CPI / mortgage / Tether: level (left), YoY bars (y2), BTC price (y3, log)
+    const macroYoY = (key, levelName, yTitle, from, o = {}) => () => {
+      const lvl = o.daily ? sp(d.c[key], from) : rawS(key, from - 400 * DAY);
+      if (lvl.x.length < 3) return null;
+      const lag = o.daily ? (o.lagDays || 365) : lagIdx(lvl, o.lagDays || 365);
+      let ch = pctChg(lvl, lag);
+      if (o.daily) { const m = { x: [], y: [] }; let last = ''; ch.x.forEach((tm, i) => { const k = isoD(tm).slice(0, 7); if (k !== last) { last = k; m.x.push(tm); m.y.push(ch.y[i]); } }); ch = m; }
+      ch = { x: ch.x.filter((tm) => tm >= from), y: ch.y.filter((_, i) => ch.x[i] >= from) };
+      const shown = { x: lvl.x.filter((tm) => tm >= from), y: lvl.y.filter((_, i) => lvl.x[i] >= from) };
+      return { traces: [
+        ln(levelName, shown, '#f2a900', { w: 2, hide: !!o.hideLevel, ht: o.levelHT || '%{y:,.1f}' }),
+        barsPN(o.barName || 'YoY %', ch),
+        ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, from), '#00F294', { y3: true, ht: priceHT })],
+      layout: { legend: legendBelow, bargap: 0.15,
+        yaxis: Object.assign({ type: o.log ? 'log' : 'linear', title: { text: yTitle }, side: 'left', showgrid: true }, o.log ? { tickformat: ',.3s' } : { tickformat: ',.0f' },
+          o.hideLevel ? { range: [Math.min(...shown.y), Math.max(...shown.y)], autorange: false } : {}),
+        yaxis2: Object.assign({ type: 'linear', overlaying: 'y', side: 'right', anchor: 'x', showgrid: false, ticksuffix: '%', title: { text: o.barTitle || nm('שינוי שנתי %', 'YoY %') } }, o.y2Range ? { range: o.y2Range, autorange: false } : {}),
+        yaxis3: { type: 'log', overlaying: 'y', side: 'right', anchor: 'free', position: 1, showgrid: false, tickformat: ',.0f', title: { text: PRICE_T } },
+        xaxis: right2.xaxis, shapes: [hline(0, '#9aa3b5', 'dot', 'y2')] } };
+    };
+    const vsPrice = (key, name, yTitle, color, from, fmtHT) => () => {
+      const s = rawS(key, from); if (s.x.length < 3) return null;
+      return { traces: [ln(name, s, color, { w: 2, ht: fmtHT }), ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, from), '#f2a900', { y2: true, ht: priceHT })],
+        layout: { legend: legendBelow, yaxis: linAx(yTitle, { tickformat: ',.2~f' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
+    };
+
+    // ----- moving averages -----
+    const crosses = (a, b, up) => { const out = []; for (let i = 1; i < P.v.length; i++) { const p0 = a[i - 1] - b[i - 1], p1 = a[i] - b[i]; if (fin(p0) && fin(p1) && (up ? p0 < 0 && p1 >= 0 : p0 > 0 && p1 <= 0)) out.push(tAt(P, i)); } return out; };
+    const crossMarks = (ts, text) => ({ shapes: ts.map((tm) => vline(tm, '#9aa3b5', 'dot', 1.5)), annotations: ts.map((tm) => ({ x: isoD(tm), y: 0.97, xref: 'x', yref: 'paper', text, showarrow: false, textangle: -90, xanchor: 'right' })) });
+    add('ma', 'pitop', null);
+    ov('pitop', () => {
+      const a = d.sma111, b = d.sma350.map((x) => x * 2);
+      const cm = crossMarks(crosses(a, b, true).filter((tm) => tm >= F12), 'Pi Top');
+      return { traces: [ln(PRICE_T, sp(P, F12), '#ada504', { ht: priceHT }), ln('SMA111d', ser(P, a, F12), '#0ffcf3', { ht: priceHT }), ln('SMA350d X 2', ser(P, b, F12), '#ff2cf3', { ht: priceHT })],
+        layout: Object.assign({ legend: { x: 0.02, y: 0.98 }, yaxis: logAx(PRICE_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) }, cm) };
+    });
+    add('ma', 'pibottom', null);
+    ov('pibottom', () => {
+      const e150 = d.ema150 = d.ema150 || ema(P.v, 150), s471 = (d.sma471 = d.sma471 || sma(P.v, 471)).map((x) => x * 0.745);
+      const cm = crossMarks(crosses(e150, s471, false).filter((tm) => tm >= F12), 'Pi Bottom');
+      return { traces: [ln(PRICE_T, sp(P, F12), '#ada504', { ht: priceHT }), ln('EMA150d', ser(P, e150, F12), '#0ffcf3', { ht: priceHT }), ln('SMA471d X 0.745', ser(P, s471, F12), '#ff2cf3', { ht: priceHT })],
+        layout: Object.assign({ legend: { x: 0.02, y: 0.98 }, yaxis: logAx(PRICE_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) }, cm) };
+    });
+    const expMA = (n) => { const v = P.v, out = new Array(v.length).fill(NaN); let s = 0; for (let i = 0; i < v.length; i++) { s += v[i]; if (i >= n) s -= v[i - n]; out[i] = s / Math.min(i + 1, n); } return out; };
+    add('ma', 'wma50', null);
+    ov('wma50', () => ({ traces: [ln('SMA 50w', ser(P, expMA(350), F11), '#89CFF0', { w: 2, ht: priceHT }), ln(nm('מחיר סגירה יומי', 'Price end of day'), sp(P, F11), '#f2a900', { ht: priceHT })],
+      layout: { legend: { x: 0.02, y: 0.98 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('חודש', 'Month') } }) } }));
+    add('ma', 'wma300', null);
+    ov('wma300', () => ({ traces: [ln(nm('ממוצע 300 שבועות', '300w MA'), ser(P, expMA(2100), F11), '#89CFF0', { w: 2, ht: priceHT }), ln(nm('מחיר ביטקוין', 'BTC Price'), sp(P, F11), '#f2a900', { ht: priceHT })],
+      layout: { legend: { x: 0.02, y: 0.98 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('חודש', 'Month') } }) } }));
+    add('ma', 'mult90', null);
+    ov('mult90', () => { const m = d.sma90 = d.sma90 || sma(P.v, 90);
+      return { traces: [ln(nm('מכפיל 90 יום', '90 Day Multiple'), ser(P, P.v.map((x, i) => x / m[i]), F11), '#f2a900', { ht: '%{y:.2f}' })],
+        layout: { showlegend: false, yaxis: linAx(nm('מחיר / ממוצע 90 יום', 'Price / 90 days average'), { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(1, '#9aa3b5', 'dot')] } }; });
+
+    // ----- indicators -----
+    add('indicators', 'temperature', null);
+    ov('temperature', () => {
+      const v = P.v, W = 1460, out = new Array(v.length).fill(NaN); let s = 0, q = 0;
+      for (let i = 0; i < v.length; i++) { s += v[i]; q += v[i] * v[i]; if (i >= W) { s -= v[i - W]; q -= v[i - W] * v[i - W]; } const n = Math.min(i + 1, W), m = s / n, sd = Math.sqrt(Math.max(0, q / n - m * m)); if (i > 30 && sd > 0) out[i] = (v[i] - m) / sd; }
+      const t = ser(P, out, toT('2014-07-01'));
+      return { traces: [{ type: 'scatter', mode: 'markers', name: nm('טמפרטורת מחיר', 'Bitcoin Price Temperature'), x: t.x, y: t.y, hovertemplate: 'BPT %{y:.2f}<extra></extra>',
+        marker: { size: 4, color: t.y, colorscale: [[0, '#0000ff'], [0.25, '#00ffff'], [0.5, '#00ff00'], [0.75, '#ffff00'], [1, '#ff0000']], cmin: -1, cmax: 6, colorbar: { title: { text: 'BPT', side: 'right' }, thickness: 10 } } }],
+      layout: { showlegend: false, yaxis: linAx(nm('טמפרטורת מחיר ביטקוין', 'Bitcoin Price Temperature'), { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
+    });
+    // Fear & Greed (alternative.me daily history, fetched by Actions)
+    const FG = d.c.fng_hist, FGF = toT('2018-02-01');
+    const FG_CS = [[0, '#ff0000'], [0.25, '#ff8c00'], [0.5, '#ffff00'], [0.75, '#7cfc00'], [1, '#00c800']];
+    const fgMA = (n) => (FG ? ser(FG, sma(FG.v, n), FGF) : { x: [], y: [] });
+    add('indicators', 'fng', null);
+    ov('fng', () => {
+      if (!FG) return null; const pr = sp(P, FGF), col = pr.x.map((tm) => at(FG, tm));
+      const fi = ser(FG, FG.v, FGF), m30 = fgMA(30);
+      return { traces: [{ type: 'scatter', mode: 'markers', name: nm('מחיר בדולר', 'Price USD'), x: pr.x, y: pr.y, customdata: col, hovertemplate: '$%{y:,.0f} · F&G %{customdata}<extra></extra>',
+        marker: { size: 4, color: col, colorscale: FG_CS, cmin: 0, cmax: 100, colorbar: { title: { text: nm('פחד ותאוות בצע', 'Fear & Greed'), side: 'right' }, thickness: 10, x: 1.08 } } },
+        { type: 'scatter', mode: 'markers', name: 'F&G 30d MA', x: m30.x, y: m30.y, yaxis: 'y2', visible: 'legendonly', marker: { size: 3, color: m30.y, colorscale: FG_CS, cmin: 0, cmax: 100 }, hovertemplate: '%{y:.1f}' },
+        { type: 'scatter', mode: 'markers', name: nm('מדד F&G', 'F&G Index'), x: fi.x, y: fi.y, yaxis: 'y2', visible: 'legendonly', marker: { size: 3, color: fi.y, colorscale: FG_CS, cmin: 0, cmax: 100 }, hovertemplate: '%{y:.0f}' }],
+      layout: { legend: legendBelow, yaxis: logAx(nm('מחיר בדולר', 'USD price'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'linear', range: [0, 100], autorange: false, title: { text: 'F&G' } }), xaxis: xDate() } };
+    });
+    add('indicators', 'fng100', null);
+    ov('fng100', () => {
+      if (!FG) return null; const m = fgMA(100);
+      return { traces: [{ type: 'scatter', mode: 'markers', name: nm('ממוצע 100 יום של פחד ותאוות בצע', 'Fear and Greed 100 day MA'), x: m.x, y: m.y, yaxis: 'y2', hovertemplate: 'F&G 100d %{y:.1f}<extra></extra>',
+        marker: { size: 4, color: m.y, colorscale: FG_CS, cmin: 20, cmax: 80, colorbar: { title: { text: 'F&G 100d', side: 'right' }, thickness: 10, x: 1.08 } } },
+        ln(nm('מחיר ביטקוין (דולר)', 'Bitcoin Price (USD)'), sp(P, FGF), '#ffa500', { w: 2, ht: priceHT })],
+      layout: { legend: legendBelow, yaxis: logAx(nm('מחיר בדולר', 'USD Price'), { side: 'left', tickformat: ',.0f' }), yaxis2: y2({ type: 'linear', title: { text: nm('ממוצע נע פחד ותאוות בצע', 'Fear & Greed Moving Average') } }), xaxis: xDate() } };
+    });
+    // Funding rate: Binance BTCUSDT perpetual, daily average of the 8-hour rates (fetched in the browser)
+    add('indicators', 'funding', null);
+    ov('funding', () => {
+      if (!FUND.data) { loadFunding(); return null; }
+      const f = FUND.data, from = toT('2022-05-16');
+      const s = { x: f.x.filter((tm) => tm >= from), y: f.y.filter((_, i) => f.x[i] >= from) };
+      return { traces: [{ type: 'bar', name: nm('מימון', 'Funding Rate'), x: s.x, y: s.y, marker: { color: s.y.map((v) => (v >= 0 ? '#00c853' : '#ff3d3d')) }, hovertemplate: '%{y:.4f}%<extra></extra>' },
+        ln(nm('מחיר ביטקוין', 'BTC Price'), sp(P, from), '#f2a900', { y2: true, ht: priceHT })],
+      layout: { legend: legendBelow, bargap: 0, yaxis: linAx(nm('מימון (%)', 'Funding Rate (%)'), { side: 'right', tickformat: '.3f' }),
+        yaxis2: { type: 'log', overlaying: 'y', side: 'left', showgrid: false, title: { text: PRICE_T }, tickformat: ',.0f' }, xaxis: xDate() } };
+    });
+
+    // ----- price -----
+    // cycle tops (exact day = max close within ±90 days of the known top) and the following lows
+    const TOPS = ['2011-06-08', '2013-12-04', '2017-12-17', '2021-11-08', '2025-10-06'].map((s) => {
+      const c = toT(s); let best = c, bv = 0; for (let tm = c - 90 * DAY; tm <= c + 90 * DAY; tm += DAY) { const v = at(P, tm); if (v > bv) { bv = v; best = tm; } } return { t: best, v: bv };
+    });
+    const cycles = TOPS.map((tp, j) => { const lim = j + 1 < TOPS.length ? TOPS[j + 1].t : end; let lo = tp.t, lv = tp.v; for (let tm = tp.t; tm <= lim; tm += DAY) { const v = at(P, tm); if (v > 0 && v < lv) { lv = v; lo = tm; } } return { top: tp, low: { t: lo, v: lv } }; });
+    add('price', 'nlb', null);
+    ov('nlb', () => { const v = P.v, out = new Array(v.length); let m = Infinity; for (let i = v.length - 1; i >= 0; i--) { if (fin(v[i]) && v[i] < m) m = v[i]; out[i] = m; }
+      return { traces: [ln(nm('מחיר "לעולם לא מסתכל אחורה"', 'Never Look Back Price'), ser(P, out), '#f2a900', { w: 2, ht: priceHT })],
+        layout: { showlegend: false, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } }; });
+    add('price', 'bearmarkets', null);
+    ov('bearmarkets', () => {
+      const pr = sp(P, F11), bear = pr.y.map((v, i) => (cycles.some((c) => pr.x[i] >= c.top.t && pr.x[i] <= c.low.t) ? v : null));
+      const lows = cycles.filter((c) => c.low.t > c.top.t);
+      return { traces: [ln(nm('שוק שורי', 'Bull Market'), pr, '#f2a900', { ht: priceHT }), ln(nm('שוק דובי', 'Bear Market'), { x: pr.x, y: bear }, '#FF0000', { w: 2, ht: priceHT }),
+        { type: 'scatter', mode: 'markers+text', name: nm('ירידה בשוק הדובי', 'Bear Drawdown'), x: lows.map((c) => c.low.t), y: lows.map((c) => c.low.v), text: lows.map((c) => (100 * (c.low.v / c.top.v - 1)).toFixed(1) + '%'),
+          textposition: 'bottom center', textfont: { color: '#FF0000', size: 12 }, marker: { color: '#FF0000', size: 7 }, hovertemplate: '$%{y:,.0f} · %{text}<extra></extra>' }],
+      layout: { legend: { x: 0.02, y: 0.98 }, yaxis: logAx(USD_T, { side: 'left', tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
+    });
+    add('price', 'roipeaks', null);
+    ov('roipeaks', () => {
+      const cols = ['#0000FF', 'red', 'orange', 'green', '#00FFFF'];
+      const tr = TOPS.map((tp, j) => { const nx = TOPS[j + 1], to = nx ? nx.t : end, x = [], y = [], cd = [];
+        for (let tm = tp.t, k = 1; tm <= to; tm += DAY, k++) { const v = at(P, tm); if (v > 0) { x.push(k); y.push(v / tp.v); cd.push(isoD(tm)); } }
+        const y0 = new Date(tp.t * 1000).getUTCFullYear(), y1 = nx ? new Date(nx.t * 1000).getUTCFullYear() : nm('היום', 'Now');
+        return { type: 'scatter', mode: 'lines', name: nm('שיא ', 'Peak ') + (j + 1) + '-' + (nx ? j + 2 : nm('היום', 'Current Day')) + ' (' + y0 + '-' + y1 + ')', x, y, customdata: cd, line: { color: cols[j], width: 1.6 }, hovertemplate: 'ROI %{y:.2f}x · %{customdata}<extra></extra>' }; });
+      return { xNum: true, traces: tr, layout: { legend: { x: 0.02, y: 0.98 }, yaxis: { type: 'log', title: { text: 'ROI' }, tickformat: ',.2~f' },
+        xaxis: { type: 'linear', title: { text: nm('ימים מאז שיא המחיר', 'Days Since Price Peak') }, nticks: 16 }, shapes: [hline(1, '#9aa3b5', 'dash', 'y', 2)] } };
+    });
+    add('price', 'dayshigher', null);
+    ov('dayshigher', () => {
+      const pr = sp(P), sorted = pr.y.slice().sort((a, b) => a - b), n = sorted.length;
+      const higher = pr.y.map((v) => { let lo = 0, hi = n; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] <= v) lo = m + 1; else hi = m; } return n - lo; });
+      return { traces: [{ type: 'scatter', mode: 'markers', name: nm('מחיר סגירה יומי', 'Price end of day'), x: pr.x, y: pr.y, customdata: higher,
+        hovertemplate: '$%{y:,.2f}<br>' + nm('ימים שנסגרו גבוה יותר: ', 'Days closed higher: ') + '%{customdata:,}<extra></extra>',
+        marker: { size: 4, color: higher, colorscale: [[0, '#0000ff'], [0.25, '#00ffff'], [0.5, '#00ff00'], [0.75, '#ffff00'], [1, '#ff0000']], cmin: 0, cmax: 500, colorbar: { title: { text: nm('ימים גבוהים יותר', 'Days higher'), side: 'right' }, thickness: 10 } } }],
+      layout: { showlegend: false, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate() } };
+    });
+    // BTC dominance: weekly seed (TradingView CRYPTOCAP:BTC.D) + daily CMC snapshots; ETH / stablecoin shares from
+    // CoinMetrics caps divided by the implied total market cap (BTC cap / BTC dominance)
+    const domSeries = () => {
+      const seed = rawS('btc_dom_seed'), daily = (state.raw && state.raw.dom_daily) || [];
+      const MCp = d.c.market_cap; if (seed.x.length < 10 || !MCp) return null;
+      const dmap = new Map(daily.map((r) => [Math.floor(r[0] / DAY) * DAY, r]));
+      const x = [], b = [], e = [], s = [], o = []; let j = 0;
+      for (let tm = toT('2015-08-10'); tm <= end; tm += DAY) {
+        const r = dmap.get(tm); let bd;
+        if (r) bd = r[1]; else { while (j + 1 < seed.x.length && seed.x[j + 1] <= tm) j++; const t0 = seed.x[j], t1 = seed.x[j + 1]; bd = t1 ? seed.y[j] + (seed.y[j + 1] - seed.y[j]) * (tm - t0) / (t1 - t0) : seed.y[j]; }
+        const tot = at(MCp, tm) / (bd / 100); if (!(tot > 0)) continue;
+        const ed = r && r[2] ? r[2] : 100 * (at(d.c.eth_cap, tm) || 0) / tot;
+        const sd = r && r[3] ? r[3] : 100 * ((at(d.c.usdt_cap, tm) || 0) + (at(d.c.usdc_cap, tm) || 0)) / tot;
+        x.push(tm); b.push(bd); e.push(ed); s.push(sd); o.push(Math.max(0, 100 - bd - ed - sd));
+      }
+      return { x, b, e, s, o };
+    };
+    add('price', 'dominance', null);
+    ov('dominance', () => { const D = domSeries(); if (!D) return null; const a = (name, y, c, hide) => ln(name, { x: D.x, y }, c, { hide, ht: '%{y:.2f}%', extra: { fill: 'tozeroy' } });
+      return { traces: [a('BTC', D.b, 'rgb(242,144,0)'), a('ETH', D.e, 'rgb(98,126,234)', true), a(nm('מטבעות יציבים', 'Stablecoins'), D.s, 'rgb(38,161,123)', true), a(nm('אחרים', 'Others'), D.o, 'rgb(75,85,110)', true)],
+        layout: { legend: legendBelow, yaxis: linAx('', { side: 'right', ticksuffix: '%', range: [0, 100] }), xaxis: xDate() } }; });
+    add('price', 'flippening', null);
+    ov('flippening', () => { const E = d.c.eth_cap, MCp = d.c.market_cap; if (!E || !MCp) return null; const from = toT('2015-08-08'), btc = sp(MCp, from);
+      return { traces: [ln('BTC', btc, '#f2a900', { y2: true, hide: true, ht: '$%{y:,.3s}' }), ln('ETH', sp(E, from), '#95bae0', { y2: true, hide: true, ht: '$%{y:,.3s}' }),
+        ln(nm('פליפנינג %', 'Flippening %'), mapS(btc, (v, tm) => at(E, tm) / v), '#00F294', { w: 2, ht: '%{y:.2%}' })],
+      layout: { legend: legendBelow, yaxis: linAx(nm('פליפנינג % (שווי ETH / שווי BTC)', 'Flippening % (ETH cap / BTC cap)'), { tickformat: '.0%' }),
+        yaxis2: y2({ type: 'log', title: { text: nm('שווי שוק', 'Market Cap') }, tickformat: '$,.2s', range: [8, 13], autorange: false }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(1, '#9aa3b5', 'dot')] } }; });
+
+    // ----- halving -----
+    add('halving', 'comparebull', null);
+    ov('comparebull', () => {
+      // breakout = first daily close above the previous cycle top; each era is scaled to the current era's breakout price
+      const brk = TOPS.slice(0, 4).map((tp) => { for (let tm = tp.t + 365 * DAY; tm <= end; tm += DAY) { const v = at(P, tm); if (v > tp.v) return { t: tm, v }; } return null; });
+      const cur = brk[3]; if (!cur) return null;
+      const tr = brk.map((b, j) => { if (!b) return null; const to = j < 3 && brk[j + 1] ? Math.min(b.t + 1242 * DAY, brk[j + 1].t) : end, x = [], y = [], cd = [];
+        for (let tm = b.t, k = 1; tm <= to; tm += DAY, k++) { const v = at(P, tm); if (v > 0) { x.push(k); y.push(v / b.v * cur.v); cd.push([isoD(tm), usdFull(v)]); } }
+        return { type: 'scatter', mode: 'lines', name: nm('עידן ', 'Era ') + (j + 2), x, y, customdata: cd, line: { color: DEF[j], width: 1.6 },
+          hovertemplate: nm('עידן ', 'Era ') + (j + 2) + ' · %{customdata[0]}<br>' + nm('יום ', 'Day ') + '%{x} · ' + nm('מנורמל ', 'scaled ') + '$%{y:,.0f} · ' + nm('בפועל ', 'actual ') + '%{customdata[1]}<extra></extra>' }; }).filter(Boolean);
+      const last = tr[tr.length - 1]; let pk = 0; last.y.forEach((v, i) => { if (v > last.y[pk]) pk = i; });
+      return { xNum: true, traces: tr, layout: { legend: { x: 0.98, xanchor: 'right', y: 0.05 }, yaxis: { type: 'log', title: { text: nm('מחיר ביטקוין מנורמל לעידן התגמול הנוכחי', 'Bitcoin price scaled to current reward era') }, tickformat: ',.0f' },
+        xaxis: { type: 'linear', title: { text: nm('ימים אחרי הפריצה', 'Days After Breakout') }, nticks: 16 },
+        shapes: [{ type: 'line', xref: 'x', yref: 'paper', x0: last.x[pk], x1: last.x[pk], y0: 0, y1: 1, line: { color: 'grey', width: 1.5, dash: 'dot' } }],
+        annotations: [{ x: last.x[pk], y: 0.98, xref: 'x', yref: 'paper', text: nm('שיא העידן הנוכחי', 'Current era ATH'), showarrow: false, xanchor: 'left' }] } };
+    });
+
+    // ----- mining -----
+    add('mining', 'retarget', null);
+    ov('retarget', () => { const s = rawS('retarget'); if (s.x.length < 2) return null;
+      return { traces: [ln(nm('ימים משוערים עד ההתאמה', 'Estimated Days Until Retarget'), s, '#f2a900', { w: 2, ht: '%{y:.2f} ' + nm('ימים', 'days') })],
+        layout: { showlegend: false, yaxis: linAx(nm('ימים משוערים עד התאמת הקושי', 'Estimated Days Until Retarget'), { tickformat: '.1f', rangemode: 'tozero' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } }; });
+    add('mining', 'blocktime', null);
+    ov('blocktime', () => { const H = d.c.hash_rate, Df = d.c.difficulty; if (!H || !Df) return null;
+      const raw = H.v.map((h, i) => { const df = at(Df, tAt(H, i)); return h > 0 && df > 0 ? df * 4294967296 / (h * 1e12) / 60 : NaN; });
+      const sm = sma(raw, 7), m30 = sma(raw, 30);
+      return { traces: [ln(nm('זמן בלוק ממוצע (גולמי)', 'Avg BTC Block Time (raw data)'), ser(H, raw, F11), '#f2a900', { hide: true, ht: '%{y:.2f} min' }),
+        ln(nm('זמן בלוק ממוצע (7 ימים)', 'Avg BTC Block Time (7-day MA)'), ser(H, sm, F11), '#00B8D9', { ht: '%{y:.2f} min' }),
+        ln(nm('זמן בלוק ממוצע (30 יום)', 'Avg BTC Block Time (30-day MA)'), ser(H, m30, F11), '#00F294', { hide: true, ht: '%{y:.2f} min' })],
+      layout: { legend: legendBelow, yaxis: linAx(nm('דקות לבלוק', 'Minutes per block'), { tickformat: '.1f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(10, '#9aa3b5', 'dot')] } }; });
+
+    // ----- macro (FRED + Tether) -----
+    add('macro', 'usm2', null);
+    ov('usm2', macroYoY('us_m2', 'M2', nm('M2 (מיליארדי דולר)', 'M2 (Billions)'), F11));
+    add('macro', 'usm1', null);
+    ov('usm1', macroYoY('us_m1', 'M1', nm('M1 (מיליארדי דולר)', 'M1 (Billions)'), F11));
+    add('macro', 'fedbs', null);
+    ov('fedbs', vsPrice('fed_bs', nm('מאזן הפד', 'Fed Balance Sheet'), nm('מאזן הפד (מיליוני דולר)', 'Fed Balance Sheet (Millions)'), '#00F294', F11, '$%{y:,.0f}M'));
+    add('macro', 'fedfunds', null);
+    ov('fedfunds', vsPrice('fed_funds', nm('ריבית הפד', 'Fed Funds Rate'), nm('ריבית הפד (%)', 'Fed Funds Rate (%)'), '#00F294', F11, '%{y:.2f}%'));
+    add('macro', 'cpi', null);
+    ov('cpi', macroYoY('cpi', 'CPI', 'CPI', F11, { hideLevel: true, barName: nm('אינפלציה שנתית %', 'CPI YoY %') }));
+    add('macro', 'mortgage', null);
+    ov('mortgage', macroYoY('mortgage30', nm('ריבית משכנתא 30 שנה', '30yr Mortgage Rate'), nm('ריבית משכנתא 30 שנה (%)', 'Mortgage (30yr) (%)'), F11, { hideLevel: true, levelHT: '%{y:.2f}%', barName: nm('שינוי שנתי בריבית %', 'Mortgage YoY %') }));
+    add('macro', 'tetheryoy', null);
+    ov('tetheryoy', macroYoY('usdt_cap', nm('היצע Tether', 'Tether Supply'), nm('שווי Tether (דולר)', 'Tether Cap (USD)'), toT('2016-03-01'), { daily: true, log: true, y2Range: [-60, 400], levelHT: '$%{y:,.3s}', barName: nm('Tether שינוי שנתי %', 'Tether YoY %') }));
+    add('macro', 'tethermom', null);
+    ov('tethermom', macroYoY('usdt_cap', nm('היצע Tether', 'Tether Supply'), nm('שווי Tether (דולר)', 'Tether Cap (USD)'), toT('2016-03-01'), { daily: true, log: true, lagDays: 30, y2Range: [-25, 50], levelHT: '$%{y:,.3s}', barName: nm('Tether שינוי חודשי %', 'Tether MoM %'), barTitle: nm('שינוי חודשי %', 'MoM %') }));
     ov('halvingprog', () => {
       const H4 = HALVINGS[3], base4 = at(P, H4); if (!(base4 > 0)) return null;
       const cols = ['#c084fc', '#00F294', '#00BFFF', 'orange'];
@@ -1402,7 +1648,14 @@
     btcgold: 'btc-gold', spxbtc: 'sp500-btc', mstrbtc: 'mstr-btc',
     dxy: 'dxy', assets: 'sp500-usd-gold-btc', corrspx: 'equities-correlation', tnx: '10yr-treasury', vix: 'vix',
     ibit: 'ibit-holdings', fbtc: 'fbtc-holdings', gbtc: 'gbtc-holdings', arkb: 'arkb-holdings',
-    dca: 'dca', roicalc: 'cagr-calculator'
+    dca: 'dca', roicalc: 'cagr-calculator',
+    mvrvz: 'mvrv-z-score', boll: 'bollinger-bands', difficulty: 'mining-difficulty', revenue: 'miner-monthly-revenue', ndx: 'nasdaq-btc',
+    pitop: 'pi-cycle-top', pibottom: 'pi-cycle-bottom', wma50: '50w-ma', wma300: '300w-ma', mult90: '90-days-multiple',
+    temperature: 'bitcoin-price-temperature', fng: 'fear-greed', fng100: 'fear-greed-100-day-ma', funding: 'funding-rate',
+    nlb: 'never-look-back-price', bearmarkets: 'bear-markets', roipeaks: 'roi-from-peaks', dayshigher: 'days-higher-than-current',
+    dominance: 'bitcoin-dominance', flippening: 'flippening', comparebull: 'compare-bull-markets', retarget: 'difficulty-retarget', blocktime: 'avg-block-time',
+    usm2: 'us-m2', usm1: 'us-m1', fedbs: 'fed-balance-sheet', fedfunds: 'fed-funds', cpi: 'cpi', mortgage: 'us-mortgage-rate',
+    tetheryoy: 'tether-mkt-cap-yoy', tethermom: 'tether-mkt-cap-mom'
   };
   const EXT_SRC = { treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map' };
   const srcUrl = (id) => { if (EXT_SRC[id]) return EXT_SRC[id]; const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };

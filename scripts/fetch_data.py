@@ -418,25 +418,92 @@ def fetch_macro(meta):
         except Exception as e:  # noqa: BLE001
             m = meta["sources"].get(key, {}); m.update({"source": source, "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"][key] = m
         time.sleep(0.5)
-    # BTC dominance history: CoinMarketCap global-metrics historical (needs the free key)
-    key = re.sub(r"[^A-Za-z0-9-]", "", os.environ.get("CMC_API_KEY", ""))
-    if key:
-        try:
-            url = "https://pro-api.coinmarketcap.com/v1/global-metrics/quotes/historical?interval=daily&count=10000&time_start=2013-04-28"
-            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "application/json", "X-CMC_PRO_API_KEY": key})
-            with urllib.request.urlopen(req, timeout=60) as r:
-                j = json.loads(r.read().decode("utf-8"))
-            quotes = (j.get("data") or {}).get("quotes") or []
-            pts = [(datetime.fromisoformat(q["timestamp"].replace("Z", "+00:00")).timestamp(), q.get("btc_dominance")) for q in quotes]
-            series = to_daily(pts)
-            if len(series) < 30:
-                raise RuntimeError(f"too few points ({len(series)}): {str(j.get('status'))[:120]}")
-            write_series("btc_dom", series)
-            meta["sources"]["btc_dom"] = {"source": "CoinMarketCap", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
-        except Exception as e:  # noqa: BLE001
-            m = meta["sources"].get("btc_dom", {}); m.update({"source": "CoinMarketCap", "ok": False, "error": str(e)[:240], "failed_at": now}); meta["sources"]["btc_dom"] = m
+    # Fear & Greed full daily history (alternative.me)
+    try:
+        j = get_json("https://api.alternative.me/fng/?limit=0&format=json")
+        pts = [(int(r["timestamp"]), float(r["value"])) for r in j.get("data", [])]
+        series = to_daily(pts)
+        if len(series) < 30:
+            raise RuntimeError(f"too few points ({len(series)})")
+        write_series("fng_hist", series)
+        meta["sources"]["fng_hist"] = {"source": "alternative.me", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
+    except Exception as e:  # noqa: BLE001
+        m = meta["sources"].get("fng_hist", {}); m.update({"source": "alternative.me", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["fng_hist"] = m
     with open(stamp, "w", encoding="utf-8") as f:
         json.dump({"fetched": int(time.time())}, f)
+
+
+# ---------- BTC dominance (daily snapshots from CMC global metrics) ----------
+# The free CMC plan has no historical global metrics, so every run stores today's snapshot
+# [t, btc %, eth %, stablecoin %] in data/dom_daily.json. Older history comes from the weekly
+# seed data/btc_dom_seed.json (TradingView CRYPTOCAP:BTC.D, loaded once on 2026-12-01).
+def update_dominance(meta):
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    try:
+        with open(os.path.join(DATA, "cmc.json"), encoding="utf-8") as f:
+            g = (json.load(f).get("data") or {}).get("global") or {}
+        q = (g.get("quote") or {}).get("USD") or {}
+        btc, eth, tot = g.get("btc_dominance"), g.get("eth_dominance"), q.get("total_market_cap")
+        st = q.get("stablecoin_market_cap")
+        if not (btc and tot):
+            raise RuntimeError("no dominance in cmc.json")
+        day = int(time.time() // 86400 * 86400)
+        path = os.path.join(DATA, "dom_daily.json")
+        try:
+            with open(path, encoding="utf-8") as f:
+                rows = json.load(f).get("series", [])
+        except Exception:  # noqa: BLE001
+            rows = []
+        rows = [r for r in rows if r[0] != day]
+        rows.append([day, round(btc, 4), round(eth or 0, 4), round(100 * st / tot, 4) if st else None])
+        rows.sort(key=lambda r: r[0])
+        write_series("dom_daily", rows)
+        meta["sources"]["dom_daily"] = {"source": "CoinMarketCap", "ok": True, "updated": now, "points": len(rows), "last": day}
+    except Exception as e:  # noqa: BLE001
+        m = meta["sources"].get("dom_daily", {}); m.update({"source": "CoinMarketCap", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["dom_daily"] = m
+
+
+# ---------- Difficulty retarget estimate (mempool.space) ----------
+# Bitbo plots "estimated days until the next retarget" over the last 30 days. Every run appends
+# mempool.space's live estimate; on the first run the past 30 days are rebuilt from block heights
+# (remaining blocks x average block time of the epoch so far).
+def _block_time(height):
+    h = get_json(f"https://mempool.space/api/v1/blocks/{height}")
+    return int(h[0]["timestamp"])
+
+
+def update_retarget(meta):
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    path = os.path.join(DATA, "retarget.json")
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                rows = json.load(f).get("series", [])
+        except Exception:  # noqa: BLE001
+            rows = []
+        t_now = int(time.time())
+        if len(rows) < 20:  # backfill: one point every 6 hours for 30 days
+            starts = {}
+            for k in range(120, 0, -1):
+                ts = t_now - k * 6 * 3600
+                b = get_json(f"https://mempool.space/api/v1/mining/blocks/timestamp/{ts}")
+                hgt = int(b["height"])
+                ep = hgt - hgt % 2016
+                if ep not in starts:
+                    starts[ep] = _block_time(ep)
+                done = hgt - ep
+                if done <= 0:
+                    continue
+                per = (ts - starts[ep]) / done
+                rows.append([ts, round((2016 - done) * per / 86400, 4)])
+                time.sleep(0.2)
+        da = get_json("https://mempool.space/api/v1/difficulty-adjustment")
+        rows.append([t_now, round(da["remainingTime"] / 86400000, 4)])
+        rows = sorted({r[0]: r for r in rows if r[0] >= t_now - 45 * 86400}.values(), key=lambda r: r[0])
+        write_series("retarget", rows)
+        meta["sources"]["retarget"] = {"source": "mempool.space", "ok": True, "updated": now, "points": len(rows), "last": t_now}
+    except Exception as e:  # noqa: BLE001
+        m = meta["sources"].get("retarget", {}); m.update({"source": "mempool.space", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["retarget"] = m
 
 
 def fetch_coinmetrics_asset(asset, metric):
@@ -469,7 +536,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k == "btc_dom"}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget")}
 
     ok = 0
     for key, source, fn in jobs:
@@ -507,6 +574,8 @@ def main():
         fetch_cmc(meta)
     except Exception as e:  # noqa: BLE001
         print(f"cmc  failed: {e}", file=sys.stderr)
+    update_dominance(meta)
+    update_retarget(meta)
     meta["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)

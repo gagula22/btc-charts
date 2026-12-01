@@ -38,3 +38,11 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
 1. First real run: check `data/meta.json`. Yahoo may block GitHub runners; if it does, switch to Stooq or FRED (FRED needs a key as a repo secret). If blockchain.com renamed a chart, the key's `ok` will be false.
 2. Possible renames on blockchain.com's side (`utxo-count`, `nvts`, `trade-volume`): verify on the first run.
 3. Next: Telegram alerts (thresholds on MVRV, Pi Cycle, NUPL zones, Mayer, weekly RSI) from the workflow using a `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` secret; then possibly the technical-signals counter on the Altcoins page.
+
+## Group 1 from Bitbo (2026-12-01) — 26 new charts (156 items)
+- Charts (id → Bitbo slug, all in `specs()` after `cyclelow`): ma: pitop, pibottom, wma50, wma300, mult90; indicators: temperature, fng, fng100, funding; price: nlb, bearmarkets, roipeaks, dayshigher, dominance, flippening; halving: comparebull; mining: retarget, blocktime; macro: usm2, usm1, fedbs, fedfunds, cpi, mortgage, tetheryoy, tethermom. Texts in `assets/texts-btc-4.js`. "On Bitbo" links also added for mvrvz, boll, difficulty, revenue, ndx.
+- New data (Actions, `fetch_data.py`): FRED us_m2, us_m1, fed_bs, fed_funds, cpi, mortgage30 and CoinMetrics eth_cap, usdt_cap, usdc_cap (`fetch_macro`, every 2 h); `fng_hist` (alternative.me, every 2 h); `dom_daily` (today's CMC dominance snapshot appended every run); `retarget` (mempool.space estimate appended every run, first run backfills 30 days; keeps 45 days).
+- `btc_dom_seed.json` = weekly BTC.D from TradingView (CRYPTOCAP:BTC.D) since 2014, loaded once; the free CMC plan has no historical global metrics (HTTP 400). Dominance chart = seed interpolated daily + dom_daily; ETH/stablecoin shares = CoinMetrics caps ÷ (BTC cap ÷ BTC.D).
+- Funding history is fetched in the browser (`loadFunding`, Binance fapi, paginated from 2022-05) because GitHub's US runners are blocked from fapi.
+- Compare Bull Markets: breakout = first close above the previous cycle top (TOPS list), each era scaled to the current era's breakout price; runs until the next breakout (max 1,242 days).
+- Known cosmetic: Plotly logs "path d NaN" when every trace on an axis is legend-hidden (also on older charts like btcgold); harmless.
