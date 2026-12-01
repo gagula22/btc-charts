@@ -47,14 +47,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           for i in $(seq 1 "$LOOPS"); do
             start=$(date +%s)
-            git pull --rebase --autostash -q || true      # pick up code changes pushed meanwhile
+            # start every cycle from a clean copy of main: picks up code changes pushed meanwhile and can never
+            # stay stuck in a half-finished rebase (that froze the data for 3 hours on 2026-12-01)
+            git rebase --abort >/dev/null 2>&1 || true
+            git fetch -q origin main && git reset -q --hard origin/main
             python scripts/fetch_data.py || echo "fetch failed (cycle $i)"
             git add data/
             if git diff --cached --quiet; then
               echo "No data changes"
             else
               git commit -q -m "Update data $(date -u +'%Y-%m-%d %H:%M UTC')"
-              for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 5; done
+              for k in 1 2 3; do
+                git push -q && break
+                # someone pushed meanwhile: replay our data commit on top; on a data conflict our fresh files win
+                git fetch -q origin main
+                git rebase -q -X theirs origin/main || { git rebase --abort; echo "rebase failed, data will be refetched next cycle"; break; }
+                sleep 3
+              done
             fi
             if [ "$i" -lt "$LOOPS" ]; then
               left=$(( 900 - ($(date +%s) - start) )); [ "$left" -gt 0 ] && sleep "$left"
