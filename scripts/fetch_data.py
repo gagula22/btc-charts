@@ -387,8 +387,12 @@ def fetch_altseason_history(meta):
 
 # ---------- macro (FRED) + market-cap series (CoinMetrics) + dominance history (CoinMarketCap) ----------
 # Saved as normal series files so the site loads them like the rest. Refreshed every 2 hours.
-FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF", "cpi": "CPIAUCSL", "mortgage30": "MORTGAGE30US"}
-CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD")}
+FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF", "cpi": "CPIAUCSL", "mortgage30": "MORTGAGE30US",
+        # global M2 (Look Into Bitcoin "Global Liquidity"): OECD broad money in local currency + FX to USD
+        "m2_ez": "MABMM301EZM189S", "m2_jp": "MABMM301JPM189S", "m2_cn": "MABMM301CNM189S", "m2_gb": "MABMM301GBM189S",
+        "fx_usd_eur": "DEXUSEU", "fx_jpy_usd": "DEXJPUS", "fx_cny_usd": "DEXCHUS", "fx_usd_gbp": "DEXUSUK"}
+CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD"),
+           "adr_bal": ("btc", "AdrBalCnt")}   # addresses with a non-zero balance
 
 
 def _fred(series_id):
@@ -439,8 +443,39 @@ def fetch_macro(meta):
         meta["sources"]["fng_hist"] = {"source": "alternative.me", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
     except Exception as e:  # noqa: BLE001
         m = meta["sources"].get("fng_hist", {}); m.update({"source": "alternative.me", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["fng_hist"] = m
+    update_lightning(meta, now)
     with open(stamp, "w", encoding="utf-8") as f:
         json.dump({"fetched": int(time.time())}, f)
+
+
+# ---------- Lightning Network (mempool.space) ----------
+# history endpoint covers ~3 years; rows are merged into data/lightning.json so the history keeps growing
+def update_lightning(meta, now):
+    path = os.path.join(DATA, "lightning.json")
+    try:
+        try:
+            with open(path, encoding="utf-8") as f:
+                rows = {r[0]: r for r in json.load(f).get("series", [])}
+        except Exception:  # noqa: BLE001
+            rows = {}
+        for interval in ("3y", "1m"):
+            for r in get_json(f"https://mempool.space/api/v1/lightning/statistics/{interval}"):
+                a = r.get("added")
+                if isinstance(a, str):
+                    a = datetime.fromisoformat(a.replace("Z", "+00:00")).timestamp()
+                a = float(a)
+                if a > 1e12:
+                    a /= 1000
+                day = int(a // 86400 * 86400)
+                rows[day] = [day, round((r.get("total_capacity") or 0) / 1e8, 2), r.get("node_count"), r.get("channel_count")]
+            time.sleep(0.5)
+        series = sorted(rows.values(), key=lambda r: r[0])
+        if len(series) < 30:
+            raise RuntimeError(f"too few points ({len(series)})")
+        write_series("lightning", series)
+        meta["sources"]["lightning"] = {"source": "mempool.space", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
+    except Exception as e:  # noqa: BLE001
+        m = meta["sources"].get("lightning", {}); m.update({"source": "mempool.space", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["lightning"] = m
 
 
 # ---------- BTC dominance (daily snapshots from CMC global metrics) ----------
@@ -546,7 +581,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget", "lightning")}
 
     ok = 0
     for key, source, fn in jobs:
