@@ -536,3 +536,9 @@ tr.r-against { background: #fff7f7; }
 .lev-h { font-size: 12.5px; font-weight: 700; color: #1f2430; margin: 8px 0 2px; border-top: 1px dashed var(--line); padding-top: 6px; }
 .lev-pbar i { inset-inline-start: 0; }
 [data-sn=lev] .st-ends { justify-content: space-between; }
+.live-stamp { font-size: 10.5px; color: #9aa1ad; margin-top: 6px; }
+.lq-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 4px; text-align: start; }
+.lq-cols ol { margin: 2px 0 0; padding-inline-start: 16px; font-size: 11.5px; line-height: 1.55; }
+.lq-h { font-size: 11.5px; font-weight: 700; }
+[data-card=liqcard] .z, [data-sn] .z { font-weight: 400; }
+[data-sn=m-nf] .st-ends, [data-sn=cbp] .st-ends { gap: 4px; }

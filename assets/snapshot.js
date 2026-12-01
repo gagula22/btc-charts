@@ -515,12 +515,16 @@
     m.querySelector('.sn-pop-h').innerHTML = '<b>' + esc(tr(sig.name)) + '</b> · ' + esc(res.A) + ' · ' + tr(R.tf.name) + ' <span class="num">' + esc(sig.val) + '</span>';
     m.querySelector('.sn-pop-t').textContent = tr(sig.txt);
     m.classList.add('on');
-    const H = Math.round(window.innerHeight * 0.68);
-    window.Plotly.react(m.querySelector('.sn-big-c'), sp.data, { height: H, margin: { l: 10, r: 64, t: 10, b: 36 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: true, legend: { orientation: 'h', y: 1.06, x: 0 },
+    const H = Math.round(window.innerHeight * 0.68), host = m.querySelector('.sn-big-c'), W = host.clientWidth || Math.round(window.innerWidth * 0.86);
+    const lay = { height: H, margin: { l: 10, r: 64, t: 10, b: 36 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: true, legend: { orientation: 'h', y: 1.06, x: 0 },
       font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 12, color: '#1f2430' }, hovermode: 'x unified', bargap: 0.15,
       xaxis: sp.xnum ? { tickprefix: '$', tickformat: '~s', gridcolor: '#eef0f4' } : { type: 'date', rangeslider: { visible: false }, showgrid: false },
-      yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr }, yaxis2: sp.y2 ? { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' } : undefined, shapes: sp.shapes || [] },
-    { responsive: true, displaylogo: false });
+      yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr }, shapes: sp.shapes || [] };
+    lay.width = W; if (sp.y2) lay.yaxis2 = { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' };
+    host.style.height = H + 'px';
+    // fixed size (no "responsive" resize observer inside the overlay); fresh plot each time
+    try { window.Plotly.purge(host); } catch (_) { /* first time */ }
+    requestAnimationFrame(() => { window.Plotly.newPlot(host, sp.data, lay, { displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d'] }); });
   }
   function hookPopups(body, res) {
     let pop = document.getElementById('sn-pop');
@@ -704,7 +708,32 @@
     strip.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDash(); }));
     const D = res.D, d1 = res.tfs[1], g = (id) => d1.sigs.find((x) => x.id === id);
     const nf = g('nf7');
-    if (nf) dashCard('m-nf', tr(DT.nf), nf.val + ' BTC', nf.s > 0 ? (he ? 'יציאה מהבורסות (החזקה)' : 'leaving exchanges (holding)') : nf.s < 0 ? (he ? 'כניסה לבורסות (לחץ מכירה)' : 'entering exchanges (sell pressure)') : (he ? 'בטווח הרגיל' : 'within normal range'), nf.s, spark(nf.spark, [0], true, 120, 30), 'index.html#c-exbal', 'BTC');
+    if (nf && D.cm) {
+      // exchange flows (CoinMetrics, daily): how much came in / went out, per period, against normal, and what it means
+      const C = D.cm, net = C.fin.map((v, i) => v - C.fout[i]); let k = net.length - 1; while (k > 0 && !fin(net[k])) k--;
+      const sum = (a, n) => a.slice(k - n + 1, k + 1).reduce((p, q) => p + (fin(q) ? q : 0), 0);
+      const n1 = net[k], n7 = sum(net, 7), n30 = sum(net, 30), in7 = sum(C.fin, 7), out7 = sum(C.fout, 7);
+      const outDays = net.slice(k - 6, k + 1).filter((x) => x < 0).length;
+      const hist7 = []; for (let i = k - 90; i <= k - 7; i++) hist7.push(net.slice(i - 6, i + 1).reduce((p, q) => p + q, 0));
+      const sd = stdev(hist7) || 1, zz = n7 / sd, px = D.k1[D.k1.length - 1].c;
+      const sgB = (x) => '<span dir="ltr" class="' + (x > 0 ? 'dn' : 'up') + '">' + (x >= 0 ? '+' : '−') + big(Math.abs(x)) + ' BTC</span>';
+      const norm = Math.abs(zz) < 0.5 ? (he ? 'בטווח הרגיל' : 'within normal') : (he ? (Math.abs(zz) > 1.5 ? 'חריג מאוד' : 'מעל הרגיל') : (Math.abs(zz) > 1.5 ? 'very unusual' : 'above normal'));
+      const frac = Math.max(-1, Math.min(1, zz / 2));
+      const day = new Date(C.t[k] * 1000).toISOString().slice(0, 10);
+      const meaning = n7 > 0 ? (he ? 'מטבעות נכנסים לבורסות, ובדרך כלל זה כדי למכור. ' + (zz > 0.5 ? 'הכמות גבוהה מהרגיל, כלומר לחץ מכירה פוטנציאלי.' : 'הכמות לא חריגה.') : 'Coins are moving to exchanges, usually to sell. ' + (zz > 0.5 ? 'The amount is above normal: potential selling pressure.' : 'The amount is not unusual.'))
+        : (he ? 'מטבעות יוצאים מהבורסות לארנקים פרטיים, ובדרך כלל זה להחזקה. ' + (zz < -0.5 ? 'הכמות גבוהה מהרגיל: פחות היצע למכירה.' : 'הכמות לא חריגה.') : 'Coins are leaving exchanges for private wallets, usually to hold. ' + (zz < -0.5 ? 'Above normal: less supply for sale.' : 'The amount is not unusual.'));
+      const html = '<div class="st-main">' + (n7 > 0 ? (he ? 'נכנסו לבורסות נטו' : 'Net into exchanges') : (he ? 'יצאו מהבורסות נטו' : 'Net out of exchanges')) + ' <b dir="ltr">$' + big(Math.abs(n7) * px) + '</b> ' + (he ? 'ב-7 ימים' : 'in 7 days') + '</div>' +
+        '<div class="st-bar"><i style="' + (frac >= 0 ? 'inset-inline-start:50%;background:#dc2626' : 'inset-inline-end:50%;background:#16a34a') + ';width:' + (Math.abs(frac) * 50).toFixed(1) + '%"></i></div>' +
+        '<div class="st-ends"><span>' + (he ? 'יוצא (החזקה)' : 'out (holding)') + '</span><span>' + norm + '</span><span>' + (he ? 'נכנס (מכירה)' : 'in (selling)') + '</span></div>' +
+        '<div class="st-row">' + (he ? 'יום אחרון (' : 'Last day (') + day + '): ' + sgB(n1) + '</div>' +
+        '<div class="st-row">' + (he ? '30 יום: ' : '30 days: ') + sgB(n30) + '</div>' +
+        '<div class="st-row">' + (he ? 'ב-7 ימים: נכנסו ' : '7 days: in ') + '<b dir="ltr">' + big(in7) + '</b>' + (he ? ', יצאו ' : ', out ') + '<b dir="ltr">' + big(out7) + '</b></div>' +
+        '<div class="st-row">' + (he ? 'ימים עם יציאה נטו: ' : 'Net-outflow days: ') + '<b>' + outDays + '/7</b></div>' +
+        '<div class="st-row">' + (he ? 'יתרה בבורסות: ' : 'Exchange balance: ') + '<b dir="ltr">' + big(lastF(C.ex)) + ' BTC</b></div>' +
+        '<div class="st-what ' + (n7 > 0 ? 'dn' : 'up') + '">' + meaning + '</div>' +
+        '<div class="live-stamp">' + (he ? 'נתון יומי של CoinMetrics, מתעדכן פעם ביום' : 'Daily CoinMetrics data, updates once a day') + '</div>';
+      dashCard('m-nf', tr(DT.nf), nf.val + ' BTC', html, nf.s, spark(nf.spark, [0], true, 120, 30), 'index.html#c-exbal', 'BTC');
+    }
     else dashCard('m-nf', tr(DT.nf), '—', tr(DT.nodata), 0, '', null, 'BTC');
     const st = g('stable');
     if (st) {
@@ -736,18 +765,39 @@
       dashCard('m-stab', tr(DT.stab), st.val, html, st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy', 'USDT+USDC');
     }
   }
+  const stamp = () => '<div class="live-stamp">● ' + (lang() === 'he' ? 'עודכן ' : 'updated ') + new Date().toLocaleTimeString(lang() === 'he' ? 'he-IL' : 'en-GB') + '</div>';
   async function paintCbp() {
     const c = document.querySelector('[data-sn="cbp"]'); if (!c) return;
+    const he = lang() === 'he';
     try {
-      const [cb, bn] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600'), klines('BTCUSDT', '1h', 72)]);
+      const [cb, bn] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600'), klines('BTCUSDT', '1h', 300)]);
       const cbMap = new Map(cb.map((k) => [k[0], k[4]])); // Coinbase candle: [time, low, high, open, close, volume], newest first
-      const prem = bn.map((k) => { const v = cbMap.get(k.t); return fin(v) ? (v / k.c - 1) * 100 : NaN; }).filter(fin);
-      let now = prem[prem.length - 1];
-      try { const [tk, px] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/ticker'), getJSON(SPOT + '/api/v3/ticker/price?symbol=BTCUSDT')]); const v = (+tk.price / +px.price - 1) * 100; if (fin(v)) now = v; } catch (_) { /* hourly value */ }
-      const avg = prem.slice(-24).reduce((p, q) => p + q, 0) / Math.min(24, prem.length);
-      const z = avg > 0.05 ? 1 : avg < -0.05 ? -1 : 0;
-      const f = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + '%';
-      dashCard('cbp', tr(DT.cbp), f(now), tr(DT.cbpAvg) + ': ' + f(avg) + ' · ' + tr(z > 0 ? DT.cbpUp : z < 0 ? DT.cbpDn : DT.cbpNeu), z, spark(prem.slice(-48), [0], true, 120, 30), 'index.html#c-cbprem', 'BTC');
+      const rows = bn.map((k) => ({ t: k.t, p: k.c, cb: cbMap.get(k.t) })).filter((r) => fin(r.cb)), prem = rows.map((r) => (r.cb / r.p - 1) * 100);
+      let now = prem[prem.length - 1], gap = rows.length ? rows[rows.length - 1].cb - rows[rows.length - 1].p : NaN, cbP = NaN;
+      try { const [tk, px] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/ticker'), getJSON(SPOT + '/api/v3/ticker/price?symbol=BTCUSDT')]); const v = (+tk.price / +px.price - 1) * 100; if (fin(v)) { now = v; gap = +tk.price - +px.price; cbP = +tk.price; } } catch (_) { /* hourly value */ }
+      const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
+      const a24 = mean(prem.slice(-24)), a7 = mean(prem.slice(-168)), pos24 = prem.slice(-24).filter((x) => x > 0).length;
+      const z = a24 > 0.05 ? 1 : a24 < -0.05 ? -1 : 0;
+      const f = (x) => '<span dir="ltr">' + (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + '%</span>';
+      const col = (x) => (x > 0.02 ? 'up' : x < -0.02 ? 'dn' : '');
+      const frac = Math.max(-1, Math.min(1, now / 0.2));
+      // US session (NYSE 9:30–16:00 New York) — when the premium matters most
+      const nyH = +new Intl.DateTimeFormat('en-US', { timeZone: 'America/New_York', hour: 'numeric', hour12: false }).format(new Date()) % 24, nyM = new Date().getUTCMinutes();
+      const usOpen = (nyH > 9 || (nyH === 9 && nyM >= 30)) && nyH < 16 && ![0, 6].includes(new Date().getUTCDay());
+      const trend = a24 - a7;
+      const meaning = z < 0 ? (he ? 'האמריקאים והמוסדיים מוכרים יותר מהשוק הגלובלי. כל עוד זה נמשך, עליות נוטות להיחלש.' : 'US and institutional players sell more than the global market. While it lasts, rallies tend to fade.')
+        : z > 0 ? (he ? 'ביקוש אמריקאי חזק מושך את המחיר למעלה. בעליות חזקות זה הסימן הכי טוב לכך שיש קונים אמיתיים.' : 'Strong US demand is pulling price up; in strong rallies this is the best sign of real buyers.')
+        : (he ? 'אין הבדל משמעותי בין ארה״ב לשאר העולם.' : 'No meaningful gap between the US and the rest of the world.');
+      const html = '<div class="st-main">' + (he ? 'פער מחיר: ' : 'Price gap: ') + '<b dir="ltr">' + (gap >= 0 ? '+' : '−') + '$' + Math.abs(gap).toFixed(0) + '</b> ' + (he ? 'לביטקוין' : 'per BTC') + '</div>' +
+        '<div class="st-bar"><i style="' + (frac >= 0 ? 'inset-inline-start:50%;background:#16a34a' : 'inset-inline-end:50%;background:#dc2626') + ';width:' + (Math.abs(frac) * 50).toFixed(1) + '%"></i></div>' +
+        '<div class="st-ends"><span>' + (he ? 'מכירה בארה״ב' : 'US selling') + '</span><span>' + (he ? 'קנייה בארה״ב' : 'US buying') + '</span></div>' +
+        '<div class="st-row">' + (he ? 'ממוצע 24 שעות: ' : '24h average: ') + '<b class="' + col(a24) + '">' + f(a24) + '</b></div>' +
+        '<div class="st-row">' + (he ? 'ממוצע 7 ימים: ' : '7-day average: ') + '<b class="' + col(a7) + '">' + f(a7) + '</b> · ' + (Math.abs(trend) < 0.02 ? (he ? 'ללא שינוי' : 'unchanged') : trend > 0 ? (he ? 'משתפר' : 'improving') : (he ? 'מחמיר' : 'worsening')) + '</div>' +
+        '<div class="st-row">' + (he ? 'שעות חיוביות ב-24 שעות: ' : 'Positive hours in 24h: ') + '<b>' + pos24 + '/24</b></div>' +
+        '<div class="st-row">' + (he ? 'מסחר בארה״ב: ' : 'US session: ') + '<b>' + (usOpen ? (he ? 'פתוח עכשיו (הנתון הכי משמעותי)' : 'open now (most meaningful)') : (he ? 'סגור (16:30–23:00 שעון ישראל)' : 'closed (9:30–16:00 New York)')) + '</b></div>' +
+        (fin(cbP) ? '<div class="st-row">Coinbase <b dir="ltr">$' + Math.round(cbP).toLocaleString('en-US') + '</b> · Binance <b dir="ltr">$' + Math.round(cbP - gap).toLocaleString('en-US') + '</b></div>' : '') +
+        '<div class="st-what ' + (z > 0 ? 'up' : z < 0 ? 'dn' : '') + '">' + meaning + '</div>' + stamp();
+      dashCard('cbp', tr(DT.cbp), f(now), html, z, spark(prem.slice(-72), [0], true, 120, 30), 'index.html#c-cbprem', 'BTC');
     } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, 'BTC'); }
   }
   // ---------- market leverage card: estimated leverage ratio, open interest on 3 exchanges, long/short crowding needle ----------
@@ -820,7 +870,7 @@
         '<div class="st-row">' + (he ? 'חשבונות: ' : 'Accounts: ') + '<b>' + Math.round(accNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</b> · ' + vsAvg(accNow, accAvg) + '</div>' +
         '<div class="st-row">' + (he ? 'סוחרים גדולים: ' : 'Top traders: ') + '<b>' + Math.round(topNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</b> · ' + vsAvg(topNow, topAvg) + '</div>' +
         '<div class="st-what" style="color:' + (high || crowded ? '#b91c1c' : '#15803d') + '">' + meaning + '</div>' +
-        '<div class="sp">' + spark(hist, null, false, 120, 26) + '</div>';
+        stamp() + '<div class="sp">' + spark(hist, null, false, 120, 26) + '</div>';
       c.classList.toggle('c-bad', lvl === DT.levHi || Math.abs(crowd) > 33); c.classList.toggle('c-ok', lvl === DT.levLo && Math.abs(crowd) <= 33);
       c.dataset.tipId = 'leverage';
       if (!c.dataset.linked) { c.dataset.linked = '1'; c.tabIndex = 0; c.style.cursor = 'pointer'; c.addEventListener('click', () => { location.hash = '#c-leverage'; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-leverage'; }); }
@@ -887,7 +937,8 @@
     const go = () => { paintCbp(); paintMain(false); paintLev(); };
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);
-    mainTimer = setInterval(() => { if (!document.hidden) { paintCbp(); paintMain(true); paintLev(); } }, 5 * 60 * 1000);
+    let n = 0; // live cards every minute; the snapshot (Binance candles + CoinMetrics) every 5 minutes
+    mainTimer = setInterval(() => { if (document.hidden) return; n++; paintCbp(); paintLev(); if (n % 5 === 0) paintMain(true); }, 60 * 1000);
   }
 
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)

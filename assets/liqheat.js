@@ -185,18 +185,29 @@
       const y0 = m.yb[0] - m.step / 2, Y = (p) => H - (p - y0) / (m.step * rows) * H;
       g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); c.forEach((x, k) => { const px = k * cw + cw / 2, py = Y(x.c); if (k) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke();
       g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.moveTo(0, Y(last)); g.lineTo(W, Y(last)); g.stroke();
-      const up = z.above[0], dn = z.below[0], pc = (p) => ((p / last - 1) * 100).toFixed(1) + '%';
+      const z3 = cluster(m, last, 3), up = z3.above[0], dn = z3.below[0], pc = (p) => '<span dir="ltr">' + (p >= last ? '+' : '') + ((p / last - 1) * 100).toFixed(1) + '%</span>';
+      const A = z3.above.reduce((s0, q) => s0 + q.amt, 0), B = z3.below.reduce((s0, q) => s0 + q.amt, 0), fA = A / ((A + B) || 1);
       el.querySelector('.v').innerHTML = up ? '<span class="dn">▲ ' + fmtP(up.p) + '</span>' : '—';
       const vis = el.querySelector('.vis') || (() => { const d = document.createElement('div'); d.className = 'vis'; el.insertBefore(d, el.querySelector('.z')); return d; })();
       vis.replaceChildren(cv);
-      el.querySelector('.z').innerHTML = (up ? (he ? 'מעל: ' : 'Above: ') + '<b dir="ltr">+' + pc(up.p) + '</b> (' + fmtUsd(up.amt) + ')' : '') + (dn ? '<br>' + (he ? 'מתחת: ' : 'Below: ') + '<b class="up">▼ ' + fmtP(dn.p) + '</b> <span dir="ltr">' + pc(dn.p) + '</span> (' + fmtUsd(dn.amt) + ')' : '');
-      el.querySelector('.z').className = 'z zneu';
+      const li = (q) => '<li><b dir="ltr">' + fmtP(q.p) + '</b> ' + pc(q.p) + ' <span class="muted" dir="ltr">' + fmtUsd(q.amt) + '</span></li>';
+      const magnet = A > B * 1.3 ? (he ? 'יותר חיסולים מעל המחיר: השוק נוטה להימשך למעלה כדי לחסל שורטים.' : 'More liquidations above: the market tends to be pulled up to liquidate shorts.')
+        : B > A * 1.3 ? (he ? 'יותר חיסולים מתחת למחיר: סיכון לירידה שתחסל לונגים.' : 'More liquidations below: risk of a drop that liquidates longs.')
+        : (he ? 'החיסולים מאוזנים מעל ומתחת: אין "מגנט" ברור.' : 'Liquidations are balanced above and below: no clear magnet.');
+      const zEl = el.querySelector('.z');
+      zEl.className = 'z zneu';
+      zEl.innerHTML = '<div class="lq-cols"><div><div class="lq-h dn">▲ ' + (he ? 'מעל (שורטים)' : 'Above (shorts)') + '</div><ol>' + z3.above.map(li).join('') + '</ol></div>' +
+        '<div><div class="lq-h up">▼ ' + (he ? 'מתחת (לונגים)' : 'Below (longs)') + '</div><ol>' + z3.below.map(li).join('') + '</ol></div></div>' +
+        '<div class="st-bar"><i style="inset-inline-start:0;width:' + (100 - fA * 100).toFixed(1) + '%;background:#16a34a"></i><i style="inset-inline-end:0;width:' + (fA * 100).toFixed(1) + '%;background:#dc2626"></i></div>' +
+        '<div class="st-ends"><span>' + (he ? 'מתחת ' : 'below ') + fmtUsd(B) + '</span><span>' + (he ? 'מעל ' : 'above ') + fmtUsd(A) + '</span></div>' +
+        '<div class="st-what" style="color:#1f2430">' + magnet + '</div>' +
+        '<div class="live-stamp">● ' + (he ? 'עודכן ' : 'updated ') + new Date().toLocaleTimeString(he ? 'he-IL' : 'en-GB') + ' · ' + (he ? 'מחיר ' : 'price ') + fmtP(last) + '</div>';
     };
     if (!el.dataset.bound) {
       el.dataset.bound = '1'; el.dataset.tipId = 'liqheat'; el.tabIndex = 0; el.style.cursor = 'pointer';
       el.addEventListener('click', () => { location.hash = '#c-liqheat'; });
       el.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-liqheat'; });
-      setInterval(() => { if (!document.hidden) draw(); }, 2 * 60 * 1000);
+      setInterval(() => { if (!document.hidden) draw(); }, 60 * 1000);
     }
     draw();
   }
