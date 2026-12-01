@@ -23,6 +23,7 @@ import re
 import sys
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -304,7 +305,8 @@ FEEDS = {
     "stocks": [("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
                ("CNBC Markets", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
                ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
-               ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,AAPL,NVDA,MSFT,AMZN,TSLA&region=US&lang=en-US"),
+               ("Nasdaq", "https://www.nasdaq.com/feed/rssoutbound?category=Stocks"),
+               ("Seeking Alpha", "https://seekingalpha.com/market_currents.xml"),
                ("Investing.com", "https://www.investing.com/rss/news_25.rss")],
 }
 NS = {"media": "http://search.yahoo.com/mrss/", "content": "http://purl.org/rss/1.0/modules/content/",
@@ -365,6 +367,27 @@ def _key(n):
     return hashlib.md5((n["u"] + "|" + n["t"]).encode("utf-8")).hexdigest()[:16]
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *a, **k):  # noqa: D401
+        return None
+
+
+def post_follow(url, body, headers, hops=4):
+    """POST that keeps being a POST across redirects (urllib would turn it into a GET and drop the body)"""
+    opener = urllib.request.build_opener(_NoRedirect)
+    for _ in range(hops):
+        req = urllib.request.Request(url, data=body, method="POST", headers=headers)
+        try:
+            with opener.open(req, timeout=120) as r:
+                return r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            if e.code in (301, 302, 303, 307, 308) and e.headers.get("Location"):
+                url = urllib.parse.urljoin(url, e.headers["Location"])
+                continue
+            raise
+    raise RuntimeError("too many redirects")
+
+
 def translate_batch(batch):
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
@@ -377,12 +400,10 @@ def translate_batch(batch):
                                 {"role": "user", "content": json.dumps({"items": items}, ensure_ascii=False)}]}
         if fmt:
             payload["response_format"] = {"type": "json_object"}
-        req = urllib.request.Request(GH_MODELS, data=json.dumps(payload).encode("utf-8"), method="POST", headers={
-            "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json",
-            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "btc-charts-news"})
         try:
-            with urllib.request.urlopen(req, timeout=120) as r:
-                raw = r.read().decode("utf-8", "replace")
+            raw = post_follow(GH_MODELS, json.dumps(payload).encode("utf-8"), {
+                "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/vnd.github+json",
+                "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "btc-charts-news"})
         except urllib.error.HTTPError as e:
             last = f"HTTP {e.code}: {e.read()[:300]!r}"
             continue
