@@ -483,3 +483,13 @@ tr.r-against { background: #fff7f7; }
 .cards .sn-card h3::after { content: attr(data-asset); }
 .cards .sn-card h3[data-asset=ETH]::after { background: #eef2ff; color: #4338ca; }
 .cards .sn-card[data-sn=stab] h3::after { content: "USDT+USDC"; }
+/* home: collapsible snapshot panel (opened from the "תמונת מצב" nav link, ✕ closes) */
+.sitenav a#nav-snap.on { color: var(--ink); border-color: #f7931a; background: #fff4e6; font-weight: 700; }
+.snap-panel { position: relative; border: 2px solid #f7931a; border-radius: 10px; padding: 14px 14px 6px; margin: 0 0 16px; background: #fffdf8; }
+.snap-panel[hidden] { display: none; }
+#snap-panel[hidden] + .row-h { display: none; }
+.sp-head { display: flex; align-items: center; gap: 14px; margin: 0 0 10px; padding-left: 40px; }
+.sp-head h2 { margin: 0; font-size: 18px; }
+.sp-win { font-size: 13px; font-weight: 600; color: #c2410c; text-decoration: none; }
+.sp-x { position: absolute; top: 8px; left: 8px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 16px; line-height: 1; cursor: pointer; color: #1f2430; }
+.sp-x:hover { background: #fee2e2; border-color: #fca5a5; }

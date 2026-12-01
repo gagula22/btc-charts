@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=60">
+<link rel="stylesheet" href="assets/styles.css?v=61">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Heebo:wght@400;500;700&display=swap" rel="stylesheet">
 </head>
@@ -21,7 +21,7 @@
     </div>
     <nav class="sitenav" aria-label="Site">
       <a href="index.html" aria-current="page" data-t="navBtc">ביטקוין</a>
-      <a href="snapshot.html" data-t="navSnap">תמונת מצב</a>
+      <a href="snapshot.html" id="nav-snap" data-t="navSnap">תמונת מצב</a>
       <a href="alts.html" data-t="navAlts">אלטקוינים</a>
       <button type="button" class="lang-btn">English</button>
       <button type="button" class="style-btn">סגנון: Bitbo</button>
@@ -39,6 +39,8 @@
 
   <section class="dash" id="cards" aria-label="Dashboard">
     <div id="dash">
+    <div id="snap-panel" class="snap-panel" hidden>
+      <div class="sp-head"><h2 data-dt="snap"></h2><a class="sp-win" href="snapshot.html" target="_blank" rel="noopener" data-dt="newWin"></a><button type="button" class="sp-x" aria-label="Close">✕</button></div>
     <div class="dash-top"><div class="sn-seg" role="group" aria-label="Asset"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div><div class="dash-snap"></div></div>
     <h2 class="row-h"><span data-dt="rowDeriv"></span></h2>
     <div class="cards">
@@ -58,6 +60,7 @@
       <div class="card sn-card" data-sn="rot"><h3>&nbsp;</h3><div class="v num">…</div><div class="z"></div></div>
     </div>
     <div class="dash-panel" id="dash-alt"></div>
+    </div>
     <h2 class="row-h"><span data-dt="rowCycle"></span></h2>
     <div class="cards">
       <div class="card" data-card="mvrvz"><h3 data-t="cZ"></h3><div class="v num">—</div><div class="z"></div></div>
@@ -114,7 +117,7 @@
 <script src="assets/texts-btc-3.js?v=47"></script>
 <script src="assets/texts-btc-4.js?v=58"></script>
 <script src="assets/liqheat.js?v=59"></script>
-<script src="assets/snapshot.js?v=60"></script>
+<script src="assets/snapshot.js?v=61"></script>
 <script src="assets/app.js?v=59"></script>
 <script src="assets/ticker.js?v=47"></script>
 <script>window.Snap && window.Snap.renderDash();</script>

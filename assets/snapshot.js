@@ -520,6 +520,7 @@
     heat: L('מפת חום חיסולים', 'Liquidation heatmap'), alt: L('מדד עונת האלטקוינים', 'Altcoin season index'),
     btcSeason: L('עונת ביטקוין', 'Bitcoin Season'), altSeason: L('עונת אלטקוינים', 'Altcoin Season'),
     altNote: L('כמה מ-50 האלטקוינים הגדולים עלו יותר מביטקוין ב-90 יום (שיטת Blockchain Center ו-CoinGlass). מעל 75 = עונת אלטים, מתחת ל-25 = עונת ביטקוין. מחושב אצלנו מנתוני CoinMetrics.', 'How many of the 50 largest altcoins beat bitcoin over 90 days (the Blockchain Center / CoinGlass method). Above 75 = altcoin season, below 25 = bitcoin season. Computed by us from CoinMetrics data.'),
+    newWin: L('פתח בחלון חדש ↗', 'Open in a new window ↗'),
     up: L('מעל', 'above'), dn: L('מתחת', 'below'), loading: L('טוען…', 'Loading…'), nodata: L('אין נתונים כרגע', 'No data right now')
   };
   function dashCard(key, title, val, txt, zone, sparkHTML, link) {
@@ -530,6 +531,7 @@
   }
   async function paintDash(force) {
     const root = document.getElementById('dash'); if (!root) return;
+    const panel = document.getElementById('snap-panel'); if (panel && panel.hidden) return;
     const he = lang() === 'he';
     root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
     root.querySelectorAll('.sn-seg button').forEach((b) => b.classList.toggle('on', b.dataset.a === dashA));
@@ -577,18 +579,46 @@
     box.innerHTML = '<h3>' + tr(DT.heat) + ' · ' + dashA + ' <a class="muted" href="index.html#c-liqheat">›</a></h3><div class="dh-body"></div>';
     window.LiqHeat.mount(box.querySelector('.dh-body'), lang(), { sym: dashA + 'USDT', range: '3d', height: 320, compact: true });
   }
+  // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
+  let dashBound = false;
+  function openDash() {
+    const panel = document.getElementById('snap-panel'); if (!panel) return;
+    panel.hidden = false; document.getElementById('nav-snap')?.classList.add('on');
+    paintDash(false); paintAlt(); mountHeat();
+    if (dashTimer) clearInterval(dashTimer);
+    dashTimer = setInterval(() => { if (!document.hidden && !panel.hidden) paintDash(true); }, 5 * 60 * 1000);
+    panel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+  function closeDash() {
+    const panel = document.getElementById('snap-panel'); if (!panel) return;
+    panel.hidden = true; document.getElementById('nav-snap')?.classList.remove('on');
+    if (dashTimer) { clearInterval(dashTimer); dashTimer = null; }
+    const heat = document.getElementById('dash-heat'); if (heat) heat.innerHTML = ''; // stops the heatmap's auto refresh
+    if (location.hash === '#snap') history.replaceState(null, '', location.pathname + location.search);
+  }
   function renderDash() {
-    const root = document.getElementById('dash'); if (!root) return;
+    const root = document.getElementById('dash'); if (!root || dashBound) return; dashBound = true;
     try { dashA = localStorage.getItem('snap-asset') === 'ETH' ? 'ETH' : 'BTC'; } catch (_) { /* ignore */ }
+    const panel = document.getElementById('snap-panel');
+    root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
     root.querySelectorAll('.sn-seg button').forEach((b) => b.addEventListener('click', () => {
       if (dashA === b.dataset.a) return; dashA = b.dataset.a; try { localStorage.setItem('snap-asset', dashA); } catch (_) { /* ignore */ }
       root.querySelectorAll('[data-sn]').forEach((c) => { const v = c.querySelector('.v'); if (v) v.textContent = '…'; });
+      const w = root.querySelector('.sp-win'); if (w) w.href = 'snapshot.html?a=' + dashA;
       paintDash(false); mountHeat();
     }));
-    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintDash(false); paintAlt(); mountHeat(); }, 0)));
-    paintDash(false); paintAlt(); mountHeat();
-    if (dashTimer) clearInterval(dashTimer);
-    dashTimer = setInterval(() => { if (!document.hidden) paintDash(true); }, 5 * 60 * 1000);
+    const nav = document.getElementById('nav-snap');
+    if (nav) nav.addEventListener('click', (e) => {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return; // modifier-click still opens the full page
+      e.preventDefault(); if (panel.hidden) { if (location.hash && location.hash !== '#snap') location.hash = ''; openDash(); } else closeDash();
+    });
+    root.querySelector('.sp-x')?.addEventListener('click', closeDash);
+    const w = root.querySelector('.sp-win'); if (w) w.href = 'snapshot.html?a=' + dashA;
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => {
+      root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
+      if (!panel.hidden) { paintDash(false); paintAlt(); mountHeat(); }
+    }, 0)));
+    if (location.hash === '#snap') openDash();
   }
 
   window.Snap = { analyze, renderPage, renderDash, summary, plainSummary };
