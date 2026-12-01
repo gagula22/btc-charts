@@ -2342,6 +2342,20 @@
     if (d.c.adr_bal) { const [a, dd, pc] = chg30(d.c.adr_bal);
       setCard('adrbal', { value: big(a), text: L30 + sg(dd) + ' (' + pctFmt(pc, 1) + ')', zone: dd > 0 ? 'ok' : '', spark: last365(d.c.adr_bal, d.c.adr_bal.v) }); } else setCard('adrbal', '—');
     updateSentiment(price);
+    // cycle alerts (assets/snapshot.js → SiteAlerts.cycle): the values behind the Look Into Bitcoin-style alerts, at most once a minute
+    if (window.SiteAlerts && Date.now() - (state.lastCycleAlert || 0) > 60000) {
+      state.lastCycleAlert = Date.now();
+      try {
+        const i = d.P.v.length - 1, w200 = lastFin(d.sma1400), g200 = (d.sma1400[i] / d.sma1400[i - 30] - 1) * 100;
+        const ma2 = lastFin(d.sma730), pi = lastFin(d.sma111) / (2 * lastFin(d.sma350)), pu = d.puell ? lastFin(d.puell) : NaN;
+        const mv = d.c.mvrv ? lastFin(d.c.mvrv.v) : NaN, nu = 1 - 1 / mv, fg = d.c.fng_hist ? lastFin(d.c.fng_hist.v) : NaN;
+        const hr = d.hr30 && d.hr60 ? [d.hr30[d.hr30.length - 2] > d.hr60[d.hr60.length - 2], lastFin(d.hr30) > lastFin(d.hr60)] : null;
+        const x = Math.log10((tt - toT('2009-01-03')) / DAY), Q = [['Low', -42.7344051, 18.8848209, -1.665895418], ['Purple', -24.55880112, 9.670401613, -0.4892625052], ['Blue', -10.40825994, 2.511421063, 0.4247153653],
+          ['Green', -1.720462935, -1.731389223, 0.9491455467], ['Yellow', 3.694966781, -4.242473845, 1.24401693], ['Orange', 7.286244485, -5.806633671, 1.415596372], ['Red', 9.76577013, -6.805647993, 1.515049347]];
+        let band = 'Below'; Q.forEach(([nm0, a, b, c]) => { if (price >= Math.pow(10, a + b * x + c * x * x)) band = nm0; });
+        window.SiteAlerts.cycle({ price, w200, g200, ma2, pi, pu, nu, fg, hr, band, z: d.Z ? lastFin(d.Z) : NaN });
+      } catch (e) { console.warn(e); }
+    }
   }
 
 

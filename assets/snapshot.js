@@ -661,7 +661,7 @@
   }
 
   // ---------- alerts: browser notifications while the site is open in a tab (no server, no account) ----------
-  const ALK = 'alerts-cfg-v1', ALS = 'alerts-state-v1';
+  const ALK = 'alerts-cfg-v1', ALS = 'alerts-state-v1', ALG = 'alerts-log-v1';
   const AL_ITEMS = [
     ['bias', L('תמונת המצב החליפה כיוון (4 שעות / יומי / שבועי)', 'Snapshot changed direction (4H / daily / weekly)')],
     ['inv', L('המחיר חצה את נקודת הביטול של המסקנה', 'Price crossed the invalidation level')],
@@ -669,64 +669,144 @@
     ['lev', L('יחס המינוף בשיא של 90 יום (מעל 95%)', 'Leverage ratio at a 90-day high (above 95%)')],
     ['crowd', L('עומס לונגים או שורטים חזק', 'Strongly crowded longs or shorts')],
     ['cbp', L('Coinbase Premium חצה ±0.1% (ממוצע 24 שעות)', 'Coinbase Premium crossed ±0.1% (24h average)')],
-    ['mvrv', L('MVRV Z-Score ירד מתחת ל-0 (אזור תחתית היסטורי)', 'MVRV Z-Score fell below 0 (historical bottom zone)')]];
-  function alCfg() { try { return JSON.parse(localStorage.getItem(ALK) || 'null') || { on: false, items: { bias: true, inv: true, fund: true, lev: true, crowd: true, cbp: true, mvrv: true }, sound: true }; } catch (_) { return { on: false, items: {}, sound: true }; } }
+    ['mvrv', L('MVRV Z-Score: מתחת ל-0 או מעל 7', 'MVRV Z-Score: below 0 or above 7')],
+    ['heat', L('מפת חום 200 שבועות: +7%, +14% בחודש, נגיעה בממוצע', '200W MA heatmap: +7%, +14% a month, price touching the MA')],
+    ['ma2y', L('2-Year MA Multiplier: מתחת לממוצע / מעל פי 5', '2-Year MA Multiplier: below the MA / above 5×')],
+    ['pi', L('Pi Cycle Top: חציית הממוצעים', 'Pi Cycle Top: the averages cross')],
+    ['puell', L('Puell Multiple: מתחת ל-0.5 / מעל 4', 'Puell Multiple: below 0.5 / above 4')],
+    ['nupl', L('NUPL: מעבר בין אזורים', 'NUPL: zone changes')],
+    ['fng', L('פחד ותאוות בצע: מתחת ל-20 / מעל 80', 'Fear & Greed: below 20 / above 80')],
+    ['ribbons', L('Hash Ribbons: כניעת כורים וסיגנל קנייה', 'Hash Ribbons: miner capitulation and buy signal')],
+    ['rainbow', L('Rainbow (Power Law): מעבר בין פסים', 'Rainbow (Power Law): band changes')]];
+  function alCfg() { const def = { on: false, items: {}, sound: true }; AL_ITEMS.forEach(([k]) => { def.items[k] = true; });
+    try { const c = JSON.parse(localStorage.getItem(ALK) || 'null'); if (!c) return def; AL_ITEMS.forEach(([k]) => { if (c.items[k] === undefined) c.items[k] = true; }); return c; } catch (_) { return def; } }
   function alSave(c) { try { localStorage.setItem(ALK, JSON.stringify(c)); } catch (_) { /* ignore */ } }
+  function alLog() { try { return JSON.parse(localStorage.getItem(ALG) || '[]'); } catch (_) { return []; } }
+  function alLogSave(l) { try { localStorage.setItem(ALG, JSON.stringify(l.slice(0, 80))); } catch (_) { /* ignore */ } }
   function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 220); } catch (_) { /* no audio */ } }
   function toast(title, body) {
     let box = document.getElementById('al-toasts'); if (!box) { box = document.createElement('div'); box.id = 'al-toasts'; document.body.append(box); }
     const t0 = document.createElement('div'); t0.className = 'al-toast'; t0.innerHTML = '<b>🔔 ' + esc(title) + '</b><span>' + esc(body) + '</span><button type="button" aria-label="Close">✕</button>';
-    t0.querySelector('button').addEventListener('click', () => t0.remove()); box.prepend(t0); setTimeout(() => t0.remove(), 60000);
+    t0.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); t0.remove(); }); t0.addEventListener('click', () => { t0.remove(); bellPanel(); }); box.prepend(t0); setTimeout(() => t0.remove(), 60000);
   }
-  function notify(title, body) {
-    const c = alCfg(); if (!c.on) return;
-    toast(title, body); if (c.sound) beep();
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, icon: 'https://cryptologos.cc/logos/bitcoin-btc-logo.png', tag: title }); } catch (_) { /* ignore */ }
+  // every alert is written to the log (header bell); toast / sound / system notification only when alerts are switched on
+  function notify(a, item) {
+    const l = alLog(); l.unshift(Object.assign({ t: Date.now(), item, read: false }, a)); alLogSave(l); paintHeaderBell();
+    const c = alCfg(); if (!c.on || (item && !c.items[item])) return;
+    toast(a.title, a.body); if (c.sound) beep();
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(a.title, { body: a.body, tag: a.title }); } catch (_) { /* ignore */ }
   }
-  // remembers the last value of each condition; fires only when it changes (first sight is stored silently)
+  // remembers the last value of each condition; fires only when it changes (the first sight is stored silently)
   function alCheck(key, value, item, msg) {
-    const c = alCfg(); let st = {}; try { st = JSON.parse(localStorage.getItem(ALS) || '{}'); } catch (_) { st = {}; }
+    let st = {}; try { st = JSON.parse(localStorage.getItem(ALS) || '{}'); } catch (_) { st = {}; }
     const prev = st[key]; st[key] = value; try { localStorage.setItem(ALS, JSON.stringify(st)); } catch (_) { /* ignore */ }
-    if (prev === undefined || prev === value || !c.on || !c.items[item]) return;
-    const m = msg(prev, value); if (m) notify(m[0], m[1]);
+    if (prev === undefined || prev === value) return;
+    const m = msg(prev, value); if (m) notify(m, item);
   }
+  const A_ = (title, body, expl, where, link) => ({ title, body, expl, where, link });
   function alertsFromSnapshot(res) {
-    const he = lang() === 'he', A = res.A;
+    const he = lang() === 'he', A = res.A, W = (a, b) => (he ? a : b);
     res.tfs.forEach((R) => {
-      alCheck(A + '-bias-' + R.tf.key, R.bias, 'bias', (a, b) => [A + ' · ' + tr(R.tf.name) + ': ' + tr(BIAS[b]), (he ? 'היה ' : 'was ') + tr(BIAS[a]) + ' · ' + (he ? 'מחיר ' : 'price ') + usd(R.lv.p)]);
+      alCheck(A + '-bias-' + R.tf.key, R.bias, 'bias', (a, b) => A_(A + ' · ' + tr(R.tf.name) + ': ' + tr(BIAS[b]), W('היה ', 'was ') + tr(BIAS[a]) + ' · ' + W('מחיר ', 'price ') + usd(R.lv.p),
+        W('הציון המשוקלל של הסימנים בטווח הזה חצה סף ושינה את המסקנה. זה לא אות כניסה לבד: בדוק אילו סימנים התהפכו ואת רמות המפתח.', 'The weighted score of this timeframe crossed a threshold and changed the view. Not an entry signal by itself: check which signals flipped and the key levels.'),
+        W('תמונת מצב · ', 'Snapshot · ') + tr(R.tf.name), 'snapshot.html?a=' + A + '#tf-' + R.tf.key));
       const inv = R.bias > 0 ? R.lv.sup : R.bias < 0 ? R.lv.res : NaN;
-      if (fin(inv)) alCheck(A + '-inv-' + R.tf.key, R.bias > 0 ? (R.lv.p < inv ? 'x' : 'ok') : (R.lv.p > inv ? 'x' : 'ok'), 'inv', (a, b) => (b === 'x' ? [A + ' · ' + tr(R.tf.name) + (he ? ': המחיר חצה את נקודת הביטול' : ': price crossed the invalidation'), usd(R.lv.p) + (he ? ' מול ' : ' vs ') + usd(inv)] : null));
+      if (fin(inv)) alCheck(A + '-inv-' + R.tf.key, R.bias > 0 ? (R.lv.p < inv ? 'x' : 'ok') : (R.lv.p > inv ? 'x' : 'ok'), 'inv', (a, b) => (b === 'x' ? A_(A + ' · ' + tr(R.tf.name) + W(': המחיר חצה את נקודת הביטול', ': price crossed the invalidation'), usd(R.lv.p) + W(' מול ', ' vs ') + usd(inv),
+        W('המחיר עבר את הרמה שבה המסקנה של הטווח הזה כבר לא תקפה. אם היית בעסקה לפי המסקנה, זה המקום לסטופ; אם לא, חכה לתמונת מצב חדשה.', 'Price passed the level where this timeframe\'s view stops being valid. If you traded the view, this is the stop; if not, wait for a new snapshot.'),
+        W('תמונת מצב · ', 'Snapshot · ') + tr(R.tf.name), 'snapshot.html?a=' + A + '#tf-' + R.tf.key) : null));
     });
-    if (res.D.zHist && res.D.zHist.z.length) { const z = res.D.zHist.z[res.D.zHist.z.length - 1]; alCheck(A + '-mvrv', z < 0 ? 'low' : 'n', 'mvrv', (a, b) => (b === 'low' ? [A + ': MVRV Z-Score ' + z.toFixed(2), he ? 'ירד מתחת ל-0: אזור תחתית היסטורי' : 'fell below 0: historical bottom zone'] : null)); }
+    if (res.D.zHist && res.D.zHist.z.length && A === 'ETH') { const z = res.D.zHist.z[res.D.zHist.z.length - 1]; alCheck('ETH-mvrv', z < 0 ? 'low' : z > 4 ? 'high' : 'n', 'mvrv', (a, b) => (b !== 'n' ? A_('ETH: MVRV Z-Score ' + z.toFixed(2), b === 'low' ? W('מתחת ל-0', 'below 0') : W('מעל 4', 'above 4'),
+      b === 'low' ? W('שווי השוק של איתריום מתחת לבסיס העלות של המחזיקים: היסטורית אזור צבירה.', 'Ethereum\'s market value is below holders\' cost basis: historically an accumulation zone.') : W('איתריום מתומחר הרבה מעל בסיס העלות: היסטורית אזור שיאים.', 'Ethereum is priced far above cost basis: historically a top zone.'), W('תמונת מצב ETH · שבועי', 'ETH snapshot · weekly'), 'snapshot.html?a=ETH#tf-w1') : null)); }
   }
   function alertsFromLev(A, X) {
-    const he = lang() === 'he';
-    alCheck(A + '-fund', X.f > 0.05 ? 'hi' : X.f < -0.03 ? 'lo' : 'n', 'fund', (a, b) => (b !== 'n' ? [A + ': Funding ' + X.f.toFixed(4) + '%', b === 'hi' ? (he ? 'הלונגים משלמים ביוקר: סיכון לניקוי לונגים' : 'longs pay a lot: long-flush risk') : (he ? 'השורטים משלמים: סיכון לסחיטת שורטים' : 'shorts pay: short-squeeze risk')] : null));
-    alCheck(A + '-lev', X.pctl >= 0.95 ? 'hi' : 'n', 'lev', (a, b) => (b === 'hi' ? [A + (he ? ': מינוף בשיא של 90 יום' : ': leverage at a 90-day high'), (he ? 'יחס מינוף ' : 'Leverage ratio ') + X.elr.toFixed(3) + (he ? ' · צפויה תנועה חדה' : ' · a sharp move is likely')] : null));
-    alCheck(A + '-crowd', X.crowd > 50 ? 'L' : X.crowd < -50 ? 'S' : 'n', 'crowd', (a, b) => (b !== 'n' ? [A + ': ' + tr(b === 'L' ? DT.crowdL : DT.crowdS), (he ? 'מחוג העומס: ' : 'Crowding: ') + X.crowd] : null));
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), link = A === 'BTC' ? 'index.html#c-leverage' : 'snapshot.html?a=ETH#tf-h4';
+    alCheck(A + '-fund', X.f > 0.05 ? 'hi' : X.f < -0.03 ? 'lo' : 'n', 'fund', (a, b) => (b !== 'n' ? A_(A + ': Funding ' + X.f.toFixed(4) + '%', b === 'hi' ? W('לונגים משלמים ביוקר', 'longs pay a lot') : W('שורטים משלמים', 'shorts pay'),
+      b === 'hi' ? W('הרבה סוחרים בלונג ממונף ומוכנים לשלם על זה. היסטורית זה הקדים לעתים קרובות ירידה חדה שמחסלת לונגים.', 'Many traders are long with leverage and pay for it. Historically this often came before a sharp drop that liquidates longs.') : W('השוק מוטה לשורט עד כדי תשלום. היסטורית זה דלק לעלייה חדה (סחיטת שורטים).', 'The market leans short enough to pay for it. Historically fuel for a sharp squeeze up.'), W('כרטיס מינוף בשוק', 'Market leverage card'), link) : null));
+    alCheck(A + '-lev', X.pctl >= 0.95 ? 'hi' : 'n', 'lev', (a, b) => (b === 'hi' ? A_(A + W(': מינוף בשיא של 90 יום', ': leverage at a 90-day high'), W('יחס מינוף ', 'Leverage ratio ') + X.elr.toFixed(3),
+      W('יש יותר חוזים ממונפים על כל מטבע בבורסות מאשר כמעט בכל יום ב-3 החודשים האחרונים. תנועה קטנה יכולה להפעיל גל חיסולים, ולכן צפויה תנועה חדה. הכיוון לפי מחוג העומס.', 'More leveraged futures per coin on exchanges than on almost any day in 3 months. A small move can trigger a liquidation wave, so expect a sharp move; the direction follows the crowding needle.'), W('כרטיס מינוף בשוק', 'Market leverage card'), link) : null));
+    alCheck(A + '-crowd', X.crowd > 50 ? 'L' : X.crowd < -50 ? 'S' : 'n', 'crowd', (a, b) => (b !== 'n' ? A_(A + ': ' + tr(b === 'L' ? DT.crowdL : DT.crowdS), W('מחוג העומס: ', 'Crowding: ') + X.crowd,
+      b === 'L' ? W('Funding, יחס החשבונות ויחס הסוחרים הגדולים מוטים יחד ללונג הרבה מעבר לרגיל. השוק נוטה "לנקות" את הצד העמוס.', 'Funding, the account ratio and top traders all lean long far beyond normal. The market tends to flush the crowded side.') : W('הסוחרים הממונפים מוטים לשורט הרבה מעבר לרגיל: סיכוי לזינוק פתאומי.', 'Leveraged traders lean short far beyond normal: a sudden squeeze is possible.'), W('כרטיס מינוף בשוק', 'Market leverage card'), link) : null));
   }
   function alertsFromCbp(A, a24) {
-    const he = lang() === 'he';
-    alCheck(A + '-cbp', a24 > 0.1 ? 'up' : a24 < -0.1 ? 'dn' : 'n', 'cbp', (a, b) => (b !== 'n' ? [A + ': Coinbase Premium ' + (a24 >= 0 ? '+' : '') + a24.toFixed(3) + '%', b === 'up' ? (he ? 'ביקוש אמריקאי חזק' : 'strong US demand') : (he ? 'לחץ מכירה בארה״ב' : 'US selling pressure')] : null));
+    const he = lang() === 'he', W = (a, b) => (he ? a : b);
+    alCheck(A + '-cbp', a24 > 0.1 ? 'up' : a24 < -0.1 ? 'dn' : 'n', 'cbp', (a, b) => (b !== 'n' ? A_(A + ': Coinbase Premium ' + (a24 >= 0 ? '+' : '') + a24.toFixed(3) + '%', b === 'up' ? W('ביקוש אמריקאי חזק', 'strong US demand') : W('לחץ מכירה בארה״ב', 'US selling pressure'),
+      b === 'up' ? W('ב-24 השעות האחרונות קונים אמריקאים ומוסדיים משלמים יותר מהשוק הגלובלי: סימן לביקוש אמיתי שתומך בעלייה.', 'Over 24h US and institutional buyers pay more than the global market: real demand supporting a rise.') : W('ב-24 השעות האחרונות האמריקאים מוכרים יותר מהשוק הגלובלי: עליות נוטות להיחלש.', 'Over 24h Americans sell more than the global market: rallies tend to fade.'), 'Coinbase Premium', A === 'BTC' ? 'index.html#c-cbprem' : null) : null));
   }
+  // cycle alerts (values from app.js updateCards), like Look Into Bitcoin's chart alerts
+  function alertsCycle(v) {
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), u = usd(v.price);
+    if (fin(v.g200) && fin(v.w200)) alCheck('heat', v.price <= v.w200 * 1.02 ? 'touch' : v.g200 >= 14 ? 'hot' : v.g200 >= 7 ? 'acc' : 'n', 'heat', (a, b) => {
+      if (b === 'touch') return A_(W('מחיר נוגע בממוצע 200 שבועות', 'Price touching the 200-week MA'), u + W(' · ממוצע ', ' · MA ') + usd(v.w200), W('נגיעה בממוצע 200 שבועות הייתה היסטורית אזור מכירת יתר ותחתית מחזור.', 'Touching the 200-week MA was historically an oversold zone and a cycle bottom.'), W('מפת חום 200 שבועות', '200W MA heatmap'), 'index.html#c-heat200');
+      if (b === 'hot') return A_(W('מפת חום 200W: עלייה חודשית מעל 14%', '200W heatmap: monthly rise above 14%'), '+' + v.g200.toFixed(1) + '%', W('הממוצע של 200 שבועות עולה מהר מאוד: כניסה לאזור קניית יתר (אדום במפה), שבעבר הופיע ליד שיאי מחזור.', 'The 200-week MA is rising very fast: entering the overbought zone (red), seen near past cycle tops.'), W('מפת חום 200 שבועות', '200W MA heatmap'), 'index.html#c-heat200');
+      if (b === 'acc') return A_(W('מפת חום 200W: עלייה חודשית מעל 7%', '200W heatmap: monthly rise above 7%'), '+' + v.g200.toFixed(1) + '%', W('כניסה לתקופת האצה של המחזור: המחיר מושך את הממוצע הארוך למעלה.', 'Entering the acceleration period of the cycle: price is pulling the long average up.'), W('מפת חום 200 שבועות', '200W MA heatmap'), 'index.html#c-heat200');
+      if (a === 'hot') return A_(W('מפת חום 200W: יציאה מקניית יתר', '200W heatmap: leaving overbought'), v.g200.toFixed(1) + '%', W('העלייה החודשית של הממוצע ירדה מתחת ל-14%: יציאה מאזור קניית היתר.', 'The monthly rise of the MA fell below 14%: leaving the overbought zone.'), W('מפת חום 200 שבועות', '200W MA heatmap'), 'index.html#c-heat200');
+      return null; });
+    if (fin(v.ma2)) alCheck('ma2y', v.price < v.ma2 ? 'under' : v.price > 5 * v.ma2 ? 'over' : 'n', 'ma2y', (a, b) => (b !== 'n' ? A_(b === 'under' ? W('המחיר מתחת לממוצע שנתיים', 'Price below the 2-year MA') : W('המחיר מעל פי 5 מהממוצע השנתיים', 'Price above 5× the 2-year MA'), u + W(' · ממוצע ', ' · MA ') + usd(v.ma2),
+      b === 'under' ? W('לפי Bitcoin Investor Tool, מחיר מתחת לממוצע של שנתיים היה היסטורית אזור קנייה ארוך טווח (ירוק).', 'Per the Bitcoin Investor Tool, price under the 2-year MA was historically a long-term buy zone (green).') : W('מעל פי 5 מהממוצע של שנתיים היה היסטורית אזור מכירה של שיא מחזור (אדום).', 'Above 5× the 2-year MA was historically a cycle-top sell zone (red).'), '2-Year MA Multiplier', 'index.html#c-ma2y') : null));
+    if (fin(v.pi)) alCheck('pi', v.pi >= 1 ? 'cross' : 'n', 'pi', (a, b) => (b === 'cross' ? A_(W('Pi Cycle Top: הממוצעים חצו', 'Pi Cycle Top: the averages crossed'), W('ממוצע 111 יום מעל פי 2 מממוצע 350', '111-day MA above 2× the 350-day MA'), W('החצייה הזאת סימנה בעבר את שיאי המחזור בטווח של כמה ימים (2013, 2017, 2021).', 'This cross marked past cycle tops within days (2013, 2017, 2021).'), 'Pi Cycle Top', 'index.html#c-pi') : null));
+    if (fin(v.pu)) alCheck('puell', v.pu < 0.5 ? 'low' : v.pu > 4 ? 'high' : 'n', 'puell', (a, b) => (b !== 'n' ? A_('Puell Multiple ' + v.pu.toFixed(2), b === 'low' ? W('מתחת ל-0.5', 'below 0.5') : W('מעל 4', 'above 4'),
+      b === 'low' ? W('הכנסות הכורים נמוכות מאוד ביחס לשנה האחרונה: היסטורית אזור תחתית (ירוק).', 'Miner revenue is very low versus the last year: historically a bottom zone (green).') : W('הכנסות הכורים גבוהות מאוד: היסטורית אזור שיא (אדום).', 'Miner revenue is very high: historically a top zone (red).'), 'Puell Multiple', 'index.html#c-puell') : null));
+    if (fin(v.nu)) { const zi = v.nu < 0 ? 0 : v.nu < 0.25 ? 1 : v.nu < 0.5 ? 2 : v.nu < 0.75 ? 3 : 4, ZN = [W('כניעה', 'Capitulation'), W('תקווה / פחד', 'Hope / fear'), W('אופטימיות', 'Optimism'), W('אמונה', 'Belief'), W('אופוריה', 'Euphoria')];
+      alCheck('nupl', zi, 'nupl', (a, b) => A_('NUPL: ' + ZN[b], W('היה: ', 'was: ') + ZN[a] + ' · ' + v.nu.toFixed(2), [W('המחזיק הממוצע בהפסד: קרה רק בתחתיות מחזור.', 'The average holder is at a loss: only seen at cycle bottoms.'), W('רווח לא ממומש קטן: שלב מוקדם של מחזור או שוק מפוחד.', 'Small unrealized profit: early cycle or a fearful market.'), W('רווח בינוני: שוק שורי בריא.', 'Moderate profit: a healthy bull market.'), W('רווח גבוה: שלב מאוחר, להתחיל לשים לב לסיכון.', 'High profit: late phase, start watching risk.'), W('רווח קיצוני: היסטורית אזור שיאים.', 'Extreme profit: historically a top zone.')][b], 'NUPL', 'index.html#c-nupl')); }
+    if (fin(v.z)) alCheck('BTC-mvrv', v.z < 0 ? 'low' : v.z > 7 ? 'high' : 'n', 'mvrv', (a, b) => (b !== 'n' ? A_('BTC: MVRV Z-Score ' + v.z.toFixed(2), b === 'low' ? W('מתחת ל-0', 'below 0') : W('מעל 7', 'above 7'),
+      b === 'low' ? W('שווי השוק מתחת לשווי הממומש (בסיס העלות): היסטורית אזור התחתית הטוב ביותר לצבירה.', 'Market value below realized value (cost basis): historically the best accumulation zone.') : W('השוק מתומחר הרבה מעל בסיס העלות: היסטורית אזור שיאים.', 'The market is priced far above cost basis: historically a top zone.'), 'MVRV Z-Score', 'index.html#c-mvrvz') : null));
+    if (fin(v.fg)) alCheck('fng', v.fg < 20 ? 'fear' : v.fg > 80 ? 'greed' : 'n', 'fng', (a, b) => (b !== 'n' ? A_(W('פחד ותאוות בצע: ', 'Fear & Greed: ') + v.fg, b === 'fear' ? W('פחד קיצוני', 'extreme fear') : W('תאוות בצע קיצונית', 'extreme greed'),
+      b === 'fear' ? W('פחד קיצוני הופיע היסטורית ליד תחתיות מקומיות: אחרים מוכרים מתוך פאניקה.', 'Extreme fear historically appeared near local bottoms: others sell in panic.') : W('תאוות בצע קיצונית הופיעה ליד שיאים מקומיים: זמן להיזהר.', 'Extreme greed appeared near local tops: time to be careful.'), W('פחד ותאוות בצע', 'Fear & Greed'), 'index.html#c-fng') : null));
+    if (v.hr) alCheck('ribbons', v.hr[1] ? 'up' : 'down', 'ribbons', (a, b) => A_(b === 'up' ? W('Hash Ribbons: סיגנל קנייה', 'Hash Ribbons: buy signal') : W('Hash Ribbons: כניעת כורים', 'Hash Ribbons: miner capitulation'), b === 'up' ? W('ממוצע 30 יום של ה-Hash Rate חצה מעל ממוצע 60', '30-day hash rate MA crossed above the 60-day') : W('ממוצע 30 יום ירד מתחת לממוצע 60', '30-day MA fell below the 60-day'),
+      b === 'up' ? W('סוף כניעת הכורים: היסטורית אחד מאותות הקנייה הטובים לטווח בינוני.', 'The end of miner capitulation: historically one of the better medium-term buy signals.') : W('כורים מכבים מכונות כי הכרייה לא משתלמת: לחץ מכירה מצד כורים. מחכים לסיגנל הקנייה בסוף התהליך.', 'Miners switch machines off because mining does not pay: selling pressure from miners. Wait for the buy signal at the end.'), 'Hash Ribbons', 'index.html#c-hash'));
+    if (v.band) { const HE = { Below: 'מתחת לכל הפסים', Low: 'תחתית', Purple: 'סגול', Blue: 'כחול', Green: 'ירוק', Yellow: 'צהוב', Orange: 'כתום', Red: 'אדום' }, ord = ['Below', 'Low', 'Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red'];
+      alCheck('rainbow', v.band, 'rainbow', (a, b) => A_(W('Rainbow: המחיר עבר לפס ', 'Rainbow: price moved to the ') + (he ? HE[b] : b + ' band'), W('היה: ', 'was: ') + (he ? HE[a] : a) + ' · ' + u,
+        ord.indexOf(b) <= 3 ? W('פסים נמוכים (סגול-כחול) היו היסטורית אזורי צבירה ביחס לקו חוק החזקה.', 'Low bands (purple-blue) were historically accumulation zones relative to the power law.') : ord.indexOf(b) >= 6 ? W('פסים גבוהים (כתום-אדום) היו היסטורית אזורי שיא ומימוש.', 'High bands (orange-red) were historically top and profit-taking zones.') : W('פס אמצעי: המחיר קרוב למגמה ארוכת הטווח.', 'A middle band: price is near the long-term trend.'), 'Rainbow (Power Law)', 'index.html#c-rainbow')); }
+  }
+  window.SiteAlerts = { cycle: (v) => { try { alertsCycle(v); } catch (e) { console.warn(e); } } };
   function alertsPanel() {
     const he = lang() === 'he', c = alCfg();
     let m = document.getElementById('al-panel');
     if (!m) { m = document.createElement('div'); m.id = 'al-panel'; m.className = 'sn-big'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('on'); }); }
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
-    m.innerHTML = '<div class="sn-big-box al-box"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'התראות' : 'Alerts') + '</h3>' +
-      '<label class="al-main"><input type="checkbox" data-k="on"' + (c.on ? ' checked' : '') + '> <b>' + (he ? 'הפעל התראות' : 'Enable alerts') + '</b></label>' +
+    m.innerHTML = '<div class="sn-big-box al-box"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'הגדרות התראות' : 'Alert settings') + '</h3>' +
+      '<label class="al-main"><input type="checkbox" data-k="on"' + (c.on ? ' checked' : '') + '> <b>' + (he ? 'הקפץ התראות (חלון, צליל והתראת מערכת)' : 'Pop up alerts (toast, sound and system notification)') + '</b></label>' +
       '<div class="al-list">' + AL_ITEMS.map(([k, lb]) => '<label><input type="checkbox" data-i="' + k + '"' + (c.items[k] ? ' checked' : '') + '> ' + tr(lb) + '</label>').join('') + '</div>' +
       '<label><input type="checkbox" data-k="sound"' + (c.sound ? ' checked' : '') + '> ' + (he ? 'צליל' : 'Sound') + '</label>' +
-      '<p class="al-perm">' + (perm === 'granted' ? (he ? '✓ התראות מערכת מאושרות בדפדפן הזה.' : '✓ System notifications are allowed in this browser.') : perm === 'denied' ? (he ? 'התראות מערכת חסומות בדפדפן. אפשר לאשר בהגדרות האתר (סמל המנעול ליד הכתובת). ההתראות עדיין יופיעו בתוך הדף.' : 'System notifications are blocked; allow them in the site settings (lock icon). Alerts still show inside the page.') : '<button type="button" class="sn-run al-ask">' + (he ? 'אשר התראות מערכת' : 'Allow system notifications') + '</button>') + '</p>' +
-      '<p class="muted tr-note">' + (he ? 'ההתראות פועלות כל עוד האתר פתוח בלשונית, גם ברקע: הנתונים נבדקים כל דקה (נגזרים) וכל 5 דקות (תמונת מצב). התראה נשלחת רק כשמצב משתנה. התראות לטלגרם גם כשהמחשב סגור דורשות בוט טלגרם משלך (טוקן שתיצור ותכניס בעצמך ל-GitHub).' : 'Alerts work while the site is open in a tab, even in the background: derivatives are checked every minute and the snapshot every 5 minutes. An alert fires only when a condition changes. Telegram alerts with the computer off need your own Telegram bot (a token you create and add to GitHub yourself).') + '</p>' +
+      '<p class="al-perm">' + (perm === 'granted' ? (he ? '✓ התראות מערכת מאושרות בדפדפן הזה.' : '✓ System notifications are allowed in this browser.') : perm === 'denied' ? (he ? 'התראות מערכת חסומות בדפדפן. אפשר לאשר בהגדרות האתר (סמל המנעול ליד הכתובת).' : 'System notifications are blocked; allow them in the site settings (lock icon).') : '<button type="button" class="sn-run al-ask">' + (he ? 'אשר התראות מערכת' : 'Allow system notifications') + '</button>') + '</p>' +
+      '<p class="muted tr-note">' + (he ? 'כל התראה נרשמת תמיד בפעמון שליד כפתור English, גם כשההקפצה כבויה. הבדיקה רצה כל עוד האתר פתוח בלשונית (גם ברקע). התראה נוצרת רק כשמצב משתנה.' : 'Every alert is always logged in the bell next to the English button, even with pop-ups off. Checks run while the site is open in a tab (also in the background). An alert is created only when a condition changes.') + '</p>' +
       '<button type="button" class="sn-copy al-test">' + (he ? 'שלח התראת בדיקה' : 'Send a test alert') + '</button></div>';
     m.classList.add('on');
     m.querySelector('.sn-big-x').addEventListener('click', () => m.classList.remove('on'));
     m.querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { const c2 = alCfg(); if (i.dataset.k) c2[i.dataset.k] = i.checked; else c2.items[i.dataset.i] = i.checked; alSave(c2); paintBells(); }));
     const ask = m.querySelector('.al-ask'); if (ask) ask.addEventListener('click', async () => { try { await Notification.requestPermission(); } catch (_) { /* ignore */ } alertsPanel(); });
-    m.querySelector('.al-test').addEventListener('click', () => { const c2 = alCfg(); const was = c2.on; c2.on = true; alSave(c2); notify(he ? 'התראת בדיקה' : 'Test alert', he ? 'ככה תיראה התראה מהאתר.' : 'This is how an alert from the site looks.'); c2.on = was; alSave(c2); });
+    m.querySelector('.al-test').addEventListener('click', () => { const c2 = alCfg(); const was = c2.on; c2.on = true; alSave(c2);
+      notify(A_(he ? 'התראת בדיקה' : 'Test alert', he ? 'ככה תיראה התראה מהאתר.' : 'This is how an alert from the site looks.', he ? 'זו רק בדיקה. התראות אמיתיות יופיעו כאן עם הסבר מה הן אומרות.' : 'Only a test. Real alerts show here with what they mean.', he ? 'הגדרות התראות' : 'Alert settings', null), null); c2.on = was; alSave(c2); });
   }
+  // ---------- header bell (next to the English button): the alert log with where and what it means ----------
+  function ago(t) { const s0 = Math.round((Date.now() - t) / 1000), he = lang() === 'he'; if (s0 < 60) return he ? 'עכשיו' : 'now'; const m0 = Math.round(s0 / 60); if (m0 < 60) return he ? `לפני ${m0} דק'` : `${m0} min ago`; const h0 = Math.round(m0 / 60); if (h0 < 48) return he ? `לפני ${h0} שע'` : `${h0} h ago`; return he ? `לפני ${Math.round(h0 / 24)} ימים` : `${Math.round(h0 / 24)} days ago`; }
+  function paintHeaderBell() {
+    const nav = document.querySelector('.sitenav'); if (!nav) return;
+    let b = document.querySelector('.hdr-bell');
+    if (!b) { b = document.createElement('button'); b.type = 'button'; b.className = 'hdr-bell'; b.innerHTML = '🔔<span class="hdr-badge"></span>'; const lb = nav.querySelector('.lang-btn'); nav.insertBefore(b, lb ? lb.nextSibling : null); b.addEventListener('click', bellPanel); }
+    const l = alLog(), unread = l.filter((q) => !q.read).length;
+    b.hidden = !l.length; b.classList.toggle('has', unread > 0);
+    b.querySelector('.hdr-badge').textContent = unread ? String(unread) : '';
+    b.title = lang() === 'he' ? (unread ? unread + ' התראות חדשות' : 'התראות') : (unread ? unread + ' new alerts' : 'Alerts');
+  }
+  function bellPanel() {
+    const he = lang() === 'he', l = alLog();
+    let m = document.getElementById('al-log'); if (!m) { m = document.createElement('div'); m.id = 'al-log'; m.className = 'sn-big'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('on'); }); }
+    m.innerHTML = '<div class="sn-big-box al-box al-logbox"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'התראות' : 'Alerts') + '</h3>' +
+      (l.length ? '<ol class="al-items">' + l.map((q) => '<li class="' + (q.read ? '' : 'new') + '"><div class="al-h"><b>' + esc(q.title) + '</b><span class="muted">' + ago(q.t) + '</span></div>' +
+        '<div class="al-b">' + esc(q.body || '') + '</div>' + (q.expl ? '<div class="al-e"><b>' + (he ? 'מה זה אומר: ' : 'What it means: ') + '</b>' + esc(q.expl) + '</div>' : '') +
+        (q.where ? '<div class="al-w">' + (he ? 'מיקום באתר: ' : 'Where on the site: ') + (q.link ? '<a href="' + esc(q.link) + '">' + esc(q.where) + ' ›</a>' : esc(q.where)) + '</div>' : '') + '</li>').join('') + '</ol>'
+        : '<p class="muted">' + (he ? 'אין התראות עדיין. התראה נוצרת כשאחד התנאים משתנה.' : 'No alerts yet. An alert is created when a condition changes.') + '</p>') +
+      '<div class="al-actions"><button type="button" class="sn-copy al-settings">' + (he ? 'הגדרות התראות' : 'Alert settings') + '</button><button type="button" class="sn-copy al-clear">' + (he ? 'נקה הכל' : 'Clear all') + '</button></div></div>';
+    m.classList.add('on');
+    m.querySelector('.sn-big-x').addEventListener('click', () => m.classList.remove('on'));
+    m.querySelector('.al-settings').addEventListener('click', () => { m.classList.remove('on'); alertsPanel(); });
+    m.querySelector('.al-clear').addEventListener('click', () => { alLogSave([]); m.classList.remove('on'); paintHeaderBell(); });
+    m.querySelectorAll('.al-w a').forEach((a) => a.addEventListener('click', () => m.classList.remove('on')));
+    alLogSave(l.map((q) => Object.assign(q, { read: true }))); paintHeaderBell();
+  }
+  paintHeaderBell(); setInterval(paintHeaderBell, 60000);
+  window.addEventListener('storage', (e) => { if (e.key === ALG) paintHeaderBell(); });
   function bellHTML() { return '<button type="button" class="al-bell' + (alCfg().on ? ' on' : '') + '" title="' + (lang() === 'he' ? 'התראות' : 'Alerts') + '">🔔</button>'; }
   function paintBells() { document.querySelectorAll('.al-bell').forEach((b) => b.classList.toggle('on', alCfg().on)); }
   document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.al-bell')) alertsPanel(); });
