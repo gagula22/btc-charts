@@ -198,8 +198,13 @@ def fetch_yahoo(symbol, field="close"):
     return parse_yahoo(yahoo_payload(symbol), field)
 
 
+HISTORY_FROM = 1104537600  # 2005-01-01: no chart shows anything before 2009; older rows only made the site slower to load
+
+
 def write_series(key, series):
     path = os.path.join(DATA, f"{key}.json")
+    if not key.endswith("_seed"):
+        series = [p for p in series if p[0] >= HISTORY_FROM]
     # one point per line keeps git diffs small (only the newest lines change between runs)
     body = ",\n".join(json.dumps(p, separators=(",", ":")) for p in series)
     with open(path, "w", encoding="utf-8") as f:
