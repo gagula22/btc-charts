@@ -791,12 +791,35 @@
       const lvl = pctl >= 0.8 ? DT.levHi : pctl <= 0.2 ? DT.levLo : DT.levMid;
       const cw = crowd > 33 ? DT.crowdL : crowd < -33 ? DT.crowdS : DT.crowdN, ccol = crowd > 33 ? '#dc2626' : crowd < -33 ? '#2563eb' : '#6b7280';
       const accNow = +acc[acc.length - 1].longAccount, topNow = +top[top.length - 1].longAccount;
+      const avg = (arr) => arr.reduce((p, q) => p + +q.longAccount, 0) / arr.length, accAvg = avg(acc), topAvg = avg(top);
+      const R0 = X.rows, tot7 = R0.length > 7 ? R0[R0.length - 8].tot : NaN, oi7 = fin(tot7) ? total / tot7 - 1 : NaN;
+      const sgP = (x) => (fin(x) ? '<span dir="ltr" class="' + (x >= 0 ? 'up' : 'dn') + '">' + pct(x) + '</span>' : '—');
+      const vsAvg = (now, a) => { const d = (now - a) * 100; return Math.abs(d) < 2 ? (he ? 'כרגיל' : 'normal') : (d > 0 ? (he ? 'מעל הרגיל' : 'above normal') : (he ? 'מתחת לרגיל' : 'below normal')) + ' (' + (he ? 'ממוצע ' : 'avg ') + Math.round(a * 100) + '%)'; };
+      const fWord = f > 0.03 ? (he ? 'לונגים משלמים ביוקר' : 'longs pay a lot') : f > 0.005 ? (he ? 'רגיל, לונגים משלמים מעט' : 'normal, longs pay a little') : f < -0.005 ? (he ? 'שורטים משלמים' : 'shorts are paying') : (he ? 'אפסי' : 'flat');
+      const high = lvl === DT.levHi, crowded = Math.abs(crowd) > 33;
+      const meaning = high && !crowded ? (he ? 'הרבה מינוף, אבל לא בצד אחד: צפויה תנועה חדה, הכיוון לא ברור. שווה לחכות לשבירה ולא לנחש.' : 'Lots of leverage but no crowded side: a sharp move is likely, direction unclear. Wait for the break rather than guess.')
+        : high && crowd > 33 ? (he ? 'מינוף גבוה ועומס לונגים: סיכון גבוה לירידה חדה שתחסל לונגים.' : 'High leverage with crowded longs: high risk of a sharp drop that liquidates longs.')
+        : high && crowd < -33 ? (he ? 'מינוף גבוה ועומס שורטים: סיכון לזינוק חד (סחיטת שורטים).' : 'High leverage with crowded shorts: risk of a sharp squeeze up.')
+        : crowd > 33 ? (he ? 'עומס לונגים במינוף רגיל: כדאי להיזהר מניקוי לונגים.' : 'Crowded longs at normal leverage: beware a long flush.')
+        : crowd < -33 ? (he ? 'עומס שורטים במינוף רגיל: יש דלק לעלייה.' : 'Crowded shorts at normal leverage: fuel for a rally.')
+        : lvl === DT.levLo ? (he ? 'מעט מינוף ושוק מאוזן: תנועות "נקיות" יותר, פחות חיסולים.' : 'Little leverage and a balanced market: cleaner moves, fewer liquidations.')
+        : (he ? 'מינוף בינוני ושוק מאוזן: אין סיכון מיוחד מצד המינוף.' : 'Medium leverage and a balanced market: no special leverage risk.');
+      const ex = (nm, v) => (fin(v) ? '<div class="st-row">' + nm + ': <b dir="ltr">' + big(v) + ' BTC</b> <span class="muted">(' + Math.round(v / total * 100) + '%)</span></div>' : '');
       c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3>' +
-        '<div class="v num">' + elr.toFixed(3) + ' <span class="lev-lvl" style="color:' + (lvl === DT.levHi ? '#dc2626' : lvl === DT.levLo ? '#16a34a' : '#a16207') + '">' + tr(lvl) + '</span></div>' +
-        '<div class="lev-sub">' + (he ? 'יחס מינוף · ' : 'Leverage ratio · ') + Math.round(pctl * 100) + (he ? '% מ-90 יום' : '% of 90 days') + '</div>' +
-        '<div class="lev-oi">OI (Binance+Bybit+OKX): <b dir="ltr">' + big(total) + ' BTC</b> <span dir="ltr">($' + big(total * price) + ')</span>' + (fin(oiChg) ? ' · <span dir="ltr" class="' + (oiChg >= 0 ? 'up' : 'dn') + '">' + pct(oiChg) + '</span> ' + (he ? 'ביום' : '1d') : '') + '</div>' +
+        '<div class="v num">' + elr.toFixed(3) + ' <span class="lev-lvl" style="color:' + (high ? '#dc2626' : lvl === DT.levLo ? '#16a34a' : '#a16207') + '">' + tr(lvl) + '</span></div>' +
+        '<div class="lev-sub">' + (he ? 'יחס מינוף: כמה חוזים ממונפים על כל ביטקוין בבורסות' : 'Leverage ratio: leveraged futures per bitcoin on exchanges') + '</div>' +
+        '<div class="st-bar lev-pbar"><i style="inset-inline-start:0;width:' + (pctl * 100).toFixed(1) + '%;background:' + (high ? '#dc2626' : lvl === DT.levLo ? '#16a34a' : '#eab308') + '"></i></div>' +
+        '<div class="st-ends"><span>' + (he ? 'נמוך' : 'low') + '</span><span>' + Math.round(pctl * 100) + (he ? '% מ-90 יום' : '% of 90 days') + '</span><span>' + (he ? 'גבוה' : 'high') + '</span></div>' +
+        '<div class="lev-h">' + (he ? 'כסף פתוח בחוזים (OI)' : 'Open interest (OI)') + '</div>' +
+        '<div class="st-row">' + (he ? 'סה״כ: ' : 'Total: ') + '<b dir="ltr">' + big(total) + ' BTC</b> <span dir="ltr">($' + big(total * price) + ')</span></div>' +
+        '<div class="st-row">' + (he ? 'יום: ' : '1 day: ') + sgP(oiChg) + ' · ' + (he ? '7 ימים: ' : '7 days: ') + sgP(oi7) + '</div>' +
+        ex('Binance', X.bn) + ex('Bybit', X.byNow) + ex('OKX', X.okNow) +
+        '<div class="lev-h">' + (he ? 'לאיזה צד נוטים הממונפים' : 'Which side leverage leans to') + '</div>' +
         '<div class="vis">' + needle(crowd) + '</div><div class="lev-crowd"><span class="pill" style="background:' + ccol + '">' + tr(cw) + '</span></div>' +
-        '<div class="lev-det">Funding ' + f.toFixed(4) + '% · ' + (he ? 'חשבונות ' : 'accounts ') + Math.round(accNow * 100) + '% ' + (he ? 'לונג' : 'long') + ' · ' + (he ? 'גדולים ' : 'top traders ') + Math.round(topNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</div>' +
+        '<div class="st-row">Funding: <b dir="ltr">' + f.toFixed(4) + '%</b> · ' + fWord + '</div>' +
+        '<div class="st-row">' + (he ? 'חשבונות: ' : 'Accounts: ') + '<b>' + Math.round(accNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</b> · ' + vsAvg(accNow, accAvg) + '</div>' +
+        '<div class="st-row">' + (he ? 'סוחרים גדולים: ' : 'Top traders: ') + '<b>' + Math.round(topNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</b> · ' + vsAvg(topNow, topAvg) + '</div>' +
+        '<div class="st-what" style="color:' + (high || crowded ? '#b91c1c' : '#15803d') + '">' + meaning + '</div>' +
         '<div class="sp">' + spark(hist, null, false, 120, 26) + '</div>';
       c.classList.toggle('c-bad', lvl === DT.levHi || Math.abs(crowd) > 33); c.classList.toggle('c-ok', lvl === DT.levLo && Math.abs(crowd) <= 33);
       c.dataset.tipId = 'leverage';

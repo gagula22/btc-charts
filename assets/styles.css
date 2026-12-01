@@ -533,3 +533,6 @@ tr.r-against { background: #fff7f7; }
 .sn-big.on { display: flex; }
 .sn-big-box { position: relative; width: min(1200px, 92vw); background: #fff; border-radius: 12px; padding: 16px 18px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
 .sn-big-x { top: 10px; left: 10px; }
+.lev-h { font-size: 12.5px; font-weight: 700; color: #1f2430; margin: 8px 0 2px; border-top: 1px dashed var(--line); padding-top: 6px; }
+.lev-pbar i { inset-inline-start: 0; }
+[data-sn=lev] .st-ends { justify-content: space-between; }
