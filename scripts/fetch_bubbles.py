@@ -529,9 +529,52 @@ def fetch_news():
     return total
 
 
+# ---------------- trending coins (the bubbles page's "Trending" button) ----------------
+# Like banterbubbles: one set of ~100 coins that get the most attention right now, the same on every timeframe.
+# Our public recipe: CoinGecko's trending searches (top 15) + the most active coins of the top 1,000:
+# trading volume relative to market cap (turnover) and the size of the 24h move, ranked together.
+CG_API = "https://api.coingecko.com/api/v3"
+STABLE_SYMS = {"usdt", "usdc", "dai", "fdusd", "tusd", "usde", "usds", "pyusd", "usdd", "busd", "usd1", "rlusd", "gusd", "usdp", "frax",
+               "lusd", "susde", "usdtb", "usd0", "eurc", "bfusd", "usdg", "usdf", "paxg", "xaut", "wbtc", "weth", "steth", "wsteth", "cbbtc"}
+
+
+def fetch_trending():
+    raw = json.loads(http(CG_API + "/search/trending"))
+    search = [c["item"]["id"] for c in raw.get("coins", [])]
+    rows = []
+    for page in (1, 2, 3, 4):
+        time.sleep(3)
+        rows += json.loads(http(CG_API + f"/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page={page}&price_change_percentage=24h"))
+    cand = []
+    for c in rows:
+        sym = str(c.get("symbol") or "").lower()
+        cap, vol, ch = c.get("market_cap") or 0, c.get("total_volume") or 0, c.get("price_change_percentage_24h")
+        if sym in STABLE_SYMS or cap < 5e6 or ch is None or (abs(ch) < 0.5 and vol / max(cap, 1) < 0.05):
+            continue
+        cand.append((c["id"], vol / cap, abs(ch)))
+    # percentile of turnover + percentile of the move: a coin needs both attention and movement
+    by_t = {cid: i for i, (cid, _, _) in enumerate(sorted(cand, key=lambda x: x[1]))}
+    by_m = {cid: i for i, (cid, _, _) in enumerate(sorted(cand, key=lambda x: x[2]))}
+    n = max(len(cand), 1)
+    score = sorted(cand, key=lambda x: -(by_t[x[0]] / n + by_m[x[0]] / n))
+    ids, why = [], {}
+    for cid in search:
+        if cid not in ids:
+            ids.append(cid)
+            why[cid] = "search"
+    for cid, _, _ in score:
+        if len(ids) >= 100:
+            break
+        if cid not in ids:
+            ids.append(cid)
+            why[cid] = "active"
+    write("trending.json", {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds"), "ids": ids, "why": why})
+    return len(ids)
+
+
 def main(meta=None):
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    for key, fn in (("bubbles_stocks", fetch_stocks), ("bubbles_news", fetch_news)):
+    for key, fn in (("bubbles_stocks", fetch_stocks), ("bubbles_news", fetch_news), ("bubbles_trending", fetch_trending)):
         try:
             n = fn()
             print(f"ok   {key:15s} {n}")

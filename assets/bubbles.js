@@ -91,7 +91,7 @@
     addTo: ['הוסף לרשימה', 'Add to list'], emptyList: ['הרשימה ריקה. הוסף נכסים עם ☆ בחלון של כל נכס או בתצוגת הרשימה.', 'The list is empty. Add assets with ☆ in an asset window or the list view.'],
     otherMode: ['ברשימה יש גם נכסים מהלשונית השנייה (קריפטו / מניות).', 'This list also has assets from the other tab (crypto / stocks).'],
     allNews: ['הכל', 'All'], cryptoNews: ['קריפטו', 'Crypto'], stockNews: ['מניות', 'Stocks'], watchNews: ['שלי', 'Mine'],
-    noData: ['אין נתונים', 'No data'], addAssets: ['הוסף נכסים', 'Add assets'], pickCoin: ['חפש מטבע (שם או סימול)…', 'Search a coin (name or symbol)…'], pickStock: ['חפש מניה (שם או סימול)…', 'Search a stock (name or symbol)…'],
+    noData: ['אין נתונים', 'No data'], whySearch: ['מהמטבעות הכי מחופשים עכשיו (CoinGecko)', 'Among the most searched coins now (CoinGecko)'], whyActive: ['מסחר ותנועה חריגים יחסית לגודל שלו', 'Unusual trading and movement for its size'], trendNote: ['טרנדי: 100 הנכסים שמושכים הכי הרבה תשומת לב עכשיו, מכל הדירוגים. אותה קבוצה בכל טווח זמן.', 'Trending: the 100 assets drawing the most attention now, from every rank. The same set on every timeframe.'], addAssets: ['הוסף נכסים', 'Add assets'], pickCoin: ['חפש מטבע (שם או סימול)…', 'Search a coin (name or symbol)…'], pickStock: ['חפש מניה (שם או סימול)…', 'Search a stock (name or symbol)…'],
     inList: ['ברשימה', 'in the list'], allStocks: ['כל 1,000 המניות מהגדולה לקטנה', 'all 1,000 stocks, largest first'], topCoins: ['250 המטבעות הגדולים; לכל השאר חפש בשם', 'top 250 coins; search by name for any other'],
     newCryptoList: ['רשימה שנוצרת כאן היא של מטבעות קריפטו בלבד. ללשונית STOCKS יש רשימות משלה.', 'A list created here holds crypto only. The STOCKS tab has its own lists.'],
     newStockList: ['רשימה שנוצרת כאן היא של מניות בלבד. ללשונית CRYPTO יש רשימות משלה.', 'A list created here holds stocks only. The CRYPTO tab has its own lists.'], industries: ['תעשיות', 'Industries'], noIntra: ['למניה הזאת אין נתונים תוך-יומיים, מוצגים 5 ימי מסחר', 'No intraday data for this stock, showing 5 sessions'], stocksNoH: [' מניות בלי נתון לטווח הזה (שעה ו-4 שעות זמינים לטופ 200).', ' stocks have no value on this timeframe (1H and 4H cover the top 200).'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
@@ -283,15 +283,13 @@
       const ids = L ? L.items.filter((k) => k.startsWith('c:')).map((k) => k.slice(2)) : [];
       list = ids.length ? (await getJSON(MK('&per_page=250&page=1&ids=' + encodeURIComponent(ids.join(','))), 75000)).map(cgItem) : [];
     } else if (f.type === 'trend') {
-      const [tr, top] = await Promise.all([getJSON(CG + '/search/trending', 300000).catch(() => ({ coins: [] })), getJSON(MK('&per_page=250&page=1'), 75000)]);
-      const ids = (tr.coins || []).map((c) => c.item.id);
-      const tf = TF[view().tf].cg || 'h';
-      const key = { '1h': 'price_change_percentage_1h_in_currency', '24h': 'price_change_percentage_24h_in_currency', '7d': 'price_change_percentage_7d_in_currency', '30d': 'price_change_percentage_30d_in_currency', '1y': 'price_change_percentage_1y_in_currency' }[tf];
-      const movers = top.filter((c) => !STABLE.has(String(c.symbol).toLowerCase())).sort((a, b) => (b[key] || -1e9) - (a[key] || -1e9)).slice(0, 25);
-      let extra = [];
-      const miss = ids.filter((id) => !movers.some((c) => c.id === id));
-      if (miss.length) extra = await getJSON(MK('&per_page=50&page=1&ids=' + encodeURIComponent(miss.join(','))), 300000).catch(() => []);
-      list = movers.concat(extra).map(cgItem);
+      // one set of ~100 coins with the most attention right now (data/trending.json, every 15 min): CoinGecko's
+      // trending searches + the most active coins of the top 1,000 (volume vs market cap, and the 24h move).
+      // The set does not change with the timeframe; the bubbles show the chosen timeframe's change.
+      let ids = [];
+      try { const j = await siteData('trending.json'); ids = j.ids || []; S.trendWhy = j.why || {}; } catch (_) { ids = []; }
+      if (!ids.length) { const tr = await getJSON(CG + '/search/trending', 300000).catch(() => ({ coins: [] })); ids = (tr.coins || []).map((c) => c.item.id); }
+      list = ids.length ? (await getJSON(MK('&per_page=250&page=1&ids=' + encodeURIComponent(ids.join(','))), 90000)).map(cgItem) : [];
     } else if (f.type === 'compare') {
       if (!S.cats) S.cats = await getJSON(CG + '/coins/categories', 600000);
       const want = (f.set === 'eco' ? ECOS : NARR).map((x) => x[0]);
@@ -323,7 +321,13 @@
     if (f.type === 'sector') return rows.filter((r) => r.sec === f.id).map(mk);
     if (f.type === 'industry') return rows.filter((r) => r.ind === f.id).map(mk);
     if (f.type === 'watch') { const L = S.watch.lists.find((x) => x.id === f.id); const ids = L ? L.items.filter((k) => k.startsWith('s:')).map((k) => k.slice(2)) : []; return rows.filter((r) => ids.includes(r.s)).map(mk); }
-    if (f.type === 'trend') { const k = TF[view().tf].st || 'd'; return rows.slice().sort((a, b) => Math.abs(b.c[k] || 0) - Math.abs(a.c[k] || 0)).slice(0, 30).map(mk); }
+    if (f.type === 'trend') {
+      // stocks: the 100 most active today = traded value vs market cap and the size of today's move (same set on every timeframe)
+      const c = rows.filter((r) => r.cap > 0 && fin(r.c.d));
+      const byT = c.slice().sort((a, b) => (a.v || 0) / a.cap - (b.v || 0) / b.cap), byM = c.slice().sort((a, b) => Math.abs(a.c.d) - Math.abs(b.c.d));
+      const pt = new Map(byT.map((r, i) => [r.s, i])), pm = new Map(byM.map((r, i) => [r.s, i]));
+      return c.sort((a, b) => (pt.get(b.s) + pm.get(b.s)) - (pt.get(a.s) + pm.get(a.s))).slice(0, 100).map(mk);
+    }
     if (f.type === 'compare') {
       const by = {}, fld = f.set === 'ind' ? 'ind' : 'sec';
       rows.forEach((r) => { if (!r[fld]) return; (by[r[fld]] = by[r[fld]] || []).push(r); });
@@ -448,6 +452,7 @@
     if (S.filter.type === 'compare' && S.mode === 'crypto') n.push(t('catNote'));
     if (S.mode === 'stocks' && S.filter.type !== 'compare') { const miss = S.items.filter((it) => !fin(it.ch[tf])).length; if (miss) n.push(miss + t('stocksNoH')); }
     if (S.mode === 'stocks' && S.stocks) { const m = (Date.now() - Date.parse(S.stocks.updated)) / 60000; n.push(t('stocksAge') + t('ago') + Math.max(0, Math.round(m)) + t('min') + t('agoE')); }
+    if (S.filter.type === 'trend') n.push(t('trendNote'));
     if (S.pop) n.push(t('popHint'));
     if (S.popped.size) n.push(t('popped') + S.popped.size);
     $('#bb-note').textContent = n.join(' · ');
@@ -709,7 +714,7 @@
     tip.innerHTML = '<b>' + esc(it.name) + '</b>' + (it.rank ? ' <span class="muted">#' + it.rank + '</span>' : '') +
       (it.type !== 'g' ? '<div>' + t('price') + ': ' + money(it.price) + (it.src ? ' <span class="muted">(' + it.src + ')</span>' : '') + '</div>' : '') +
       '<div class="' + cls(it.ch[tf]) + '">' + TF[tf].l + ': ' + pct(it.ch[tf]) + '</div>' +
-      '<div class="muted">' + t('mcap') + ': ' + big(it.cap) + '</div>';
+      '<div class="muted">' + t('mcap') + ': ' + big(it.cap) + '</div>' + (S.filter.type === 'trend' && S.trendWhy && S.trendWhy[it.id] ? '<div style="color:#fb923c">🔥 ' + t(S.trendWhy[it.id] === 'search' ? 'whySearch' : 'whyActive') + '</div>' : '');
     const w = tip.offsetWidth, h = tip.offsetHeight;
     tip.style.left = Math.min(window.innerWidth - w - 8, x + 14) + 'px';
     tip.style.top = Math.min(window.innerHeight - h - 8, y + 14) + 'px';
@@ -747,7 +752,6 @@
     const b = e.target.closest('[data-vi]'); if (!b) return;
     S.vi = +b.dataset.vi; saveState(); paintViews();
     if (S.mode === 'crypto' && TF[view().tf].bn) loadWindows(view().tf).then(() => { S.items.forEach(refreshLive); syncBubbles(); paintNote(); if (S.list) paintList(); });
-    else if (S.filter.type === 'trend') reload({ quiet: true });
     else { syncBubbles(); paintNote(); if (S.list) paintList(); }
     bubbles.forEach((bb) => { bb.key = ''; });
   });
