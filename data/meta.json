@@ -3,42 +3,42 @@
   "price": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-01T10:22:20+00:00",
+   "updated": "2026-12-01T10:22:30+00:00",
    "points": 5980,
    "last": 1795996800
   },
   "market_cap": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-01T10:22:20+00:00",
+   "updated": "2026-12-01T10:22:30+00:00",
    "points": 5980,
    "last": 1795996800
   },
   "mvrv": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-01T10:22:20+00:00",
+   "updated": "2026-12-01T10:22:30+00:00",
    "points": 5980,
    "last": 1795996800
   },
   "hash_rate": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-01T10:22:57+00:00",
+   "updated": "2026-12-01T10:23:07+00:00",
    "points": 6533,
    "last": 1795996800
   },
   "miners_revenue": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-01T10:22:58+00:00",
+   "updated": "2026-12-01T10:23:07+00:00",
    "points": 5949,
    "last": 1795996800
   },
   "supply": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-01T10:22:58+00:00",
+   "updated": "2026-12-01T10:23:07+00:00",
    "points": 6537,
    "last": 1796083200
   },
@@ -213,7 +213,7 @@
   "aapl": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-01T10:23:30+00:00",
+   "updated": "2026-12-01T10:23:31+00:00",
    "points": 11584,
    "last": 1795996800
   },
@@ -353,12 +353,12 @@
   "cg_markets": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-01T10:23:40+00:00"
+   "updated": "2026-12-01T10:23:41+00:00"
   },
   "cg_treasuries": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-01T10:23:40+00:00"
+   "updated": "2026-12-01T10:23:41+00:00"
   },
   "altseason": {
    "source": "CoinMetrics",
@@ -370,7 +370,7 @@
   "cg_categories": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-01T10:23:40+00:00"
+   "updated": "2026-12-01T10:23:41+00:00"
   },
   "us_m2": {
    "source": "FRED",
