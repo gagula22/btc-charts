@@ -16,13 +16,7 @@
   const GENESIS = Date.UTC(2009, 0, 3) / 1000;
   const HALVINGS = ['2012-11-28', '2016-07-09', '2020-05-11', '2024-04-20'].map(toT);
   const NEXT_HALVING_EST = toT('2028-04-15');
-  const KEYS = ['price', 'market_cap', 'mvrv', 'hash_rate', 'miners_revenue', 'supply', 'difficulty', 'fees_usd', 'fees_btc',
-    'n_tx', 'addresses', 'tx_volume_usd', 'block_size', 'cost_per_tx', 'utxo', 'nvt', 'nvts', 'trade_volume',
-    'dxy', 'spx', 'gold', 'mstr', 'ndx', 'dji', 'rut', 'silver', 'oil', 'copper', 'tnx', 'vix', 'eurusd', 'tlt',
-    'aapl', 'tsla', 'nvda', 'msft', 'amzn', 'googl', 'meta_stock', 'coin', 'mara', 'riot', 'ibit', 'fbtc', 'gbtc', 'arkb',
-    'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol',
-    'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget',
-    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'lightning', 'ex_bal'];
+  const KEYS = window.BTC_BOOT.KEYS; // the list lives in assets/boot.js (loaded in <head>, starts the downloads early)
   const DATA_REFRESH_MS = 5 * 60 * 1000;
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
@@ -170,12 +164,21 @@
   async function fetchJSON(url) { const r = await fetch(url, { cache: 'no-store' }); if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }
   async function loadData() {
     if (window.EMBEDDED_DATA) return window.EMBEDDED_DATA; // preview build
-    const bust = Math.floor(Date.now() / 60000);
+    const BOOT = window.BTC_BOOT;
     let lastErr;
+    // first load: use the downloads boot.js started in <head>
+    if (BOOT.pre) {
+      const pre = BOOT.pre; BOOT.pre = null;
+      try {
+        const [meta, res] = await Promise.all([pre.meta, Promise.all(pre.files)]);
+        if (!res[0]) throw new Error('price data missing at ' + pre.base);
+        const raw = {}; KEYS.forEach((k, i) => { raw[k] = res[i]; });
+        return { raw, meta };
+      } catch (e) { lastErr = e; console.warn(e); }
+    }
     for (const b of bases()) {
       try {
-        const meta = await fetchJSON(b + 'meta.json?t=' + bust).catch(() => ({}));
-        const res = await Promise.all(KEYS.map((k) => fetchJSON(b + k + '.json?t=' + bust).then((j) => j.series).catch(() => null)));
+        const [meta, res] = await Promise.all([BOOT.getJSON(b + 'meta.json').catch(() => ({})), Promise.all(KEYS.map((k) => BOOT.getJSON(b + k + '.json').then((j) => j.series).catch(() => null)))]);
         if (!res[0]) throw new Error('price data missing at ' + b);
         const raw = {}; KEYS.forEach((k, i) => { raw[k] = res[i]; });
         return { raw, meta };
@@ -2616,6 +2619,7 @@
       if (!first && stamp === state.builtFor) { state.meta = meta; renderMeta(); return; }
       state.raw = raw; state.meta = meta; state.builtFor = stamp;
       buildAll();
+      if (first && performance.mark) performance.mark('btc-built');
     } catch (e) {
       console.error(e);
       if (first) { const st = document.getElementById('status'); st.textContent = t('loadFail'); st.classList.add('err'); }
