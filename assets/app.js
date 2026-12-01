@@ -1045,6 +1045,9 @@
     add('etf', 'treasuries', (box) => { if (state.thumbMode) return null; box.replaceChildren(); loadTreasuries(box); const iv = setInterval(() => { if (!document.body.contains(box)) clearInterval(iv); else loadTreasuries(box); }, 30 * 60 * 1000); return { html: true }; }, { html: true, wide: true });
     // Liquidation heatmap (model estimate from Binance futures OI + candles; assets/liqheat.js)
     add('indicators', 'liqheat', (box) => { if (state.thumbMode || !window.LiqHeat) return null; window.LiqHeat.mount(box, I.lang); return { html: true }; }, { html: true, wide: true });
+    // Coinbase Premium and market leverage (live, assets/snapshot.js)
+    add('indicators', 'cbprem', (box) => { if (state.thumbMode || !window.Snap) return null; window.Snap.mountCbp(box); return { html: true }; }, { html: true, wide: true });
+    add('indicators', 'leverage', (box) => { if (state.thumbMode || !window.Snap) return null; window.Snap.mountLev(box); return { html: true }; }, { html: true, wide: true });
     // BEAM = ln(price / MA(min(n, 1400))) / 2.5 — BitcoinEconomics.io, layout from charts.bitbo.io/beam
     add('indicators', 'beam', null);
     ov('beam', () => {
@@ -1923,7 +1926,7 @@
     gliq: LIB + 'global-liquidity/', usm2: LIBM + 'm2-vs-btc/', usm1: LIBM + 'm1-vs-btc/', fedbs: LIBM + 'fed-balance-sheet-vs-btc/', fedfunds: LIBM + 'federal-funds-target-range/',
     cpi: LIBM + 'cpi-vs-btc-yoy/', tnx: LIBM + 'us-treasury-yields-vs-btc/', comparebull: LIBM + 'bull-market-comparison/'
   };
-  const EXT_SRC = { treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map' };
+  const EXT_SRC = { treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map', cbprem: 'https://cryptoquant.com/asset/btc/chart/market-data/coinbase-premium-index', leverage: 'https://cryptoquant.com/asset/btc/chart/market-indicator/estimated-leverage-ratio' };
   const srcUrl = (id) => { if (EXT_SRC[id]) return EXT_SRC[id]; const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };
   // charts with several source versions (e.g. Rainbow: Bitbo / CoinCodex) remember the choice per chart
   function curVariant(spec) { let k = null; try { k = localStorage.getItem('btc-charts-var-' + spec.id); } catch (_) { /* ignore */ } return spec.variants.find((v) => v.key === k) || spec.variants[0]; }
@@ -2044,7 +2047,7 @@
     RANGES.forEach(([d, k]) => range.append(new Option(t(k), String(d))));
     const actions = el('div', 'cp-actions');
     const url = srcUrl(id);
-    if (url) { const a = el('a', 'cp-btn cp-src'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = t('viewSourceTitle'); a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + (/bitbo\.io/.test(url) ? t('viewSource') : (I.lang === 'he' ? 'ב-' : 'On ') + ({ 'coinmarketcap.com': 'CoinMarketCap', 'coinank.com': 'CoinAnk', 'coincodex.com': 'CoinCodex' }[new URL(url).hostname.replace('www.', '')] || new URL(url).hostname)))); actions.append(a); }
+    if (url) { const a = el('a', 'cp-btn cp-src'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; a.title = t('viewSourceTitle'); a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + (/bitbo\.io/.test(url) ? t('viewSource') : (I.lang === 'he' ? 'ב-' : 'On ') + ({ 'coinmarketcap.com': 'CoinMarketCap', 'coinank.com': 'CoinAnk', 'coincodex.com': 'CoinCodex', 'cryptoquant.com': 'CryptoQuant' }[new URL(url).hostname.replace('www.', '')] || new URL(url).hostname)))); actions.append(a); }
     if (LIB_SRC[id]) { const a = el('a', 'cp-btn cp-src cp-src-lib'); a.href = LIB_SRC[id]; a.target = '_blank'; a.rel = 'noopener'; a.title = I.lang === 'he' ? 'הדף המקביל ב-Look Into Bitcoin' : 'The same chart on Look Into Bitcoin'; a.innerHTML = ICON.ext; a.append(document.createTextNode(' ' + (I.lang === 'he' ? 'ב-Look Into Bitcoin' : 'On Look Into Bitcoin'))); actions.append(a); }
     const fav = el('button', 'cp-btn'); fav.type = 'button';
     const paintFav = () => { const on = favs().includes(id); fav.innerHTML = on ? ICON.star : ICON.starO; fav.append(document.createTextNode(' ' + t(on ? 'favOn' : 'fav'))); fav.classList.toggle('on', on); };

@@ -418,4 +418,41 @@ How to read it: a falling balance = coins leaving to private wallets, usually a 
     `What it is: Glassnode's ratio of bitcoin's market cap to Thermocap, everything miners have ever earned. It shows how much the market pays above the historical "security spend".
 
 How to read it: low values (below about 6) appeared at bottoms, very high values at tops. Tops get lower each cycle.`]);
+  E('cbprem', ['Coinbase Premium · פרמיית קוינבייס', 'Coinbase Premium'],
+    ['ההפרש באחוזים בין מחיר הביטקוין ב-Coinbase (קונים אמריקאים ומוסדיים, בדולר) לבין המחיר ב-Binance (שוק גלובלי, ב-USDT). חיובי = האמריקאים קונים, שלילי = מוכרים.', 'The % gap between the bitcoin price on Coinbase (US and institutional buyers, in USD) and on Binance (global market, in USDT). Positive = Americans are buying, negative = selling.'],
+    [`מה זה: Coinbase היא הבורסה של המשקיעים האמריקאים, ושם קונות גם קרנות ה-ETF. Binance משקפת את השוק הגלובלי. כשהמחיר ב-Coinbase גבוה מהמחיר ב-Binance, יש ביקוש אמריקאי חזק שמושך את המחיר למעלה.
+
+איך מחשבים: מחיר הסגירה של כל שעה (או יום) ב-Coinbase BTC-USD, חלקי מחיר הסגירה באותה שעה ב-Binance BTCUSDT, פחות 1. הנתונים נמשכים חי מהבורסות, והגרף נבנה על ידינו.
+
+איך לקרוא: עמודות ירוקות לאורך זמן (פרמיה חיובית) הופיעו לרוב בעליות חזקות, בעיקר בשעות המסחר בארה"ב. עמודות אדומות (פרמיה שלילית) מראות לחץ מכירה של אמריקאים ומוסדיים. סטייה של פחות מ-0.05% היא רעש.
+
+מגבלות: USDT לא תמיד שווה בדיוק דולר אחד, כך שחלק קטן מההפרש הוא שער ה-USDT. הנתון מראה כוונה של צד אחד בשוק, לא כיוון מובטח.`,
+    `What it is: Coinbase is where US investors trade, and where the ETFs buy. Binance reflects the global market. When Coinbase trades above Binance, strong US demand is pulling the price up.
+
+How it is calculated: the hourly (or daily) close on Coinbase BTC-USD divided by the same close on Binance BTCUSDT, minus 1. Data is pulled live from the exchanges; the chart is built by us.
+
+How to read it: lasting green bars (positive premium) usually came with strong rallies, mostly in US trading hours. Red bars (negative premium) show US and institutional selling. Gaps under 0.05% are noise.
+
+Limits: USDT is not always worth exactly one dollar, so a small part of the gap is the USDT rate. It shows one side's intent, not a guaranteed direction.`]);
+
+  E('leverage', ['מינוף בשוק · יחס מינוף ועומס לונג/שורט', 'Market leverage · leverage ratio and long/short crowding'],
+    ['כמה מינוף יש בשוק ביחס לביטקוין בבורסות, Open Interest ב-Binance, Bybit ו-OKX, ולאיזה צד נוטים הסוחרים הממונפים (לונג או שורט).', 'How much leverage there is relative to the bitcoin on exchanges, open interest on Binance, Bybit and OKX, and which side leveraged traders lean to (long or short).'],
+    [`מה זה: שלושה מדדים שעונים על השאלה "כמה מסוכן המינוף עכשיו".
+
+יחס מינוף (הגרף העליון): סך החוזים הפתוחים (Open Interest) בשלוש הבורסות, חלקי כמות הביטקוין שיושבת בבורסות (CoinMetrics). כמו ה-Estimated Leverage Ratio של CryptoQuant. ערך גבוה לעומת 90 הימים האחרונים = הרבה הימורים ממונפים על כל מטבע, ולכן מספיקה תנועה קטנה כדי לגרום לגל חיסולים ולתנועה חדה. הוא לא אומר לאיזה כיוון.
+
+Open Interest (הגרף השני): כמה ביטקוין פתוח בחוזים בכל בורסה. עלייה יחד עם המחיר = כסף חדש נכנס ללונגים. עלייה כשהמחיר יורד = נכנסים שורטים. ירידה = פוזיציות נסגרות.
+
+עומס לונג/שורט (שני הגרפים התחתונים והמחוג בכרטיס): משלב את ה-Funding (כמה הלונגים משלמים לשורטים), את יחס החשבונות ב-Binance ואת יחס הסוחרים הגדולים, כל אחד ביחס לרגיל שלו בחודש האחרון. "עומס לונגים" = כולם בלונג, והשוק נוטה לנקות את הצד העמוס בירידה חדה. "עומס שורטים" = סיכוי לזינוק (סחיטת שורטים).
+
+מגבלות: Binance נותנת היסטוריה של 30 יום ו-OKX לא מאפשרת למשוך היסטוריה מהדפדפן, ולכן החלק הישן שלהן מוערך לפי Bybit. הגרף נבנה על ידינו מנתונים חיים של הבורסות.`,
+    `What it is: three measures that answer "how dangerous is leverage right now".
+
+Leverage ratio (top panel): total open interest on the three exchanges divided by the bitcoin held on exchanges (CoinMetrics), like CryptoQuant's Estimated Leverage Ratio. High versus the last 90 days = lots of leveraged bets per coin, so a small move can trigger a wave of liquidations and a sharp move. It does not say which way.
+
+Open interest (second panel): how much bitcoin is open in futures on each exchange. Rising with price = new money into longs. Rising while price falls = shorts entering. Falling = positions closing.
+
+Long/short crowding (bottom panels and the card's needle): combines funding (what longs pay shorts), the Binance account ratio and the top-trader ratio, each against its own last month. "Crowded longs" = everyone is long and the market tends to flush the crowded side with a sharp drop. "Crowded shorts" = squeeze risk upward.
+
+Limits: Binance gives 30 days of history and OKX history cannot be pulled from the browser, so their older part is estimated from Bybit. Built by us from live exchange data.`]);
 })(window.TX);

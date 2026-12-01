@@ -619,6 +619,7 @@
     const c = document.querySelector('[data-sn="' + key + '"]'); if (!c) return;
     c.innerHTML = '<h3 data-asset="' + (asset || dashA) + '">' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
     c.classList.toggle('c-ok', zone > 0); c.classList.toggle('c-bad', zone < 0);
+    if (link && link.includes('#c-')) c.dataset.tipId = link.split('#c-')[1]; // the site's hover explanation (hoverTips in app.js)
     if (link) { c.tabIndex = 0; c.onclick = () => { location.href = link; }; c.onkeydown = (e) => { if (e.key === 'Enter') location.href = link; }; c.style.cursor = 'pointer'; }
   }
   async function paintDash(force) {
@@ -698,9 +699,8 @@
       const avg = prem.slice(-24).reduce((p, q) => p + q, 0) / Math.min(24, prem.length);
       const z = avg > 0.05 ? 1 : avg < -0.05 ? -1 : 0;
       const f = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + '%';
-      dashCard('cbp', tr(DT.cbp), f(now), tr(DT.cbpAvg) + ': ' + f(avg) + ' · ' + tr(z > 0 ? DT.cbpUp : z < 0 ? DT.cbpDn : DT.cbpNeu), z, spark(prem.slice(-48), [0], true, 120, 30), null, 'BTC');
+      dashCard('cbp', tr(DT.cbp), f(now), tr(DT.cbpAvg) + ': ' + f(avg) + ' · ' + tr(z > 0 ? DT.cbpUp : z < 0 ? DT.cbpDn : DT.cbpNeu), z, spark(prem.slice(-48), [0], true, 120, 30), 'index.html#c-cbprem', 'BTC');
     } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, 'BTC'); }
-    c.title = tr(DT.cbpTip);
   }
   // ---------- market leverage card: estimated leverage ratio, open interest on 3 exchanges, long/short crowding needle ----------
   function needle(v, w = 130) { // v in [-100, 100]: left = crowded shorts, right = crowded longs
@@ -710,33 +710,37 @@
     return '<svg class="gauge" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + seg(Math.PI, Math.PI * 2 / 3, '#2563eb') + seg(Math.PI * 2 / 3, Math.PI / 3, '#a3a3a3') + seg(Math.PI / 3, 0, '#dc2626') +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="#1f2430" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#1f2430"/></svg>';
   }
+  async function levData() {
+    const [bnNow, bnH, by, okx, prem, acc, top, fund, D] = await Promise.all([
+      getJSON(FUT + '/fapi/v1/openInterest?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=30'),
+      getJSON('https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=90'), safe(getJSON('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP')),
+      getJSON(FUT + '/fapi/v1/premiumIndex?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=4h&limit=180'),
+      getJSON(FUT + '/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=4h&limit=180'), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=BTCUSDT&limit=100')), gather('BTC')]);
+    // open interest in BTC (one side). Bybit's openInterest counts both sides when singleOpenInterest is given
+    const byL = (by.result && by.result.list || []).map((q) => ({ t: Math.floor(+q.timestamp / 86400000) * 86400, v: +(q.singleOpenInterest || q.openInterest) })).sort((p, q) => p.t - q.t);
+    const bnL = bnH.map((q) => ({ t: Math.floor(q.timestamp / 86400000) * 86400, v: +q.sumOpenInterest }));
+    const okNow = okx && okx.data && okx.data[0] ? +okx.data[0].oiCcy : NaN, bn = +bnNow.openInterest, byNow = byL.length ? byL[byL.length - 1].v : NaN;
+    const total = bn + byNow + (fin(okNow) ? okNow : 0);
+    // 90-day history: Bybit is known for 90 days, Binance for 30; older Binance and all OKX history are scaled from Bybit (estimate)
+    const bnMap = new Map(bnL.map((q) => [q.t, q.v])), first = bnL[0], byAtFirst = first && (byL.find((q) => q.t >= first.t) || {}).v;
+    const bnRatio = first && byAtFirst ? first.v / byAtFirst : bn / byNow, okRatio = fin(okNow) ? okNow / byNow : 0;
+    const C = D.cm; const exAt = (tm) => { let k = C.t.length - 1; while (k > 0 && (C.t[k] > tm || !fin(C.ex[k]))) k--; return C.ex[k]; };
+    const rows = byL.map((q) => { const b = bnMap.has(q.t) ? bnMap.get(q.t) : q.v * bnRatio, o = q.v * okRatio; return { t: q.t, by: q.v, bn: b, ok: o, tot: q.v + b + o, elr: (q.v + b + o) / exAt(q.t), bnEst: !bnMap.has(q.t) }; }).filter((r) => fin(r.elr));
+    const hist = rows.map((r) => r.elr);
+    const elr = total / exAt(Date.now() / 1000), sorted = hist.slice().sort((x, y) => x - y), pctl = sorted.filter((x) => x <= elr).length / sorted.length;
+    const price = +prem.markPrice, oiChg = byL.length > 1 ? (total / (byL[byL.length - 2].v * (1 + bnRatio + okRatio)) - 1) : NaN;
+    const f = +prem.lastFundingRate * 100, sF = Math.max(-1, Math.min(1, (f - 0.01) / 0.03));
+    const rel = (arr, key) => { const v = arr.map((q) => +q[key]).filter(fin), now = v[v.length - 1], mu = v.reduce((p, q) => p + q, 0) / v.length, sd = stdev(v) || 1; return Math.max(-1, Math.min(1, (now - mu) / (2 * sd))); };
+    const sA = rel(acc, 'longShortRatio'), sT = rel(top, 'longShortRatio');
+    const crowd = Math.round((sF * 0.4 + sA * 0.3 + sT * 0.3) * 100);
+    return { D, rows, hist, elr, pctl, total, price, oiChg, bn, byNow, okNow, f, sF, sA, sT, crowd, acc, top, fund };
+  }
   async function paintLev() {
     const c = document.querySelector('[data-sn="lev"]'); if (!c) return;
     const he = lang() === 'he';
     try {
-      const [bnNow, bnH, by, okx, prem, acc, top, D] = await Promise.all([
-        getJSON(FUT + '/fapi/v1/openInterest?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=30'),
-        getJSON('https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=90'), safe(getJSON('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP')),
-        getJSON(FUT + '/fapi/v1/premiumIndex?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=4h&limit=180'),
-        getJSON(FUT + '/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=4h&limit=180'), gather('BTC')]);
-      // open interest in BTC (one side). Bybit's openInterest counts both sides when singleOpenInterest is given
-      const byL = (by.result && by.result.list || []).map((q) => ({ t: Math.floor(+q.timestamp / 86400000) * 86400, v: +(q.singleOpenInterest || q.openInterest) })).sort((p, q) => p.t - q.t);
-      const bnL = bnH.map((q) => ({ t: Math.floor(q.timestamp / 86400000) * 86400, v: +q.sumOpenInterest }));
-      const okNow = okx && okx.data && okx.data[0] ? +okx.data[0].oiCcy : NaN, bn = +bnNow.openInterest, byNow = byL.length ? byL[byL.length - 1].v : NaN;
-      const total = bn + byNow + (fin(okNow) ? okNow : 0);
-      // 90-day history: Bybit is known for 90 days, Binance for 30; older Binance and all OKX history are scaled from Bybit (estimate)
-      const bnMap = new Map(bnL.map((q) => [q.t, q.v])), first = bnL[0], byAtFirst = first && (byL.find((q) => q.t >= first.t) || {}).v;
-      const bnRatio = first && byAtFirst ? first.v / byAtFirst : bn / byNow, okRatio = fin(okNow) ? okNow / byNow : 0;
-      const C = D.cm; const exAt = (tm) => { let k = C.t.length - 1; while (k > 0 && (C.t[k] > tm || !fin(C.ex[k]))) k--; return C.ex[k]; };
-      const hist = byL.map((q) => { const b = bnMap.has(q.t) ? bnMap.get(q.t) : q.v * bnRatio; return (q.v + b + q.v * okRatio) / exAt(q.t); }).filter(fin);
-      const elr = total / exAt(Date.now() / 1000), sorted = hist.slice().sort((a, b) => a - b), pctl = sorted.filter((x) => x <= elr).length / sorted.length;
+      const X = await levData(); const { hist, elr, pctl, total, price, oiChg, f, crowd, acc, top } = X;
       const lvl = pctl >= 0.8 ? DT.levHi : pctl <= 0.2 ? DT.levLo : DT.levMid;
-      const price = +prem.markPrice, oiChg = byL.length > 1 ? (total / (byL[byL.length - 2].v * (1 + bnRatio + okRatio)) - 1) : NaN;
-      // crowding: funding (absolute) + account ratio and top-trader ratio (each versus its own 30-day range)
-      const f = +prem.lastFundingRate * 100, sF = Math.max(-1, Math.min(1, (f - 0.01) / 0.03));
-      const rel = (arr, key) => { const v = arr.map((q) => +q[key]).filter(fin), now = v[v.length - 1], mu = v.reduce((p, q) => p + q, 0) / v.length, sd = stdev(v) || 1; return Math.max(-1, Math.min(1, (now - mu) / (2 * sd))); };
-      const sA = rel(acc, 'longShortRatio'), sT = rel(top, 'longShortRatio');
-      const crowd = Math.round((sF * 0.4 + sA * 0.3 + sT * 0.3) * 100);
       const cw = crowd > 33 ? DT.crowdL : crowd < -33 ? DT.crowdS : DT.crowdN, ccol = crowd > 33 ? '#dc2626' : crowd < -33 ? '#2563eb' : '#6b7280';
       const accNow = +acc[acc.length - 1].longAccount, topNow = +top[top.length - 1].longAccount;
       c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3>' +
@@ -747,8 +751,65 @@
         '<div class="lev-det">Funding ' + f.toFixed(4) + '% · ' + (he ? 'חשבונות ' : 'accounts ') + Math.round(accNow * 100) + '% ' + (he ? 'לונג' : 'long') + ' · ' + (he ? 'גדולים ' : 'top traders ') + Math.round(topNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</div>' +
         '<div class="sp">' + spark(hist, null, false, 120, 26) + '</div>';
       c.classList.toggle('c-bad', lvl === DT.levHi || Math.abs(crowd) > 33); c.classList.toggle('c-ok', lvl === DT.levLo && Math.abs(crowd) <= 33);
-      c.title = tr(DT.levTip);
+      c.dataset.tipId = 'leverage';
+      if (!c.dataset.linked) { c.dataset.linked = '1'; c.tabIndex = 0; c.style.cursor = 'pointer'; c.addEventListener('click', () => { location.hash = '#c-leverage'; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-leverage'; }); }
     } catch (e) { console.warn(e); c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3><div class="v num">—</div><div class="z zneu">' + tr(DT.nodata) + '</div>'; }
+  }
+  // ---------- full charts (index.html#c-cbprem, #c-leverage), mounted by app.js ----------
+  const baseLay = (h) => ({ height: h, paper_bgcolor: '#fff', plot_bgcolor: '#fff', margin: { l: 10, r: 64, t: 10, b: 36 }, hovermode: 'x unified', bargap: 0.1,
+    font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 12, color: '#1f2430' }, legend: { orientation: 'h', y: -0.12, x: 0 } });
+  async function mountCbp(box) {
+    const he = lang() === 'he';
+    box.innerHTML = '<div class="lh-bar"><label>' + (he ? 'טווח ' : 'Range ') + '<select class="cp-range"><option value="h">' + (he ? 'שעתי · 12 ימים' : 'Hourly · 12 days') + '</option><option value="d">' + (he ? 'יומי · 300 יום' : 'Daily · 300 days') + '</option></select></label></div><div class="cb-plot"><div class="empty">' + tr(DT.loading) + '</div></div>';
+    const sel = box.querySelector('select'), plot = box.querySelector('.cb-plot');
+    const draw = async () => {
+      const daily = sel.value === 'd', g = daily ? 86400 : 3600;
+      try {
+        const [cb, bn] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=' + g), klines('BTCUSDT', daily ? '1d' : '1h', 300)]);
+        const m = new Map(cb.map((k) => [k[0], k[4]])), rows = bn.map((k) => ({ t: k.t, p: k.c, cb: m.get(k.t) })).filter((r) => fin(r.cb));
+        const x = rows.map((r) => isoD(r.t)), y = rows.map((r) => (r.cb / r.p - 1) * 100), avg = sma(y, daily ? 7 : 24);
+        plot.innerHTML = '';
+        window.Plotly.react(plot, [
+          { type: 'bar', x, y, name: 'Coinbase Premium %', marker: { color: y.map((v) => (v >= 0 ? '#16a34a' : '#dc2626')) }, hovertemplate: '%{y:.3f}%<extra></extra>' },
+          { type: 'scatter', mode: 'lines', x, y: avg, name: he ? (daily ? 'ממוצע 7 ימים' : 'ממוצע 24 שעות') : (daily ? '7-day average' : '24h average'), line: { color: '#111827', width: 1.6 }, hovertemplate: '%{y:.3f}%<extra></extra>' },
+          { type: 'scatter', mode: 'lines', x, y: rows.map((r) => r.p), name: he ? 'מחיר BTC' : 'BTC price', yaxis: 'y2', line: { color: '#f7931a', width: 1.5 }, hovertemplate: '$%{y:,.0f}<extra></extra>' }],
+        Object.assign(baseLay(520), { xaxis: { type: 'date', showgrid: false }, yaxis: { side: 'right', ticksuffix: '%', tickformat: '.2f', gridcolor: '#eef0f4', zeroline: true, zerolinecolor: '#9aa1ad' },
+          yaxis2: { overlaying: 'y', side: 'left', showgrid: false, tickprefix: '$', tickformat: ',.0f' } }), { responsive: true, displaylogo: false });
+      } catch (e) { console.warn(e); plot.innerHTML = '<div class="empty">' + tr(T.fail) + '</div>'; }
+    };
+    sel.addEventListener('change', draw); draw();
+    return { html: true };
+  }
+  async function mountLev(box) {
+    const he = lang() === 'he';
+    box.innerHTML = '<div class="lev-plot"><div class="empty">' + tr(DT.loading) + '</div></div><p class="lh-note"></p>';
+    const plot = box.querySelector('.lev-plot');
+    try {
+      const X = await levData(), R0 = X.rows, x = R0.map((r) => isoD(r.t));
+      const P = X.D.k1, pm = new Map(P.map((k) => [k.t, k.c]));
+      const ax = (a) => a.map((q) => new Date(q.timestamp).toISOString());
+      const rel = (arr) => { const v = arr.map((q) => +q.longShortRatio), mu = v.reduce((p, q) => p + q, 0) / v.length; return v; };
+      plot.innerHTML = '';
+      window.Plotly.react(plot, [
+        { type: 'scatter', mode: 'lines', x, y: R0.map((r) => r.elr), name: he ? 'יחס מינוף (OI ÷ יתרה בבורסות)' : 'Leverage ratio (OI ÷ exchange balance)', line: { color: '#7c3aed', width: 2 }, hovertemplate: '%{y:.4f}<extra></extra>' },
+        { type: 'scatter', mode: 'lines', x, y: R0.map((r) => pm.get(r.t)), name: he ? 'מחיר BTC' : 'BTC price', yaxis: 'y2', line: { color: '#f7931a', width: 1.4 }, hovertemplate: '$%{y:,.0f}<extra></extra>' },
+        { type: 'bar', x, y: R0.map((r) => r.bn), name: 'Binance', xaxis: 'x', yaxis: 'y3', marker: { color: '#f0b90b' }, hovertemplate: '%{y:,.0f} BTC<extra></extra>' },
+        { type: 'bar', x, y: R0.map((r) => r.by), name: 'Bybit', xaxis: 'x', yaxis: 'y3', marker: { color: '#1f2937' }, hovertemplate: '%{y:,.0f} BTC<extra></extra>' },
+        { type: 'bar', x, y: R0.map((r) => r.ok), name: he ? 'OKX (הערכה)' : 'OKX (estimate)', xaxis: 'x', yaxis: 'y3', marker: { color: '#9ca3af' }, hovertemplate: '%{y:,.0f} BTC<extra></extra>' },
+        { type: 'scatter', mode: 'lines', x: ax(X.acc), y: rel(X.acc), name: he ? 'יחס לונג/שורט · חשבונות' : 'Long/short · accounts', xaxis: 'x', yaxis: 'y4', line: { color: '#0891b2', width: 1.5 } },
+        { type: 'scatter', mode: 'lines', x: ax(X.top), y: rel(X.top), name: he ? 'יחס לונג/שורט · סוחרים גדולים' : 'Long/short · top traders', xaxis: 'x', yaxis: 'y4', line: { color: '#db2777', width: 1.5 } },
+        { type: 'bar', x: (X.fund || []).map((q) => new Date(q.fundingTime).toISOString()), y: (X.fund || []).map((q) => +q.fundingRate * 100), name: 'Funding %', xaxis: 'x', yaxis: 'y5', marker: { color: (X.fund || []).map((q) => (+q.fundingRate >= 0 ? '#16a34a' : '#dc2626')) }, hovertemplate: '%{y:.4f}%<extra></extra>' }],
+      Object.assign(baseLay(860), { barmode: 'stack', legend: { orientation: 'h', y: -0.06, x: 0 },
+        xaxis: { type: 'date', showgrid: false, anchor: 'y5' },
+        yaxis: { domain: [0.72, 1], side: 'right', gridcolor: '#eef0f4', tickformat: '.3f', title: { text: he ? 'יחס מינוף' : 'Leverage', font: { size: 11 } } }, yaxis2: { overlaying: 'y', side: 'left', showgrid: false, tickprefix: '$', tickformat: ',.0f' },
+        yaxis3: { domain: [0.45, 0.68], side: 'right', gridcolor: '#eef0f4', tickformat: '~s', title: { text: 'OI (BTC)', font: { size: 11 } } },
+        yaxis4: { domain: [0.22, 0.41], side: 'right', gridcolor: '#eef0f4', title: { text: he ? 'לונג/שורט' : 'Long/short', font: { size: 11 } } },
+        yaxis5: { domain: [0, 0.18], side: 'right', gridcolor: '#eef0f4', ticksuffix: '%', tickformat: '.3f', title: { text: 'Funding', font: { size: 11 } } } }), { responsive: true, displaylogo: false });
+      const lvl = X.pctl >= 0.8 ? DT.levHi : X.pctl <= 0.2 ? DT.levLo : DT.levMid, cw = X.crowd > 33 ? DT.crowdL : X.crowd < -33 ? DT.crowdS : DT.crowdN;
+      box.querySelector('.lh-note').textContent = (he ? `עכשיו: יחס מינוף ${X.elr.toFixed(4)} (${tr(lvl)}, ${Math.round(X.pctl * 100)}% מ-90 יום) · OI ${big(X.total)} BTC · מחוג עומס ${X.crowd} (${tr(cw)}). היסטוריית OKX, ו-Binance לפני 30 יום, מוערכות לפי Bybit.`
+        : `Now: leverage ratio ${X.elr.toFixed(4)} (${tr(lvl)}, ${Math.round(X.pctl * 100)}% of 90 days) · OI ${big(X.total)} BTC · crowding ${X.crowd} (${tr(cw)}). OKX history, and Binance before 30 days, are estimated from Bybit.`);
+    } catch (e) { console.warn(e); plot.innerHTML = '<div class="empty">' + tr(T.fail) + '</div>'; }
+    return { html: true };
   }
   function startMain() {
     // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
@@ -802,5 +863,5 @@
     if (location.hash === '#snap') openDash();
   }
 
-  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec };
+  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec, mountCbp, mountLev };
 })();
