@@ -394,18 +394,23 @@ def translate_batch(batch):
         raise RuntimeError("no GITHUB_TOKEN")
     items = [{"i": i, "t": n["t"], "x": n.get("x", "")} for i, n in enumerate(batch)]
     last = None
-    for fmt in (True, False):
-        payload = {"model": TR_MODEL, "temperature": 0.2,
+    # two GitHub Models endpoints (the newer one first); both accept the workflow's GITHUB_TOKEN
+    tries = [(GH_MODELS, TR_MODEL, True), ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini", True),
+             ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini", False)]
+    res = None
+    for url, model, fmt in tries:
+        payload = {"model": model, "temperature": 0.2,
                    "messages": [{"role": "system", "content": TR_PROMPT},
                                 {"role": "user", "content": json.dumps({"items": items}, ensure_ascii=False)}]}
         if fmt:
             payload["response_format"] = {"type": "json_object"}
         try:
-            raw = post_follow(GH_MODELS, json.dumps(payload).encode("utf-8"), {
-                "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/vnd.github+json",
+            raw = post_follow(url, json.dumps(payload).encode("utf-8"), {
+                "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json",
                 "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "btc-charts-news"})
         except urllib.error.HTTPError as e:
-            last = f"HTTP {e.code}: {e.read()[:300]!r}"
+            last = f"{url} HTTP {e.code}: {e.read()[:300]!r}"
+            print("bubbles: " + last, file=sys.stderr)
             continue
         try:
             out = json.loads(raw)
@@ -414,8 +419,9 @@ def translate_batch(batch):
             res = json.loads(txt).get("items", [])
             break
         except Exception as e:  # noqa: BLE001
-            last = f"bad answer ({e}): {raw[:300]!r}"
-    else:
+            last = f"{url} bad answer ({e}): {raw[:200]!r}"
+            print("bubbles: " + last, file=sys.stderr)
+    if res is None:
         raise RuntimeError(last)
     return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
 
