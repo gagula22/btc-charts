@@ -697,7 +697,7 @@
     paintLive(); paintRange(); saveState(); closeLeft(); reload();
   }
   $$('.bb-mode button').forEach((b) => b.addEventListener('click', () => setMode(b.dataset.mode)));
-  $('#bb-lang').addEventListener('click', () => { lang = lang === 'he' ? 'en' : 'he'; ls.set('btc-charts-lang', lang); paintTexts(); paintRange(); if (!$('#bb-left').hidden) openLeft(S.leftKind, S.leftTab); if (!$('#bb-right').hidden) openNews(S.newsTab); if (S.list) paintList(); });
+  $('#bb-lang').addEventListener('click', () => { lang = lang === 'he' ? 'en' : 'he'; ls.set('btc-charts-lang', lang); paintTexts(); paintTicker(); paintRange(); if (!$('#bb-left').hidden) openLeft(S.leftKind, S.leftTab); if (!$('#bb-right').hidden) openNews(S.newsTab); if (S.list) paintList(); });
   $('#bb-range').addEventListener('click', () => openLeft('filter', 'rank'));
   $('#bb-news-btn').addEventListener('click', () => toggleNews());
 
@@ -951,7 +951,7 @@
     const items = allNews().slice(0, 40);
     const tr = $('.bb-ticker-track');
     if (!items.length) { tr.innerHTML = ''; return; }
-    tr.innerHTML = items.map((n) => '<a href="' + esc(n.u) + '" target="_blank" rel="noopener"><span>' + esc(n.src) + '</span>' + esc(n.t) + '</a>').join('');
+    tr.innerHTML = items.map((n) => '<a href="' + esc(n.u) + '" target="_blank" rel="noopener" dir="' + (heN(n) ? 'rtl' : 'ltr') + '"' + (heN(n) ? ' title="' + esc(n.t) + '"' : '') + '><span>' + esc(n.src) + '</span>' + esc(nT(n)) + '</a>').join('');
     tr.style.animationDuration = Math.max(90, items.length * 9) + 's';
   }
   // which loaded assets does a headline mention (symbols of 3+ letters, or the name)
@@ -967,10 +967,14 @@
     }
     return out;
   }
+  // headlines in simple Hebrew (th / xh from scripts/fetch_bubbles.py) when the page is in Hebrew; the English original stays in the tooltip
+  const heN = (n) => lang === 'he' && n.th;
+  const nT = (n) => (heN(n) ? n.th : n.t);
+  const nX = (n) => (heN(n) ? n.xh || '' : n.x || '');
   function newsCard(n) {
-    const rel = related(n);
-    return '<div class="bb-ni" dir="auto"><div class="hd"><b>' + esc(n.src) + '</b><span>' + ago(n.ts) + '</span></div>' +
-      '<a class="t" href="' + esc(n.u) + '" target="_blank" rel="noopener">' + esc(n.t) + '</a>' + (n.x ? '<p>' + esc(n.x) + '</p>' : '') +
+    const rel = related(n), he = heN(n);
+    return '<div class="bb-ni" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="hd"><b>' + esc(n.src) + '</b><span>' + ago(n.ts) + '</span></div>' +
+      '<a class="t" href="' + esc(n.u) + '" target="_blank" rel="noopener"' + (he ? ' title="' + esc(n.t) + '"' : '') + '>' + esc(nT(n)) + '</a>' + (nX(n) ? '<p>' + esc(nX(n)) + '</p>' : '') +
       (n.img ? '<a href="' + esc(n.u) + '" target="_blank" rel="noopener"><img src="' + esc(n.img) + '" alt="" loading="lazy" onerror="this.remove()"></a>' : '') +
       (rel.length ? '<div class="bb-rel">' + rel.map((it) => '<button type="button" data-asset="' + esc(it.k) + '"><img src="' + esc(it.img || '') + '" alt="" onerror="this.remove()">' + esc(it.sym) + ' <span class="' + cls(it.ch.d) + '">' + money(it.price) + ' ' + pct(it.ch.d) + '</span></button>').join('') + '</div>' : '') + '</div>';
   }
@@ -1032,7 +1036,7 @@
     const first = S.mode === 'stocks' ? sRows.concat(cRows) : cRows.concat(sRows);
     html += '<h4>' + t('results').toUpperCase() + '</h4>' + (first.length ? first.join('') : '<p class="muted">—</p>');
     const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    const nw = allNews().filter((n) => re.test(n.t)).slice(0, 6);
+    const nw = allNews().filter((n) => re.test(n.t) || re.test(n.th || '')).slice(0, 6);
     if (nw.length) html += '<h4>' + t('news').toUpperCase() + '</h4>' + nw.map(newsCard).join('');
     box.innerHTML = html;
   }

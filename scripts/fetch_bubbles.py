@@ -5,6 +5,9 @@
   data/stocks-hist.json  per stock: today's 5-minute closes and one year of daily closes (popup chart)
   data/news.json         latest headlines from public RSS feeds (crypto + stocks): title, link, source,
                          time, image and a short snippet. Only headlines and a link to the source are kept.
+                         Each item also gets th / xh: the title and snippet in simple, clear Hebrew, written by a
+                         model on GitHub Models (free, uses the workflow's GITHUB_TOKEN with models: read).
+                         Translations are cached in data/news-he.json so every headline is translated once.
 
 Crypto bubbles do NOT come from here: the page reads CoinGecko (markets, categories, trending) and Binance
 (live prices) straight from the browser.
@@ -12,6 +15,7 @@ Crypto bubbles do NOT come from here: the page reads CoinGecko (markets, categor
 Called from fetch_data.py main() every 15-minute cycle; every part is wrapped so a failure never stops the
 main data update. Run alone with:  python scripts/fetch_bubbles.py
 """
+import hashlib
 import html
 import json
 import os
@@ -241,6 +245,75 @@ def parse_feed(name, url):
     return out
 
 
+# ---------------- Hebrew translation (GitHub Models) ----------------
+GH_MODELS = "https://models.github.ai/inference/chat/completions"
+TR_MODEL = os.environ.get("NEWS_TR_MODEL", "openai/gpt-4.1-mini")
+TR_PROMPT = (
+    "You translate financial and crypto news headlines for an Israeli trader who reads simple Hebrew. "
+    "For every item write the title (t) and the snippet (x) in simple, clear, natural Hebrew that a non-expert understands. "
+    "Do not translate word by word: say what happened in plain words. Keep company names, coin names and tickers in English "
+    "letters (Bitcoin, Nvidia, ETF, BTC). Keep every number, amount and percentage exactly. If a term needs it, add a 2-4 word "
+    "explanation in parentheses (for example: ETF (קרן סל)). Do not add facts or opinions. The snippet stays one or two short sentences. "
+    "Answer with JSON only: {\"items\": [{\"i\": <index>, \"t\": \"...\", \"x\": \"...\"}]}.")
+
+
+def _key(n):
+    return hashlib.md5((n["u"] + "|" + n["t"]).encode("utf-8")).hexdigest()[:16]
+
+
+def translate_batch(batch):
+    token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
+    if not token:
+        raise RuntimeError("no GITHUB_TOKEN")
+    items = [{"i": i, "t": n["t"], "x": n.get("x", "")} for i, n in enumerate(batch)]
+    body = json.dumps({"model": TR_MODEL, "temperature": 0.2, "response_format": {"type": "json_object"},
+                       "messages": [{"role": "system", "content": TR_PROMPT},
+                                    {"role": "user", "content": json.dumps({"items": items}, ensure_ascii=False)}]}).encode("utf-8")
+    req = urllib.request.Request(GH_MODELS, data=body, method="POST", headers={
+        "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json"})
+    with urllib.request.urlopen(req, timeout=90) as r:
+        out = json.loads(r.read())
+    txt = out["choices"][0]["message"]["content"].strip()
+    txt = re.sub(r"^```(?:json)?|```$", "", txt).strip()
+    res = json.loads(txt).get("items", [])
+    return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
+
+
+def add_hebrew(res, per_run=60, batch_size=15):
+    path = os.path.join(DATA, "news-he.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            cache = json.load(f)
+    except Exception:  # noqa: BLE001
+        cache = {}
+    every = res.get("crypto", []) + res.get("stocks", [])
+    todo = [n for n in every if _key(n) not in cache][:per_run]
+    done = 0
+    for k in range(0, len(todo), batch_size):
+        batch = todo[k:k + batch_size]
+        try:
+            got = translate_batch(batch)
+        except Exception as e:  # noqa: BLE001
+            print(f"bubbles: translation failed: {str(e)[:200]}", file=sys.stderr)
+            break
+        for i, n in enumerate(batch):
+            g = got.get(i)
+            if g and g.get("t"):
+                cache[_key(n)] = {"t": clean(g.get("t"), 220), "x": clean(g.get("x") or "", 300)}
+                done += 1
+        time.sleep(4)
+    keep = {_key(n) for n in every}
+    cache = {k: v for k, v in cache.items() if k in keep}
+    for n in every:
+        h = cache.get(_key(n))
+        if h:
+            n["th"] = h["t"]
+            if h.get("x"):
+                n["xh"] = h["x"]
+    write("news-he.json", cache)
+    print(f"bubbles: translated {done} new headlines, {sum(1 for n in every if 'th' in n)}/{len(every)} in Hebrew")
+
+
 def fetch_news():
     res = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     total = 0
@@ -261,6 +334,10 @@ def fetch_news():
         total += len(res[kind])
     if total < 5:
         raise RuntimeError("no headlines")
+    try:
+        add_hebrew(res)
+    except Exception as e:  # noqa: BLE001
+        print(f"bubbles: hebrew step failed: {e}", file=sys.stderr)
     write("news.json", res)
     return total
 

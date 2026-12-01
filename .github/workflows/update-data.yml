@@ -21,6 +21,7 @@ on:
 permissions:
   contents: write
   actions: write
+  models: read   # GitHub Models: translates the news headlines into simple Hebrew (scripts/fetch_bubbles.py)
 
 concurrency:
   # push runs (one fetch to test a code change) never wait behind the long-running loop
@@ -41,6 +42,7 @@ jobs:
       - name: Fetch every 15 minutes
         env:
           CMC_API_KEY: ${{ secrets.CMC_API_KEY }}   # optional free key from pro.coinmarketcap.com
+          GITHUB_TOKEN: ${{ github.token }}          # used only for GitHub Models (news translation)
           LOOPS: ${{ github.event_name == 'push' && '1' || (github.event.inputs.loops || '22') }}
         run: |
           git config user.name  "github-actions[bot]"
