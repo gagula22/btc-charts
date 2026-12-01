@@ -605,7 +605,11 @@
     btcSeason: L('עונת ביטקוין', 'Bitcoin Season'), altSeason: L('עונת אלטקוינים', 'Altcoin Season'),
     altNote: L('כמה מ-50 האלטקוינים הגדולים עלו יותר מביטקוין ב-90 יום (שיטת Blockchain Center ו-CoinGlass). מעל 75 = עונת אלטים, מתחת ל-25 = עונת ביטקוין. מחושב אצלנו מנתוני CoinMetrics.', 'How many of the 50 largest altcoins beat bitcoin over 90 days (the Blockchain Center / CoinGlass method). Above 75 = altcoin season, below 25 = bitcoin season. Computed by us from CoinMetrics data.'),
     newWin: L('פתח בחלון חדש ↗', 'Open in a new window ↗'),
-    rowMore: L('מדדים נוספים', 'More metrics'), stripH: L('תמונת מצב BTC', 'BTC snapshot'), stripMore: L('כל הפרטים ›', 'All details ›'),
+    rowMore: L('מדדים נוספים', 'More metrics'),
+    lev: L('מינוף בשוק', 'Market leverage'), levHi: L('גבוה', 'high'), levMid: L('בינוני', 'medium'), levLo: L('נמוך', 'low'),
+    crowdL: L('עומס לונגים', 'Crowded longs'), crowdS: L('עומס שורטים', 'Crowded shorts'), crowdN: L('מאוזן', 'Balanced'),
+    levTip: L('יחס מינוף = סך החוזים הפתוחים (Binance, Bybit, OKX) חלקי הביטקוין שיושב בבורסות. גבוה לעומת 90 הימים האחרונים = הרבה מינוף, סיכון לתנועה חדה וחיסולים. המחוג משלב Funding, יחס החשבונות ויחס הסוחרים הגדולים: ימינה = עומס לונגים (סיכון לירידה חדה), שמאלה = עומס שורטים (סיכון לזינוק).',
+      'Leverage ratio = total open futures (Binance, Bybit, OKX) divided by the bitcoin held on exchanges. High versus the last 90 days = lots of leverage, risk of a sharp move and liquidations. The needle combines funding, the account ratio and the top-trader ratio: right = crowded longs (risk of a sharp drop), left = crowded shorts (risk of a squeeze up).'), stripH: L('תמונת מצב BTC', 'BTC snapshot'), stripMore: L('כל הפרטים ›', 'All details ›'),
     cbp: L('Coinbase Premium', 'Coinbase Premium'), cbpAvg: L('ממוצע 24 שעות', '24h average'),
     cbpUp: L('ביקוש אמריקאי חזק', 'strong US demand'), cbpDn: L('לחץ מכירה בארה״ב', 'US selling pressure'), cbpNeu: L('מאוזן', 'balanced'),
     cbpTip: L('ההפרש בין המחיר ב-Coinbase (דולר, קונים אמריקאים ומוסדיים) למחיר ב-Binance (USDT, שוק גלובלי). פרמיה חיובית = האמריקאים קונים ודוחפים את המחיר; שלילית = הם מוכרים.', 'The gap between the Coinbase price (USD, US and institutional buyers) and the Binance price (USDT, global market). Positive premium = Americans are buying and pushing price; negative = they are selling.'),
@@ -698,12 +702,60 @@
     } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, 'BTC'); }
     c.title = tr(DT.cbpTip);
   }
+  // ---------- market leverage card: estimated leverage ratio, open interest on 3 exchanges, long/short crowding needle ----------
+  function needle(v, w = 130) { // v in [-100, 100]: left = crowded shorts, right = crowded longs
+    const h = w * 0.56, cx = w / 2, cy = w * 0.5, R = w * 0.4, sw = w * 0.09, P = (a, r) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+    const seg = (a0, a1, col) => { const [x0, y0] = P(a0, R), [x1, y1] = P(a1, R); return '<path d="M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + '" stroke="' + col + '" stroke-width="' + sw + '" fill="none"/>'; };
+    const a = Math.PI * (1 - (Math.max(-100, Math.min(100, v)) + 100) / 200), [nx, ny] = P(a, R - sw * 0.3);
+    return '<svg class="gauge" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + seg(Math.PI, Math.PI * 2 / 3, '#2563eb') + seg(Math.PI * 2 / 3, Math.PI / 3, '#a3a3a3') + seg(Math.PI / 3, 0, '#dc2626') +
+      '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="#1f2430" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#1f2430"/></svg>';
+  }
+  async function paintLev() {
+    const c = document.querySelector('[data-sn="lev"]'); if (!c) return;
+    const he = lang() === 'he';
+    try {
+      const [bnNow, bnH, by, okx, prem, acc, top, D] = await Promise.all([
+        getJSON(FUT + '/fapi/v1/openInterest?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=30'),
+        getJSON('https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=90'), safe(getJSON('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP')),
+        getJSON(FUT + '/fapi/v1/premiumIndex?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=4h&limit=180'),
+        getJSON(FUT + '/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=4h&limit=180'), gather('BTC')]);
+      // open interest in BTC (one side). Bybit's openInterest counts both sides when singleOpenInterest is given
+      const byL = (by.result && by.result.list || []).map((q) => ({ t: Math.floor(+q.timestamp / 86400000) * 86400, v: +(q.singleOpenInterest || q.openInterest) })).sort((p, q) => p.t - q.t);
+      const bnL = bnH.map((q) => ({ t: Math.floor(q.timestamp / 86400000) * 86400, v: +q.sumOpenInterest }));
+      const okNow = okx && okx.data && okx.data[0] ? +okx.data[0].oiCcy : NaN, bn = +bnNow.openInterest, byNow = byL.length ? byL[byL.length - 1].v : NaN;
+      const total = bn + byNow + (fin(okNow) ? okNow : 0);
+      // 90-day history: Bybit is known for 90 days, Binance for 30; older Binance and all OKX history are scaled from Bybit (estimate)
+      const bnMap = new Map(bnL.map((q) => [q.t, q.v])), first = bnL[0], byAtFirst = first && (byL.find((q) => q.t >= first.t) || {}).v;
+      const bnRatio = first && byAtFirst ? first.v / byAtFirst : bn / byNow, okRatio = fin(okNow) ? okNow / byNow : 0;
+      const C = D.cm; const exAt = (tm) => { let k = C.t.length - 1; while (k > 0 && (C.t[k] > tm || !fin(C.ex[k]))) k--; return C.ex[k]; };
+      const hist = byL.map((q) => { const b = bnMap.has(q.t) ? bnMap.get(q.t) : q.v * bnRatio; return (q.v + b + q.v * okRatio) / exAt(q.t); }).filter(fin);
+      const elr = total / exAt(Date.now() / 1000), sorted = hist.slice().sort((a, b) => a - b), pctl = sorted.filter((x) => x <= elr).length / sorted.length;
+      const lvl = pctl >= 0.8 ? DT.levHi : pctl <= 0.2 ? DT.levLo : DT.levMid;
+      const price = +prem.markPrice, oiChg = byL.length > 1 ? (total / (byL[byL.length - 2].v * (1 + bnRatio + okRatio)) - 1) : NaN;
+      // crowding: funding (absolute) + account ratio and top-trader ratio (each versus its own 30-day range)
+      const f = +prem.lastFundingRate * 100, sF = Math.max(-1, Math.min(1, (f - 0.01) / 0.03));
+      const rel = (arr, key) => { const v = arr.map((q) => +q[key]).filter(fin), now = v[v.length - 1], mu = v.reduce((p, q) => p + q, 0) / v.length, sd = stdev(v) || 1; return Math.max(-1, Math.min(1, (now - mu) / (2 * sd))); };
+      const sA = rel(acc, 'longShortRatio'), sT = rel(top, 'longShortRatio');
+      const crowd = Math.round((sF * 0.4 + sA * 0.3 + sT * 0.3) * 100);
+      const cw = crowd > 33 ? DT.crowdL : crowd < -33 ? DT.crowdS : DT.crowdN, ccol = crowd > 33 ? '#dc2626' : crowd < -33 ? '#2563eb' : '#6b7280';
+      const accNow = +acc[acc.length - 1].longAccount, topNow = +top[top.length - 1].longAccount;
+      c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3>' +
+        '<div class="v num">' + elr.toFixed(3) + ' <span class="lev-lvl" style="color:' + (lvl === DT.levHi ? '#dc2626' : lvl === DT.levLo ? '#16a34a' : '#a16207') + '">' + tr(lvl) + '</span></div>' +
+        '<div class="lev-sub">' + (he ? 'יחס מינוף · ' : 'Leverage ratio · ') + Math.round(pctl * 100) + (he ? '% מ-90 יום' : '% of 90 days') + '</div>' +
+        '<div class="lev-oi">OI (Binance+Bybit+OKX): <b dir="ltr">' + big(total) + ' BTC</b> <span dir="ltr">($' + big(total * price) + ')</span>' + (fin(oiChg) ? ' · <span dir="ltr" class="' + (oiChg >= 0 ? 'up' : 'dn') + '">' + pct(oiChg) + '</span> ' + (he ? 'ביום' : '1d') : '') + '</div>' +
+        '<div class="vis">' + needle(crowd) + '</div><div class="lev-crowd"><span class="pill" style="background:' + ccol + '">' + tr(cw) + '</span></div>' +
+        '<div class="lev-det">Funding ' + f.toFixed(4) + '% · ' + (he ? 'חשבונות ' : 'accounts ') + Math.round(accNow * 100) + '% ' + (he ? 'לונג' : 'long') + ' · ' + (he ? 'גדולים ' : 'top traders ') + Math.round(topNow * 100) + '% ' + (he ? 'לונג' : 'long') + '</div>' +
+        '<div class="sp">' + spark(hist, null, false, 120, 26) + '</div>';
+      c.classList.toggle('c-bad', lvl === DT.levHi || Math.abs(crowd) > 33); c.classList.toggle('c-ok', lvl === DT.levLo && Math.abs(crowd) <= 33);
+      c.title = tr(DT.levTip);
+    } catch (e) { console.warn(e); c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3><div class="v num">—</div><div class="z zneu">' + tr(DT.nodata) + '</div>'; }
+  }
   function startMain() {
     // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
-    const go = () => { paintCbp(); paintMain(false); };
+    const go = () => { paintCbp(); paintMain(false); paintLev(); };
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);
-    mainTimer = setInterval(() => { if (!document.hidden) { paintCbp(); paintMain(true); } }, 5 * 60 * 1000);
+    mainTimer = setInterval(() => { if (!document.hidden) { paintCbp(); paintMain(true); paintLev(); } }, 5 * 60 * 1000);
   }
 
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
@@ -745,7 +797,7 @@
       root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
       if (!panel.hidden) { paintDash(false); paintAlt(); mountHeat(); }
     }, 0)));
-    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); }, 0)));
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); }, 0)));
     startMain();
     if (location.hash === '#snap') openDash();
   }

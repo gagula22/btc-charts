@@ -510,3 +510,10 @@ tr.r-against { background: #fff7f7; }
 .sn-pop-t { font-size: 13px; color: #374151; line-height: 1.5; margin-top: 4px; }
 .sn-tab td.sn-hov { cursor: zoom-in; }
 .sn-tab td.sn-hov:hover svg { outline: 2px solid #f7931a; outline-offset: 2px; border-radius: 3px; }
+[data-sn=lev] .v { font-size: 24px; }
+.lev-lvl { font-size: 14px; font-weight: 700; font-family: inherit; }
+.lev-sub, .lev-oi, .lev-det { font-size: 12px; color: var(--muted); line-height: 1.45; }
+.lev-oi b { color: #1f2430; }
+[data-sn=lev] .vis { display: flex; justify-content: center; margin-top: 4px; }
+.lev-crowd { text-align: center; margin: -2px 0 4px; }
+.lev-crowd .pill { color: #fff; border-radius: 999px; padding: 2px 10px; font-size: 12px; font-weight: 700; }
