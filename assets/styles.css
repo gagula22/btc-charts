@@ -504,3 +504,7 @@ tr.r-against { background: #fff7f7; }
 [data-card=liqcard] .v { font-size: 22px; }
 .dash-strip { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 0 0 4px; min-height: 58px; }
 .row-more { margin-top: 10px; }
+.sn-pop { position: fixed; z-index: 50; background: #fff; border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 36px rgba(20,24,40,.22); padding: 10px 12px; pointer-events: none; opacity: 0; transform: translateY(4px); transition: opacity .12s, transform .12s; visibility: hidden; }
+.sn-pop.on { opacity: 1; transform: none; visibility: visible; }
+.sn-pop-h { font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.sn-pop-t { font-size: 13px; color: #374151; line-height: 1.5; margin-top: 4px; }

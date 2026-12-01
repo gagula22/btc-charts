@@ -300,13 +300,14 @@
   }
   function sigMvrvZ(D, w) {
     const C = D.cm; if (!C) return null;
-    let cnt = 0, mean = 0, m2 = 0, z = NaN, zs = [];
-    for (let i = 0; i < C.mc.length; i++) { const mc = C.mc[i], mv = C.mvrv[i]; if (!(mc > 0)) continue; cnt++; const d = mc - mean; mean += d / cnt; m2 += d * (mc - mean); if (cnt < 365 || !(mv > 0)) continue; z = (mc - mc / mv) / Math.sqrt(m2 / (cnt - 1)); zs.push(z); }
+    let cnt = 0, mean = 0, m2 = 0, z = NaN, zs = [], zt = [];
+    for (let i = 0; i < C.mc.length; i++) { const mc = C.mc[i], mv = C.mvrv[i]; if (!(mc > 0)) continue; cnt++; const d = mc - mean; mean += d / cnt; m2 += d * (mc - mean); if (cnt < 365 || !(mv > 0)) continue; z = (mc - mc / mv) / Math.sqrt(m2 / (cnt - 1)); zs.push(z); zt.push(C.t[i]); }
     if (!fin(z)) return null;
     const btc = D.A === 'BTC', s = btc ? (z < 0 ? 2 : z < 1.5 ? 1 : z > 7 ? -2 : z > 5 ? -1 : 0) : (z < 0 ? 2 : z < 1 ? 1 : z > 4 ? -2 : z > 3 ? -1 : 0);
     const txt = s > 0 ? L(`MVRV Z-Score ${z.toFixed(2)}: שווי השוק קרוב לבסיס העלות של המחזיקים${z < 0 ? ' ואף מתחתיו' : ''}. היסטורית אזור צבירה ולא אזור שיא.`, `MVRV Z-Score ${z.toFixed(2)}: market value is close to holders' cost basis${z < 0 ? ', even below it' : ''}. Historically an accumulation zone, not a top.`)
       : s < 0 ? L(`MVRV Z-Score ${z.toFixed(2)}: השוק מתומחר הרבה מעל בסיס העלות. היסטורית אזור שיאים.`, `MVRV Z-Score ${z.toFixed(2)}: the market is priced far above cost basis. Historically a top zone.`)
       : L(`MVRV Z-Score ${z.toFixed(2)}: הערכת שווי באמצע הטווח, לא זולה ולא יקרה.`, `MVRV Z-Score ${z.toFixed(2)}: mid-range valuation, neither cheap nor expensive.`);
+    D.zHist = { t: zt, z: zs };
     return S({ id: 'mvrvz', grp: 'on', name: L('MVRV Z-Score', 'MVRV Z-Score'), val: z.toFixed(2), s, w, txt, spark: zs.slice(-365).filter((_, i) => i % 3 === 0), sparkRef: [0], link: btc ? 'mvrvz' : null });
   }
   function sigNupl(D, w) {
@@ -464,6 +465,77 @@
     lines.push(''); lines.push(tr(T.disc)); return lines.join('\n');
   }
 
+  // ---------- hover popup on the snapshot page: the indicator as a chart, half the page wide ----------
+  const isoD = (t) => new Date(t * 1000).toISOString();
+  function popSpec(sig, R, D) {
+    const he = lang() === 'he', c = R.tf.key === 'h4' ? D.k4 : R.tf.key === 'd1' ? D.k1 : D.kw, n = R.tf.key === 'w1' ? 260 : 180;
+    const cs = c.slice(-n), x = cs.map((k) => isoD(k.t)), cl = c.map((k) => k.c), tail = (a) => a.slice(-n);
+    const line = (name, y, color, o) => Object.assign({ type: 'scatter', mode: 'lines', x, y, name, line: { color, width: 1.6 } }, o || {});
+    const candles = { type: 'candlestick', x, open: cs.map((k) => k.o), high: cs.map((k) => k.h), low: cs.map((k) => k.l), close: cs.map((k) => k.c), name: D.A, showlegend: false, increasing: { line: { color: '#26a69a', width: 1 }, fillcolor: '#26a69a' }, decreasing: { line: { color: '#ef5350', width: 1 }, fillcolor: '#ef5350' } };
+    const hl = (ys, col) => ys.filter(fin).map((y) => ({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: y, y1: y, line: { color: col || '#9aa1ad', width: 1, dash: 'dot' } }));
+    const daily = (t, v, k) => { const o = { x: [], y: [] }; for (let i = Math.max(0, t.length - k); i < t.length; i++) if (fin(v[i])) { o.x.push(isoD(t[i])); o.y.push(v[i]); } return o; };
+    const id = sig.id;
+    if (id === 'ma') { const L0 = R.tf.key === 'h4' ? [['EMA20', ema(cl, 20), '#3b82f6'], ['EMA50', ema(cl, 50), '#a855f7'], ['EMA200', ema(cl, 200), '#111827']] : [['MA50', sma(cl, 50), '#3b82f6'], ['MA200', sma(cl, 200), '#111827']];
+      return { data: [candles].concat(L0.map(([nm, a, col]) => line(nm, tail(a), col))), log: false }; }
+    if (id === 'bmsb') return { data: [candles, line('20W SMA', tail(sma(cl, 20)), '#3b82f6'), line('21W EMA', tail(ema(cl, 21)), '#22c55e')], log: true };
+    if (id === 'wma50' || id === 'wma200') { const k = id === 'wma50' ? 50 : 200; return { data: [candles, line(k + 'W', tail(sma(cl, k)), '#111827')], log: true }; }
+    if (id === 'bb') { const m = sma(cl, 20), sd = cl.map((_, i) => (i < 19 ? NaN : stdev(cl.slice(i - 19, i + 1)))); return { data: [candles, line(he ? 'עליונה' : 'Upper', tail(m.map((v, i) => v + 2 * sd[i])), '#94a3b8'), line('MA20', tail(m), '#f59e0b'), line(he ? 'תחתונה' : 'Lower', tail(m.map((v, i) => v - 2 * sd[i])), '#94a3b8')] }; }
+    if (id === 'rsi') return { data: [line('RSI 14', tail(rsi(cl)), '#7c3aed')], shapes: hl([30, 70], '#ef4444').concat(hl([50])), yr: [0, 100] };
+    if (id === 'macd') { const M = macd(cl), h = tail(M.h); return { data: [{ type: 'bar', x, y: h, name: he ? 'היסטוגרמה' : 'Histogram', marker: { color: h.map((v) => (v >= 0 ? '#26a69a' : '#ef5350')) } }, line('MACD', tail(M.m), '#2563eb'), line(he ? 'סיגנל' : 'Signal', tail(M.s), '#f59e0b')] }; }
+    if (id === 'vol') { const v = cs.map((k) => k.v); return { data: [{ type: 'bar', x, y: v, name: he ? 'נפח' : 'Volume', marker: { color: cs.map((k) => (k.c >= k.o ? '#26a69a' : '#ef5350')) } }, line(he ? 'ממוצע 50' : '50 avg', tail(sma(c.map((k) => k.v), 50)), '#111827')] }; }
+    if (id === 'fund' || id === 'fund7') { const f = D.fund || []; const y = f.map((q) => +q.fundingRate * 100); return { data: [{ type: 'bar', x: f.map((q) => new Date(q.fundingTime).toISOString()), y, name: 'Funding %', marker: { color: y.map((v) => (v >= 0 ? '#26a69a' : '#ef5350')) } }], shapes: hl([0.01], '#9aa1ad'), fmt: '.4f' }; }
+    if (id === 'oi24' || id === 'oi168') { const a = id === 'oi24' ? D.oi1 : D.oi4; const xx = a.map((q) => new Date(q.timestamp).toISOString()); const pk = id === 'oi24' ? D.k4.slice(-8) : D.k1.slice(-11);
+      return { data: [{ type: 'scatter', mode: 'lines', x: xx, y: a.map((q) => +q.sumOpenInterestValue), name: 'Open Interest $', line: { color: '#7c3aed', width: 1.8 }, fill: 'tozeroy', fillcolor: 'rgba(124,58,237,.08)' }, { type: 'scatter', mode: 'lines', x: pk.map((k) => isoD(k.t)), y: pk.map((k) => k.c), name: he ? 'מחיר' : 'Price', yaxis: 'y2', line: { color: '#f7931a', width: 1.6 } }], y2: true }; }
+    if (id === 'taker' || id === 'lsr') { const a = id === 'taker' ? D.taker : D.lsr; return { data: [{ type: 'scatter', mode: 'lines+markers', x: a.map((q) => new Date(q.timestamp).toISOString()), y: a.map((q) => +(id === 'taker' ? q.buySellRatio : q.longShortRatio)), name: tr(sig.name), line: { color: '#0891b2', width: 1.8 } }], shapes: hl([1], '#9aa1ad') }; }
+    if (id === 'liq' && sig.zones) { const z = sig.zones, all = z.above.map((q) => [q, '#dc2626']).concat(z.below.map((q) => [q, '#16a34a']));
+      return { data: [{ type: 'bar', orientation: 'h', y: all.map(([q]) => q.p), x: all.map(([q]) => q.amt), marker: { color: all.map(([, col]) => col) }, name: he ? 'חיסולים משוערים $' : 'Est. liquidations $', width: all.map(() => z.last * 0.004) }], shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: z.last, y1: z.last, line: { color: '#f7931a', width: 2 } }], xnum: true }; }
+    if ((id === 'nf1' || id === 'nf7') && D.cm) { const C = D.cm, nf = C.fin.map((v, i) => v - C.fout[i]); const o = daily(C.t, nf, 180); return { data: [{ type: 'bar', x: o.x, y: o.y, name: he ? 'זרימה נטו יומית' : 'Daily netflow', marker: { color: o.y.map((v) => (v >= 0 ? '#ef5350' : '#26a69a')) } }] }; }
+    if (id === 'exbal' && D.cm) { const o = daily(D.cm.t, D.cm.ex, 730); return { data: [{ type: 'scatter', mode: 'lines', x: o.x, y: o.y, name: (he ? 'יתרה בבורסות ' : 'Exchange balance ') + D.A, line: { color: '#2563eb', width: 1.8 } }] }; }
+    if (id === 'fng' && D.fng) { const f = D.fng.slice(-365); return { data: [{ type: 'scatter', mode: 'lines', x: f.map((q) => isoD(q[0])), y: f.map((q) => q[1]), name: 'Fear & Greed', line: { color: '#f59e0b', width: 1.6 } }], shapes: hl([25], '#ef4444').concat(hl([75], '#16a34a')), yr: [0, 100] }; }
+    if (id === 'stable') { const s0 = stableSeries(D); return { data: [{ type: 'scatter', mode: 'lines', x: s0.map((q) => isoD(q[0])), y: s0.map((q) => q[1]), name: 'USDT + USDC $', line: { color: '#16a34a', width: 1.8 } }] }; }
+    if (id === 'rot') { if (D.A === 'ETH' && D.ethbtc) { const e = D.ethbtc, ec = e.map((k) => k.c); return { data: [{ type: 'scatter', mode: 'lines', x: e.map((k) => isoD(k.t)), y: ec, name: 'ETH/BTC', line: { color: '#6366f1', width: 1.8 } }, { type: 'scatter', mode: 'lines', x: e.map((k) => isoD(k.t)), y: sma(ec, 50), name: 'MA50', line: { color: '#111827', width: 1.2 } }], fmt: '.5f' }; }
+      const s0 = domSeries(D) || []; const o = s0.slice(-104); return { data: [{ type: 'scatter', mode: 'lines', x: o.map((q) => isoD(q[0])), y: o.map((q) => q[1]), name: 'BTC.D %', line: { color: '#f7931a', width: 1.8 } }] }; }
+    if (id === 'mvrvz' && D.zHist) { const o = daily(D.zHist.t, D.zHist.z, 365 * 8); return { data: [{ type: 'scatter', mode: 'lines', x: o.x, y: o.y, name: 'MVRV Z-Score', line: { color: '#dc2626', width: 1.5 } }], shapes: hl([0], '#16a34a').concat(hl([D.A === 'BTC' ? 7 : 4], '#ef4444')) }; }
+    if (id === 'nupl' && D.cm) { const o = daily(D.cm.t, D.cm.mvrv.map((m) => 1 - 1 / m), 365 * 8); return { data: [{ type: 'scatter', mode: 'lines', x: o.x, y: o.y, name: 'NUPL', line: { color: '#0ea5e9', width: 1.5 } }], shapes: hl([0, 0.25, 0.5, 0.75]) }; }
+    if (id === 'cycle') { const w = D.kw; const H = ['2016-07-09', '2020-05-11', '2024-04-20'];
+      return { data: [{ type: 'scatter', mode: 'lines', x: w.map((k) => isoD(k.t)), y: w.map((k) => k.c), name: D.A, line: { color: '#f7931a', width: 1.6 } }], log: true,
+        shapes: H.map((h) => ({ type: 'line', x0: h, x1: h, yref: 'paper', y0: 0, y1: 1, line: { color: '#6366f1', width: 1, dash: 'dash' } })) }; }
+    if (id === 'm2') { const M = D.m2; if (!M.usm2) return null; const last = M.usm2[M.usm2.length - 1][0], xs = [], ys = [];
+      for (let k = 72; k >= 0; k--) { const d = new Date(last * 1000); d.setUTCMonth(d.getUTCMonth() - k); const tm = d.getTime() / 1000; const g = globalM2(Object.assign({}, M, { usm2: M.usm2.filter((q) => q[0] <= tm) })); if (g && fin(g.now)) { xs.push(isoD(tm)); ys.push(g.now / 1e12); } }
+      return { data: [{ type: 'scatter', mode: 'lines', x: xs, y: ys, name: he ? 'M2 גלובלי (טריליון $)' : 'Global M2 ($T)', line: { color: '#111827', width: 1.8 } }] }; }
+    if (id === 'dxy' && D.dxy) { const o = D.dxy.slice(-520); return { data: [{ type: 'scatter', mode: 'lines', x: o.map((q) => isoD(q[0])), y: o.map((q) => q[1]), name: 'DXY', line: { color: '#2563eb', width: 1.6 } }] }; }
+    return null;
+  }
+  function hookPopups(body, res) {
+    let pop = document.getElementById('sn-pop');
+    if (!pop) { pop = document.createElement('div'); pop.id = 'sn-pop'; pop.className = 'sn-pop'; pop.innerHTML = '<div class="sn-pop-h"></div><div class="sn-pop-c"></div><div class="sn-pop-t"></div>'; document.body.append(pop); }
+    let timer = null, cur = null;
+    const hide = () => { clearTimeout(timer); cur = null; pop.classList.remove('on'); };
+    const show = (tr0) => {
+      const R = res.tfs.find((q) => q.tf.key === tr0.dataset.tf), sig = R && R.sigs.find((q) => q.id === tr0.dataset.sid); if (!sig) return;
+      let sp; try { sp = popSpec(sig, R, res.D); } catch (e) { console.warn(e); sp = null; }
+      if (!sp || !window.Plotly) return;
+      pop.querySelector('.sn-pop-h').innerHTML = '<b>' + esc(tr(sig.name)) + '</b> · ' + esc(res.A) + ' · ' + tr(R.tf.name) + ' <span class="sn-chip" style="background:' + BCOL[String(Math.sign(sig.s) * Math.min(2, Math.ceil(Math.abs(sig.s))))] + '">' + (sig.s > 0 ? '+' : '') + sig.s + '</span> <span class="num">' + esc(sig.val) + '</span>';
+      pop.querySelector('.sn-pop-t').textContent = tr(sig.txt);
+      const r = tr0.getBoundingClientRect(), H = 380, vw = window.innerWidth, w = Math.max(360, Math.min(vw - 24, vw / 2));
+      pop.style.width = w + 'px'; pop.style.left = Math.round((vw - w) / 2) + 'px';
+      const below = r.bottom + 10 + H + 70 < window.innerHeight; pop.style.top = (below ? r.bottom + 8 : Math.max(8, r.top - H - 78)) + 'px';
+      pop.classList.add('on');
+      const lay = { height: H, margin: { l: 10, r: 60, t: 10, b: 30 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: true, legend: { orientation: 'h', y: 1.1, x: 0, font: { size: 11 } },
+        font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 11, color: '#1f2430' }, hovermode: 'x unified', bargap: 0.15,
+        xaxis: sp.xnum ? { showgrid: true, gridcolor: '#eef0f4', tickprefix: '$', tickformat: '~s' } : { type: 'date', rangeslider: { visible: false }, showgrid: false },
+        yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr },
+        shapes: sp.shapes || [] };
+      if (sp.y2) lay.yaxis2 = { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' };
+      window.Plotly.react(pop.querySelector('.sn-pop-c'), sp.data, lay, { displayModeBar: false, staticPlot: true });
+    };
+    body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
+      tr0.addEventListener('mouseenter', () => { cur = tr0; clearTimeout(timer); timer = setTimeout(() => { if (cur === tr0) show(tr0); }, 180); });
+      tr0.addEventListener('mouseleave', hide);
+    });
+    window.addEventListener('scroll', hide, { passive: true });
+  }
+
   // ---------- snapshot page ----------
   let pageState = { A: 'BTC', res: null };
   function renderPage(root) {
@@ -504,7 +576,7 @@
     root.querySelector('.sn-pills').innerHTML = res.tfs.map((R) => pillHTML(R, '#tf-' + R.tf.key)).join('');
     const body = root.querySelector('.sn-body');
     body.innerHTML = res.tfs.map((R) => {
-      const rows = (grp) => R.sigs.filter((x) => x.grp === grp).map((x) => '<tr class="r-' + x.role + '"' + (chartLink(x.link, res.A) ? ' data-link="' + chartLink(x.link, res.A) + '" tabindex="0"' : '') + '><td class="sn-n">' + esc(tr(x.name)) + (x.role === 'against' ? ' <span class="sn-ag">' + tr(T.against) + '</span>' : '') + '</td><td class="sn-v num">' + esc(x.val) + '</td><td>' + chip(x.s) + '</td><td class="sn-t">' + esc(tr(x.txt)) + (x.note ? ' <span class="muted">' + esc(tr(x.note)) + '</span>' : '') + '</td><td class="sn-s">' + spark(x.spark, x.sparkRef, x.bars) + '</td></tr>').join('');
+      const rows = (grp) => R.sigs.filter((x) => x.grp === grp).map((x) => '<tr data-tf="' + R.tf.key + '" data-sid="' + x.id + '" class="r-' + x.role + '"' + (chartLink(x.link, res.A) ? ' data-link="' + chartLink(x.link, res.A) + '" tabindex="0"' : '') + '><td class="sn-n">' + esc(tr(x.name)) + (x.role === 'against' ? ' <span class="sn-ag">' + tr(T.against) + '</span>' : '') + '</td><td class="sn-v num">' + esc(x.val) + '</td><td>' + chip(x.s) + '</td><td class="sn-t">' + esc(tr(x.txt)) + (x.note ? ' <span class="muted">' + esc(tr(x.note)) + '</span>' : '') + '</td><td class="sn-s">' + spark(x.spark, x.sparkRef, x.bars) + '</td></tr>').join('');
       const lv = R.lv, inv = R.bias > 0 ? lv.sup : R.bias < 0 ? lv.res : NaN;
       return '<section class="sn-tfbox" id="tf-' + R.tf.key + '" style="--c:' + BCOL[R.bias] + '"><header><h2>' + tr(R.tf.name) + ' · <span style="color:' + BCOL[R.bias] + '">' + tr(BIAS[R.bias]) + '</span></h2><span class="sn-cf">' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + ' · ' + R.pos + '↑ ' + R.neg + '↓ ' + R.neu + '→</span></header>' +
         '<p class="sn-sum">' + esc(summary(R, res.A)) + '</p>' +
@@ -515,6 +587,7 @@
         '<tbody><tr class="sn-grp"><td colspan="5">' + tr(T.off) + '</td></tr>' + rows('off') + (R.sigs.some((x) => x.grp === 'on') ? '<tr class="sn-grp"><td colspan="5">' + tr(T.on) + '</td></tr>' + rows('on') : '') + '</tbody></table></section>';
     }).join('');
     body.querySelectorAll('.sn-chart').forEach((div) => miniChart(div, res.tfs.find((R) => R.tf.key === div.dataset.tf), res.D));
+    hookPopups(body, res);
     body.querySelectorAll('tr[data-link]').forEach((tr0) => { const go = () => { location.href = tr0.dataset.link; }; tr0.addEventListener('click', go); tr0.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); });
   }
 
@@ -674,5 +747,5 @@
     if (location.hash === '#snap') openDash();
   }
 
-  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary };
+  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec };
 })();
