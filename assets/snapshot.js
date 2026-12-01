@@ -620,7 +620,7 @@
     c.innerHTML = '<h3 data-asset="' + (asset || dashA) + '">' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
     c.classList.toggle('c-ok', zone > 0); c.classList.toggle('c-bad', zone < 0);
     if (link && link.includes('#c-')) c.dataset.tipId = link.split('#c-')[1]; // the site's hover explanation (hoverTips in app.js)
-    if (link) { c.tabIndex = 0; c.onclick = () => { location.href = link; }; c.onkeydown = (e) => { if (e.key === 'Enter') location.href = link; }; c.style.cursor = 'pointer'; }
+    if (link) { c.tabIndex = 0; const go = () => { if (link.startsWith('index.html#') && document.getElementById('sections')) location.hash = link.slice(10); else location.href = link; }; c.onclick = go; c.onkeydown = (e) => { if (e.key === 'Enter') go(); }; c.style.cursor = 'pointer'; }
   }
   async function paintDash(force) {
     const root = document.getElementById('dash'); if (!root) return;
