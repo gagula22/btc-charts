@@ -686,7 +686,23 @@
     if (nf) dashCard('m-nf', tr(DT.nf), nf.val + ' BTC', nf.s > 0 ? (he ? 'יציאה מהבורסות (החזקה)' : 'leaving exchanges (holding)') : nf.s < 0 ? (he ? 'כניסה לבורסות (לחץ מכירה)' : 'entering exchanges (sell pressure)') : (he ? 'בטווח הרגיל' : 'within normal range'), nf.s, spark(nf.spark, [0], true, 120, 30), 'index.html#c-exbal', 'BTC');
     else dashCard('m-nf', tr(DT.nf), '—', tr(DT.nodata), 0, '', null, 'BTC');
     const st = g('stable');
-    if (st) dashCard('m-stab', tr(DT.stab), st.val, 'USDT + USDC: $' + big(stableSeries(D).slice(-1)[0][1]), st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy', 'USDT+USDC');
+    if (st) {
+      // stablecoins: how much money entered or left, per coin, and what it means
+      const ss = stableSeries(D), tN = ss[ss.length - 1][0], ago = (dd) => tN - dd * DAY;
+      const tot = (tm) => valAt(D.usdt, tm) + valAt(D.usdc, tm), now = tot(tN), d30 = now - tot(ago(30)), d7 = now - tot(ago(7));
+      const dT = valAt(D.usdt, tN) - valAt(D.usdt, ago(30)), dC = valAt(D.usdc, tN) - valAt(D.usdc, ago(30));
+      const sg = (x) => (x >= 0 ? '+' : '−') + '$' + big(Math.abs(x));
+      const inflow = d30 > 0, frac = Math.max(-1, Math.min(1, (d30 / tot(ago(30))) / 0.05));
+      const what = inflow ? (he ? 'נכנס כסף חדש לשוק: יש יותר "תחמושת" לקניות' : 'New money is entering: more buying power') : (he ? 'כסף יוצא מהשוק: פחות "תחמושת" לקניות, עליות נחלשות' : 'Money is leaving: less buying power, rallies weaken');
+      const html = '<div class="st-main">' + (he ? (inflow ? 'נכנסו ' : 'יצאו ') : (inflow ? 'In: ' : 'Out: ')) + '<b dir="ltr">$' + big(Math.abs(d30)) + '</b>' + (he ? ' ב-30 יום' : ' in 30 days') + '</div>' +
+        '<div class="st-bar"><i style="' + (frac >= 0 ? 'inset-inline-start:50%;background:#16a34a' : 'inset-inline-end:50%;background:#dc2626') + ';width:' + (Math.abs(frac) * 50).toFixed(1) + '%"></i></div>' +
+        '<div class="st-ends"><span>' + (he ? 'יוצא' : 'out') + '</span><span>' + (he ? 'נכנס' : 'in') + '</span></div>' +
+        '<div class="st-row">' + (he ? 'סה״כ: ' : 'Total: ') + '<b dir="ltr">$' + big(tot(ago(30))) + ' → $' + big(now) + '</b></div>' +
+        '<div class="st-row">USDT <span dir="ltr" class="' + (dT >= 0 ? 'up' : 'dn') + '">' + sg(dT) + '</span> · USDC <span dir="ltr" class="' + (dC >= 0 ? 'up' : 'dn') + '">' + sg(dC) + '</span></div>' +
+        '<div class="st-row">' + (he ? '7 ימים אחרונים: ' : 'Last 7 days: ') + '<span dir="ltr" class="' + (d7 >= 0 ? 'up' : 'dn') + '">' + sg(d7) + '</span>' + (he ? (Math.abs(d7) < Math.abs(d30) * 0.1 ? ' (היציאה נעצרה)' : '') : (Math.abs(d7) < Math.abs(d30) * 0.1 ? ' (flow has paused)' : '')) + '</div>' +
+        '<div class="st-what ' + (inflow ? 'up' : 'dn') + '">' + what + '</div>';
+      dashCard('m-stab', tr(DT.stab), st.val, html, st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy', 'USDT+USDC');
+    }
   }
   async function paintCbp() {
     const c = document.querySelector('[data-sn="cbp"]'); if (!c) return;
