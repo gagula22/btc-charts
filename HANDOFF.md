@@ -80,3 +80,6 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
   Removed cards (user's decision): MVRV, Pi Cycle, Puell, Power Law deviation. NUPL kept at the user's request. Snap cards refresh every 5 minutes.
 - `liqheat.js`: `cluster()` + `zones()` exported; timers are per-mount (`box.dataset.gen`) so the compact dashboard heatmap and the full chart don't stop each other.
 - Engine smoke test with mocked APIs: /home/claude/test/snap/t.js (`node t.js`).
+- **Update (user request):** the snapshot part of the home dashboard (asset switch, pills, derivatives + momentum rows, heatmap, altseason) sits in `#snap-panel`, **collapsed by default**.
+  Clicking the nav link `#nav-snap` ("תמונת מצב") opens it (data is fetched only then), ✕ (`.sp-x`, top-left) closes it and stops the heatmap refresh; `index.html#snap` opens it on load.
+  "פתח בחלון חדש ↗" opens snapshot.html in a new tab; Ctrl/middle-click on the nav link also opens the full page. The cycle cards row is always visible (the "regular" view).
