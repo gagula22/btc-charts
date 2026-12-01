@@ -91,6 +91,10 @@ def screener():
         cap = num(r.get("marketCap"))
         if not sym or not cap or "^" in sym:
             continue
+        nm = (r.get("name") or "").lower()
+        # bonds, notes, preferred shares and warrants are listed too; the bubbles show only common stocks
+        if re.search(r"\bnotes? due\b|debenture|preferred|\bwarrants?\b|\brights?\b|\bunits?\b|%", nm):
+            continue
         out.append({"s": sym, "n": (r.get("name") or "").replace(" Common Stock", "").replace(" Class A", "").strip(),
                     "cap": cap, "last": num(r.get("lastsale")), "pct": num(r.get("pctchange")), "vol": num(r.get("volume")), "sec": r.get("sector") or "", "ind": r.get("industry") or "", "cty": r.get("country") or ""})
     out.sort(key=lambda x: -x["cap"])
