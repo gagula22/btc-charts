@@ -27,7 +27,9 @@
   // only the home page (it has #sections) needs the whole history
   if (document.currentScript && document.currentScript.dataset.prefetch === 'all') {
     const b = bases()[0];
+    B.t0 = performance.now();
     B.pre = { base: b, meta: getJSON(b + 'meta.json').catch(() => ({})), files: KEYS.map((k) => getJSON(b + k + '.json').then((j) => j.series).catch(() => null)) };
+    Promise.all(B.pre.files).then(() => { B.t1 = performance.now(); });
   }
   window.BTC_BOOT = B;
 })();
