@@ -529,11 +529,15 @@
     btcSeason: L('עונת ביטקוין', 'Bitcoin Season'), altSeason: L('עונת אלטקוינים', 'Altcoin Season'),
     altNote: L('כמה מ-50 האלטקוינים הגדולים עלו יותר מביטקוין ב-90 יום (שיטת Blockchain Center ו-CoinGlass). מעל 75 = עונת אלטים, מתחת ל-25 = עונת ביטקוין. מחושב אצלנו מנתוני CoinMetrics.', 'How many of the 50 largest altcoins beat bitcoin over 90 days (the Blockchain Center / CoinGlass method). Above 75 = altcoin season, below 25 = bitcoin season. Computed by us from CoinMetrics data.'),
     newWin: L('פתח בחלון חדש ↗', 'Open in a new window ↗'),
+    rowMore: L('מדדים נוספים', 'More metrics'), stripH: L('תמונת מצב BTC', 'BTC snapshot'), stripMore: L('כל הפרטים ›', 'All details ›'),
+    cbp: L('Coinbase Premium', 'Coinbase Premium'), cbpAvg: L('ממוצע 24 שעות', '24h average'),
+    cbpUp: L('ביקוש אמריקאי חזק', 'strong US demand'), cbpDn: L('לחץ מכירה בארה״ב', 'US selling pressure'), cbpNeu: L('מאוזן', 'balanced'),
+    cbpTip: L('ההפרש בין המחיר ב-Coinbase (דולר, קונים אמריקאים ומוסדיים) למחיר ב-Binance (USDT, שוק גלובלי). פרמיה חיובית = האמריקאים קונים ודוחפים את המחיר; שלילית = הם מוכרים.', 'The gap between the Coinbase price (USD, US and institutional buyers) and the Binance price (USDT, global market). Positive premium = Americans are buying and pushing price; negative = they are selling.'),
     up: L('מעל', 'above'), dn: L('מתחת', 'below'), loading: L('טוען…', 'Loading…'), nodata: L('אין נתונים כרגע', 'No data right now')
   };
-  function dashCard(key, title, val, txt, zone, sparkHTML, link) {
+  function dashCard(key, title, val, txt, zone, sparkHTML, link, asset) {
     const c = document.querySelector('[data-sn="' + key + '"]'); if (!c) return;
-    c.innerHTML = '<h3 data-asset="' + dashA + '">' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
+    c.innerHTML = '<h3 data-asset="' + (asset || dashA) + '">' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
     c.classList.toggle('c-ok', zone > 0); c.classList.toggle('c-bad', zone < 0);
     if (link) { c.tabIndex = 0; c.onclick = () => { location.href = link; }; c.onkeydown = (e) => { if (e.key === 'Enter') location.href = link; }; c.style.cursor = 'pointer'; }
   }
@@ -587,6 +591,45 @@
     box.innerHTML = '<h3>' + tr(DT.heat) + ' · ' + dashA + ' <a class="muted" href="index.html#c-liqheat">›</a></h3><div class="dh-body"></div>';
     window.LiqHeat.mount(box.querySelector('.dh-body'), lang(), { sym: dashA + 'USDT', range: '3d', height: 320, compact: true });
   }
+  // ---------- always-visible part of the home dashboard: snapshot strip (BTC) + netflow, stablecoins, Coinbase premium ----------
+  let mainTimer = null;
+  async function paintMain(force) {
+    const strip = document.getElementById('snap-strip'); if (!strip) return;
+    const he = lang() === 'he';
+    if (!strip.innerHTML) strip.innerHTML = '<span class="muted">' + tr(DT.loading) + '</span>';
+    let res; try { res = await analyze('BTC', force); } catch (e) { console.warn(e); strip.innerHTML = '<span class="muted">' + tr(T.fail) + '</span>'; return; }
+    strip.innerHTML = '<span class="dash-snap-h">' + tr(DT.stripH) + '</span>' + res.tfs.map((R) => pillHTML(R, '#snap')).join('') + '<a class="sn-full" href="#snap">' + tr(DT.stripMore) + '</a>';
+    strip.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDash(); }));
+    const D = res.D, d1 = res.tfs[1], g = (id) => d1.sigs.find((x) => x.id === id);
+    const nf = g('nf7');
+    if (nf) dashCard('m-nf', tr(DT.nf), nf.val + ' BTC', nf.s > 0 ? (he ? 'יציאה מהבורסות (החזקה)' : 'leaving exchanges (holding)') : nf.s < 0 ? (he ? 'כניסה לבורסות (לחץ מכירה)' : 'entering exchanges (sell pressure)') : (he ? 'בטווח הרגיל' : 'within normal range'), nf.s, spark(nf.spark, [0], true, 120, 30), 'index.html#c-exbal', 'BTC');
+    else dashCard('m-nf', tr(DT.nf), '—', tr(DT.nodata), 0, '', null, 'BTC');
+    const st = g('stable');
+    if (st) dashCard('m-stab', tr(DT.stab), st.val, 'USDT + USDC: $' + big(stableSeries(D).slice(-1)[0][1]), st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy', 'USDT+USDC');
+  }
+  async function paintCbp() {
+    const c = document.querySelector('[data-sn="cbp"]'); if (!c) return;
+    try {
+      const [cb, bn] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600'), klines('BTCUSDT', '1h', 72)]);
+      const cbMap = new Map(cb.map((k) => [k[0], k[4]])); // Coinbase candle: [time, low, high, open, close, volume], newest first
+      const prem = bn.map((k) => { const v = cbMap.get(k.t); return fin(v) ? (v / k.c - 1) * 100 : NaN; }).filter(fin);
+      let now = prem[prem.length - 1];
+      try { const [tk, px] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/ticker'), getJSON(SPOT + '/api/v3/ticker/price?symbol=BTCUSDT')]); const v = (+tk.price / +px.price - 1) * 100; if (fin(v)) now = v; } catch (_) { /* hourly value */ }
+      const avg = prem.slice(-24).reduce((p, q) => p + q, 0) / Math.min(24, prem.length);
+      const z = avg > 0.05 ? 1 : avg < -0.05 ? -1 : 0;
+      const f = (x) => (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + '%';
+      dashCard('cbp', tr(DT.cbp), f(now), tr(DT.cbpAvg) + ': ' + f(avg) + ' · ' + tr(z > 0 ? DT.cbpUp : z < 0 ? DT.cbpDn : DT.cbpNeu), z, spark(prem.slice(-48), [0], true, 120, 30), null, 'BTC');
+    } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, 'BTC'); }
+    c.title = tr(DT.cbpTip);
+  }
+  function startMain() {
+    // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
+    const go = () => { paintCbp(); paintMain(false); };
+    if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
+    if (mainTimer) clearInterval(mainTimer);
+    mainTimer = setInterval(() => { if (!document.hidden) { paintCbp(); paintMain(true); } }, 5 * 60 * 1000);
+  }
+
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
   let dashBound = false;
   function openDash() {
@@ -626,6 +669,8 @@
       root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
       if (!panel.hidden) { paintDash(false); paintAlt(); mountHeat(); }
     }, 0)));
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); }, 0)));
+    startMain();
     if (location.hash === '#snap') openDash();
   }
 
