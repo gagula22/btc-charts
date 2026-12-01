@@ -1,0 +1,285 @@
+"""Data for the bubbles page (bubbles.html) that a browser cannot fetch itself (no CORS):
+
+  data/stocks.json       top US stocks by market cap: price, market cap, volume, % change 1H/1D/1W/1M/1Y,
+                         sector + the Nasdaq Composite / S&P 500 / Dow change for the header
+  data/stocks-hist.json  per stock: today's 5-minute closes and one year of daily closes (popup chart)
+  data/news.json         latest headlines from public RSS feeds (crypto + stocks): title, link, source,
+                         time, image and a short snippet. Only headlines and a link to the source are kept.
+
+Crypto bubbles do NOT come from here: the page reads CoinGecko (markets, categories, trending) and Binance
+(live prices) straight from the browser.
+
+Called from fetch_data.py main() every 15-minute cycle; every part is wrapped so a failure never stops the
+main data update. Run alone with:  python scripts/fetch_bubbles.py
+"""
+import html
+import json
+import os
+import re
+import sys
+import time
+import urllib.request
+import xml.etree.ElementTree as ET
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
+              "Chrome/126.0 Safari/537.36")
+TOP_N = 200
+
+# used only when the Nasdaq screener cannot be reached (ranked by market cap at the end of 2026, roughly)
+FALLBACK = ("NVDA AAPL MSFT GOOGL AMZN META AVGO TSLA BRK-B LLY JPM WMT V ORCL MA XOM NFLX COST JNJ HD PLTR ABBV "
+            "BAC PG AMD CVX KO GE CSCO UNH TMUS WFC IBM PM MS GS CRM ABT AXP LIN MCD RTX DIS CAT MU T INTU PEP "
+            "UBER NOW MRK TMO VZ BKNG ANET ISRG BLK GEV SCHW C QCOM TXN BA ACN AMGN LRCX SPGI ADBE AMAT NEE "
+            "APH SYK BSX KLAC PGR DHR HON PFE ETN GILD COF TJX DE UNP LOW PANW ADI ADP CMCSA CRWD MDT KKR BX "
+            "SHOP ARM TSM ASML SONY TM SAP NVO AZN HSBC SHEL TTE MUFG HDB RY TD UL BUD BHP RIO DELL WELL COP "
+            "MO SO DUK CVS ELV CI MMC CB ICE CME MCO AON PLD AMT EQIX SBUX NKE ABNB MAR HCA VRTX REGN BMY ZTS "
+            "CDNS SNPS MRVL MSTR COIN HOOD APP SNOW DASH NET").split()
+
+
+def http(url, accept="application/json", tries=3, timeout=30):
+    last = None
+    for k in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={
+                "User-Agent": BROWSER_UA, "Accept": accept, "Accept-Language": "en-US,en;q=0.9",
+                "Origin": "https://www.nasdaq.com", "Referer": "https://www.nasdaq.com/"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(1.5 * (k + 1))
+    raise RuntimeError(f"{url[:90]}: {last}")
+
+
+def write(name, obj):
+    path = os.path.join(DATA, name)
+    tmp = path + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(tmp, path)
+
+
+def num(s):
+    try:
+        return float(re.sub(r"[^0-9.\-]", "", str(s)))
+    except ValueError:
+        return None
+
+
+def r4(x):
+    return None if x is None else float(f"{x:.5g}")
+
+
+# ---------------- stocks ----------------
+def screener():
+    """Nasdaq's public screener: every US-listed stock with last price, % change and market cap."""
+    raw = json.loads(http("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true"))
+    rows = (raw.get("data") or {}).get("rows") or []
+    out = []
+    for r in rows:
+        sym = (r.get("symbol") or "").strip().replace("/", "-")
+        cap = num(r.get("marketCap"))
+        if not sym or not cap or "^" in sym:
+            continue
+        out.append({"s": sym, "n": (r.get("name") or "").replace(" Common Stock", "").replace(" Class A", "").strip(),
+                    "cap": cap, "last": num(r.get("lastsale")), "sec": r.get("sector") or "", "ind": r.get("industry") or "", "cty": r.get("country") or ""})
+    out.sort(key=lambda x: -x["cap"])
+    # one listing per company (GOOGL/GOOG, BRK-A/BRK-B ...): keep the larger line
+    seen, uniq = set(), []
+    for x in out:
+        key = re.sub(r"\b(inc|corp|corporation|ltd|plc|co|company|holdings?|group|the)\b|[^a-z]", "", x["n"].lower())[:18]
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(x)
+    return uniq[:TOP_N]
+
+
+def yahoo(sym, rng, interval):
+    s = urllib.request.quote(sym, safe="")
+    raw = json.loads(http(f"https://query1.finance.yahoo.com/v8/finance/chart/{s}?range={rng}&interval={interval}"
+                          f"&includePrePost=false", timeout=20))
+    res = raw["chart"]["result"][0]
+    ts = res.get("timestamp") or []
+    q = (res.get("indicators") or {}).get("quote") or [{}]
+    cl = q[0].get("close") or []
+    vol = q[0].get("volume") or []
+    pts = [(t, c) for t, c in zip(ts, cl) if c is not None]
+    return res.get("meta") or {}, pts, vol
+
+
+def stock_row(base):
+    sym = base["s"]
+    meta, day, _ = yahoo(sym, "1y", "1d")
+    meta2, intra, vol = yahoo(sym, "1d", "5m")
+    price = meta2.get("regularMarketPrice") or meta.get("regularMarketPrice")
+    if not price or len(day) < 30:
+        raise RuntimeError("no data")
+    prev = meta2.get("chartPreviousClose") or meta2.get("previousClose")
+    closes = [c for _, c in day]
+    # the last daily close is today's (or the latest session); step back from the one before it
+    def back(n):
+        i = len(closes) - 1 - n
+        return closes[i] if i >= 0 else closes[0]
+    h1 = None
+    if len(intra) >= 13:
+        h1 = price / intra[-13][1] - 1
+    chg = {"h": h1, "d": (price / prev - 1) if prev else None, "w": price / back(5) - 1, "m": price / back(21) - 1,
+           "y": price / closes[0] - 1}
+    shares = base["cap"] / (base.get("last") or price) if base.get("last") else None
+    cap = shares * price if shares else base["cap"]
+    dvol = sum(v or 0 for v in vol) * price if vol else None
+    row = {"s": sym, "n": base["n"], "p": r4(price), "cap": round(cap), "v": round(dvol) if dvol else None,
+           "sec": base.get("sec", ""), "ind": base.get("ind", ""), "cty": base.get("cty", ""),
+           "ex": meta.get("exchangeName") or meta.get("fullExchangeName") or "",
+           "c": {k: (None if v is None else round(v * 100, 3)) for k, v in chg.items()}}
+    hist = {"i": [[t, r4(c)] for t, c in intra], "d": [[t, r4(c)] for t, c in day]}
+    return row, hist
+
+
+def fetch_stocks():
+    try:
+        base = screener()
+        src = "nasdaq screener"
+    except Exception as e:  # noqa: BLE001
+        print(f"bubbles: nasdaq screener failed ({e}); using the fixed list", file=sys.stderr)
+        base = [{"s": s, "n": s, "cap": 0} for s in FALLBACK]
+        src = "fixed list"
+    rows, hist, failed = [], {}, []
+
+    def one(b):
+        try:
+            return stock_row(b)
+        except Exception as e:  # noqa: BLE001
+            failed.append(f"{b['s']}: {e}"[:80])
+            return None
+
+    with ThreadPoolExecutor(max_workers=12) as ex:
+        for res in ex.map(one, base):
+            if res:
+                rows.append(res[0])
+                hist[res[0]["s"]] = res[1]
+    if len(rows) < 20:
+        raise RuntimeError(f"only {len(rows)} stocks ({failed[:3]})")
+    # with the fixed list the market cap comes from Yahoo's daily volume x price ranking only if the screener failed
+    rows.sort(key=lambda r: -(r["cap"] or 0))
+    for i, r in enumerate(rows):
+        r["r"] = i + 1
+    idx = {}
+    for key, sym in (("IXIC", "^IXIC"), ("SPX", "^GSPC"), ("DJI", "^DJI")):
+        try:
+            m, _, _ = yahoo(sym, "1d", "5m")
+            p, pc = m.get("regularMarketPrice"), m.get("chartPreviousClose")
+            idx[key] = {"p": r4(p), "d": round((p / pc - 1) * 100, 3) if p and pc else None}
+        except Exception as e:  # noqa: BLE001
+            print(f"bubbles: index {sym} failed: {e}", file=sys.stderr)
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    write("stocks.json", {"updated": now, "source": src + " + Yahoo Finance", "idx": idx, "rows": rows,
+                          "failed": len(failed)})
+    write("stocks-hist.json", {"updated": now, "h": hist})
+    return len(rows)
+
+
+# ---------------- news (RSS headlines) ----------------
+FEEDS = {
+    "crypto": [("CoinDesk", "https://www.coindesk.com/arc/outboundfeeds/rss/"),
+               ("Cointelegraph", "https://cointelegraph.com/rss"),
+               ("Decrypt", "https://decrypt.co/feed"),
+               ("The Block", "https://www.theblock.co/rss.xml"),
+               ("Bitcoin Magazine", "https://bitcoinmagazine.com/.rss/full/"),
+               ("CryptoSlate", "https://cryptoslate.com/feed/")],
+    "stocks": [("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
+               ("CNBC Markets", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
+               ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
+               ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
+               ("Investing.com", "https://www.investing.com/rss/news_25.rss")],
+}
+NS = {"media": "http://search.yahoo.com/mrss/", "content": "http://purl.org/rss/1.0/modules/content/",
+      "atom": "http://www.w3.org/2005/Atom"}
+
+
+def clean(s, n=220):
+    s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+    s = re.sub(r"\s+", " ", s).strip()
+    return s if len(s) <= n else s[: n - 1].rsplit(" ", 1)[0] + "…"
+
+
+def parse_feed(name, url):
+    root = ET.fromstring(http(url, accept="application/rss+xml, application/xml, text/xml, */*"))
+    items = root.findall(".//item") or root.findall(".//atom:entry", NS)
+    out = []
+    for it in items[:25]:
+        def tx(tag):
+            e = it.find(tag, NS)
+            return (e.text or "") if e is not None else ""
+        title = clean(tx("title"), 200)
+        link = tx("link").strip()
+        if not link:
+            le = it.find("atom:link", NS)
+            link = le.get("href", "") if le is not None else ""
+        when = tx("pubDate") or tx("atom:updated") or tx("atom:published")
+        try:
+            ts = int(parsedate_to_datetime(when).timestamp()) if "," in when else int(datetime.fromisoformat(when.replace("Z", "+00:00")).timestamp())
+        except Exception:  # noqa: BLE001
+            ts = int(time.time())
+        img = ""
+        for tag in ("media:content", "media:thumbnail", "enclosure"):
+            e = it.find(tag, NS)
+            if e is not None and (e.get("url") or "").startswith("http") and (tag != "enclosure" or "image" in (e.get("type") or "image")):
+                img = e.get("url")
+                break
+        if not img:
+            m = re.search(r'<img[^>]+src="(https?://[^"]+)"', tx("content:encoded") + tx("description"))
+            img = m.group(1) if m else ""
+        if title and link.startswith("http"):
+            out.append({"t": title, "u": link, "src": name, "ts": ts, "img": img, "x": clean(tx("description"))})
+    return out
+
+
+def fetch_news():
+    res = {"updated": datetime.now(timezone.utc).isoformat(timespec="seconds")}
+    total = 0
+    for kind, feeds in FEEDS.items():
+        items = []
+        for name, url in feeds:
+            try:
+                items += parse_feed(name, url)
+            except Exception as e:  # noqa: BLE001
+                print(f"bubbles: feed {name} failed: {e}", file=sys.stderr)
+        seen, uniq = set(), []
+        for x in sorted(items, key=lambda x: -x["ts"]):
+            k = x["t"].lower()[:70]
+            if k not in seen:
+                seen.add(k)
+                uniq.append(x)
+        res[kind] = uniq[:80]
+        total += len(res[kind])
+    if total < 5:
+        raise RuntimeError("no headlines")
+    write("news.json", res)
+    return total
+
+
+def main(meta=None):
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    for key, fn in (("bubbles_stocks", fetch_stocks), ("bubbles_news", fetch_news)):
+        try:
+            n = fn()
+            print(f"ok   {key:15s} {n}")
+            if meta is not None:
+                meta["sources"][key] = {"source": "bubbles", "ok": True, "updated": now, "points": n}
+        except Exception as e:  # noqa: BLE001
+            print(f"FAIL {key:15s} {e}", file=sys.stderr)
+            if meta is not None:
+                prev = meta["sources"].get(key, {})
+                prev.update({"source": "bubbles", "ok": False, "error": str(e)[:300], "failed_at": now})
+                meta["sources"][key] = prev
+
+
+if __name__ == "__main__":
+    os.makedirs(DATA, exist_ok=True)
+    main()

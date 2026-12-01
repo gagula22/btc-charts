@@ -645,6 +645,12 @@ def main():
         print(f"cmc  failed: {e}", file=sys.stderr)
     update_dominance(meta)
     update_retarget(meta)
+    try:  # bubbles page: stocks + news headlines (scripts/fetch_bubbles.py)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fetch_bubbles
+        fetch_bubbles.main(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"bubbles failed: {e}", file=sys.stderr)
     meta["updated"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
     with open(meta_path, "w", encoding="utf-8") as f:
         json.dump(meta, f, ensure_ascii=False, indent=1)
