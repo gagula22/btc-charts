@@ -69,6 +69,19 @@ def get_json(url, tries=3):
     raise RuntimeError(f"{url}: {last}")
 
 
+def get_text(url, tries=3):
+    last = None
+    for i in range(tries):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept": "text/csv,*/*"})
+            with urllib.request.urlopen(req, timeout=60) as r:
+                return r.read().decode("utf-8")
+        except Exception as e:  # noqa: BLE001
+            last = e
+            time.sleep(3 * (i + 1))
+    raise RuntimeError(f"{url}: {last}")
+
+
 def to_daily(points, positive=True):
     """points: iterable of (unix_seconds, value). Keeps the last value per UTC day."""
     by_day = {}
@@ -388,8 +401,7 @@ def fetch_altseason_history(meta):
 # ---------- macro (FRED) + market-cap series (CoinMetrics) + dominance history (CoinMarketCap) ----------
 # Saved as normal series files so the site loads them like the rest. Refreshed every 2 hours.
 FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF", "cpi": "CPIAUCSL", "mortgage30": "MORTGAGE30US",
-        # global M2 (Look Into Bitcoin "Global Liquidity"): OECD broad money in local currency + FX to USD
-        "m2_ez": "MABMM301EZM189S", "m2_jp": "MABMM301JPM189S", "m2_cn": "MABMM301CNM189S", "m2_gb": "MABMM301GBM189S",
+        # FX for global M2 (Look Into Bitcoin "Global Liquidity"); the M2 series themselves come from fetch_global_m2
         "fx_usd_eur": "DEXUSEU", "fx_jpy_usd": "DEXJPUS", "fx_cny_usd": "DEXCHUS", "fx_usd_gbp": "DEXUSUK"}
 CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD"),
            "adr_bal": ("btc", "AdrBalCnt")}   # addresses with a non-zero balance
@@ -444,8 +456,44 @@ def fetch_macro(meta):
     except Exception as e:  # noqa: BLE001
         m = meta["sources"].get("fng_hist", {}); m.update({"source": "alternative.me", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["fng_hist"] = m
     update_lightning(meta, now)
+    fetch_global_m2(meta, now)
     with open(stamp, "w", encoding="utf-8") as f:
         json.dump({"fetched": int(time.time())}, f)
+
+
+# ---------- Global M2 components (local currency, monthly) ----------
+# OECD's series on FRED stopped in 2018-2023, so history is a seed (TradingView ECONOMICS:<CC>M2, loaded
+# 2026-12-01, data/m2_<cc>_seed.json). The euro area is extended live from the ECB API (EUR millions);
+# China, Japan and the UK keep the seed until it is refreshed.
+def fetch_global_m2(meta, now):
+    for key in ("m2_ez", "m2_jp", "m2_cn", "m2_gb"):
+        try:
+            with open(os.path.join(DATA, key + "_seed.json"), encoding="utf-8") as f:
+                rows = {int(t): v for t, v in json.load(f)["series"]}
+            src = "TradingView seed"
+            if key == "m2_ez":
+                try:
+                    txt = get_text("https://data-api.ecb.europa.eu/service/data/BSI/M.U2.Y.V.M20.X.1.U2.2300.Z01.E?format=csvdata&startPeriod=2010-01")
+                    lines = txt.strip().splitlines(); head = lines[0].split(",")
+                    it, iv = head.index("TIME_PERIOD"), head.index("OBS_VALUE")
+                    ecb = {}
+                    for ln in lines[1:]:
+                        c = ln.split(",")
+                        y, m = c[it].split("-")
+                        ecb[int(datetime(int(y), int(m), 1, tzinfo=timezone.utc).timestamp())] = float(c[iv]) * 1e6
+                    common = [t for t in ecb if t in rows]
+                    k = (rows[common[-1]] / ecb[common[-1]]) if common else 1.0
+                    for t, v in ecb.items():
+                        if t not in rows or t > max(rows):
+                            rows[t] = v * k
+                    src = "TradingView seed + ECB"
+                except Exception as e:  # noqa: BLE001
+                    src = f"TradingView seed (ECB failed: {str(e)[:80]})"
+            series = sorted([t, v] for t, v in rows.items())
+            write_series(key, series)
+            meta["sources"][key] = {"source": src, "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
+        except Exception as e:  # noqa: BLE001
+            m = meta["sources"].get(key, {}); m.update({"source": "seed", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"][key] = m
 
 
 # ---------- Lightning Network (mempool.space) ----------
@@ -581,7 +629,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget", "lightning")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget", "lightning", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
 
     ok = 0
     for key, source, fn in jobs:
