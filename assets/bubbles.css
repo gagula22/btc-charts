@@ -192,10 +192,11 @@ body.no-ticker .bb-body { height: calc(100% - 56px); }
 .bb-seg { display: flex; gap: 2px; background: #151920; border-radius: 8px; padding: 2px; }
 .bb-seg button { border: 0; background: transparent; padding: 4px 9px; border-radius: 6px; font-size: 12px; font-weight: 700; color: var(--mut); }
 .bb-seg button.on { background: #fff; color: #000; }
-.bb-chart { position: relative; height: calc(100% - 40px); min-height: 260px; }
+.bb-chart { position: relative; height: calc(100% - 60px); min-height: 260px; }
 .bb-chart svg { width: 100%; height: 100%; display: block; }
 .bb-chart .hov { position: absolute; top: 6px; left: 8px; font-size: 12px; background: rgba(15,18,23,.9); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
-.bb-tv { width: 100%; height: calc(100% - 40px); min-height: 300px; border: 0; border-radius: 8px; }
+.bb-src { font-size: 11.5px; color: var(--mut); margin-top: 4px; }
+.bb-tv { width: 100%; height: calc(100% - 60px); min-height: 300px; border: 0; border-radius: 8px; }
 .bb-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .bb-table th, .bb-table td { padding: 8px 6px; border-bottom: 1px solid #1d222b; text-align: start; white-space: nowrap; }
 .bb-table th { color: var(--mut); font-weight: 600; }

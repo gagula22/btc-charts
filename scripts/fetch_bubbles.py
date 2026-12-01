@@ -22,6 +22,7 @@ import os
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
@@ -200,7 +201,7 @@ FEEDS = {
     "stocks": [("CNBC", "https://www.cnbc.com/id/100003114/device/rss/rss.html"),
                ("CNBC Markets", "https://www.cnbc.com/id/20910258/device/rss/rss.html"),
                ("MarketWatch", "https://feeds.content.dowjones.io/public/rss/mw_topstories"),
-               ("Yahoo Finance", "https://finance.yahoo.com/news/rssindex"),
+               ("Yahoo Finance", "https://feeds.finance.yahoo.com/rss/2.0/headline?s=%5EGSPC,AAPL,NVDA,MSFT,AMZN,TSLA&region=US&lang=en-US"),
                ("Investing.com", "https://www.investing.com/rss/news_25.rss")],
 }
 NS = {"media": "http://search.yahoo.com/mrss/", "content": "http://purl.org/rss/1.0/modules/content/",
@@ -266,16 +267,32 @@ def translate_batch(batch):
     if not token:
         raise RuntimeError("no GITHUB_TOKEN")
     items = [{"i": i, "t": n["t"], "x": n.get("x", "")} for i, n in enumerate(batch)]
-    body = json.dumps({"model": TR_MODEL, "temperature": 0.2, "response_format": {"type": "json_object"},
-                       "messages": [{"role": "system", "content": TR_PROMPT},
-                                    {"role": "user", "content": json.dumps({"items": items}, ensure_ascii=False)}]}).encode("utf-8")
-    req = urllib.request.Request(GH_MODELS, data=body, method="POST", headers={
-        "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json"})
-    with urllib.request.urlopen(req, timeout=90) as r:
-        out = json.loads(r.read())
-    txt = out["choices"][0]["message"]["content"].strip()
-    txt = re.sub(r"^```(?:json)?|```$", "", txt).strip()
-    res = json.loads(txt).get("items", [])
+    last = None
+    for fmt in (True, False):
+        payload = {"model": TR_MODEL, "temperature": 0.2,
+                   "messages": [{"role": "system", "content": TR_PROMPT},
+                                {"role": "user", "content": json.dumps({"items": items}, ensure_ascii=False)}]}
+        if fmt:
+            payload["response_format"] = {"type": "json_object"}
+        req = urllib.request.Request(GH_MODELS, data=json.dumps(payload).encode("utf-8"), method="POST", headers={
+            "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json",
+            "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "btc-charts-news"})
+        try:
+            with urllib.request.urlopen(req, timeout=120) as r:
+                raw = r.read().decode("utf-8", "replace")
+        except urllib.error.HTTPError as e:
+            last = f"HTTP {e.code}: {e.read()[:300]!r}"
+            continue
+        try:
+            out = json.loads(raw)
+            txt = out["choices"][0]["message"]["content"].strip()
+            txt = re.sub(r"^```(?:json)?|```$", "", txt).strip()
+            res = json.loads(txt).get("items", [])
+            break
+        except Exception as e:  # noqa: BLE001
+            last = f"bad answer ({e}): {raw[:300]!r}"
+    else:
+        raise RuntimeError(last)
     return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
 
 

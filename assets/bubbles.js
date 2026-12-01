@@ -25,6 +25,7 @@
   };
   const CG = 'https://api.coingecko.com/api/v3';
   const BN = 'https://api.binance.com/api/v3';
+  const BY = 'https://api.bybit.com/v5/market';
   const STABLE = new Set(['usdt', 'usdc', 'dai', 'fdusd', 'tusd', 'usde', 'usds', 'pyusd', 'usdd', 'busd', 'usd1', 'rlusd', 'gusd', 'usdp', 'frax', 'lusd', 'susde', 'usdtb', 'usd0', 'eurc', 'eurt', 'bfusd', 'usdg', 'usdf']);
 
   function dataBases() {
@@ -83,14 +84,14 @@
     resetS: ['איפוס', 'Reset'], resetD: ['מוחק רשימות, תצוגות והגדרות של העמוד', 'Deletes this page\'s lists, views and settings'], sure: ['בטוח? לחץ שוב', 'Sure? Click again'],
     disclaimer: ['לא ייעוץ השקעות. הנתונים מגיעים ממקורות ציבוריים ועלולים להתעכב או לטעות.', 'Not investment advice. Data comes from public sources and may be delayed or wrong.'],
     popped: ['בועות שפוצצו: ', 'Popped: '], popHint: ['כלי הפיצוץ פעיל: לחיצה על בועה מפוצצת אותה. רענון מחזיר הכל.', 'Pop tool on: click a bubble to pop it. Refresh brings them back.'],
-    onlyBn: [' מטבעות בלי צמד ב-Binance לא מוצגים בטווח הזה.', ' coins without a Binance pair are not shown on this timeframe.'],
+    onlyBn: [' מטבעות שלא נסחרים ב-Binance או ב-Bybit לא מוצגים בטווח הזה.', ' coins not traded on Binance or Bybit are not shown on this timeframe.'],
     catNote: ['בהשוואת קטגוריות יש רק שינוי של 24 שעות (שווי השוק של הקטגוריה).', 'Category comparison has the 24h change only (category market cap).'],
     stocksAge: ['מניות: עדכון כל 15 דקות · ', 'Stocks: updated every 15 min · '], ago: ['לפני ', ''], agoE: ['', ' ago'], min: [' דק\'', ' min'], hr: [' שע\'', ' h'],
     rename: ['שנה שם', 'Rename'], del: ['מחק', 'Delete'], open: ['הצג כבועות', 'Show as bubbles'], save: ['שמור', 'Save'], name: ['שם', 'Name'], favs: ['מועדפים', 'Favourites'],
     addTo: ['הוסף לרשימה', 'Add to list'], emptyList: ['הרשימה ריקה. הוסף נכסים עם ☆ בחלון של כל נכס או בתצוגת הרשימה.', 'The list is empty. Add assets with ☆ in an asset window or the list view.'],
     otherMode: ['ברשימה יש גם נכסים מהלשונית השנייה (קריפטו / מניות).', 'This list also has assets from the other tab (crypto / stocks).'],
     allNews: ['הכל', 'All'], cryptoNews: ['קריפטו', 'Crypto'], stockNews: ['מניות', 'Stocks'], watchNews: ['שלי', 'Mine'],
-    noData: ['אין נתונים', 'No data'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
+    noData: ['אין נתונים', 'No data'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
     helpTitle: ['איך משתמשים', 'How to use'],
     helpBody: [
       'גודל הבועה = גודל השינוי בטווח שבחרת (או שווי שוק / מחזור, לפי התצוגה). ירוק עלה, אדום ירד.\n• לחיצה על בועה פותחת חלון עם גרף, נתונים, חדשות, בורסות, מטבעות דומים ותיאור.\n• אפשר לגרור בועות.\n• ＋ למעלה יוצר תצוגה משלך: טווח (מדקה עד שנה) ותוכן הבועה.\n• סינון (משפך): דירוג 1–1,200, אקוסיסטמים, נרטיבים, רשימות מעקב, או "השווה הכל" לקטגוריות.\n• רשימות מעקב נשמרות בדפדפן שלך בלבד.\n• כלי הפיצוץ מוציא בועות מהמסך; רענון מחזיר אותן.',
@@ -127,7 +128,7 @@
     watch: ls.get('bub-watch-v1', null) || { lists: [{ id: 'fav', name: '', items: [] }] },
     mode: 'crypto', vi: 1, filter: { type: 'rank', range: 0 },
     items: [], popped: new Set(), list: false, pop: false, sort: { k: 'rank', asc: true },
-    fx: { usd: 1 }, bnPx: {}, bnLive: false, bnWin: {}, stocks: null, stocksHist: null, news: null, cats: null, hover: null
+    fx: { usd: 1 }, bnPx: {}, byPx: {}, bnLive: false, bnWin: {}, stocks: null, stocksHist: null, news: null, cats: null, hover: null
   };
   const st0 = ls.get('bub-state-v1', {});
   if (st0.mode === 'stocks') S.mode = 'stocks';
@@ -222,14 +223,32 @@
       const m = {};
       arr.forEach((x) => { if (x.symbol.endsWith('USDT')) m[x.symbol] = +x.price; });
       S.bnList = m;
-      Object.assign(S.bnPx, m);
+      Object.keys(m).forEach((k) => { if (!fin(S.bnPx[k])) S.bnPx[k] = m[k]; });
     } catch (_) { S.bnList = {}; }
     return S.bnList;
   }
-  function linkBinance(it) {
-    const L = S.bnList || {}, s = it.sym + 'USDT';
-    if (!STABLE.has(it.sym.toLowerCase()) && L[s] && fin(it.base) && it.base > 0 && Math.abs(L[s] / it.base - 1) < 0.06) { it.bn = s; it.bnAt = S.bnPx[s] || L[s]; }
+  // Bybit spot: the second source for coins that have no USDT pair on Binance (live price, minute windows, chart)
+  async function loadBybitList() {
+    if (S.byList && Date.now() - S.byT < 300000) return S.byList;
+    try {
+      const j = await getJSON(BY + '/tickers?category=spot', 60000);
+      const m = {};
+      ((j.result || {}).list || []).forEach((x) => { if (x.symbol.endsWith('USDT')) m[x.symbol] = +x.lastPrice; });
+      S.byList = m; S.byT = Date.now();
+      Object.keys(m).forEach((k) => { if (!fin(S.byPx[k])) S.byPx[k] = m[k]; });
+    } catch (_) { S.byList = S.byList || {}; }
+    return S.byList;
   }
+  function linkBinance(it) {
+    const L = S.bnList || {}, s = it.sym + 'USDT', ok = (px) => fin(px) && fin(it.base) && it.base > 0 && Math.abs(px / it.base - 1) < 0.06;
+    it.bn = null; it.by = null;
+    if (STABLE.has(it.sym.toLowerCase())) return;
+    if (ok(L[s])) { it.bn = s; it.bnAt = S.bnPx[s] || L[s]; it.src = 'Binance'; return; }
+    const Y = S.byList || {};
+    if (ok(Y[s])) { it.by = s; it.bnAt = S.byPx[s] || Y[s]; it.src = 'Bybit'; }
+  }
+  const livePx = (it) => (it.bn ? S.bnPx[it.bn] : it.by ? S.byPx[it.by] : NaN);
+  const winKey = (it) => (it.bn ? it.bn : it.by ? 'BY:' + it.by : null);
 
   async function loadCrypto() {
     const f = S.filter;
@@ -262,7 +281,7 @@
         cap: c.market_cap, vol: c.volume_24h, ch0: { d: c.market_cap_change_24h }, ch: {}, rank: null, price: null
       }));
     }
-    await loadBinanceList();
+    await Promise.all([loadBinanceList(), loadBybitList()]);
     list.forEach((it) => { if (it.type === 'c') linkBinance(it); });
     if (f.type !== 'watch') list = list.filter((it) => it.type !== 'c' || !flat(it));
     return list;
@@ -299,12 +318,13 @@
   // CoinGecko changes are rebased on the live Binance price: change_now = (1 + change) × live / price_at_fetch − 1
   function refreshLive(it) {
     let ratio = 1;
-    if (it.bn && fin(S.bnPx[it.bn]) && fin(it.bnAt) && it.bnAt > 0) ratio = S.bnPx[it.bn] / it.bnAt;
+    const lp = livePx(it);
+    if (fin(lp) && fin(it.bnAt) && it.bnAt > 0) ratio = lp / it.bnAt;
     if (fin(it.base)) it.price = it.base * ratio;
     ['h', 'd', 'w', 'm', 'y'].forEach((k) => { const v = it.ch0[k]; it.ch[k] = fin(v) ? ((1 + v / 100) * ratio - 1) * 100 : null; });
     ['m1', 'm5', 'm15', 'h4'].forEach((k) => {
-      const w = S.bnWin[k] && it.bn ? S.bnWin[k][it.bn] : null;
-      it.ch[k] = w && w.o > 0 ? ((fin(S.bnPx[it.bn]) ? S.bnPx[it.bn] : w.c) / w.o - 1) * 100 : null;
+      const wk = winKey(it), w = S.bnWin[k] && wk ? S.bnWin[k][wk] : null;
+      it.ch[k] = w && w.o > 0 ? ((fin(lp) ? lp : w.c) / w.o - 1) * 100 : null;
     });
   }
   function valueOf(it, tf) { return it.ch[tf || view().tf]; }
@@ -322,6 +342,10 @@
     // REST backup every 20 s in case the socket is blocked
     if (!pollT) pollT = setInterval(async () => { if (S.bnLive || S.mode !== 'crypto' || document.hidden) return; try { (await fetch(BN + '/ticker/price').then((r) => r.json())).forEach((x) => { S.bnPx[x.symbol] = +x.price; }); S.liveTick = Date.now(); } catch (_) { /* ignore */ } }, 20000);
   }
+  setInterval(async () => {
+    if (document.hidden || S.mode !== 'crypto' || !S.items.some((it) => it.by)) return;
+    try { const j = await fetch(BY + '/tickers?category=spot').then((r) => r.json()); ((j.result || {}).list || []).forEach((x) => { S.byPx[x.symbol] = +x.lastPrice; }); } catch (_) { /* ignore */ }
+  }, 10000);
   function stopLive() { if (ws) { const w = ws; ws = null; w.onclose = null; try { w.close(); } catch (_) { /* ignore */ } } S.bnLive = false; paintLive(); }
   function paintLive() {
     const el = $('#bb-live');
@@ -338,6 +362,18 @@
         const arr = await fetch(BN + '/ticker?type=MINI&windowSize=' + w + '&symbols=' + encodeURIComponent(JSON.stringify(chunk))).then((r) => r.json());
         if (Array.isArray(arr)) arr.forEach((x) => { out[x.symbol] = { o: +x.openPrice, c: +x.lastPrice, t: Date.now() }; });
       } catch (_) { /* ignore */ }
+    }
+    // Bybit coins: the open price N minutes ago from 1-minute (or 15-minute for 4H) candles
+    const BYW = { m1: ['1', 2], m5: ['1', 6], m15: ['1', 16], h4: ['15', 17] }[tf];
+    const by = (items || S.items).filter((it) => it.by && !(out['BY:' + it.by] && Date.now() - out['BY:' + it.by].t < 25000));
+    for (let i = 0; i < by.length; i += 8) {
+      await Promise.all(by.slice(i, i + 8).map(async (it) => {
+        try {
+          const j = await fetch(BY + '/kline?category=spot&symbol=' + it.by + '&interval=' + BYW[0] + '&limit=' + BYW[1]).then((r) => r.json());
+          const L = (j.result || {}).list || [];
+          if (L.length) out['BY:' + it.by] = { o: +L[L.length - 1][1], c: +L[0][4], t: Date.now() };
+        } catch (_) { /* ignore */ }
+      }));
     }
     S.bnWin[tf] = out;
   }
@@ -419,10 +455,10 @@
     if (!arr.length) return;
     let w = arr.map((b) => weight(b.it));
     const mx = Math.max(...w, 1e-9);
-    w = w.map((x) => Math.pow(Math.max(x, mx * 0.035), view().c === 'cap' || view().c === 'vol' ? 1 : 0.85));
+    w = w.map((x) => Math.pow(Math.max(x, mx * 0.04), view().c === 'cap' || view().c === 'vol' ? 0.9 : 0.62));
     const sum = w.reduce((a, b) => a + b, 0) || 1;
-    const area = W * H * (arr.length < 25 ? 0.4 : 0.52);
-    const rMax = Math.min(W, H) * (arr.length < 12 ? 0.3 : 0.2), rMin = Math.max(9, Math.min(W, H) * 0.012);
+    const area = W * H * (arr.length < 25 ? 0.5 : 0.8);
+    const rMax = Math.min(W, H) * (arr.length < 12 ? 0.3 : 0.17), rMin = Math.max(10, Math.min(W, H) * 0.018);
     let k = Math.sqrt(area / Math.PI / sum);
     for (let pass = 0; pass < 4; pass++) {
       let used = 0;
@@ -437,8 +473,7 @@
     vis.forEach((it) => {
       let b = bubbles.get(it.k);
       if (!b) {
-        const a = Math.random() * Math.PI * 2, d = Math.random() * Math.min(W, H) * 0.45;
-        b = { it, x: W / 2 + Math.cos(a) * d, y: H / 2 + Math.sin(a) * d, vx: 0, vy: 0, r: 2, tr: 20, key: '', spr: null };
+        b = { it, x: 20 + Math.random() * (W - 40), y: 20 + Math.random() * (H - 40), vx: 0, vy: 0, r: 2, tr: 20, key: '', spr: null };
         bubbles.set(it.k, b);
       }
       b.it = it;
@@ -524,9 +559,11 @@
     for (const b of arr) {
       b.r += (b.tr - b.r) * 0.12;
       if (b === (drag && drag.b)) continue;
-      b.vx += (cx - b.x) * 0.00025 * (H / W);
-      b.vy += (cy - b.y) * 0.00025 * (W > H ? 1.2 : 0.8);
-      b.vx += (Math.random() - 0.5) * 0.03; b.vy += (Math.random() - 0.5) * 0.03;
+      // almost no pull to the centre: the walls hold the pack, so the bubbles spread over the whole area
+      b.vx += (cx - b.x) * 0.00002; b.vy += (cy - b.y) * 0.00002;
+      // slow wandering (each bubble has its own phase), like the original's gentle float
+      b.ph = (b.ph || Math.random() * 6.28) + 0.006;
+      b.vx += Math.cos(b.ph) * 0.012; b.vy += Math.sin(b.ph * 1.3) * 0.012;
     }
     for (let it = 0; it < 4; it++) {
       for (let i = 0; i < arr.length; i++) {
@@ -549,7 +586,7 @@
       }
     }
     for (const b of arr) {
-      if (b !== (drag && drag.b)) { b.vx *= 0.86; b.vy *= 0.86; b.x += b.vx; b.y += b.vy; }
+      if (b !== (drag && drag.b)) { b.vx *= 0.9; b.vy *= 0.9; b.x += b.vx; b.y += b.vy; }
       if (b.x < b.r) { b.x = b.r; b.vx = Math.abs(b.vx) * 0.4; }
       if (b.x > W - b.r) { b.x = W - b.r; b.vx = -Math.abs(b.vx) * 0.4; }
       if (b.y < b.r) { b.y = b.r; b.vy = Math.abs(b.vy) * 0.4; }
@@ -630,7 +667,7 @@
     const it = b.it, tf = view().tf;
     tip.hidden = false;
     tip.innerHTML = '<b>' + esc(it.name) + '</b>' + (it.rank ? ' <span class="muted">#' + it.rank + '</span>' : '') +
-      (it.type !== 'g' ? '<div>' + t('price') + ': ' + money(it.price) + '</div>' : '') +
+      (it.type !== 'g' ? '<div>' + t('price') + ': ' + money(it.price) + (it.src ? ' <span class="muted">(' + it.src + ')</span>' : '') + '</div>' : '') +
       '<div class="' + cls(it.ch[tf]) + '">' + TF[tf].l + ': ' + pct(it.ch[tf]) + '</div>' +
       '<div class="muted">' + t('mcap') + ': ' + big(it.cap) + '</div>';
     const w = tip.offsetWidth, h = tip.offsetHeight;
@@ -1014,7 +1051,7 @@
       const r = e.target.closest('[data-sk]'); if (!r) return;
       const k = r.dataset.sk;
       let it = S.items.find((x) => x.k === k);
-      if (!it && k.startsWith('c:')) { try { const a = await getJSON(MK('&per_page=1&page=1&ids=' + encodeURIComponent(k.slice(2))), 120000); if (a[0]) { it = cgItem(a[0]); await loadBinanceList(); linkBinance(it); refreshLive(it); } } catch (_) { /* ignore */ } }
+      if (!it && k.startsWith('c:')) { try { const a = await getJSON(MK('&per_page=1&page=1&ids=' + encodeURIComponent(k.slice(2))), 120000); if (a[0]) { it = cgItem(a[0]); await Promise.all([loadBinanceList(), loadBybitList()]); linkBinance(it); refreshLive(it); } } catch (_) { /* ignore */ } }
       if (!it && k.startsWith('s:') && S.stocks) { const row = S.stocks.rows.find((x) => x.s === k.slice(2)); if (row) it = stockFromRow(row); }
       if (it) { closeSearch(); openAsset(it); }
     });
@@ -1053,6 +1090,7 @@
     if (it.type === 'c') {
       getJSON(CG + '/coins/' + encodeURIComponent(it.id) + '?localization=false&tickers=false&market_data=false&community_data=false&developer_data=false&sparkline=false', 600000)
         .then((d) => { if (S.cur && S.cur.it === it) { S.cur.det = d; if (S.cur.tab !== 'chart') paintTab(); paintLinks(); } }).catch(() => { /* ignore */ });
+      if (it.by && !fin(it.ch.h4)) loadWindows('h4', [it]).then(() => { refreshLive(it); if (S.cur && S.cur.it === it) paintTiles(); });
       if (it.bn && !fin(it.ch.h4)) fetch(BN + '/ticker?type=MINI&windowSize=4h&symbol=' + it.bn).then((r) => r.json()).then((x) => { if (x && x.openPrice) { (S.bnWin.h4 = S.bnWin.h4 || {})[it.bn] = { o: +x.openPrice, c: +x.lastPrice }; refreshLive(it); if (S.cur && S.cur.it === it) paintTiles(); } }).catch(() => { /* ignore */ });
     }
   }
@@ -1103,7 +1141,7 @@
       else if (it.sym === 'ETH') out.push(['snapshot.html?a=ETH', lang === 'he' ? 'תמונת מצב ETH' : 'ETH snapshot'], ['alts.html?coin=ETH', lang === 'he' ? 'גרפי ETH' : 'ETH charts']);
       else out.push(['alts.html?coin=' + encodeURIComponent(it.sym), lang === 'he' ? 'עמוד האלטקוינים' : 'Altcoins page']);
       out.push(['https://www.coingecko.com/en/coins/' + encodeURIComponent(it.id), 'CoinGecko']);
-      if (it.bn) out.push(['https://www.tradingview.com/chart/?symbol=BINANCE:' + it.bn, 'TradingView']);
+      if (it.bn || it.by) out.push(['https://www.tradingview.com/chart/?symbol=' + (it.bn ? 'BINANCE:' + it.bn : 'BYBIT:' + it.by), 'TradingView']);
       const d = S.cur.det;
       if (d && d.links) {
         const L = d.links;
@@ -1215,7 +1253,7 @@
     box.innerHTML = '<p class="muted" style="margin:0 0 6px;font-size:12px">' + t('similarBy') + '</p><div class="bb-chips" style="margin-bottom:10px">' + cats.slice(0, 8).map(([id, n]) => '<button type="button" class="bb-chip' + (id === cur ? ' on' : '') + '" data-simcat="' + esc(id) + '">' + esc(n) + '</button>').join('') + '</div><div id="bb-simrows"><p class="bb-empty">' + t('loading') + '</p></div>';
     try {
       const arr = (await getJSON(MK('&per_page=30&page=1&category=' + encodeURIComponent(cur)), 300000)).map(cgItem).filter((x) => x.id !== it.id);
-      await loadBinanceList(); arr.forEach((x) => { linkBinance(x); refreshLive(x); });
+      await Promise.all([loadBinanceList(), loadBybitList()]); arr.forEach((x) => { linkBinance(x); refreshLive(x); });
       S.cur.simItems = arr;
       const el = $('#bb-simrows'); if (el && S.cur && S.cur.it === it) el.innerHTML = rowsHTML(arr);
     } catch (_) { const el = $('#bb-simrows'); if (el) el.innerHTML = '<p class="bb-empty">' + t('rate') + '</p>'; }
@@ -1224,11 +1262,13 @@
   // chart tab: own line chart (Binance candles or CoinGecko / site history) or the TradingView widget
   function paintChartTab(box) {
     const it = S.cur.it, ks = it.type === 'c' ? ['h', 'h4', 'd', 'w', 'm', 'y'] : ['h', 'd', 'w', 'm', 'y'];
-    const tvSym = it.type === 'c' ? (it.bn ? 'BINANCE:' + it.bn : it.sym + 'USD') : it.sym;
+    const tvSym = it.type === 'c' ? (it.bn ? 'BINANCE:' + it.bn : it.by ? 'BYBIT:' + it.by : it.sym + 'USD') : it.sym;
+    const src = S.cur.tv ? 'TradingView (' + tvSym + ')' : it.type === 's' ? 'Yahoo Finance' : it.bn ? 'Binance (' + it.bn + ')' : it.by ? 'Bybit (' + it.by + ')' : 'CoinGecko';
+    const srcLine = '<div class="bb-src">' + t('chartSrc') + ': ' + esc(src) + (it.type === 'c' ? ' · ' + t('priceSrc') + ': ' + esc(it.bn ? 'Binance' : it.by ? 'Bybit' : 'CoinGecko') : '') + '</div>';
     box.innerHTML = '<div class="bb-ctl"><div class="bb-seg"><button type="button" data-tv class="' + (S.cur.tv ? '' : 'on') + '">' + t('ourChart') + '</button><button type="button" data-tv class="' + (S.cur.tv ? 'on' : '') + '">TradingView</button></div>' +
       (S.cur.tv ? '' : '<div class="bb-seg">' + ks.map((k) => '<button type="button" data-cseg="' + k + '" class="' + (k === S.cur.ctf ? 'on' : '') + '">' + TF[k].l + '</button>').join('') + '</div>') + '</div>' +
       (S.cur.tv ? '<iframe class="bb-tv" src="https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(tvSym) + '&interval=60&theme=dark&style=1&timezone=Asia%2FJerusalem&locale=' + (lang === 'he' ? 'he_IL' : 'en') + '&hidesidetoolbar=0&saveimage=0&withdateranges=1" title="TradingView" loading="lazy"></iframe>'
-        : '<div class="bb-chart" id="bb-chart"><p class="bb-empty">' + t('loading') + '</p></div>');
+        : '<div class="bb-chart" id="bb-chart"><p class="bb-empty">' + t('loading') + '</p></div>') + srcLine;
     if (!S.cur.tv) chartData(it, S.cur.ctf).then((pts) => { if (S.cur && S.cur.it === it && !S.cur.tv) drawChart($('#bb-chart'), pts); }).catch(() => { const el = $('#bb-chart'); if (el) el.innerHTML = '<p class="bb-empty">' + t('noData') + '</p>'; });
   }
   async function chartData(it, tf) {
@@ -1244,6 +1284,11 @@
       const [iv, lim] = { h: ['1m', 60], h4: ['5m', 48], d: ['15m', 96], w: ['1h', 168], m: ['4h', 180], y: ['1d', 365] }[tf];
       const k = await getJSON(BN + '/klines?symbol=' + it.bn + '&interval=' + iv + '&limit=' + lim, 30000);
       return k.map((x) => [x[0] / 1000, +x[4]]);
+    }
+    if (it.by) {
+      const [iv, lim] = { h: ['1', 60], h4: ['5', 48], d: ['15', 96], w: ['60', 168], m: ['240', 180], y: ['D', 365] }[tf];
+      const j = await getJSON(BY + '/kline?category=spot&symbol=' + it.by + '&interval=' + iv + '&limit=' + lim, 30000);
+      return ((j.result || {}).list || []).map((x) => [x[0] / 1000, +x[4]]).reverse();
     }
     const days = { h: 1, h4: 1, d: 1, w: 7, m: 30, y: 365 }[tf];
     const j = await getJSON(CG + '/coins/' + encodeURIComponent(it.id) + '/market_chart?vs_currency=usd&days=' + days, 300000);
