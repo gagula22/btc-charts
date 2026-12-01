@@ -2197,8 +2197,13 @@
     }
     CAT_ORDER.forEach((cat) => {
       const items = state.specs.filter((s) => s.cat === cat); if (!items.length) return;
+      const open = curCat === cat && state.navFold !== cat;
       const a = el('a', 'cat' + (curCat === cat ? ' on' : ''), pick(I.CATS[cat])[0]); a.href = '#cat-' + cat; nav.append(a);
-      if (curCat === cat) {
+      if (curCat === cat) { // clicking the open category folds / unfolds its list without leaving the page
+        a.append(el('span', 'cat-fold', open ? '▾' : '◂'));
+        a.addEventListener('click', (e) => { e.preventDefault(); e.stopImmediatePropagation(); state.navFold = open ? cat : null; buildNav(); });
+      }
+      if (open) {
         items.forEach((s) => { const b = el('a', 'sub' + (cur === 'c-' + s.id ? ' on' : '')); b.append(el('bdi', null, pick((TX[s.id] || {}).t) || s.id)); b.href = '#c-' + s.id; nav.append(b); });
         (UNAVAILABLE[cat] || []).forEach((x) => nav.append(el('span', 'soon', x + ' ' + t('unavailable'))));
       }
@@ -2210,6 +2215,7 @@
   }
   function route() {
     if (!state.d) return;
+    state.navFold = null; // a new page always shows its category list open
     const h = decodeURIComponent(location.hash.slice(1));
     if (h.startsWith('c-') && state.specById[h.slice(2)]) showChart(h.slice(2));
     else if (h.startsWith('cat-') && I.CATS[h.slice(4)]) showCategory(h.slice(4));
