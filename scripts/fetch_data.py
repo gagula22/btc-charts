@@ -404,7 +404,8 @@ FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF",
         # FX for global M2 (Look Into Bitcoin "Global Liquidity"); the M2 series themselves come from fetch_global_m2
         "fx_usd_eur": "DEXUSEU", "fx_jpy_usd": "DEXJPUS", "fx_cny_usd": "DEXCHUS", "fx_usd_gbp": "DEXUSUK"}
 CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD"),
-           "adr_bal": ("btc", "AdrBalCnt")}   # addresses with a non-zero balance
+           "adr_bal": ("btc", "AdrBalCnt"),   # addresses with a non-zero balance
+           "ex_bal": ("btc", "SplyExNtv")}    # BTC held on exchanges (CoinMetrics community)
 
 
 def _fred(series_id):

@@ -22,7 +22,7 @@
     'aapl', 'tsla', 'nvda', 'msft', 'amzn', 'googl', 'meta_stock', 'coin', 'mara', 'riot', 'ibit', 'fbtc', 'gbtc', 'arkb',
     'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol',
     'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget',
-    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'lightning'];
+    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'lightning', 'ex_bal'];
   const DATA_REFRESH_MS = 5 * 60 * 1000;
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
@@ -803,6 +803,7 @@
     const ltplDay = (tm) => (tm - Date.UTC(2009, 0, 1) / 1000) / DAY + 1;
     const ltpl = (k, tm) => Math.pow(10, LTPL[k][0] + LTPL[k][1] * Math.log10(ltplDay(tm)));
     const s2f463 = s2fModel(463), s2f10 = s2fModel(10);
+    d.s2f463 = s2f463; d.supX = supX; // used by the home-page cards
     const corrSeries = (key, W) => {
       // Bitbo (charts.bitbo.io/equities-correlation): Pearson correlation of the two PRICE series over the last W trading days
       const r = rawS(key, toT('2011-01-01')); if (r.x.length < W) return { x: [], y: [] };
@@ -1731,6 +1732,22 @@
         layout: { legend: legendBelow, yaxis: linAx(nm('כתובות', 'Addresses'), { tickformat: ',.3s' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate() } };
     });
 
+    // ===== Glassnode-style set (2026-12-01): exchange balance and market cap / thermocap =====
+    add('onchain', 'exbal', null);
+    ov('exbal', () => {
+      const E = d.c.ex_bal; if (!E) return null; const from = Math.max(E.t0, F11);
+      return { traces: [ln(nm('יתרה בבורסות (BTC)', 'Balance on Exchanges [BTC]'), sp(E, from), '#f7931a', { w: 2, ht: '%{y:,.0f} BTC' }), ln(nm('מחיר [USD]', 'Price [USD]'), sp(P, from), '#7a7a7a', { w: 1.2, y2: true, ht: priceHT })],
+        layout: { legend: { x: 0.99, xanchor: 'right', y: 1.06, orientation: 'h' }, yaxis: linAx('BTC', { tickformat: ',.3s', side: 'left' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: '$,.0f' }), xaxis: xDate() } };
+    });
+    add('onchain', 'mcapthermo', null);
+    ov('mcapthermo', () => {
+      // Glassnode "Market Cap to Thermocap Ratio": market cap / cumulative miner revenue (thermocap)
+      if (!d.thermo || !d.c.market_cap) return null; const R = d.c.miners_revenue;
+      const r = d.thermo.map((th, i) => at(d.c.market_cap, tAt(R, i)) / th);
+      return { traces: [ln(nm('שווי שוק / תרמוקאפ', 'Market Cap to Thermocap Ratio'), ser(R, r, F11), '#f7931a', { w: 2, ht: '%{y:.2f}' }), ln(nm('מחיר [USD]', 'Price [USD]'), sp(P, F11), '#7a7a7a', { w: 1.2, y2: true, ht: priceHT })],
+        layout: { legend: { x: 0.99, xanchor: 'right', y: 1.06, orientation: 'h' }, yaxis: logAx(nm('יחס', 'Ratio'), { side: 'left', tickformat: ',.1f' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: '$,.0f' }), xaxis: xDate() } };
+    });
+
     return L;
   }
 
@@ -2194,7 +2211,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; c.addEventListener('click', () => { location.hash = '#c-' + id; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-' + id; }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', hashrate: 'hash', adrbal: 'adrbal' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; c.addEventListener('click', () => { location.hash = '#c-' + id; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-' + id; }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
@@ -2236,6 +2253,21 @@
     const H = HALVINGS[HALVINGS.length - 1], toNext = Math.round((NEXT_HALVING_EST - tt) / DAY), since = Math.round((tt - H) / DAY), frac = since / ((NEXT_HALVING_EST - H) / DAY);
     setCard('halving', { value: since.toLocaleString('en-US'), text: toNext > 0 ? t('nextHalving', { n: toNext.toLocaleString('en-US') }) : '', bar: [frac, '#f7931a'] });
     const hc = document.querySelector('[data-card="halving"] .vis'); if (hc) hc.insertAdjacentHTML('beforeend', '<div class="pcap">' + t('cycleProg', { n: Math.round(frac * 100) }) + '</div>');
+    // glassnode-style cards
+    const chg30 = (c) => { const v = c.v, a = lastFin(v); let b = NaN; for (let i = v.length - 31; i >= 0; i--) if (fin(v[i])) { b = v[i]; break; } return [a, a - b, a / b - 1]; };
+    const big = (x) => (x >= 1e9 ? (x / 1e9).toFixed(2) + 'B' : x >= 1e6 ? (x / 1e6).toFixed(2) + 'M' : x >= 1e3 ? (x / 1e3).toFixed(1) + 'k' : x.toFixed(0));
+    const sg = (x) => (x >= 0 ? '+' : '−') + big(Math.abs(x));
+    const L30 = I.lang === 'he' ? '30 יום: ' : '30d: ';
+    if (d.c.ex_bal) { const [a, dd, pc] = chg30(d.c.ex_bal);
+      setCard('exbal', { value: big(a) + ' BTC', text: L30 + sg(dd) + ' (' + pctFmt(pc, 1) + ')', zone: dd < 0 ? 'ok' : dd > 0 ? 'bad' : '', spark: last365(d.c.ex_bal, d.c.ex_bal.v) }); } else setCard('exbal', '—');
+    if (d.thermo && d.c.market_cap) { const R = d.c.miners_revenue, r = d.thermo.map((th, i) => at(d.c.market_cap, tAt(R, i)) / th), v = lastFin(r);
+      setCard('thermo', { value: v.toFixed(1), text: v < 6 ? t('zCheap') : v > 25 ? t('zExp') : t('zNeutral'), zone: v < 6 ? 'ok' : v > 25 ? 'bad' : '', gauge: [v, 0, 40, [[6, ZC.g], [12, ZC.lg], [25, ZC.y], [32, ZC.o], [40, ZC.r]]], spark: last365(R, r) }); } else setCard('thermo', '—');
+    if (d.s2f463 && d.supX) { const S = { t0: d.supX.t0, v: d.s2f463 }, m = at(S, tt), v = price / m;
+      setCard('s2fdef', { value: v.toFixed(2), text: (I.lang === 'he' ? 'מודל: ' : 'Model: ') + usd(m), zone: v < 1 ? 'ok' : v > 3 ? 'bad' : '', gauge: [v, 0, 4, [[1, ZC.g], [2, ZC.lg], [3, ZC.y], [4, ZC.r]]], spark: last365(d.P, d.P.v.map((x, i) => x / at(S, tAt(d.P, i)))) }); } else setCard('s2fdef', '—');
+    if (d.c.hash_rate) { const [a, , pc] = chg30(d.c.hash_rate);
+      setCard('hashrate', { value: (a / 1e6).toFixed(0) + ' EH/s', text: L30 + pctFmt(pc, 1), zone: pc > 0 ? 'ok' : pc < -0.1 ? 'bad' : '', spark: last365(d.c.hash_rate, sma(d.c.hash_rate.v, 7)) }); } else setCard('hashrate', '—');
+    if (d.c.adr_bal) { const [a, dd, pc] = chg30(d.c.adr_bal);
+      setCard('adrbal', { value: big(a), text: L30 + sg(dd) + ' (' + pctFmt(pc, 1) + ')', zone: dd > 0 ? 'ok' : '', spark: last365(d.c.adr_bal, d.c.adr_bal.v) }); } else setCard('adrbal', '—');
     updateSentiment(price);
   }
 

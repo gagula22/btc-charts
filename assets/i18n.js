@@ -57,7 +57,7 @@
     cMayer: ['Mayer Multiple', 'Mayer Multiple'], cMvrv: ['MVRV', 'MVRV'], cZ: ['MVRV Z-Score', 'MVRV Z-Score'],
     cPuell: ['Puell Multiple', 'Puell Multiple'], cPl: ['סטייה מ-Power Law', 'Power Law deviation'],
     cPi: ['Pi Cycle (קרבה לחצייה)', 'Pi Cycle (proximity)'], cWma: ['מחיר מול ממוצע 200 שבועות', 'Price vs 200-week MA'],
-    cHalv: ['ימים מאז ההאלווינג', 'Days since halving'], cNupl: ['NUPL', 'NUPL'], cRsi: ['RSI שבועי', 'Weekly RSI'],
+    cHalv: ['ימים מאז ההאלווינג', 'Days since halving'], cExbal: ['יתרה בבורסות', 'Exchange Balance'], cThermo: ['שווי שוק / Thermocap', 'Market Cap to Thermocap'], cS2fdef: ['סטיית Stock-to-Flow', 'Stock-to-Flow Deflection'], cHash: ['Hash Rate', 'Hash Rate'], cAdrbal: ['כתובות עם יתרה', 'Addresses with Balance'], cNupl: ['NUPL', 'NUPL'], cRsi: ['RSI שבועי', 'Weekly RSI'],
     zCheap: ['אזור זול היסטורית', 'Historically cheap zone'], zExp: ['אזור יקר היסטורית', 'Historically expensive zone'],
     zNeutral: ['טווח ניטרלי', 'Neutral range'], zBottom: ['אזור תחתית היסטורי', 'Historical bottom zone'],
     zTop: ['אזור שיא היסטורי', 'Historical top zone'], zBelowCost: ['מתחת לבסיס העלות', 'Below cost basis'],

@@ -400,4 +400,22 @@ How to read it: high volatility = unstable miner revenue, usually during sharp p
     `What it is: how many addresses hold a balance above zero. A rough adoption measure: one person can hold many addresses, and exchanges hold millions of users in few addresses.
 
 Source: CoinMetrics (community tier), updated automatically.`]);
+
+  // ===== Glassnode-style set (2026-12-01) =====
+  E('exbal', ['יתרה בבורסות', 'Exchange Balance'],
+    ['כמה ביטקוין מוחזקים בכתובות של בורסות, מול המחיר.', 'How much bitcoin sits in exchange addresses, against the price.'],
+    [`מה זה: סך הביטקוין בארנקים המזוהים של בורסות מרכזיות. ב-Glassnode זה מדד בתשלום; כאן הנתון מגיע מ-CoinMetrics (הגרסה החינמית), ולכן הערכים עשויים להיות שונים מעט, כי כל ספק מזהה ארנקי בורסות אחרת.
+
+איך לקרוא: ירידה ביתרה = מטבעות יוצאים לארנקים פרטיים, לרוב סימן להחזקה ארוכת טווח ולמחסור בהיצע למכירה. עלייה = מטבעות נכנסים לבורסות, לעתים קרובות לפני מכירה.`,
+    `What it is: the total bitcoin in identified wallets of major exchanges. On Glassnode this is a paid metric; here the data comes from CoinMetrics (community tier), so values can differ somewhat because each provider identifies exchange wallets differently.
+
+How to read it: a falling balance = coins leaving to private wallets, usually a sign of long-term holding and less supply for sale. Rising = coins moving to exchanges, often before selling.`]);
+  E('mcapthermo', ['שווי שוק / Thermocap', 'Market Cap to Thermocap Ratio'],
+    ['שווי השוק חלקי סך ההכנסות המצטברות של הכורים (Thermocap).', 'Market cap divided by miners\' cumulative revenue (Thermocap).'],
+    [`מה זה: היחס של Glassnode בין שווי השוק של ביטקוין ל-Thermocap, כל מה שהכורים הרוויחו אי פעם. מראה כמה השוק משלם מעבר ל"עלות האבטחה" ההיסטורית.
+
+איך לקרוא: ערכים נמוכים (מתחת ל-6 בערך) הופיעו בתחתיות, ערכים גבוהים מאוד בשיאים. השיאים נמוכים יותר בכל מחזור.`,
+    `What it is: Glassnode's ratio of bitcoin's market cap to Thermocap, everything miners have ever earned. It shows how much the market pays above the historical "security spend".
+
+How to read it: low values (below about 6) appeared at bottoms, very high values at tops. Tops get lower each cycle.`]);
 })(window.TX);
