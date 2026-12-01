@@ -529,9 +529,12 @@
       if (sp.y2) lay.yaxis2 = { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' };
       window.Plotly.react(pop.querySelector('.sn-pop-c'), sp.data, lay, { displayModeBar: false, staticPlot: true });
     };
-    body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
-      tr0.addEventListener('mouseenter', () => { cur = tr0; clearTimeout(timer); timer = setTimeout(() => { if (cur === tr0) show(tr0); }, 180); });
-      tr0.addEventListener('mouseleave', hide);
+    // the trigger is the small chart (sparkline) at the end of each row; leaving it closes the popup
+    body.querySelectorAll('tr[data-sid] td.sn-s').forEach((cell) => {
+      const tr0 = cell.parentElement; if (!cell.querySelector('svg')) return;
+      cell.classList.add('sn-hov');
+      cell.addEventListener('mouseenter', () => { cur = tr0; clearTimeout(timer); timer = setTimeout(() => { if (cur === tr0) show(tr0); }, 150); });
+      cell.addEventListener('mouseleave', hide);
     });
     window.addEventListener('scroll', hide, { passive: true });
   }
