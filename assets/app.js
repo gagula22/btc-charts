@@ -2094,6 +2094,14 @@
         seg.append(mk('log', I.lang === 'he' ? 'לוגריתמי' : 'Log'), mk('linear', I.lang === 'he' ? 'לינארי' : 'Linear'));
         bar.insertBefore(seg, actions);
       }
+      { // chart style switch (Bitbo / Look Into Bitcoin) lives in each chart's toolbar; the choice applies to every chart and is remembered
+        const cur = window.LW_PX && window.LW_PX.chartStyle() === 'lib' ? 'lib' : 'bitbo';
+        const sseg = el('div', 'cp-seg cp-style'); sseg.title = I.lang === 'he' ? 'סגנון תצוגה של הגרפים' : 'Chart style';
+        sseg.append(el('span', 'cp-seg-lbl', I.lang === 'he' ? 'סגנון' : 'Style'));
+        [['bitbo', 'Bitbo'], ['lib', 'Look Into Bitcoin']].forEach(([k, lbl]) => { const b = el('button', 'cp-seg-btn' + (cur === k ? ' on' : ''), lbl); b.type = 'button';
+          b.addEventListener('click', () => { if (b.classList.contains('on')) return; try { localStorage.setItem('btc-charts-style', k); } catch (_) { /* ignore */ } paintStyle(); route(); }); sseg.append(b); });
+        bar.insertBefore(sseg, actions);
+      }
       cam.addEventListener('click', () => window.Plotly.downloadImage(box, { format: 'png', width: 1600, height: 900, filename: 'btc-charts-' + id }));
       dl.append(el('span', 'cp-hint', t('zoomHint')));
       [['CSV', 'csv'], ['XLSX', 'xlsx'], ['JSON', 'json']].forEach(([lbl, kind]) => {

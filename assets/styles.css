@@ -493,3 +493,4 @@ tr.r-against { background: #fff7f7; }
 .sp-win { font-size: 13px; font-weight: 600; color: #c2410c; text-decoration: none; }
 .sp-x { position: absolute; top: 8px; left: 8px; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line); background: #fff; font-size: 16px; line-height: 1; cursor: pointer; color: #1f2430; }
 .sp-x:hover { background: #fee2e2; border-color: #fca5a5; }
+.cp-style .cp-seg-lbl { font-size: 12px; color: var(--muted); padding: 0 6px; align-self: center; }

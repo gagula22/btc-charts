@@ -83,3 +83,4 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
 - **Update (user request):** the snapshot part of the home dashboard (asset switch, pills, derivatives + momentum rows, heatmap, altseason) sits in `#snap-panel`, **collapsed by default**.
   Clicking the nav link `#nav-snap` ("תמונת מצב") opens it (data is fetched only then), ✕ (`.sp-x`, top-left) closes it and stops the heatmap refresh; `index.html#snap` opens it on load.
   "פתח בחלון חדש ↗" opens snapshot.html in a new tab; Ctrl/middle-click on the nav link also opens the full page. The cycle cards row is always visible (the "regular" view).
+- **Update (user request):** the header "סגנון" button was removed; the Bitbo / Look Into Bitcoin switch is now a segmented control (`.cp-style`) in every chart's toolbar (next to Log/Linear). The choice still applies site-wide via localStorage `btc-charts-style`.
