@@ -1,9 +1,18 @@
 name: Update data
 
+# GitHub's cron scheduler is unreliable for this repo (scheduled runs were not starting at all),
+# so a dispatched run keeps itself alive: it fetches every 15 minutes for ~5.5 hours and then
+# starts the next run with workflow_dispatch (allowed with GITHUB_TOKEN). The cron entry stays as
+# a safety net that restarts the loop if the chain ever breaks.
 on:
   schedule:
-    - cron: "2,17,32,47 * * * *"   # every 15 minutes (GitHub may delay scheduled runs by a few minutes)
-  workflow_dispatch:        # allows a manual run from the Actions tab
+    - cron: "7 */2 * * *"   # safety net: (re)starts the loop if none is running
+  workflow_dispatch:
+    inputs:
+      loops:
+        description: "Fetch cycles in this run (15 minutes apart)"
+        required: false
+        default: "22"
   push:
     paths:
       - "scripts/fetch_data.py"
@@ -11,15 +20,17 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 concurrency:
-  group: update-data
+  # push runs (one fetch to test a code change) never wait behind the long-running loop
+  group: update-data-${{ github.event_name == 'push' && 'push' || 'loop' }}
   cancel-in-progress: false
 
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 350
     steps:
       - uses: actions/checkout@v4
 
@@ -27,20 +38,31 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: Fetch data
+      - name: Fetch every 15 minutes
         env:
           CMC_API_KEY: ${{ secrets.CMC_API_KEY }}   # optional free key from pro.coinmarketcap.com
-        run: python scripts/fetch_data.py
-
-      - name: Commit if changed
+          LOOPS: ${{ github.event_name == 'push' && '1' || (github.event.inputs.loops || '22') }}
         run: |
           git config user.name  "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/
-          if git diff --cached --quiet; then
-            echo "No data changes"
-          else
-            git commit -m "Update data $(date -u +'%Y-%m-%d %H:%M UTC')"
-            git pull --rebase --autostash
-            git push
-          fi
+          for i in $(seq 1 "$LOOPS"); do
+            start=$(date +%s)
+            git pull --rebase --autostash -q || true      # pick up code changes pushed meanwhile
+            python scripts/fetch_data.py || echo "fetch failed (cycle $i)"
+            git add data/
+            if git diff --cached --quiet; then
+              echo "No data changes"
+            else
+              git commit -q -m "Update data $(date -u +'%Y-%m-%d %H:%M UTC')"
+              for k in 1 2 3; do git pull --rebase --autostash -q && git push -q && break; sleep 5; done
+            fi
+            if [ "$i" -lt "$LOOPS" ]; then
+              left=$(( 900 - ($(date +%s) - start) )); [ "$left" -gt 0 ] && sleep "$left"
+            fi
+          done
+
+      - name: Start the next run
+        if: github.event_name != 'push' && always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run update-data.yml --ref main -f loops=22
