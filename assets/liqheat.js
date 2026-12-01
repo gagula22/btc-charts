@@ -167,5 +167,38 @@
     if (!opts.compact) { timer = iv; tick = tk; }
     paint();
   }
-  window.LiqHeat = { mount, zones };
+  // home-page card: a small heatmap picture (canvas) + the strongest zone above and below price; click opens the full chart
+  async function card(el, lang) {
+    if (!el) return;
+    const he = lang === 'he';
+    const draw = async () => {
+      if (!document.body.contains(el)) return;
+      let c, m;
+      try { c = await load('BTCUSDT', '3d'); m = model(c); } catch (_) { el.querySelector('.v').textContent = '—'; return; }
+      const last = c[c.length - 1].c, z = cluster(m, last, 1);
+      const W = 240, H = 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'lh-mini';
+      const g = cv.getContext('2d'), rows = m.z.length, cols = m.z[0].length;
+      const zmax = Math.max(...m.z.map((r) => Math.max(...r))) * 0.85 || 1;
+      const vir = (x) => { const st = [[68, 1, 84], [59, 82, 139], [33, 145, 140], [94, 201, 98], [253, 231, 37]]; const t = Math.min(1, x) * 4, i = Math.min(3, Math.floor(t)), f = t - i, a = st[i], b = st[i + 1]; return 'rgb(' + a.map((v, k) => Math.round(v + (b[k] - v) * f)).join(',') + ')'; };
+      const cw = W / cols, rh = H / rows;
+      for (let r = 0; r < rows; r++) for (let k = 0; k < cols; k++) { g.fillStyle = vir(m.z[r][k] / zmax); g.fillRect(k * cw, H - (r + 1) * rh, cw + 0.5, rh + 0.5); }
+      const y0 = m.yb[0] - m.step / 2, Y = (p) => H - (p - y0) / (m.step * rows) * H;
+      g.strokeStyle = '#fff'; g.lineWidth = 1.2; g.beginPath(); c.forEach((x, k) => { const px = k * cw + cw / 2, py = Y(x.c); if (k) g.lineTo(px, py); else g.moveTo(px, py); }); g.stroke();
+      g.setLineDash([3, 3]); g.strokeStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.moveTo(0, Y(last)); g.lineTo(W, Y(last)); g.stroke();
+      const up = z.above[0], dn = z.below[0], pc = (p) => ((p / last - 1) * 100).toFixed(1) + '%';
+      el.querySelector('.v').innerHTML = up ? '<span class="dn">▲ ' + fmtP(up.p) + '</span>' : '—';
+      const vis = el.querySelector('.vis') || (() => { const d = document.createElement('div'); d.className = 'vis'; el.insertBefore(d, el.querySelector('.z')); return d; })();
+      vis.replaceChildren(cv);
+      el.querySelector('.z').innerHTML = (up ? (he ? 'מעל: ' : 'Above: ') + '<b dir="ltr">+' + pc(up.p) + '</b> (' + fmtUsd(up.amt) + ')' : '') + (dn ? '<br>' + (he ? 'מתחת: ' : 'Below: ') + '<b class="up">▼ ' + fmtP(dn.p) + '</b> <span dir="ltr">' + pc(dn.p) + '</span> (' + fmtUsd(dn.amt) + ')' : '');
+      el.querySelector('.z').className = 'z zneu';
+    };
+    if (!el.dataset.bound) {
+      el.dataset.bound = '1'; el.dataset.tipId = 'liqheat'; el.tabIndex = 0; el.style.cursor = 'pointer';
+      el.addEventListener('click', () => { location.hash = '#c-liqheat'; });
+      el.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-liqheat'; });
+      setInterval(() => { if (!document.hidden) draw(); }, 2 * 60 * 1000);
+    }
+    draw();
+  }
+  window.LiqHeat = { mount, zones, card };
 })();
