@@ -1,118 +1,457 @@
-# HANDOFF — btc-charts (for the next agent)
+# btc-charts — project handoff (master document)
 
-## What this is
-Moshe's own free, self-updating crypto charts site, inspired by the category structure of charts.bitbo.io (his Bitbo plan is limited to ~20 views/month). Bitbo's branding, design, text and data were deliberately NOT copied: own design (gold #B8762A, parchment palette, Frank Ruhl Libre + Crimson Pro), own computations from free public data, and our own explanations.
-Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, public, Pages from `main` / root).
+> **Read this file first.** It is the single source of truth for the current state of the project.
+> Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
+> Last updated: **2026-12-01 15:40 Israel time** (end of the session that built the snapshot, the dashboard, alerts and ETH support).
 
-## Requirements Moshe set (2026-11-30)
-- At least 50% of Bitbo's ~245 charts → the site has 130 items (120 on the Bitcoin page + 10 on the Altcoins page) in 14 categories, with a sidebar index of categories and sub-items like Bitbo.
-- A thorough explanation under every chart (what it is / how it is calculated / how to read it / limits), in Hebrew and English, with a language toggle (localStorage key `btc-charts-lang`, default Hebrew).
-- Data must update at least every 30 minutes → the Actions cron runs every 15 minutes (`2,17,32,47 * * * *`); the page re-checks data every 5 minutes; the live BTC price updates in seconds.
-- Phase 2 (approved): CoinCodex-inspired altcoin features: per-coin correlations with top/bottom 5 and top-10/top-100 baskets, altcoin coverage (chart, MAs, RSI), market breadth, plus altseason and ETH/BTC. The low-priority technical-signals counter was NOT built.
-- Decided for after the first real data check: NUPL (already added), difficulty and fees (already added), and Telegram alerts from GitHub Actions (NOT built yet; needs a bot token as a repo secret).
+---
 
-## v2 (2026-11-30 evening) — reference-site layout, white theme
-- Chart layer is now Plotly 2.35.2 (assets/vendor/plotly.min.js) through `assets/plotly-adapter.js`, a small Lightweight-Charts-style API (addLineSeries/addAreaSeries/addHistogramSeries/addCandlestickSeries/addBaselineSeries, setData, update, createPriceLine, setMarkers, priceScale().applyOptions, timeScale().setVisibleRange) so the chart specs in app.js stay unchanged. White theme, box zoom (drag), double-click reset, unified hover, legend inside the plot, log price axis with 1-2-5 ticks, "MVRV = 1"-style labelled reference lines, green/red baseline fills (MVRV, Z-Score, NUPL, PL oscillator).
-- Like the reference site, an indicator without its own price line is drawn on the left axis with BTC price (orange, log) on the right; `overlay: false` turns this off (supply, assets, btcgold, ETF charts, priced-in-BTC charts).
-- Hash routing (one view at a time): `#` home = metric cards + every category as a grid of thumbnail cards (static mini Plotly, rendered lazily); `#cat-<key>` one category; `#c-<id>` one chart page: title, status line ("price updated Ns ago · data updated Nm ago"), range dropdown (Unlimited/10y/8y/4y/2y/1y/6m/3m), "On Bitbo ↗" link (exact page, from the sitemap; `SRC` map in app.js), favorite (localStorage `btc-charts-favs`, shown in the sidebar and on home), PNG screenshot, full screen, CSV/XLSX/JSON downloads (SheetJS mini, assets/vendor/xlsx.mini.min.js), explanation split into headed sections (paragraph "Label: text" → h2 Label), "more in this category" links. Sidebar shows categories; only the active category expands its charts.
-- Exact Bitbo matches: 56 of 120 charts (list in `SRC`). 64 charts have no exact page on Bitbo (Moshe to decide: keep without link / remove / link to the closest page labelled "similar chart").
-- Altcoins page: white theme fonts; "On CoinCodex ↗" link per coin (coincodex.com/crypto/<coingecko-id>/price-prediction/) and on the breadth card (coincodex.com/market-overview/). Its charts still use Lightweight Charts.
-- Bitbo pages could not be inspected live: Cloudflare blocks automated browsers; the layout follows Moshe's full screenshot of /mvrv/ and the public sitemap.
+## 0. Start-of-session checklist (do these in order)
 
-## Status
-- Tested only with synthetic data (Playwright, desktop and mobile, Hebrew and English): all 130 items render, no JS errors; live-price path and offline API mocks are tested. NOT yet run against the real APIs (the build sandbox had no network access to them).
-- A preview artifact with sample data exists (separate copy with `assets/preview-shim.js`, a banner and fetch mocks; NOT part of this repo).
-- Not yet on GitHub: Moshe uploads it himself, or creates the empty repo and Claude pushes after `add_repo`.
+1. `git pull` and `git log --oneline -15`: see what changed since this document.
+2. **Is the data alive?** `gh run list --workflow update-data.yml -L 5`. One `workflow_dispatch` run should be `in_progress` (the self-renewing loop) and recent `Update data …` commits should exist. Or open `data/meta.json` and check `updated` (UTC) and `sources[*].ok`. The site's status line ("הנתונים עודכנו לפני N דק'") shows the same.
+3. `node tools/snapshot-smoketest.js`: it must end with `OK — engine ran without errors`.
+4. Read §12 (pitfalls) before touching code, and §13 (open tasks) to know what is pending.
+5. Talk to Moshe **in Hebrew only**, in plain words, results first (see §1).
 
-## Files
-- `index.html` + `assets/app.js`: Bitcoin page. `specs(d)` holds every chart as `add(category, id, build, opts)`. Factories: `chart({need, price, log, left, from, lines, levels, markers, fmt})`, `vsBtc`, `inBtc`, `corrWith`, `etf`, `metric`. HTML widgets: `monthlyHeat`, `barList`, `dcaCalc`, `roiCalc`, `plCalc`. A card's DOM id is `c-<id>`; its texts come from `TX[id] = {t, d, x}`, each `[he, en]`.
-- `alts.html` + `assets/alts.js`: Altcoins page. Data comes straight from `data-api.binance.vision` (ticker/24hr, klines) and CoinGecko (`coins/markets`, `global`). Universe = USDT pairs minus stablecoins, wrapped tokens and leveraged tokens; rank by CoinGecko market cap, falling back to Binance volume. Correlation windows: 7d on 1h candles, 30d on 4h, 90d on 1d. Altseason = % of the top 50 alts beating BTC over 90 days (history from 460 daily candles).
-- `assets/i18n.js`: `window.I18N` (UI strings, category names and descriptions, `t()`, `pick()`, `apply()` for `data-t` and `data-th`). `assets/texts-btc-1/2/3.js`: chart texts. `assets/texts-alts.js`: altcoin UI strings and `window.TXA` explanations.
-- `scripts/fetch_data.py` (stdlib only): writes `data/<key>.json` = `{"series":[[unix_day, value], ...]}` with one point per line (small git diffs), plus `data/meta.json`. A failing source keeps its previous file. The key `meta` is reserved for meta.json, which is why Meta stock is `meta_stock`.
-  - blockchain.com: price, market_cap, mvrv, hash_rate, miners_revenue, supply, difficulty, fees_usd, fees_btc, n_tx, addresses, tx_volume_usd, block_size, cost_per_tx, utxo, nvt, nvts, trade_volume.
-  - Yahoo: dxy, spx, gold, mstr, ndx, dji, rut, silver, oil, copper, tnx, vix, eurusd, tlt, aapl, tsla, nvda, msft, amzn, googl, meta_stock, coin, mara, riot, ibit, fbtc, gbtc, arkb, plus dollar volume `<etf>_vol` for the 4 ETFs.
-- `.github/workflows/update-data.yml`: every 15 minutes, plus manual runs and runs on push of the script or workflow. Commits `data/` only when it changed.
-- `assets/vendor/lightweight-charts.standalone.production.js`: v4.2.3 (v4 API; do not swap in v5 without porting).
+---
 
-## Known risks / next steps
-1. First real run: check `data/meta.json`. Yahoo may block GitHub runners; if it does, switch to Stooq or FRED (FRED needs a key as a repo secret). If blockchain.com renamed a chart, the key's `ok` will be false.
-2. Possible renames on blockchain.com's side (`utxo-count`, `nvts`, `trade-volume`): verify on the first run.
-3. Next: Telegram alerts (thresholds on MVRV, Pi Cycle, NUPL zones, Mayer, weekly RSI) from the workflow using a `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID` secret; then possibly the technical-signals counter on the Altcoins page.
+## 1. Who and what
 
-## Group 1 from Bitbo (2026-12-01) — 26 new charts (156 items)
-- Charts (id → Bitbo slug, all in `specs()` after `cyclelow`): ma: pitop, pibottom, wma50, wma300, mult90; indicators: temperature, fng, fng100, funding; price: nlb, bearmarkets, roipeaks, dayshigher, dominance, flippening; halving: comparebull; mining: retarget, blocktime; macro: usm2, usm1, fedbs, fedfunds, cpi, mortgage, tetheryoy, tethermom. Texts in `assets/texts-btc-4.js`. "On Bitbo" links also added for mvrvz, boll, difficulty, revenue, ndx.
-- New data (Actions, `fetch_data.py`): FRED us_m2, us_m1, fed_bs, fed_funds, cpi, mortgage30 and CoinMetrics eth_cap, usdt_cap, usdc_cap (`fetch_macro`, every 2 h); `fng_hist` (alternative.me, every 2 h); `dom_daily` (today's CMC dominance snapshot appended every run); `retarget` (mempool.space estimate appended every run, first run backfills 30 days; keeps 45 days).
-- `btc_dom_seed.json` = weekly BTC.D from TradingView (CRYPTOCAP:BTC.D) since 2014, loaded once; the free CMC plan has no historical global metrics (HTTP 400). Dominance chart = seed interpolated daily + dom_daily; ETH/stablecoin shares = CoinMetrics caps ÷ (BTC cap ÷ BTC.D).
-- Funding history is fetched in the browser (`loadFunding`, Binance fapi, paginated from 2022-05) because GitHub's US runners are blocked from fapi.
-- Compare Bull Markets: breakout = first close above the previous cycle top (TOPS list), each era scaled to the current era's breakout price; runs until the next breakout (max 1,242 days).
-- Known cosmetic: Plotly logs "path d NaN" when every trace on an axis is legend-hidden (also on older charts like btcgold); harmless.
+- **Owner:** Moshe (GitHub `gagula22`), a crypto trader and trading educator (proprietary Wyckoff-based method). Hebrew speaker.
+- **Communication rules (he insisted, more than once):**
+  - Answer **only in Hebrew**, simple language, short, results first.
+  - No English answers.
+  - Deliver complete work, and act on your own after he approves.
+  - No unsolicited rewrites.
+  - Thorough handoffs.
+  - His local working folder is `C:\Users\ACER\Documents\claude AI`.
+- **What the site is:** his free, self-updating, bilingual (Hebrew default, English toggle) crypto charts site. It started as a replacement for charts.bitbo.io (his plan had a view limit) and grew into a decision tool: charts, a live dashboard, a BTC/ETH "snapshot" with a verdict per timeframe, and alerts.
+- **Live:** https://gagula22.github.io/btc-charts/ (`index.html` Bitcoin, `snapshot.html` תמונת מצב, `alts.html` altcoins).
+- **Repo:** `gagula22/btc-charts` (public). GitHub Pages serves from `main`/root. In the Claude sandbox the clone is at `/home/claude/btc-charts` (re-clone with `add_repo` if missing).
+- **Not investment advice**, and the site says so: fixed notes on the snapshot page, the calculator and the footer.
 
-## Bitbo audit (2026-12-01)
-- Method: each Bitbo page was loaded in an iframe on charts.bitbo.io and its Plotly `data`/`layout` sampled (trace names, colours, axes, point counts, values at fixed dates); our charts were sampled the same way with Playwright. Notes: /home/claude/test/AUDIT_NOTES.md (sandbox only).
-- Data: price + market cap now CoinMetrics daily closes (CM_FIRST in fetch_data.py); blockchain.com averages were 3-10% off Bitbo.
-- Updates: GitHub cron never fired for this repo -> workflow is now a self-renewing loop (fetch every 15 min for 22 cycles, then `gh workflow run` starts the next run); cron every 2 h is only a safety net. If data stops: Actions tab -> Update data -> Run workflow.
-- Fitted to Bitbo (error): S2F price = e^a·SF^b (463d: a=-1.8273 b=3.0727; 10d: a=-1.8412 b=3.0769; ~6%); Stock to Income = e^1.947·(supply / yearly(issuance+fees) over 1460d)^2.262 (~6%); Rainbow HPR log10 = -18.138+6.1005·log10(days since genesis) (<0.1%); LTPL fit/support/resistance in `LTPL` (exact); MVRV bands = rolling 90d mean/pop-std of MVRV-1 (0.01).
-- Known remaining gaps: Bitbo price starts 2009-10-05 (ours 2010-07-18, so the first months of expanding averages differ); Bitbo daily RSI does not match any standard RSI-14 (kept Wilder RSI-14); NVT/NVTS use a different tx-volume source; ETF holdings in BTC, "unspent outputs by year" and the 1927+ S&P chart need data Bitbo does not publish -> our charts there are different.
-- y axes now auto-fit to the visible time window on every chart (adapter `yFit`, also after box zoom).
+---
 
-## Look Into Bitcoin set (2026-12-01)
-- Style switch (header button, localStorage `btc-charts-style` = bitbo|lib). `applyStyle()` in plotly-adapter.js turns any figure into the LIB look (Archivo/Heebo, horizontal grid only, compact $1k/$1M log ticks, dotted crosshair spikes, legend under the plot, lines ×1.3, "BTC Charts" watermark); `html[data-style=lib] .cp-frame` gives the card frame. Thumbnails keep the default look.
-- Log/Linear toggle on chart pages whose main axis is price-like (sets `chart.yType`, applied in `applyStyle`). Sidebar search box (`#nav-search`, `state.navQ`).
-- `LIB_SRC` in app.js maps chart id -> exact Look Into Bitcoin page (charts/ and bitcoin-macro/); shown as a second source button next to Bitbo.
-- New charts: heat200, pitopbottom, yearhl, profdays (ma/price), gliq (macro), lncap, lnnodes, adrbal (onchain), blocksday, hpvol (mining). Texts in texts-btc-4.js.
-- Global M2 data: OECD series on FRED stopped (CN 2018, others 2023), so m2_cn/jp/gb/ez come from TradingView seeds (data/m2_*_seed.json, monthly to 2026-10, loaded via the TradingView MCP). The euro area is extended live from the ECB API; CN/JP/UK need a manual seed refresh (TradingView ECONOMICS:CNM2/JPM2/GBM2) every few months. FX from FRED (DEXUSEU, DEXJPUS, DEXCHUS, DEXUSUK).
-- Lightning: mempool.space /api/v1/lightning/statistics/{3y,1y,1m}; history rows have no node_count -> sum of tor/clearnet/unannounced/clearnet_tor. mempool's own stats stopped updating at 2026-08-30.
-- Glassnode set (2026-12-01): exbal (CoinMetrics SplyExNtv, key ex_bal) and mcapthermo charts; home cards added: exbal, thermo, heat200, s2f, s2fdef, hashrate (7-day avg), adrbal. Entity-Adjusted Dormancy Flow and Realized Cap HODL Waves need paid on-chain data (coin-age / CDD) and were not added.
+## 2. Current state (what exists now)
 
-## Snapshot page + 3-row dashboard (2026-12-01)
-- **`snapshot.html` + `assets/snapshot.js`** (`window.Snap`): "תמונת מצב" for BTC/ETH on 4H, daily and weekly. Everything runs in the browser:
-  Binance spot klines (4h×500, 1d×1000, 1w×1000), Binance futures (premiumIndex, fundingRate×100, openInterestHist 1h×30 / 4h×60, globalLongShortAccountRatio, takerlongshortRatio), ETHBTC daily,
-  CoinMetrics community API live (FlowInExNtv, FlowOutExNtv, SplyExNtv, CapMVRVCur, CapMrktCurUSD, PriceUSD; CORS works; cached 30 min), site data files (fng_hist, usdt/usdc caps, btc_dom_seed+dom_daily, dxy, M2 of US/EZ/CN/JP/GB + FX), and `LiqHeat.zones(sym,'3d')`.
-- Signals score −2..+2 with weights (see `analyze()`): 4H = EMA20/50/200 stack, RSI, MACD, volume, funding now, OI 24h vs price, taker, L/S (contrarian), liquidation magnet, 1-day netflow.
-  Daily = MA50/200 + golden/death cross, RSI, MACD, Bollinger, funding 7d, OI 7d, 7d netflow, exchange balance 30d, F&G (contrarian), stablecoins 30d, BTC dominance (BTC, w 0.5) or ETH/BTC vs MA50 (ETH).
-  Weekly = Bull Market Support Band, 50W, 200W, weekly RSI, MVRV Z (computed from CM: sample std of market cap since 365 days in), NUPL, halving-cycle phase, global M2 3-month, DXY 3-month.
-- Weighted score S∈[−1,1]: ≥0.4 bullish, ≥0.15 leaning bullish, |S|<0.15 neutral. Confidence: high if |S|≥0.35 and ≥75% of non-zero weight agrees, medium if ≥0.15 and ≥60%.
-  Levels: pivots + MAs (+ liquidation clusters on 4H), at least ½ ATR from price, 2-ATR projection if none. Invalidation = support (bullish) / resistance (bearish).
-- Signal rows link to the matching full chart; for ETH only asset-neutral charts are linked (`NEUTRAL` set). Copy button gives a plain-text summary. Not-advice note is fixed at the bottom.
-- **Home dashboard** (`index.html` `#cards` → `#dash`): BTC/ETH switch (localStorage `snap-asset`, shared with the snapshot page) + snapshot pills; row "נגזרים · 4 שעות" (trend dots, funding, OI 24h, L/S·taker, nearest liquidations) + compact liquidation heatmap (`LiqHeat.mount(box, lang, {sym, range, height, compact})`);
-  row "מומנטום ו-On-chain · יומי" (7d netflow, exchange balance, stablecoins, daily RSI, dominance/ETH-BTC) + altcoin-season panel (data/altseason.json, bands 75/25 like CoinGlass/Blockchain Center);
-  row "מחזור · שבועי (BTC)" = app.js cards: MVRV Z, NUPL, Mayer, 200W, weekly RSI, 200W heatmap, S2F, S2F deflection, thermocap, cycle position (halving card now shows the phase), hash rate, addresses.
-  Removed cards (user's decision): MVRV, Pi Cycle, Puell, Power Law deviation. NUPL kept at the user's request. Snap cards refresh every 5 minutes.
-- `liqheat.js`: `cluster()` + `zones()` exported; timers are per-mount (`box.dataset.gen`) so the compact dashboard heatmap and the full chart don't stop each other.
-- Engine smoke test with mocked APIs: /home/claude/test/snap/t.js (`node t.js`).
-- **Update (user request):** the snapshot part of the home dashboard (asset switch, pills, derivatives + momentum rows, heatmap, altseason) sits in `#snap-panel`, **collapsed by default**.
-  Clicking the nav link `#nav-snap` ("תמונת מצב") opens it (data is fetched only then), ✕ (`.sp-x`, top-left) closes it and stops the heatmap refresh; `index.html#snap` opens it on load.
-  "פתח בחלון חדש ↗" opens snapshot.html in a new tab; Ctrl/middle-click on the nav link also opens the full page. The cycle cards row is always visible (the "regular" view).
-- **Update (user request):** the header "סגנון" button was removed; the Bitbo / Look Into Bitcoin switch is now a segmented control (`.cp-style`) in every chart's toolbar (next to Log/Linear). The choice still applies site-wide via localStorage `btc-charts-style`.
-- **Update (user request):** side menu — clicking the open category (the orange one) folds/unfolds its chart list in place (`state.navFold`, ▾/◂ marker); any navigation resets it to open.
-- **Load speed (2026-12-01):** `assets/boot.js` is the first script in index.html `<head>`: it holds `KEYS` (app.js reads `window.BTC_BOOT.KEYS`) and starts all ~80 data downloads immediately (`data-prefetch="all"`), in parallel with Plotly. Requests use `cache: 'no-cache'` without the old `?t=` minute-bust, so repeat visits only re-validate (304). meta.json no longer blocks the files. Timing marks: `btc-derive0/1`, `btc-specs`, `btc-route`, `btc-cards`, `btc-built` (see `performance.getEntriesByType('mark')`).
-- **Liquidation heatmap card** (`data-card="liqcard"`, always visible in the cards row): `LiqHeat.card(el, lang)` draws a canvas mini-heatmap (BTC, 3d model) + the strongest zone above/below; refreshes every 2 min; click → `#c-liqheat`.
-- **History trimmed to 2005-01-01** (`HISTORY_FROM` in fetch_data.py `write_series`; existing files trimmed once): FRED/Yahoo series went back to 1927–1971 though no chart starts before 2009. Data payload 9.8 MB → 7.5 MB.
-- Measured load (2026-12-01, Brave with extensions): data parse + build ≈ 1 s of CPU after the files arrive (derive ≈ 0.4 s, specs ≈ 0.45 s). JSON parse of all files ≈ 0.25 s.
-- **Data loop fix (2026-12-01 12:22):** the loop run froze for ~3 h (no data commits 07:32→10:20 UTC): `git pull --rebase` hit a conflict and stayed mid-rebase, so every later cycle failed silently. Each cycle now does `rebase --abort` + `fetch` + `reset --hard origin/main` before fetching, and push races are replayed with `rebase -X theirs` (our fresh data wins). If the status line on the site says data is hours old, check `gh run list --workflow update-data.yml` first.
-- **Main view (user-approved, 2026-12-01 12:36):** always visible: `#snap-strip` (BTC snapshot pills, filled 0.8 s after `load` so it never slows the first paint; click opens the panel) and a main cards row: exchange netflow 7d (`m-nf`), stablecoins 30d (`m-stab`), **Coinbase Premium** (`cbp`: Coinbase BTC-USD vs Binance BTCUSDT, live ticker + 72 h hourly; >+0.05% avg = US demand), liquidation heatmap card, MVRV Z, NUPL, 200W, Mayer, weekly RSI, cycle position.
-  Lower row "מדדים נוספים": S2F, S2F deflection, Thermocap, 200W heatmap, addresses. Hash Rate card removed (user). Main cards refresh every 5 min (`startMain`).
-- **Snapshot page hover popup (2026-12-01):** hovering the small chart (sparkline cell `td.sn-s`) of a signal row for 150 ms opens `#sn-pop`: a fixed card half the page wide, centred, above or below the row, with a static Plotly chart of that indicator (`popSpec(sig, R, D)`: candles+MAs, RSI 30/70, MACD, volume, funding history, OI vs price, taker/LS, liquidation zones as bars, netflow bars, exchange balance, F&G, stablecoins, dominance or ETH/BTC, MVRV Z history (`D.zHist`), NUPL, weekly price with halvings, global M2, DXY) + its explanation. Leaving the small chart (or scrolling) closes it; `pointer-events: none` so it never steals the hover.
-- **"מינוף בשוק" card** (`data-sn="lev"`, main row, `paintLev()`): leverage ratio = OI in BTC (Binance `/fapi/v1/openInterest` + Bybit v5 `open-interest` 1d×90 using `singleOpenInterest` + OKX `public/open-interest` oiCcy) ÷ CoinMetrics BTC exchange balance; percentile vs 90 days (Bybit history exact, Binance 30 days exact, older Binance and all OKX history scaled from Bybit; OKX history endpoint blocks CORS).
-  Crowding needle −100..+100 = 0.4·funding ((f−0.01%)/0.03%) + 0.3·account L/S ratio + 0.3·top-trader position ratio (each vs its 30-day mean, ±2σ). >33 = crowded longs, <−33 = crowded shorts.
-- **Coinbase Premium and leverage as full charts** (indicators category): `cbprem` (`Snap.mountCbp`: hourly 12 days or daily 300 days, bars + average + price) and `leverage` (`Snap.mountLev`: leverage ratio + price, OI per exchange stacked, account / top-trader L/S, funding). Texts in texts-btc-4.js; source buttons go to CryptoQuant (EXT_SRC). Their home cards (and m-nf / m-stab) now open the chart and show the hover explanation (`data-tip-id`).
-- **Update (user request):** the header link "תמונת מצב" was removed from index.html (the always-visible snapshot strip with "כל הפרטים ›" replaces it). alts.html keeps its link to snapshot.html. snapshot.js handles a missing `#nav-snap`.
-- **Stablecoin card (`m-stab`) detail:** money in/out over 30 days ($), in/out bar (±5% = full), total before → after, USDT and USDC change each, 7-day change ("flow has paused" when <10% of the 30-day move), 90-day change, SSR (BTC market cap ÷ USDT+USDC; weekly rank in the last year: low SSR = high buying power) and a one-line meaning.
-- **Snapshot page double-click (user request):** double-click on an indicator's name (`td.sn-n`) opens its full chart on the site (`data-link`; OI/taker/LS → `leverage`); when there is no matching site chart (4H-only indicators, most ETH ones) it opens `#sn-big`, a full-screen interactive view of the same chart (✕, Esc or outside click closes). Single click no longer navigates.
-- **Expanded live cards (user request 13:15–13:19):** leverage (percentile bar, OI total / 1d / 7d / per exchange with share, funding meaning, accounts and top traders vs their 30-day average, one-line meaning), Coinbase Premium (gap in $, buy/sell bar, 24h and 7-day averages + trend, positive hours, US session open/closed, both prices, meaning), liquidation card (top 3 zones above/below with distance and $, above-vs-below bar, "magnet" sentence), exchange netflow (7d in $, bar vs normal = 7-day net / σ of 90 days, last day, 30 days, in vs out, outflow days, exchange balance, meaning).
-  Live refresh: Coinbase Premium, leverage and liquidation card every 60 s (each shows "● עודכן HH:MM:SS"); snapshot strip / netflow / stablecoins every 5 min (CoinMetrics is daily). Snapshot full-screen view (`#sn-big`) now uses a fixed-size `newPlot` (the responsive Plotly inside the overlay froze the tab).
-- **Sentiment tile hover (user request):** hovering "סנטימנט ביטקוין" shows its explanation plus the 9 signals with ✓/✗ and their current values (`state.sentList`, built in `updateSentiment`). Name and signals unchanged at the user's request.
-- **Lightning removed (user, 2026-12-01):** mempool.space Lightning statistics stopped at 2026-08-25 and 1ML blocks browser access, so lncap/lnnodes charts, texts, `update_lightning`, the `lightning` key and data/lightning.json were deleted.
-- **Late-data note:** chart status line shows `LAGGED[id]` (usm2, usm1, gliq, cpi): "נתון M2 חודשי, מתפרסם באיחור של חודש-חודשיים".
-- **Phones:** ≤760px the snapshot table becomes one card per signal (name / value / score, explanation, full-width small chart; tapping the small chart opens the full-screen view on touch devices).
-- **Main view BTC/ETH (item 7):** a BTC/ETH switch in `#snap-strip` (localStorage `main-asset`, `setMainAsset`). With ETH: strip = ETH snapshot, netflow = ETH (CoinMetrics), leverage = ETH OI on Binance/Bybit/OKX ÷ ETH exchange balance, Coinbase Premium = ETH-USD vs ETHUSDT, liquidation card = ETHUSDT (`el.dataset.sym`), and MVRV Z / NUPL / 200W / Mayer / weekly RSI cards show ETH (`paintEthCards`; app.js `setCard` skips `ETH_OWNED` keys while `window.__cardAsset === 'ETH'`, and their click opens snapshot.html?a=ETH). Cycle position and the lower row stay BTC (badges show the asset).
-- **Top ticker (user request):** after USD/ILS it now shows S&P 500, Dow Jones, NASDAQ (Composite), gold, silver, copper, platinum and palladium (`METALS` in ticker.js) from the Yahoo files saved every 15 min (platinum `PL=F` and palladium `PA=F` added to `YAHOO`); change = vs previous daily close, sparkline = last 8 daily points; click opens TradingView. The ticker is now on snapshot.html too.
-- **Snapshot additions (items 2–5):**
-  - **Wyckoff** (`wyckoff(c)`, signal `wyck`, weight 1.5 on 4H and daily): trading range = high/low of the 50 bars before the last 6; context from the 50 bars before it (accumulation / distribution / re-…); events in the last 6 bars: Spring (low under range, close back in), Upthrust/UTAD, SOS / SOW (close outside on volume >1.4× avg), LPS / LPSY (retest after SOS/SOW); otherwise phase B (inside) or E (outside). Popup draws the range box and the event.
-  - **Levels map** (`levelMap`): pivots, the timeframe's MAs, liquidation zones (4H), Bollinger (daily), previous day/week high-low, Wyckoff range edges, round numbers; merged within 0.4 ATR; strength = number of distinct sources (round number = 0.5).
-  - **Track record** (`trackRecord`): the technical part (MA stack ×2, RSI ×1, MACD ×1.5) recomputed bar by bar; forward horizon 6 bars (4H) / 7 days / 4 weeks; shows hit rate when bullish / bearish vs the baseline. Plus a live log in localStorage `snap-log-v1` (verdicts per run, checked after the horizon).
-  - **Trade calculator** (`calcHTML` / `hookCalcs`): side, account, risk %, entry, stop (invalidation), targets (resistances/supports) → risk $, size, value, leverage, stop %, R:R; account and risk saved in localStorage `snap-calc`.
-- **Alerts (item 1):** 🔔 button in the home snapshot strip and the snapshot page toolbar opens a panel (localStorage `alerts-cfg-v1`): direction change per timeframe, price crossing the invalidation, extreme funding (>0.05% / <−0.03%), leverage ≥95th percentile of 90 days, crowding |x|>50, Coinbase Premium 24h avg crossing ±0.1%, MVRV Z < 0. `alCheck` stores the last state of each condition (`alerts-state-v1`) and fires only on a change: in-page toast + optional beep + system Notification (after permission). Works while a tab with the site is open (also in the background: the main timers no longer pause when hidden; the snapshot page refreshes itself every 5 min, keeping open sections and scroll). Telegram would need the user's own bot token as a GitHub secret.
-- **Alert log + header bell (user, 14:38):** every alert is written to localStorage `alerts-log-v1` (title, body, "what it means", where on the site + link), whether or not pop-ups are on. A 🔔 button next to the English button (`.hdr-bell`, on index, snapshot and alts — alts now loads snapshot.js) appears once there is an alert, with a red unread badge; clicking lists the alerts newest first and marks them read. Each alert has ✕ and a checkbox ("מחק את המסומנות", "סמן הכל", "נקה הכל"); the log keeps at most 30 alerts and drops alerts older than 14 days.
-  **Cycle alerts** (Look Into Bitcoin style, free here): app.js `updateCards` sends values once a minute to `SiteAlerts.cycle`: 200W heatmap (+7% / +14% monthly, leaving overbought, price within 2% of the 200W MA), 2-Year MA multiplier (under the MA / above 5×), Pi Cycle cross, Puell (<0.5 / >4), NUPL zone changes, BTC MVRV Z (<0 / >7), Fear & Greed (<20 / >80), Hash Ribbons (30d vs 60d hash-rate MA), Rainbow (Bitbo power-law bands, Q constants copied from the rainbow chart). LIB itself: 27–39 chart alerts by e-mail for $29/$99 a month.
-- **CSS clash fixed:** the track-record grid uses `.trk-grid` (`.tr-grid` belongs to the treasuries chart; reusing it broke that layout).
+**Pages**
+
+| Page | Content |
+|---|---|
+| `index.html` | Header with the top ticker, nav and alert bell. Market panels (`#mkt`). Dashboard (`#dash`). Sidebar index with search. Charts by hash route (`#` home, `#cat-<key>` category, `#c-<id>` chart). |
+| `snapshot.html` | Snapshot for BTC/ETH on 4H, daily and weekly. Each timeframe has: verdict, confidence, written summary, candle chart with levels, a signals table (hover → chart popup, double-click → full chart), levels map, track record and trade calculator. |
+| `alts.html` | Market breadth, altseason, ETH/BTC, a chart per coin, correlations, a top-20 correlation matrix. |
+
+**Charts:** 142 `add()` specs in app.js, plus generated "priced in BTC" and others, for about 162 items in the nav. 11 categories on the Bitcoin page:
+- projection 9
+- ma 21
+- indicators 22
+- onchain 23
+- mining 15
+- price 16
+- halving 8
+- pricedbtc
+- macro 22
+- etf 2
+- calc 3
+
+**Every chart has:**
+- An explanation in Hebrew and English: what it is, how it is calculated, how to read it, limits.
+- Source buttons: Bitbo, Look Into Bitcoin, CoinAnk or CryptoQuant where an exact page exists.
+- Range menu, log/linear switch where relevant, Bitbo/LIB style switch in the toolbar, favorite, PNG, full screen, and CSV/XLSX/JSON download.
+
+**Home dashboard (top to bottom):**
+
+1. **Top ticker** (`ticker.js`, on all pages): USD/ILS, S&P 500, Dow Jones, NASDAQ, gold, silver, copper, platinum, palladium, then the top 30 coins (CoinGecko list, live Binance prices; delisted pairs are skipped).
+2. **Header:** ביטקוין · אלטקוינים · English · **🔔 alert-log bell** (only shown when the log has alerts; red unread badge).
+3. **`#mkt` market panels** (app.js):
+   - מצב השוק: F&G, market cap, volume, altseason, dominance.
+   - מטבעות חמים.
+   - נגזרים: OI, funding, L/S, OI-change bars, futures volume, annualized funding.
+   - סנטימנט ורוחב שוק: the 9-signal technical score. Hover lists the 9 signals ✓/✗. The name was kept at the user's request.
+4. **`#snap-panel`** (collapsed by default; opened by "כל הפרטים ›" in the strip or `index.html#snap`; ✕ closes it):
+   - BTC/ETH switch and snapshot pills.
+   - Rows נגזרים · 4 שעות (trend, funding, OI, L/S·taker, liquidations) and a compact liquidation heatmap.
+   - מומנטום ו-On-chain · יומי, and the altseason panel.
+   - "פתח בחלון חדש ↗".
+5. **`#snap-strip`** (always visible): BTC/ETH switch (`main-asset`), the snapshot verdict for 4H/1D/1W of the selected asset, "כל הפרטים ›", and the 🔔 alert settings.
+6. **Main cards row `.cards-main`:**
+   - Painted by snapshot.js: זרימה נטו לבורסות 7 ימים, מטבעות יציבים 30 יום, מינוף בשוק, Coinbase Premium.
+   - Painted by liqheat.js: מפת חום חיסולים.
+   - Painted by app.js: MVRV Z, NUPL, מחיר מול 200W, Mayer, RSI שבועי, מיקום במחזור. While ETH is selected, the first five of these show ETH values, painted by snapshot.js.
+7. **מדדים נוספים** (BTC only): S2F model, S2F deflection, Thermocap, 200W heatmap, addresses with balance.
+8. Category grids of thumbnails (home route).
+
+**Removed by the user's decision:**
+- Cards: MVRV, Pi Cycle, Puell, Power Law deviation, Hash Rate.
+- The header "סגנון" button: the style switch is now inside each chart.
+- The header "תמונת מצב" link on index (alts still links to snapshot.html).
+- Lightning charts: no current free source.
+
+---
+
+## 3. Architecture
+
+**Stack:** static HTML/CSS/vanilla JS, no build step. Plotly 2.35.2 (`assets/vendor/plotly.min.js`) through an LW-style adapter. SheetJS mini for XLSX. The altcoins page still uses Lightweight Charts v4.2.3 (`assets/vendor/…`, v4 API; do not swap in v5).
+
+**Script order on index.html:**
+1. `boot.js`: first thing in `<head>`; starts all data downloads.
+2. Fonts and `styles.css`.
+3. Then at the end of `<body>`: plotly, xlsx, `plotly-adapter.js`, `i18n.js`, `texts-btc-1..4.js`, `liqheat.js`, `snapshot.js`, `app.js`, `ticker.js`, then the inline `Snap.renderDash()` + `LiqHeat.card(...)`.
+
+**Global namespaces (modules talk only through these):**
+
+| Global | File | Purpose |
+|---|---|---|
+| `window.BTC_BOOT` | boot.js | `KEYS` (list of data files the Bitcoin page loads), `bases()`, `getJSON` (`cache:'no-cache'`), `pre` (prefetch promises), `t0/t1` timing |
+| `window.I18N` | i18n.js | `lang`, `set()`, `t(key)`, `pick([he,en])`, `apply()` (fills `data-t` / `data-th`), `UI`, `CATS` |
+| `window.TX` | texts-btc-*.js | chart texts `TX[id] = {t:[he,en], d:[he,en], x:[he,en]}` (title, short description, long explanation) |
+| `window.TXA` | texts-alts.js | altcoin page texts |
+| `window.LW_PX` | plotly-adapter.js | `createChart` (LW-style API over Plotly), `createFigure` (native layouts), `chartStyle()`, `applyStyle`, `yFit` |
+| `window.LiqHeat` | liqheat.js | `mount(box, lang, {sym, range, height, compact})`, `zones(sym, range)` → strongest clusters, `card(el, lang)` home card (`el.dataset.sym`) |
+| `window.Snap` | snapshot.js | `analyze(A, force)`, `renderPage(root)`, `renderDash()`, `summary`, `plainSummary`, `popSpec`, `mountCbp`, `mountLev`, `levelMap`, `trackRecord`, `wyckoff` |
+| `window.SiteAlerts` | snapshot.js | `cycle(values)`: app.js sends cycle-indicator values once a minute |
+| `window.__cardAsset` | snapshot.js → app.js | `'ETH'` makes app.js `setCard` skip `ETH_OWNED` cards (mvrvz, nupl, wma, mayer, rsiw) |
+
+**File map:**
+
+| File | Responsibility | Key parts |
+|---|---|---|
+| `assets/app.js` (~2.7k lines) | Bitcoin page | `loadData` (uses `BTC_BOOT.pre`), `derive(raw)` (all derived series: SMAs, Z, RC, Puell, thermo, hr30/60…), `specs(d)` with `add(cat,id,build,opts)` and `ov(id, build)` overrides, factories `chart/vsBtc/inBtc/corrWith/etf/metric`, `buildNav` (search, fold `state.navFold`), `showChart` (toolbar, `LAGGED` late-data note, style seg `.cp-style`, log/linear seg), hover preview `PREV`, `setCard`/`updateCards` (cards + cycle-alert values), `updateSentiment` (9 signals, `state.sentList`), market panels, live price (`onLive`: WebSocket Binance), `SRC`/`LIB_SRC`/`EXT_SRC` source maps |
+| `assets/snapshot.js` (~1.4k lines) | Snapshot engine, snapshot page, dashboard panels, live cards, alerts | §6 and §7 |
+| `assets/liqheat.js` | Liquidation-zone model (Binance OI change per candle → leverage tiers 10/25/50/100x) | `model`, `cluster`, `zones`, `mount`, `card` |
+| `assets/plotly-adapter.js` | LW API on Plotly; LIB style; y-fit to the visible window; box zoom | `applyStyle`, `yFit`, `hookZoom` |
+| `assets/ticker.js` | Top ticker | `METALS` (indices + metals from data/*.json), CoinGecko list (`data/markets.json`), live Binance prices (skip pairs with `closeTime` older than 2 days) |
+| `assets/alts.js` | Altcoin page | `loadTickers` (skips delisted pairs), `loadRanking` (CoinGecko order), correlations, matrix `t-heat` |
+| `assets/i18n.js`, `assets/texts-btc-1..4.js`, `assets/texts-alts.js` | All text, Hebrew + English | New chart texts go in `texts-btc-4.js` |
+| `assets/styles.css` | All styles; later blocks override earlier ones | Snapshot / dashboard / alerts / mobile blocks are at the end |
+| `assets/boot.js` | KEYS + early prefetch | Add a key here when the Bitcoin page needs a new data file |
+| `scripts/fetch_data.py` | Data pipeline (stdlib only) | §4 |
+| `.github/workflows/update-data.yml` | Self-renewing data loop | §4 |
+| `tools/` | Smoke test and live chart checker | [`tools/README.md`](tools/README.md) |
+
+---
+
+## 4. Data pipeline
+
+**Workflow `update-data.yml`:**
+- GitHub's cron never fired for this repo, so a `workflow_dispatch` run loops: 22 cycles 15 minutes apart (≈5.5 h), then `gh workflow run update-data.yml -f loops=22` starts the next run.
+- A cron (`7 */2 * * *`) is a safety net.
+- A push that changes `scripts/fetch_data.py` or the workflow runs a single cycle (separate concurrency group).
+- Each cycle:
+  1. `rebase --abort`, `fetch`, `reset --hard origin/main`.
+  2. Run `fetch_data.py`.
+  3. Commit `data/` if changed.
+  4. Push, replaying on a race with `rebase -X theirs`.
+- This fixed a 3-hour freeze on 2026-12-01.
+- **If the data is stale:** check `gh run list`. Cancelling the stuck run also triggers "Start the next run" (`always()`). Or Actions → Update data → Run workflow.
+
+**`fetch_data.py` (writes `data/<key>.json` = `{"series":[[unix_day, value], ...]}`, one point per line):**
+- **Price and market cap:** CoinMetrics first (`CM_FIRST`: PriceUSD, CapMrktCurUSD), blockchain.com fallback.
+- **blockchain.com:** mvrv, hash_rate, miners_revenue, supply, difficulty, fees, n_tx, addresses, tx volume, block size, cost per tx, utxo, nvt, nvts, trade volume.
+- **Yahoo (`YAHOO` dict):**
+  - dxy, spx, gold, mstr, ndx (^IXIC), dji, rut, silver, oil, copper, tnx, vix, eurusd, tlt.
+  - Stocks, ETFs (+ `_vol`), usdils.
+  - **platinum PL=F, palladium PA=F** (for the ticker).
+- **FRED (`FRED` dict, `fetch_macro`, every 2 h):** us_m2, us_m1, fed_bs, fed_funds, cpi, mortgage30, FX (fx_usd_eur, fx_jpy_usd, fx_cny_usd, fx_usd_gbp).
+- **CoinMetrics (`CM_CAPS`):** eth_cap, usdt_cap, usdc_cap, adr_bal (AdrBalCnt), ex_bal (SplyExNtv).
+- **Others:** fng_hist (alternative.me), altseason history, CoinGecko snapshots (markets, treasuries, …), CMC (`cmc.json`, optional `CMC_API_KEY` secret), `dom_daily` (CMC snapshot appended each run), `retarget` (mempool.space).
+- **Global M2:** `fetch_global_m2`. Seeds `data/m2_{ez,jp,cn,gb}_seed.json` came from the TradingView MCP (ECONOMICS:*M2, monthly, up to 2026-10); the euro area is extended live from the ECB API. **CN/JP/UK need a manual seed refresh every few months.**
+- **`HISTORY_FROM` = 2005-01-01:** older rows are dropped (seeds excluded), which made the payload 25% smaller.
+- **`meta.json`:** per-source `ok/updated/points/last/error`. Pruning keeps only the known keys.
+
+**In the browser, not Actions:**
+- GitHub runners are in the US, and **Binance futures (fapi) blocks US IPs**, so everything from Binance runs in the browser: futures, klines for the snapshot, liquidation model.
+- Also from the browser:
+  - Bybit v5 open interest.
+  - OKX public open-interest (now only; its history endpoint blocks CORS).
+  - Coinbase Exchange candles/ticker.
+  - **CoinMetrics community API live** (CORS works; ~2 MB per asset since 2010, cached 30 min).
+  - CoinGecko.
+- `data-api.binance.vision` serves spot data everywhere.
+
+**Secrets:**
+- `CMC_API_KEY`: optional, present.
+- **`GCP_SA_KEY` pending:** the user still has to create it; see §13.
+- Never enter or paste keys for the user. He creates them and adds them to GitHub secrets himself.
+- The proxy here cannot list secrets (HTTP 403).
+
+---
+
+## 5. Live update cadence (what refreshes by itself)
+
+| What | How often |
+|---|---|
+| BTC price, cards, sentiment, chart last point | WebSocket, cards re-computed every 5 s (`LIVE_CHART_THROTTLE_MS`) |
+| Data files (`refreshData`) | every 5 min (the files themselves change every 15 min) |
+| Coinbase Premium, leverage cards | every 60 s (also in a background tab, for alerts) |
+| Liquidation card | every 60 s; full heatmap chart every 60 s |
+| Snapshot strip, netflow, stablecoins, ETH cards | every 5 min |
+| snapshot.html | re-runs every 5 min (keeps open sections and scroll) |
+| Ticker | prices every 60 s, list and metals every 15 min |
+| Cycle alerts | values sent from `updateCards` at most once a minute |
+
+---
+
+## 6. Snapshot engine (assets/snapshot.js)
+
+**Data (`gather(A)`, cached 60 s):**
+- Binance spot klines: 4h×500, 1d×1000, 1w×1000.
+- Futures: premiumIndex, fundingRate×100, OI hist 1h×30 and 4h×60, global L/S, taker ratio.
+- ETHBTC 1d.
+- `LiqHeat.zones(sym,'3d')`.
+- CoinMetrics live (`cmSeries`).
+- Site files: fng_hist, usdt/usdc caps, btc_dom_seed + dom_daily, dxy, M2 ×5 + FX.
+
+**Signals (each `S({id, name, val, s∈[−2,2], w, txt:[he,en], spark, link, grp})`), weights in `analyze()`:**
+
+| TF | Signals (weight) |
+|---|---|
+| 4H | EMA20/50/200 stack (2), RSI (1), MACD (1.5), volume vs 50 (1), funding now (1, contrarian), OI 24h vs price (1.5), taker 6h (1), accounts L/S (0.5, contrarian), liquidation magnet (0.75), netflow 1d (1), **Wyckoff (1.5)** |
+| 1D | MA50/200 + golden/death cross (2), RSI (1), MACD (1.5), Bollinger %B (1), funding 7d (1), OI 7d (1), netflow 7d (1), exchange balance 30d (1.25), F&G (1, contrarian), stablecoins 30d (1), dominance (BTC 0.5) / ETH-BTC vs MA50 (ETH 1), **Wyckoff (1.5)** |
+| 1W | Bull Market Support Band (2), 50W (1), 200W (1), weekly RSI (1), MVRV Z from CoinMetrics (1.5), NUPL (0.5), halving-cycle phase (0.75), global M2 3m (1), DXY 3m (1) |
+
+**Scoring and levels:**
+- Score S = Σw·s / Σ2w ∈ [−1, 1].
+- Bias: ≥0.4 שורי, ≥0.15 נוטה לשורי, between −0.15 and 0.15 ניטרלי, and the mirror on the bearish side.
+- Confidence: high if |S| ≥ 0.35 and ≥75% of the non-zero weight agrees; medium if |S| ≥ 0.15 and ≥60%.
+- Levels (`levelsFor`): pivots and MAs (plus liquidation clusters on 4H), at least ½ ATR away, or a 2-ATR projection when there are none.
+- Invalidation = support when bullish, resistance when bearish.
+
+**Wyckoff (`wyckoff(c)`):**
+- The range is the high/low of the 50 bars before the last 6.
+- Context comes from the 50 bars before that: accumulation, distribution, re-accumulation or redistribution.
+- Events in the last 6 bars:
+  - Spring: wick under the range, close back inside.
+  - Upthrust/UTAD.
+  - SOS/SOW: close outside on volume >1.4× average.
+  - LPS/LPSY: retest after the SOS/SOW.
+- Otherwise the phase is B (inside the range) or E (outside).
+- Rule-based; the page says it does not replace reading the chart.
+
+**Levels map (`levelMap`):**
+- Sources:
+  - Pivots and the timeframe's MAs.
+  - Liquidation zones (4H) and Bollinger bands (1D).
+  - Previous day and week high/low.
+  - Wyckoff range edges.
+  - Round numbers.
+- Levels within 0.4 ATR are merged. Strength = number of distinct sources (a round number counts 0.5).
+
+**Track record (`trackRecord`):**
+- Replays the technical part only (MA stack ×2, RSI ×1, MACD ×1.5) bar by bar.
+- Horizon: 6 bars on 4H, 7 days on 1D, 4 weeks on 1W.
+- Shows the hit rate of bullish and bearish calls against the baseline.
+- **Finding on 2026-12-01 (BTC):**
+  - 4H: bullish calls 18% (34 cases) against a 41% baseline, so worse than the baseline.
+  - 1D: 53% / 52% against 50%.
+  - 1W: 49% / 47% against 51%.
+  - In short, **the technical part has no real edge**; the user was told.
+- A live log of verdicts is kept in localStorage `snap-log-v1`.
+
+**Calculator (`calcHTML` / `hookCalcs`):**
+- Inputs: side, account, risk %, entry, stop (the invalidation level), two targets.
+- Outputs: risk $, size, value, leverage, stop %, R:R and profit at target 1.
+- Saves `snap-calc`.
+
+**UI:**
+- `pillHTML`, `miniChart`.
+- Hover on the small chart (`td.sn-s`, 150 ms) opens `#sn-pop`, half the page wide, static Plotly from `popSpec`.
+- Double-click on the name (`td.sn-n`) opens the site chart (`data-link`, via `chartLink`; ETH only for the `NEUTRAL` set), or else `#sn-big`, a full-screen view with a fixed-size `newPlot`.
+- Phones (≤760px): table rows become cards; tapping the small chart opens `#sn-big`.
+
+**Main cards (`paintMain`, `paintCbp`, `paintLev`, `paintEthCards`, `dashCard`):**
+
+| Card | Source and logic |
+|---|---|
+| זרימה נטו | CoinMetrics flows. Shows 7d in $, bar vs normal (7d net / σ of 90 days), last day, 30d, in/out, outflow days, exchange balance |
+| מטבעות יציבים | 30d in/out $, USDT and USDC separately, 7d ("flow paused"), 90d, **SSR** (market cap / stables, ranked against the last year), meaning |
+| מינוף בשוק | `levData(A)`: leverage ratio = OI (Binance + Bybit `singleOpenInterest` + OKX) ÷ exchange balance; 90-day percentile (Bybit history exact, Binance 30d, the rest scaled from Bybit); OI per exchange; crowding needle = 0.4·funding + 0.3·accounts + 0.3·top traders (vs their 30-day mean, ±2σ) |
+| Coinbase Premium | Coinbase A-USD vs Binance A-USDT: live ticker and 300 h of hourly candles; 24h/7d averages, positive hours, US session, meaning |
+
+**Full charts:** `cbprem` (`mountCbp`: hourly 12 days or daily 300 days) and `leverage` (`mountLev`, 4 panels). Their source buttons go to CryptoQuant (`EXT_SRC`).
+
+---
+
+## 7. Alerts (snapshot.js)
+
+**Storage:**
+- `alerts-cfg-v1`: `{on, items{}, sound}`.
+- `alerts-state-v1`: last value per condition.
+- `alerts-log-v1`: the log; max 30 entries, older than 14 days dropped.
+
+**Mechanism:**
+- `alCheck(key, value, item, msg)` fires only when a condition changes; the first sight is stored silently.
+- `notify()` always writes to the log (and the header bell).
+- A toast, beep and system Notification appear only if "הקפץ התראות" is on and the item is enabled.
+
+**Items:**
+- bias change per timeframe, invalidation crossed
+- funding >0.05% / <−0.03%
+- leverage ≥95th percentile
+- crowding |x| >50
+- Coinbase Premium 24h ±0.1%
+- MVRV Z <0 / >7 (ETH: <0 / >4)
+- 200W heatmap: +7% / +14% a month, dropping below 14%, price within 2% of the 200W MA
+- 2Y MA: price under it / above 5×
+- Pi Cycle cross
+- Puell <0.5 / >4
+- NUPL zone changes
+- F&G <20 / >80
+- Hash Ribbons (30d vs 60d)
+- Rainbow band changes (Bitbo power-law `Q` constants)
+
+**Each log entry has** a title, body, "מה זה אומר" and "מיקום באתר" with a link.
+
+**UI:**
+- 🔔 in the strip and the snapshot toolbar opens the settings (`alertsPanel`).
+- The header bell `.hdr-bell` opens the log (`bellPanel`): ✕ per entry, checkboxes, "מחק את המסומנות", "סמן הכל", "נקה הכל".
+
+**Limits:**
+- Alerts only run while a tab with the site is open (background tabs are fine).
+- Telegram or e-mail when the computer is off needs the user's own bot token as a secret; not built.
+- Look Into Bitcoin sells 27–39 e-mail alerts for $29 or $99 a month.
+
+---
+
+## 8. How to add or change things
+
+**A new chart:**
+1. `add('<cat>', '<id>', build, opts)` in `specs(d)` in app.js, or `add(cat, id, null)` + `ov(id, () => ({traces, layout}))` for a Plotly-native figure. Live or HTML charts: return `{html: true}` and mount into `box` (see `liqheat`, `cbprem`).
+2. Texts: `E('<id>', [title he, en], [short he, en], [long he, en])` in `texts-btc-4.js`. The long text uses the sections "מה זה:" / "איך מחשבים:" / "איך לקרוא:" / "מגבלות:".
+3. Sources: `SRC[id]` (Bitbo slug), `LIB_SRC[id]`, or `EXT_SRC[id]` (any URL); the label map is in `showChart`.
+4. A new data file: add the key to `boot.js` `KEYS` **and** fetch it in `fetch_data.py` (pick the right dict; keep the meta pruning in mind).
+5. Data that is published late: add an entry to `LAGGED`.
+
+**A new dashboard card:**
+- Add the HTML in index.html (`data-sn="…"` for snapshot.js cards, `data-card="…"` for app.js cards).
+- Then the painter: `dashCard(key, title, valHTML, zHTML, zone, sparkHTML, link, asset)`, where a link with `#c-<id>` also gives the hover explanation.
+- Or app.js `setCard(key, {value, text, zone, gauge, bar, spark})`.
+
+**A new snapshot signal:** write a `sig…()` builder that returns `S({...})` and add it to the timeframe's list in `analyze()` with a weight. Then add its chart in `popSpec` and run `node tools/snapshot-smoketest.js`.
+
+**A new alert:** add an item to `AL_ITEMS` and call `alCheck` from the relevant painter or from `alertsCycle`. Always supply the title, body, explanation, place and link.
+
+---
+
+## 9. Deploy and verify (every change)
+
+1. `node --check` every changed JS file, **chained with `&&` up to and including `git add`/`commit`** (see §12).
+2. **Cache busting:** bump `?v=N` for every changed asset in **all three** HTML files (`index.html`, `snapshot.html`, `alts.html`). Current versions:
+
+   | File | Version |
+   |---|---|
+   | alts.js | 94 |
+   | app.js | 89 |
+   | boot.js | 82 |
+   | i18n.js | 94 |
+   | liqheat.js | 83 |
+   | plotly-adapter.js | 59 |
+   | snapshot.js | 93 |
+   | texts-alts.js | 94 |
+   | texts-btc-1..3.js | 47 |
+   | texts-btc-4.js | 82 |
+   | ticker.js | 92 |
+   | styles.css | 93 |
+
+   Note: `sed 's/alts\.js/…/'` also matches `texts-alts.js`.
+3. `git add` only the files you changed. Commit messages are in English and end with:
+   ```
+   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+   Claude-Session: <session url>
+   ```
+   Then `git pull --rebase && git push` (the data loop pushes often, so always pull first).
+4. Wait about 85 s for Pages, then verify on the live site with Claude in Chrome. Use a new query string (`index.html?vNN`) and check `document.scripts` for the new versions. Run the checks in `tools/README.md`. Zero console errors.
+5. Add a short line about the change to `docs/HISTORY.md` and update this file if anything structural changed.
+
+---
+
+## 10. localStorage keys (browser state)
+
+| Key | Meaning |
+|---|---|
+| `btc-charts-lang` | he / en |
+| `btc-charts-style` | bitbo / lib (chart look) |
+| `btc-charts-favs` | favorite chart ids |
+| `btc-charts-var-<id>` | chosen variant of a chart (e.g. rainbow Bitbo/CoinCodex) |
+| `main-asset` | BTC / ETH for the home main view |
+| `snap-asset` | BTC / ETH for the snapshot page and panel |
+| `snap-calc` | calculator account + risk % |
+| `snap-log-v1` | snapshot verdict log (track record "יומן") |
+| `alerts-cfg-v1`, `alerts-state-v1`, `alerts-log-v1` | alerts (§7) |
+| `liq-sym`, `liq-range` | full liquidation heatmap selections |
+
+---
+
+## 11. Decisions the user made (do not undo without asking)
+
+- **Snapshot:** approved as a separate page plus a dashboard strip.
+- **Dashboard:**
+  - Three-row idea → final layout in §2.
+  - NUPL kept.
+  - Removed: MVRV, Pi Cycle, Puell, Power Law deviation, Hash Rate cards.
+- **Header:**
+  - No "סגנון" button: the style switch is in each chart's toolbar.
+  - No "תמונת מצב" link on index.
+  - The alert-log bell sits next to English.
+- **The sentiment tile** keeps its name and its 9 signals; it only got the hover list.
+- **Lightning:** deleted (no current source).
+- **M2/CPI:** late-data note.
+- **Mobile:** the whole site must work on phones.
+- **Liquidation heatmap and altseason** belong on the dashboard (done).
+- **Not wanted now:** economic calendar (item 6 of the improvement list).
+- **No key yet:**
+  - ETF flows: needs a SoSoValue key.
+  - Telegram: needs a bot token.
+  - BigQuery: needs `GCP_SA_KEY`.
+- **On-chain from BigQuery:** the user chose "option 2". Every chart built this way must say "נבנה על ידינו משאיבת נתונים אונליין" and link to the original page.
+
+---
+
+## 12. Pitfalls learned the hard way
+
+1. **`//` comments in one-line code.** app.js and snapshot.js have many long single-line statements; a `//` comment inserted mid-line swallows the rest (twice this session it pushed a syntax error to production). Use `/* … */` inside lines.
+2. **`node --check` must gate the commit.** In a shell chain, put `git add … && git commit … && git push` *after* `node --check … &&`, never on a separate line.
+3. **CSS class collisions.** styles.css is long, and generic names already exist (`.tr-grid` is the treasuries chart; a new `.tr-grid` broke it; the track record now uses `.trk-grid`). grep the class name before adding one. Late blocks override earlier ones; the 900px layout rule was overridden by a later desktop rule until a new media block was added at the end.
+4. **Plotly `responsive:true` inside a hidden overlay** froze the tab. Use a fixed width and `newPlot` for overlays.
+5. **Delisted Binance pairs** (e.g. XMR, Feb 2024) still answer with old candles and an old `closeTime`. Filter on `closeTime` being within 2 days.
+6. **Bybit `openInterest` counts both sides** when `singleOpenInterest` is present. Use the single side to compare with Binance/OKX.
+7. **GitHub cron does not fire** for this repo, hence the self-renewing loop. Never leave the loop in a state where a failed pull stops pushes.
+8. **The Claude in Chrome window cannot be resized** (it stays 1920px). Test phone layouts with an iframe (tools/README.md). JS output containing `& = ? % ;` may be blocked by the tool's filter: `replace(/[&=?%;]/g,' ')` before returning.
+9. **The sandbox shell cannot reach most APIs** (proxy 403: CoinMetrics, Binance, …). Test API behaviour from the live page through Claude in Chrome, and engine logic with `tools/snapshot-smoketest.js`.
+10. **WebFetch to some sites needs approval.** Reading them through the user's open Chrome tab works.
+
+---
+
+## 13. Open tasks / backlog
+
+| # | Task | Status / what is needed |
+|---|---|---|
+| 1 | **On-chain from Google BigQuery**: Entity-Adjusted Dormancy Flow and Realized Cap HODL Waves (Glassnode-style) | **Waiting for the user:** a GCP project + service account with *BigQuery Job User*, JSON key → GitHub secret `GCP_SA_KEY`, then he says "הוספתי". Next: check that `bigquery-public-data.crypto_bitcoin` is still updated (the Solana dataset stopped in March 2025), compute both metrics incrementally in Actions, note "נבנה על ידינו משאיבת נתונים אונליין (Google BigQuery)" with a Glassnode link, and add them to the dashboard |
+| 2 | Telegram alerts (computer off) | Needs the user's bot token + chat id as secrets. Binance fapi is blocked from Actions, so server-side alerts would use data-api.binance.vision (spot), CoinMetrics, and the site's data files |
+| 3 | ETF daily flows | Needs a free SoSoValue (or similar) API key from the user |
+| 4 | Dark mode | From the LIB plan; not started |
+| 5 | M2 seeds CN/JP/UK | Refresh `data/m2_{cn,jp,gb}_seed.json` from TradingView ECONOMICS:CNM2/JPM2/GBM2 every few months (TradingView MCP `mcp-tv-get-economic-data`) |
+| 6 | Snapshot track record | The technical part shows no edge. Possible next steps (ask first): re-weight toward signals that do have an edge, add Wyckoff and derivatives to the back-test when enough history is logged, show the edge next to each verdict |
+| 7 | Bitbo charts without an exact page | 64 charts have no exact Bitbo page (decision pending since v2; low priority) |
+| 8 | Economic calendar | The user declined it for now |
+
+---
+
+## 14. Session timeline (2026-11-30 → 2026-12-01)
+
+1. Site built (v1 → v2 Plotly, Bitbo-style index).
+2. Bitbo Group 1 (+26 charts) and a full Bitbo audit (formulas, fits, CoinMetrics prices).
+3. Data loop instead of cron.
+4. Look Into Bitcoin set: style switch, LIB links, new charts.
+5. Glassnode set (exchange balance, thermocap) and dashboard cards; hover preview in the sidebar.
+6. Research → **snapshot page and dashboard**.
+7. Collapsible panel; style switch moved into charts; sidebar fold; load speed (boot.js prefetch, history trim).
+8. Data-loop freeze fixed.
+9. Main view: netflow, stablecoins, Coinbase Premium, leverage (all expanded with explanations); full charts for Coinbase Premium and leverage.
+10. Snapshot hover popups and double-click full view.
+11. Site audit: Lightning removed, M2 note, phone layout, ETH everywhere on the main view, Wyckoff, levels map, track record, calculator, alerts.
+12. Ticker: indices and metals.
+13. Header alert bell with log, delete and limits; cycle alerts.
+14. XMR (delisted) fix; treasuries CSS clash fix; this handoff.
