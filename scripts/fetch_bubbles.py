@@ -33,7 +33,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
               "Chrome/126.0 Safari/537.36")
-TOP_N = 200
+TOP_N = 1000
 
 # used only when the Nasdaq screener cannot be reached (ranked by market cap at the end of 2026, roughly)
 FALLBACK = ("NVDA AAPL MSFT GOOGL AMZN META AVGO TSLA BRK-B LLY JPM WMT V ORCL MA XOM NFLX COST JNJ HD PLTR ABBV "
@@ -91,7 +91,7 @@ def screener():
         if not sym or not cap or "^" in sym:
             continue
         out.append({"s": sym, "n": (r.get("name") or "").replace(" Common Stock", "").replace(" Class A", "").strip(),
-                    "cap": cap, "last": num(r.get("lastsale")), "sec": r.get("sector") or "", "ind": r.get("industry") or "", "cty": r.get("country") or ""})
+                    "cap": cap, "last": num(r.get("lastsale")), "pct": num(r.get("pctchange")), "vol": num(r.get("volume")), "sec": r.get("sector") or "", "ind": r.get("industry") or "", "cty": r.get("country") or ""})
     out.sort(key=lambda x: -x["cap"])
     # one listing per company (GOOGL/GOOG, BRK-A/BRK-B ...): keep the larger line
     seen, uniq = set(), []
@@ -118,33 +118,81 @@ def yahoo(sym, rng, interval):
     return res.get("meta") or {}, pts, vol
 
 
-def stock_row(base):
+FULL_N = 200          # top stocks with intraday data (1H / 4H) refreshed every cycle
+DAILY_PER_RUN = 110   # ranks 201-1000: one year of daily closes, refreshed about once a day, this many per cycle
+PROFILE_PER_RUN = 25  # company profiles (description, website), refreshed about once a month
+
+
+def load_json(name, default):
+    try:
+        with open(os.path.join(DATA, name), encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def pct_from(closes, price, n):
+    """price change against the close n sessions before the latest one"""
+    if not closes:
+        return None
+    i = len(closes) - 1 - n
+    ref = closes[i] if i >= 0 else closes[0]
+    return price / ref - 1 if ref else None
+
+
+def stock_full(base):
+    """top stocks: 1 year of daily closes + 5 days of 5-minute bars (1H, 4H, 1D from the previous session's close)"""
     sym = base["s"]
     meta, day, _ = yahoo(sym, "1y", "1d")
-    meta2, intra, vol = yahoo(sym, "1d", "5m")
+    meta2, intra, vol = yahoo(sym, "5d", "5m")
     price = meta2.get("regularMarketPrice") or meta.get("regularMarketPrice")
     if not price or len(day) < 30:
         raise RuntimeError("no data")
-    prev = meta2.get("chartPreviousClose") or meta2.get("previousClose")
     closes = [c for _, c in day]
-    # the last daily close is today's (or the latest session); step back from the one before it
-    def back(n):
-        i = len(closes) - 1 - n
-        return closes[i] if i >= 0 else closes[0]
-    h1 = None
-    if len(intra) >= 13:
-        h1 = price / intra[-13][1] - 1
-    chg = {"h": h1, "d": (price / prev - 1) if prev else None, "w": price / back(5) - 1, "m": price / back(21) - 1,
-           "y": price / closes[0] - 1}
-    shares = base["cap"] / (base.get("last") or price) if base.get("last") else None
+    # sessions in the 5-minute data (US/Eastern day boundaries are fine at UTC-4/5 granularity for grouping)
+    by_day = {}
+    for t, c in intra:
+        by_day.setdefault(datetime.fromtimestamp(t - 5 * 3600, timezone.utc).date(), []).append((t, c))
+    days = sorted(by_day)
+    today = by_day[days[-1]] if days else []
+    prev = by_day[days[-2]][-1][1] if len(days) >= 2 else meta.get("chartPreviousClose")
+    h1 = price / intra[-13][1] - 1 if len(intra) >= 13 else None
+    h4 = price / intra[-49][1] - 1 if len(intra) >= 49 else None
+    chg = {"h": h1, "h4": h4, "d": (price / prev - 1) if prev else None, "w": pct_from(closes, price, 5),
+           "m": pct_from(closes, price, 21), "y": price / closes[0] - 1}
+    shares = base["cap"] / base["last"] if base.get("last") else None
     cap = shares * price if shares else base["cap"]
-    dvol = sum(v or 0 for v in vol) * price if vol else None
+    n_today = len(today)
+    dvol = sum(v or 0 for v in vol[-n_today:]) * price if vol and n_today else None
     row = {"s": sym, "n": base["n"], "p": r4(price), "cap": round(cap), "v": round(dvol) if dvol else None,
            "sec": base.get("sec", ""), "ind": base.get("ind", ""), "cty": base.get("cty", ""),
-           "ex": meta.get("exchangeName") or meta.get("fullExchangeName") or "",
-           "c": {k: (None if v is None else round(v * 100, 3)) for k, v in chg.items()}}
-    hist = {"i": [[t, r4(c)] for t, c in intra], "d": [[t, r4(c)] for t, c in day]}
+           "ex": meta.get("exchangeName") or "", "c": {k: (None if v is None else round(v * 100, 3)) for k, v in chg.items()}}
+    two = [p for d in days[-2:] for p in by_day[d]]
+    hist = {"i": [[t, r4(c)] for t, c in two], "d": [[t, r4(c)] for t, c in day]}
     return row, hist
+
+
+def stock_lite(base, daily):
+    """ranks 201-1000: price and 1D change from the Nasdaq screener, 1W/1M/1Y from the cached daily closes"""
+    price = base.get("last")
+    if not price:
+        return None
+    closes = [c for _, c in (daily or {}).get("d", [])]
+    chg = {"h": None, "h4": None, "d": base.get("pct"), "w": None, "m": None, "y": None}
+    if len(closes) >= 30:
+        chg.update({"w": pct_from(closes, price, 5), "m": pct_from(closes, price, 21), "y": price / closes[0] - 1})
+    c = {k: (None if v is None else round(v * 100, 3)) for k, v in chg.items() if k != "d"}
+    c["d"] = None if chg["d"] is None else round(chg["d"], 3)
+    return {"s": base["s"], "n": base["n"], "p": r4(price), "cap": round(base["cap"]), "v": round(base["vol"] * price) if base.get("vol") else None,
+            "sec": base.get("sec", ""), "ind": base.get("ind", ""), "cty": base.get("cty", ""), "ex": "", "c": c}
+
+
+def nasdaq_profile(sym):
+    raw = json.loads(http(f"https://api.nasdaq.com/api/company/{urllib.request.quote(sym)}/company-profile", timeout=20))
+    d = raw.get("data") or {}
+    val = lambda k: ((d.get(k) or {}).get("value") or "").strip()  # noqa: E731
+    desc = clean(val("CompanyDescription"), 700)
+    return {"desc": desc, "web": val("CompanyUrl"), "addr": clean(val("Address"), 160), "ts": int(time.time())}
 
 
 def fetch_stocks():
@@ -155,23 +203,48 @@ def fetch_stocks():
         print(f"bubbles: nasdaq screener failed ({e}); using the fixed list", file=sys.stderr)
         base = [{"s": s, "n": s, "cap": 0} for s in FALLBACK]
         src = "fixed list"
+    top, rest = base[:FULL_N], base[FULL_N:]
     rows, hist, failed = [], {}, []
 
     def one(b):
         try:
-            return stock_row(b)
+            return stock_full(b)
         except Exception as e:  # noqa: BLE001
             failed.append(f"{b['s']}: {e}"[:80])
             return None
 
     with ThreadPoolExecutor(max_workers=12) as ex:
-        for res in ex.map(one, base):
+        for res in ex.map(one, top):
             if res:
                 rows.append(res[0])
                 hist[res[0]["s"]] = res[1]
     if len(rows) < 20:
         raise RuntimeError(f"only {len(rows)} stocks ({failed[:3]})")
-    # with the fixed list the market cap comes from Yahoo's daily volume x price ranking only if the screener failed
+
+    # ranks 201-1000: refresh the oldest daily histories (at most DAILY_PER_RUN per cycle)
+    dcache = load_json("stocks-daily.json", {})
+    now_ts = int(time.time())
+    due = sorted([b for b in rest if now_ts - (dcache.get(b["s"]) or {}).get("ts", 0) > 20 * 3600],
+                 key=lambda b: (dcache.get(b["s"]) or {}).get("ts", 0))[:DAILY_PER_RUN]
+
+    def daily(b):
+        try:
+            _, day, _ = yahoo(b["s"], "1y", "1d")
+            return b["s"], {"ts": now_ts, "d": [[t, r4(c)] for t, c in day]}
+        except Exception:  # noqa: BLE001
+            return b["s"], None
+
+    with ThreadPoolExecutor(max_workers=10) as ex:
+        for sym, val in ex.map(daily, due):
+            if val:
+                dcache[sym] = val
+    keep = {b["s"] for b in rest}
+    dcache = {k: v for k, v in dcache.items() if k in keep}
+    for b in rest:
+        r = stock_lite(b, dcache.get(b["s"]))
+        if r:
+            rows.append(r)
+
     rows.sort(key=lambda r: -(r["cap"] or 0))
     for i, r in enumerate(rows):
         r["r"] = i + 1
@@ -183,10 +256,40 @@ def fetch_stocks():
             idx[key] = {"p": r4(p), "d": round((p / pc - 1) * 100, 3) if p and pc else None}
         except Exception as e:  # noqa: BLE001
             print(f"bubbles: index {sym} failed: {e}", file=sys.stderr)
+
+    # company profiles (About tab): oldest first, about once a month each
+    prof = load_json("stocks-profile.json", {})
+    want = [r["s"] for r in rows]
+    due_p = sorted([s for s in want if now_ts - (prof.get(s) or {}).get("ts", 0) > 30 * 86400],
+                   key=lambda s: (prof.get(s) or {}).get("ts", 0))[:PROFILE_PER_RUN]
+    for sym in due_p:
+        try:
+            prof[sym] = nasdaq_profile(sym)
+        except Exception:  # noqa: BLE001
+            prof[sym] = {"ts": now_ts - 29 * 86400}  # retry in a day
+        time.sleep(0.3)
+    prof = {k: v for k, v in prof.items() if k in set(want)}
+
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
-    write("stocks.json", {"updated": now, "source": src + " + Yahoo Finance", "idx": idx, "rows": rows,
+    write("stocks.json", {"updated": now, "source": src + " + Yahoo Finance", "idx": idx, "rows": rows, "full": FULL_N,
                           "failed": len(failed)})
-    write("stocks-hist.json", {"updated": now, "h": hist})
+    # chart history in three files so a popup only loads the part it needs (by rank)
+    rank = {r["s"]: r["r"] for r in rows}
+    parts = [{}, {}, {}]
+    for r in rows:
+        k = 0 if r["r"] <= FULL_N else 1 if r["r"] <= 600 else 2
+        if k == 0 and r["s"] in hist:
+            parts[0][r["s"]] = hist[r["s"]]
+        elif k and r["s"] in dcache:
+            parts[k][r["s"]] = {"d": dcache[r["s"]]["d"]}
+    for k in range(3):
+        write(f"stocks-hist-{k}.json", {"updated": now, "h": parts[k]})
+    write("stocks-daily.json", dcache)
+    write("stocks-profile.json", prof)
+    old = os.path.join(DATA, "stocks-hist.json")
+    if os.path.exists(old):
+        os.remove(old)
+    del rank
     return len(rows)
 
 

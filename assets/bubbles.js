@@ -91,7 +91,7 @@
     addTo: ['הוסף לרשימה', 'Add to list'], emptyList: ['הרשימה ריקה. הוסף נכסים עם ☆ בחלון של כל נכס או בתצוגת הרשימה.', 'The list is empty. Add assets with ☆ in an asset window or the list view.'],
     otherMode: ['ברשימה יש גם נכסים מהלשונית השנייה (קריפטו / מניות).', 'This list also has assets from the other tab (crypto / stocks).'],
     allNews: ['הכל', 'All'], cryptoNews: ['קריפטו', 'Crypto'], stockNews: ['מניות', 'Stocks'], watchNews: ['שלי', 'Mine'],
-    noData: ['אין נתונים', 'No data'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
+    noData: ['אין נתונים', 'No data'], industries: ['תעשיות', 'Industries'], noIntra: ['למניה הזאת אין נתונים תוך-יומיים, מוצגים 5 ימי מסחר', 'No intraday data for this stock, showing 5 sessions'], stocksNoH: [' מניות בלי נתון לטווח הזה (שעה ו-4 שעות זמינים לטופ 200).', ' stocks have no value on this timeframe (1H and 4H cover the top 200).'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
     helpTitle: ['איך משתמשים', 'How to use'],
     helpBody: [
       'גודל הבועה = גודל השינוי בטווח שבחרת (או שווי שוק / מחזור, לפי התצוגה). ירוק עלה, אדום ירד.\n• לחיצה על בועה פותחת חלון עם גרף, נתונים, חדשות, בורסות, מטבעות דומים ותיאור.\n• אפשר לגרור בועות.\n• ＋ למעלה יוצר תצוגה משלך: טווח (מדקה עד שנה) ותוכן הבועה.\n• סינון (משפך): דירוג 1–1,200, אקוסיסטמים, נרטיבים, רשימות מעקב, או "השווה הכל" לקטגוריות.\n• רשימות מעקב נשמרות בדפדפן שלך בלבד.\n• כלי הפיצוץ מוציא בועות מהמסך; רענון מחזיר אותן.',
@@ -108,7 +108,7 @@
 
   // ---------------------------------------------------------------- state
   const TF = {
-    m1: { l: '1m', bn: '1m' }, m5: { l: '5m', bn: '5m' }, m15: { l: '15m', bn: '15m' }, h: { l: '1H', cg: '1h', st: 'h' }, h4: { l: '4H', bn: '4h' },
+    m1: { l: '1m', bn: '1m' }, m5: { l: '5m', bn: '5m' }, m15: { l: '15m', bn: '15m' }, h: { l: '1H', cg: '1h', st: 'h' }, h4: { l: '4H', bn: '4h', st: 'h4' },
     d: { l: '1D', cg: '24h', st: 'd' }, w: { l: '1W', cg: '7d', st: 'w' }, m: { l: '1M', cg: '30d', st: 'm' }, y: { l: '1Y', cg: '1y', st: 'y' }
   };
   const TF_ORDER = ['m1', 'm5', 'm15', 'h', 'h4', 'd', 'w', 'm', 'y'];
@@ -300,15 +300,16 @@
     });
     if (f.type === 'rank') return rows.slice((f.range || 0) * 100, (f.range || 0) * 100 + 100).map(mk);
     if (f.type === 'sector') return rows.filter((r) => r.sec === f.id).map(mk);
+    if (f.type === 'industry') return rows.filter((r) => r.ind === f.id).map(mk);
     if (f.type === 'watch') { const L = S.watch.lists.find((x) => x.id === f.id); const ids = L ? L.items.filter((k) => k.startsWith('s:')).map((k) => k.slice(2)) : []; return rows.filter((r) => ids.includes(r.s)).map(mk); }
     if (f.type === 'trend') { const k = TF[view().tf].st || 'd'; return rows.slice().sort((a, b) => Math.abs(b.c[k] || 0) - Math.abs(a.c[k] || 0)).slice(0, 30).map(mk); }
     if (f.type === 'compare') {
-      const by = {};
-      rows.forEach((r) => { if (!r.sec) return; (by[r.sec] = by[r.sec] || []).push(r); });
-      return Object.keys(by).map((sec) => {
+      const by = {}, fld = f.set === 'ind' ? 'ind' : 'sec';
+      rows.forEach((r) => { if (!r[fld]) return; (by[r[fld]] = by[r[fld]] || []).push(r); });
+      return Object.keys(by).filter((k) => by[k].length >= (fld === 'ind' ? 3 : 1)).map((sec) => {
         const g = by[sec], cap = g.reduce((a, r) => a + (r.cap || 0), 0), ch = {};
-        ['h', 'd', 'w', 'm', 'y'].forEach((k) => { let s = 0, w = 0; g.forEach((r) => { if (fin(r.c[k])) { s += r.c[k] * (r.cap || 0); w += r.cap || 0; } }); ch[k] = w ? s / w : null; });
-        return { k: 'g:' + sec, type: 'g', id: sec, sym: sec, name: sec + ' (' + g.length + ')', img: mk(g[0]).img, cap, vol: g.reduce((a, r) => a + (r.v || 0), 0), ch0: ch, ch: {}, sector: true };
+        ['h', 'h4', 'd', 'w', 'm', 'y'].forEach((k) => { let s = 0, w = 0; g.forEach((r) => { if (fin(r.c[k])) { s += r.c[k] * (r.cap || 0); w += r.cap || 0; } }); ch[k] = w ? s / w : null; });
+        return { k: 'g:' + sec, type: 'g', id: sec, sym: sec.length > 22 ? sec.slice(0, 20) + '…' : sec, name: sec + ' (' + g.length + ')', img: mk(g[0]).img, cap, vol: g.reduce((a, r) => a + (r.v || 0), 0), ch0: ch, ch: {}, sector: fld === 'sec', industry: fld === 'ind' };
       });
     }
     return rows.slice(0, 100).map(mk);
@@ -322,6 +323,7 @@
     if (fin(lp) && fin(it.bnAt) && it.bnAt > 0) ratio = lp / it.bnAt;
     if (fin(it.base)) it.price = it.base * ratio;
     ['h', 'd', 'w', 'm', 'y'].forEach((k) => { const v = it.ch0[k]; it.ch[k] = fin(v) ? ((1 + v / 100) * ratio - 1) * 100 : null; });
+    if (it.type !== 'c') { it.ch.h4 = fin(it.ch0.h4) ? it.ch0.h4 : null; return; }
     ['m1', 'm5', 'm15', 'h4'].forEach((k) => {
       const wk = winKey(it), w = S.bnWin[k] && wk ? S.bnWin[k][wk] : null;
       it.ch[k] = w && w.o > 0 ? ((fin(lp) ? lp : w.c) / w.o - 1) * 100 : null;
@@ -408,6 +410,7 @@
     const tf = view().tf;
     if (S.mode === 'crypto' && TF[tf].bn && S.filter.type !== 'compare') { const miss = S.items.filter((it) => !fin(it.ch[tf])).length; if (miss) n.push(miss + t('onlyBn')); }
     if (S.filter.type === 'compare' && S.mode === 'crypto') n.push(t('catNote'));
+    if (S.mode === 'stocks' && S.filter.type !== 'compare') { const miss = S.items.filter((it) => !fin(it.ch[tf])).length; if (miss) n.push(miss + t('stocksNoH')); }
     if (S.mode === 'stocks' && S.stocks) { const m = (Date.now() - Date.parse(S.stocks.updated)) / 60000; n.push(t('stocksAge') + t('ago') + Math.max(0, Math.round(m)) + t('min') + t('agoE')); }
     if (S.pop) n.push(t('popHint'));
     if (S.popped.size) n.push(t('popped') + S.popped.size);
@@ -793,11 +796,11 @@
   function paintFilter(tab) {
     S.leftTab = tab;
     const crypto = S.mode === 'crypto';
-    const tabs = crypto ? [['rank', 'ranking'], ['watch', 'myWatch'], ['eco', 'eco'], ['narr', 'narr']] : [['rank', 'ranking'], ['watch', 'myWatch'], ['sec', 'sectors']];
+    const tabs = crypto ? [['rank', 'ranking'], ['watch', 'myWatch'], ['eco', 'eco'], ['narr', 'narr']] : [['rank', 'ranking'], ['watch', 'myWatch'], ['sec', 'sectors'], ['ind', 'industries']];
     let body = '';
     const f = S.filter;
     if (tab === 'rank') {
-      const n = crypto ? 12 : Math.max(1, Math.ceil(((S.stocks && S.stocks.rows.length) || 100) / 100));
+      const n = crypto ? 12 : Math.max(1, Math.min(10, Math.ceil(((S.stocks && S.stocks.rows.length) || 100) / 100)));
       body = '<div class="bb-chips">' + Array.from({ length: n }, (_, i) => '<button type="button" class="bb-chip' + (f.type === 'rank' && (f.range || 0) === i ? ' on' : '') + '" data-range="' + i + '">' + (i * 100 + 1) + ' - ' + (i * 100 + 100) + '</button>').join('') + '</div>';
     } else if (tab === 'watch') {
       body = '<div class="bb-chips">' + S.watch.lists.map((L) => '<button type="button" class="bb-chip' + (f.type === 'watch' && f.id === L.id ? ' on' : '') + '" data-watch="' + esc(L.id) + '">' + esc(listName(L)) + ' (' + L.items.length + ')</button>').join('') +
@@ -806,6 +809,12 @@
       const L = tab === 'eco' ? ECOS : NARR;
       body = '<div class="bb-chips"><button type="button" class="bb-chip wide' + (f.type === 'compare' && f.set === tab ? ' on' : '') + '" data-compare="' + tab + '">' + t('compareAll') + '</button>' +
         L.map(([id, nm]) => '<button type="button" class="bb-chip' + (f.type === 'cat' && f.id === id ? ' on' : '') + '" data-cat="' + id + '" data-name="' + esc(nm) + '">' + esc(nm) + '</button>').join('') + '</div>';
+    } else if (tab === 'ind') {
+      const cnt = {};
+      ((S.stocks && S.stocks.rows) || []).forEach((r) => { if (r.ind) cnt[r.ind] = (cnt[r.ind] || 0) + 1; });
+      const inds = Object.keys(cnt).filter((k) => cnt[k] >= 3).sort((a, b) => cnt[b] - cnt[a]);
+      body = '<div class="bb-chips"><button type="button" class="bb-chip wide' + (f.type === 'compare' && f.set === 'ind' ? ' on' : '') + '" data-compare="ind">' + t('compareAll') + '</button>' +
+        inds.map((s0) => '<button type="button" class="bb-chip' + (f.type === 'industry' && f.id === s0 ? ' on' : '') + '" data-industry="' + esc(s0) + '">' + esc(s0) + ' (' + cnt[s0] + ')</button>').join('') + '</div>';
     } else if (tab === 'sec') {
       const secs = Array.from(new Set(((S.stocks && S.stocks.rows) || []).map((r) => r.sec).filter(Boolean))).sort();
       body = '<div class="bb-chips"><button type="button" class="bb-chip wide' + (f.type === 'compare' ? ' on' : '') + '" data-compare="sec">' + t('compareAll') + '</button>' +
@@ -824,9 +833,11 @@
     else if ((b = g('data-compare'))) { applyFilter({ type: 'compare', set: b.dataset.compare }); paintFilter(S.leftTab); }
     else if ((b = g('data-cat'))) { applyFilter({ type: 'cat', id: b.dataset.cat, name: b.dataset.name }); paintFilter(S.leftTab); }
     else if ((b = g('data-sector'))) { applyFilter({ type: 'sector', id: b.dataset.sector, name: b.dataset.sector }); paintFilter('sec'); }
+    else if ((b = g('data-industry'))) { applyFilter({ type: 'industry', id: b.dataset.industry, name: b.dataset.industry }); paintFilter('ind'); }
   });
   function openGroup(it) {
     if (it.sector) applyFilter({ type: 'sector', id: it.id, name: it.id });
+    else if (it.industry) applyFilter({ type: 'industry', id: it.id, name: it.id });
     else applyFilter({ type: 'cat', id: it.id, name: it.name });
   }
 
@@ -1111,7 +1122,7 @@
   }
   function paintTiles() {
     const it = S.cur.it;
-    const ks = it.type === 'c' ? ['h', 'h4', 'd', 'w', 'm', 'y'] : ['h', 'd', 'w', 'm', 'y'];
+    const ks = ['h', 'h4', 'd', 'w', 'm', 'y'];
     $('#bb-tiles').innerHTML = ks.map((k) => { const v = it.ch[k]; return '<div class="bb-tile ' + (fin(v) ? (v >= 0 ? 'u' : 'd') : '') + (k === S.cur.ctf ? ' cur' : '') + '" data-ct="' + k + '">' + TF[k].l + '<b>' + pct(v) + '</b></div>'; }).join('');
     $('#bb-mp').textContent = money(it.price);
     const md = $('#bb-md'); md.textContent = pct(it.ch.d); md.className = cls(it.ch.d);
@@ -1124,6 +1135,9 @@
         [t('vol24'), money(it.vol, 0)], ['24H', money(it.lo) + ' – ' + money(it.hi)], [t('ath'), money(it.ath) + ' <span class="' + cls(it.athP) + '">' + pct(it.athP, 1) + '</span>'], [t('atl'), money(it.atl)]);
     } else {
       rows.push([t('rank'), it.rank ? '#' + it.rank : '—'], [t('mcap'), money(it.cap, 0)], [t('volDay'), money(it.vol, 0)], [t('sector'), esc(it.sec || '—')], [t('industry'), esc(it.ind || '—')], [t('country'), esc(it.cty || '—')], [t('exchange'), esc(it.ex || '—')]);
+      const pf = (S.prof || {})[it.sym];
+      if (pf && pf.web) rows.push([lang === 'he' ? 'אתר' : 'Website', '<a href="' + esc(/^https?:/.test(pf.web) ? pf.web : 'https://' + pf.web) + '" target="_blank" rel="noopener">' + esc(pf.web.replace(/^https?:\/\/(www\.)?/, '')) + '</a>']);
+      if (!S.prof) siteData('stocks-profile.json').then((j) => { S.prof = j; if (S.cur && S.cur.it === it) paintStats(); }).catch(() => { S.prof = {}; });
     }
     $('#bb-stats').innerHTML = rows.map(([a, b]) => '<div><span>' + a + '</span><span>' + b + '</span></div>').join('');
   }
@@ -1221,7 +1235,11 @@
     if (tab === 'similar') return paintSimilar(box);
     if (tab === 'about') {
       if (it.type === 's') {
-        box.innerHTML = '<div class="bb-about"><b>' + esc(it.name) + ' (' + esc(it.sym) + ')</b>\n' + t('sector') + ': ' + esc(it.sec || '—') + '\n' + t('industry') + ': ' + esc(it.ind || '—') + '\n' + t('country') + ': ' + esc(it.cty || '—') + '\n' + t('exchange') + ': ' + esc(it.ex || '—') + '\n\n' +
+        if (!S.prof) { box.innerHTML = '<p class="bb-empty">' + t('loading') + '</p>'; siteData('stocks-profile.json').then((j) => { S.prof = j; if (S.cur && S.cur.it === it && S.cur.tab === 'about') paintTab(); }).catch(() => { S.prof = {}; paintTab(); }); return; }
+        const pf = S.prof[it.sym] || {};
+        box.innerHTML = (pf.desc ? '<div class="bb-about" dir="ltr">' + esc(pf.desc) + '</div><p class="muted" style="font-size:12px">' + (lang === 'he' ? 'תיאור: Nasdaq' : 'Description: Nasdaq') + '</p>' : '') +
+          (pf.web ? '<p><a href="' + esc(/^https?:/.test(pf.web) ? pf.web : 'https://' + pf.web) + '" target="_blank" rel="noopener">' + esc(pf.web) + ' ↗</a></p>' : '') +
+          '<div class="bb-about"><b>' + esc(it.name) + ' (' + esc(it.sym) + ')</b>\n' + t('sector') + ': ' + esc(it.sec || '—') + '\n' + t('industry') + ': ' + esc(it.ind || '—') + '\n' + t('country') + ': ' + esc(it.cty || '—') + '\n' + t('exchange') + ': ' + esc(it.ex || '—') + '\n\n' +
           '<a href="https://finance.yahoo.com/quote/' + encodeURIComponent(it.sym) + '/profile" target="_blank" rel="noopener">' + (lang === 'he' ? 'פרופיל החברה ב-Yahoo Finance ↗' : 'Company profile on Yahoo Finance ↗') + '</a></div>';
         return;
       }
@@ -1261,7 +1279,7 @@
 
   // chart tab: own line chart (Binance candles or CoinGecko / site history) or the TradingView widget
   function paintChartTab(box) {
-    const it = S.cur.it, ks = it.type === 'c' ? ['h', 'h4', 'd', 'w', 'm', 'y'] : ['h', 'd', 'w', 'm', 'y'];
+    const it = S.cur.it, ks = ['h', 'h4', 'd', 'w', 'm', 'y'];
     const tvSym = it.type === 'c' ? (it.bn ? 'BINANCE:' + it.bn : it.by ? 'BYBIT:' + it.by : it.sym + 'USD') : it.sym;
     const src = S.cur.tv ? 'TradingView (' + tvSym + ')' : it.type === 's' ? 'Yahoo Finance' : it.bn ? 'Binance (' + it.bn + ')' : it.by ? 'Bybit (' + it.by + ')' : 'CoinGecko';
     const srcLine = '<div class="bb-src">' + t('chartSrc') + ': ' + esc(src) + (it.type === 'c' ? ' · ' + t('priceSrc') + ': ' + esc(it.bn ? 'Binance' : it.by ? 'Bybit' : 'CoinGecko') : '') + '</div>';
@@ -1269,14 +1287,20 @@
       (S.cur.tv ? '' : '<div class="bb-seg">' + ks.map((k) => '<button type="button" data-cseg="' + k + '" class="' + (k === S.cur.ctf ? 'on' : '') + '">' + TF[k].l + '</button>').join('') + '</div>') + '</div>' +
       (S.cur.tv ? '<iframe class="bb-tv" src="https://s.tradingview.com/widgetembed/?symbol=' + encodeURIComponent(tvSym) + '&interval=60&theme=dark&style=1&timezone=Asia%2FJerusalem&locale=' + (lang === 'he' ? 'he_IL' : 'en') + '&hidesidetoolbar=0&saveimage=0&withdateranges=1" title="TradingView" loading="lazy"></iframe>'
         : '<div class="bb-chart" id="bb-chart"><p class="bb-empty">' + t('loading') + '</p></div>') + srcLine;
-    if (!S.cur.tv) chartData(it, S.cur.ctf).then((pts) => { if (S.cur && S.cur.it === it && !S.cur.tv) drawChart($('#bb-chart'), pts); }).catch(() => { const el = $('#bb-chart'); if (el) el.innerHTML = '<p class="bb-empty">' + t('noData') + '</p>'; });
+    S.cur.note = '';
+    if (!S.cur.tv) chartData(it, S.cur.ctf).then((pts) => { if (S.cur && S.cur.it === it && !S.cur.tv) { drawChart($('#bb-chart'), pts); if (S.cur.note) { const sl = box.querySelector('.bb-src'); if (sl) sl.textContent += ' · ' + S.cur.note; } } }).catch(() => { const el = $('#bb-chart'); if (el) el.innerHTML = '<p class="bb-empty">' + t('noData') + '</p>'; });
   }
   async function chartData(it, tf) {
     if (it.type === 's') {
-      if (!S.stocksHist) S.stocksHist = await siteData('stocks-hist.json');
-      const h = (S.stocksHist.h || {})[it.sym]; if (!h) throw new Error('none');
-      if (tf === 'h') return h.i.slice(-13);
-      if (tf === 'd') return h.i;
+      const full = (S.stocks && S.stocks.full) || 200, part = !it.rank || it.rank <= full ? 0 : it.rank <= 600 ? 1 : 2;
+      S.stocksHist = S.stocksHist || {};
+      if (!S.stocksHist[part]) S.stocksHist[part] = await siteData('stocks-hist-' + part + '.json');
+      const h = (S.stocksHist[part].h || {})[it.sym]; if (!h) throw new Error('none');
+      if (h.i && h.i.length) {
+        if (tf === 'h') return h.i.slice(-13);
+        if (tf === 'h4') return h.i.slice(-49);
+        if (tf === 'd') { const last = new Date((h.i[h.i.length - 1][0] - 5 * 3600) * 1000).toISOString().slice(0, 10); return h.i.filter((p) => new Date((p[0] - 5 * 3600) * 1000).toISOString().slice(0, 10) === last); }
+      } else if (tf === 'h' || tf === 'h4' || tf === 'd') { S.cur.note = t('noIntra'); return h.d.slice(-6); }
       const n = { w: 6, m: 22, y: 400 }[tf];
       return h.d.slice(-n);
     }
