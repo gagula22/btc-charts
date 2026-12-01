@@ -146,7 +146,12 @@
   // ---------------------------------------------------------------- formatting
   const CUR = { usd: '$', eur: '€', ils: '₪', gbp: '£' };
   const fx = () => S.fx[S.set.cur] || 1;
-  function money(v, dec) {
+  // numbers stay left-to-right inside Hebrew text (unicode isolates; removed again for the canvas)
+  const LRI = '\u2066', PDI = '\u2069', iso = (x) => LRI + x + PDI, plain = (x) => String(x).replace(/[\u2066\u2069]/g, '');
+  function money(v, dec) { return fin(v) ? iso(money0(v, dec)) : '—'; }
+  function big(v) { return fin(v) ? iso(big0(v)) : '—'; }
+  function pct(v, d) { return fin(v) ? iso(pct0(v, d)) : '—'; }
+  function money0(v, dec) {
     if (!fin(v)) return '—';
     v *= fx();
     const c = CUR[S.set.cur] || '$', a = Math.abs(v);
@@ -159,7 +164,7 @@
     else s = '0';
     return c + s;
   }
-  function big(v) {
+  function big0(v) {
     if (!fin(v)) return '—';
     v *= fx();
     const c = CUR[S.set.cur] || '$', a = Math.abs(v);
@@ -169,7 +174,7 @@
     if (a >= 1e3) return c + (v / 1e3).toFixed(1) + 'K';
     return c + v.toFixed(0);
   }
-  function pct(v, d) {
+  function pct0(v, d) {
     if (!fin(v)) return '—';
     const dd = d != null ? d : Math.abs(v) >= 1000 ? 0 : Math.abs(v) >= 100 ? 1 : 2;
     return (v >= 0 ? '+' : '') + v.toFixed(dd) + '%';
@@ -194,6 +199,14 @@
       ch0: { h: c.price_change_percentage_1h_in_currency, d: c.price_change_percentage_24h_in_currency, w: c.price_change_percentage_7d_in_currency, m: c.price_change_percentage_30d_in_currency, y: c.price_change_percentage_1y_in_currency },
       ch: {}, bn: null, bnAt: null
     };
+  }
+  // stablecoins, tokenized gold and treasury / yield tokens barely move and would only clutter the bubbles
+  const GOLD = new Set(['paxg', 'xaut', 'kau', 'xaum', 'pmgt']);
+  function flat(it) {
+    const sy = it.sym.toLowerCase(), c = it.ch0;
+    if (STABLE.has(sy) || GOLD.has(sy)) return true;
+    const a = (v) => (fin(v) ? Math.abs(v) : 0);
+    return a(c.d) < 0.35 && a(c.w) < 0.8 && a(c.m) < 1.8;
   }
   const MK = (q) => CG + '/coins/markets?vs_currency=usd&order=market_cap_desc&sparkline=true&price_change_percentage=1h,24h,7d,30d,1y' + q;
 
@@ -246,6 +259,7 @@
     }
     await loadBinanceList();
     list.forEach((it) => { if (it.type === 'c') linkBinance(it); });
+    if (f.type !== 'watch') list = list.filter((it) => it.type !== 'c' || !flat(it));
     return list;
   }
 
@@ -402,7 +416,7 @@
     const mx = Math.max(...w, 1e-9);
     w = w.map((x) => Math.pow(Math.max(x, mx * 0.035), view().c === 'cap' || view().c === 'vol' ? 1 : 0.85));
     const sum = w.reduce((a, b) => a + b, 0) || 1;
-    const area = W * H * (arr.length < 25 ? 0.42 : 0.58);
+    const area = W * H * (arr.length < 25 ? 0.4 : 0.52);
     const rMax = Math.min(W, H) * (arr.length < 12 ? 0.3 : 0.2), rMin = Math.max(9, Math.min(W, H) * 0.012);
     let k = Math.sqrt(area / Math.PI / sum);
     for (let pass = 0; pass < 4; pass++) {
@@ -437,7 +451,7 @@
   }
   function sprite(b) {
     const it = b.it, v = valueOf(it), up = !fin(v) || v >= 0;
-    const r = Math.round(b.r), lab = label(it), io = S.set.logos ? imgs.get(it.img) : null, hl = S.set.hl && it.bn;
+    const r = Math.round(b.r), lab = plain(label(it)), io = S.set.logos ? imgs.get(it.img) : null, hl = S.set.hl && it.bn;
     const key = r + '|' + lab + '|' + up + '|' + (io && io.ok) + '|' + hl + '|' + it.sym + '|' + fx();
     if (key === b.key && b.spr) return b.spr;
     b.key = key;
@@ -505,11 +519,11 @@
     for (const b of arr) {
       b.r += (b.tr - b.r) * 0.12;
       if (b === (drag && drag.b)) continue;
-      b.vx += (cx - b.x) * 0.00035 * (W < 700 ? 2 : 1);
-      b.vy += (cy - b.y) * 0.00035 * (H > W ? 0.6 : 1.4);
+      b.vx += (cx - b.x) * 0.00025 * (H / W);
+      b.vy += (cy - b.y) * 0.00025 * (W > H ? 1.2 : 0.8);
       b.vx += (Math.random() - 0.5) * 0.03; b.vy += (Math.random() - 0.5) * 0.03;
     }
-    for (let it = 0; it < 2; it++) {
+    for (let it = 0; it < 4; it++) {
       for (let i = 0; i < arr.length; i++) {
         const a = arr[i];
         for (let j = i + 1; j < arr.length; j++) {
@@ -522,8 +536,8 @@
           const ma = a.r * a.r, mb = b.r * b.r, tot = ma + mb;
           let fa = mb / tot, fb = ma / tot;
           if (drag && drag.b === a) { fa = 0; fb = 1; } else if (drag && drag.b === b) { fa = 1; fb = 0; }
-          a.x -= dx * ov * fa * 0.5; a.y -= dy * ov * fa * 0.5;
-          b.x += dx * ov * fb * 0.5; b.y += dy * ov * fb * 0.5;
+          a.x -= dx * ov * fa * 0.8; a.y -= dy * ov * fa * 0.8;
+          b.x += dx * ov * fb * 0.8; b.y += dy * ov * fb * 0.8;
           const kv = 0.02;
           a.vx -= dx * ov * fa * kv; a.vy -= dy * ov * fa * kv; b.vx += dx * ov * fb * kv; b.vy += dy * ov * fb * kv;
         }
