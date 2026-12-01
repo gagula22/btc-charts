@@ -2211,7 +2211,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', hashrate: 'hash', adrbal: 'adrbal' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; c.addEventListener('click', () => { location.hash = '#c-' + id; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-' + id; }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; c.addEventListener('click', () => { location.hash = '#c-' + id; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-' + id; }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
@@ -2264,7 +2264,16 @@
       setCard('thermo', { value: v.toFixed(1), text: v < 6 ? t('zCheap') : v > 25 ? t('zExp') : t('zNeutral'), zone: v < 6 ? 'ok' : v > 25 ? 'bad' : '', gauge: [v, 0, 40, [[6, ZC.g], [12, ZC.lg], [25, ZC.y], [32, ZC.o], [40, ZC.r]]], spark: last365(R, r) }); } else setCard('thermo', '—');
     if (d.s2f463 && d.supX) { const S = { t0: d.supX.t0, v: d.s2f463 }, m = at(S, tt), v = price / m;
       setCard('s2fdef', { value: v.toFixed(2), text: (I.lang === 'he' ? 'מודל: ' : 'Model: ') + usd(m), zone: v < 1 ? 'ok' : v > 3 ? 'bad' : '', gauge: [v, 0, 4, [[1, ZC.g], [2, ZC.lg], [3, ZC.y], [4, ZC.r]]], spark: last365(d.P, d.P.v.map((x, i) => x / at(S, tAt(d.P, i)))) }); } else setCard('s2fdef', '—');
-    if (d.c.hash_rate) { const [a, , pc] = chg30(d.c.hash_rate);
+    { // 200-week MA heatmap: monthly % increase of the 200WMA (colour scale 0-16% like Look Into Bitcoin)
+      const w = d.sma1400, i = w.length - 1, g = (w[i] / w[i - 30] - 1) * 100;
+      const col = g < 2 ? '#1e40af' : g < 4 ? '#0098ff' : g < 7 ? '#2cc98a' : g < 10 ? '#e6d200' : g < 13 ? '#ff6f00' : '#e11d1d';
+      setCard('heat200', { value: (g >= 0 ? '+' : '') + g.toFixed(2) + '%', text: (I.lang === 'he' ? 'גידול חודשי · ממוצע: ' : 'Monthly rise · MA: ') + usd(w[i]), zone: g < 4 ? 'ok' : g > 10 ? 'bad' : '',
+        gauge: [Math.max(0, g), 0, 16, [[2, '#6a1b9a'], [4, '#1e40af'], [7, '#2cc98a'], [10, '#e6d200'], [13, '#ff6f00'], [16, '#e11d1d']]], spark: last365(d.P, w.map((x, k) => (k >= 30 ? (x / w[k - 30] - 1) * 100 : NaN))) });
+      const hc = document.querySelector('[data-card="heat200"] .v'); if (hc) hc.style.color = col;
+    }
+    if (d.s2f463 && d.supX) { const S = { t0: d.supX.t0, v: d.s2f463 }, m = at(S, tt);
+      setCard('s2f', { value: usd(m), text: (I.lang === 'he' ? 'מחיר מול המודל: ×' : 'Price vs model: ×') + (price / m).toFixed(2), zone: price < m ? 'ok' : price > 3 * m ? 'bad' : '', spark: last365(d.P, d.P.v.map((x, k) => at(S, tAt(d.P, k)))) }); } else setCard('s2f', '—');
+    if (d.c.hash_rate) { const [a, , pc] = chg30({ v: sma(d.c.hash_rate.v, 7) }); // 7-day average: the daily estimate is noisy
       setCard('hashrate', { value: (a / 1e6).toFixed(0) + ' EH/s', text: L30 + pctFmt(pc, 1), zone: pc > 0 ? 'ok' : pc < -0.1 ? 'bad' : '', spark: last365(d.c.hash_rate, sma(d.c.hash_rate.v, 7)) }); } else setCard('hashrate', '—');
     if (d.c.adr_bal) { const [a, dd, pc] = chg30(d.c.adr_bal);
       setCard('adrbal', { value: big(a), text: L30 + sg(dd) + ' (' + pctFmt(pc, 1) + ')', zone: dd > 0 ? 'ok' : '', spark: last365(d.c.adr_bal, d.c.adr_bal.v) }); } else setCard('adrbal', '—');
