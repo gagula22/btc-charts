@@ -468,7 +468,7 @@
   let pageState = { A: 'BTC', res: null };
   function renderPage(root) {
     try { const q = new URLSearchParams(location.search).get('a'); pageState.A = q === 'ETH' ? 'ETH' : (localStorage.getItem('snap-asset') === 'ETH' ? 'ETH' : 'BTC'); } catch (_) { /* ignore */ }
-    root.innerHTML = '<div class="sn-bar"><div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div>' +
+    root.innerHTML = '<button type="button" class="sn-close" aria-label="Close">✕</button><div class="sn-bar"><button type="button" class="sn-back"></button><div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div>' +
       '<button type="button" class="sn-run"></button><button type="button" class="sn-copy"></button><span class="sn-at muted"></span></div>' +
       '<div class="sn-pills"></div><div class="sn-body"></div><details class="sn-method"><summary></summary><p></p></details><p class="sn-disc"></p>';
     const run = async (force) => {
@@ -479,6 +479,13 @@
     };
     root.querySelectorAll('.sn-seg button').forEach((b) => b.addEventListener('click', () => { pageState.A = b.dataset.a; try { localStorage.setItem('snap-asset', pageState.A); } catch (_) { /* ignore */ } paintChrome(root); run(false); }));
     root.querySelector('.sn-run').addEventListener('click', () => run(true));
+    // back / ✕: a tab opened from the home page ("open in a new window") closes; otherwise go back to the page it came from
+    const goBack = () => {
+      const ref = document.referrer, same = ref && new URL(ref).origin === location.origin;
+      if (history.length <= 1) { window.close(); // a tab with a single history entry may be closed by script setTimeout(() => { location.href = 'index.html'; }, 300); return; }
+      if (same && history.length > 1) history.back(); else location.href = 'index.html';
+    };
+    root.querySelector('.sn-close').addEventListener('click', goBack); root.querySelector('.sn-back').addEventListener('click', goBack);
     root.querySelector('.sn-copy').addEventListener('click', async (e) => { if (!pageState.res) return; try { await navigator.clipboard.writeText(plainSummary(pageState.res)); e.target.textContent = tr(T.copied); setTimeout(() => { e.target.textContent = tr(T.copy); }, 1500); } catch (_) { /* ignore */ } });
     document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintChrome(root); if (pageState.res) paintPage(root); }, 0)));
     paintChrome(root); run(false);
@@ -487,6 +494,7 @@
     root.querySelectorAll('.sn-seg button').forEach((b) => b.classList.toggle('on', b.dataset.a === pageState.A));
     const r = root.querySelector('.sn-run'); if (!r.disabled) r.textContent = tr(T.run);
     root.querySelector('.sn-copy').textContent = tr(T.copy);
+    root.querySelector('.sn-back').textContent = lang() === 'he' ? '→ חזרה' : '← Back';
     root.querySelector('.sn-method summary').textContent = tr(T.method); root.querySelector('.sn-method p').textContent = tr(T.methodTxt);
     root.querySelector('.sn-disc').textContent = tr(T.disc);
   }
