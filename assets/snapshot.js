@@ -189,7 +189,7 @@
     else if (oc < -th && pc > 0.005) { s = 0; txt = L(`ה-OI ירד ${pct(oc)} בזמן שהמחיר עלה (${pct(pc)}): העלייה מגיעה מסגירת שורטים ולא מקונים חדשים, ולכן היא פחות יציבה.`, `OI fell ${pct(oc)} while price rose (${pct(pc)}): the rise comes from shorts closing, not new buyers, so it is less durable.`); }
     else if (oc < -th && pc < -0.005) { s = 0; txt = L(`ה-OI ירד ${pct(oc)} יחד עם המחיר (${pct(pc)}): לונגים נסגרים (ניקוי מינוף). לרוב זה מסמן התשה של לחץ המכירה.`, `OI fell ${pct(oc)} together with price (${pct(pc)}): longs are being flushed (deleveraging). This often marks seller exhaustion.`); }
     else txt = L(`ה-OI השתנה ${pct(oc)} ב-${lbl[0]} והמחיר ${pct(pc)}: אין שינוי משמעותי בפוזיציות.`, `OI changed ${pct(oc)} over ${lbl[1]} and price ${pct(pc)}: no meaningful change in positioning.`);
-    return S({ id: 'oi' + hours, name: L('Open Interest מול מחיר (' + lbl[0] + ')', 'Open interest vs price (' + lbl[1] + ')'), val: pct(oc), s, w, txt, spark: arr.map((x) => +x.sumOpenInterestValue) });
+    return S({ id: 'oi' + hours, name: L('Open Interest מול מחיר (' + lbl[0] + ')', 'Open interest vs price (' + lbl[1] + ')'), val: pct(oc), s, w, txt, spark: arr.map((x) => +x.sumOpenInterestValue), link: 'leverage' });
   }
   function sigTaker(D, w) {
     if (!D.taker || D.taker.length < 6) return null;
@@ -198,7 +198,7 @@
     const txt = s > 0 ? L(`יחס קונים/מוכרים אגרסיביים (Taker) ב-6 השעות האחרונות ${v.toFixed(2)}: הקונים מכים במחיר השוק יותר מהמוכרים.`, `Aggressive buy/sell (taker) ratio over the last 6h is ${v.toFixed(2)}: buyers are hitting the market harder than sellers.`)
       : s < 0 ? L(`יחס Taker ב-6 השעות האחרונות ${v.toFixed(2)}: המוכרים האגרסיביים שולטים.`, `Taker ratio over the last 6h is ${v.toFixed(2)}: aggressive sellers dominate.`)
       : L(`יחס Taker ${v.toFixed(2)}: מאוזן.`, `Taker ratio ${v.toFixed(2)}: balanced.`);
-    return S({ id: 'taker', name: L('יחס Taker (קונים/מוכרים)', 'Taker buy/sell ratio'), val: v.toFixed(2), s, w, txt, spark: D.taker.map((x) => +x.buySellRatio), sparkRef: [1] });
+    return S({ id: 'taker', name: L('יחס Taker (קונים/מוכרים)', 'Taker buy/sell ratio'), val: v.toFixed(2), s, w, txt, spark: D.taker.map((x) => +x.buySellRatio), sparkRef: [1], link: 'leverage' });
   }
   function sigLsr(D, w) {
     if (!D.lsr || !D.lsr.length) return null;
@@ -207,7 +207,7 @@
     const txt = s < 0 ? L(`${(la * 100).toFixed(0)}% מהחשבונות ב-Binance בלונג (יחס ${v.toFixed(2)}): ההמון מוטה ללונג, וזה סימן נגדי (קונטרריאני).`, `${(la * 100).toFixed(0)}% of Binance accounts are long (ratio ${v.toFixed(2)}): the crowd leans long, a contrarian warning.`)
       : s > 0 ? L(`רוב החשבונות בשורט (יחס ${v.toFixed(2)}): ההמון מוטה לשורט, סימן נגדי חיובי.`, `Most accounts are short (ratio ${v.toFixed(2)}): the crowd leans short, a contrarian positive.`)
       : L(`יחס לונג/שורט של החשבונות ${v.toFixed(2)} (${(la * 100).toFixed(0)}% לונג): בטווח הרגיל.`, `Account long/short ratio ${v.toFixed(2)} (${(la * 100).toFixed(0)}% long): within the usual range.`);
-    return S({ id: 'lsr', name: L('יחס לונג/שורט (חשבונות)', 'Long/short ratio (accounts)'), val: v.toFixed(2), s, w, txt, spark: D.lsr.map((x) => +x.longShortRatio) });
+    return S({ id: 'lsr', name: L('יחס לונג/שורט (חשבונות)', 'Long/short ratio (accounts)'), val: v.toFixed(2), s, w, txt, spark: D.lsr.map((x) => +x.longShortRatio), link: 'leverage' });
   }
   function sigLiq(D, w) {
     const z = D.liq; if (!z || !z.above.length || !z.below.length) return null;
@@ -506,6 +506,22 @@
     if (id === 'dxy' && D.dxy) { const o = D.dxy.slice(-520); return { data: [{ type: 'scatter', mode: 'lines', x: o.map((q) => isoD(q[0])), y: o.map((q) => q[1]), name: 'DXY', line: { color: '#2563eb', width: 1.6 } }] }; }
     return null;
   }
+  function bigView(tr0, res) {
+    const R = res.tfs.find((q) => q.tf.key === tr0.dataset.tf), sig = R && R.sigs.find((q) => q.id === tr0.dataset.sid); if (!sig) return;
+    let sp; try { sp = popSpec(sig, R, res.D); } catch (e) { sp = null; } if (!sp || !window.Plotly) return;
+    let m = document.getElementById('sn-big');
+    if (!m) { m = document.createElement('div'); m.id = 'sn-big'; m.className = 'sn-big'; m.innerHTML = '<div class="sn-big-box"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><div class="sn-pop-h"></div><div class="sn-big-c"></div><div class="sn-pop-t"></div></div>'; document.body.append(m);
+      const close = () => { m.classList.remove('on'); }; m.querySelector('.sn-big-x').addEventListener('click', close); m.addEventListener('click', (e) => { if (e.target === m) close(); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }); }
+    m.querySelector('.sn-pop-h').innerHTML = '<b>' + esc(tr(sig.name)) + '</b> · ' + esc(res.A) + ' · ' + tr(R.tf.name) + ' <span class="num">' + esc(sig.val) + '</span>';
+    m.querySelector('.sn-pop-t').textContent = tr(sig.txt);
+    m.classList.add('on');
+    const H = Math.round(window.innerHeight * 0.68);
+    window.Plotly.react(m.querySelector('.sn-big-c'), sp.data, { height: H, margin: { l: 10, r: 64, t: 10, b: 36 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: true, legend: { orientation: 'h', y: 1.06, x: 0 },
+      font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 12, color: '#1f2430' }, hovermode: 'x unified', bargap: 0.15,
+      xaxis: sp.xnum ? { tickprefix: '$', tickformat: '~s', gridcolor: '#eef0f4' } : { type: 'date', rangeslider: { visible: false }, showgrid: false },
+      yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr }, yaxis2: sp.y2 ? { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' } : undefined, shapes: sp.shapes || [] },
+    { responsive: true, displaylogo: false });
+  }
   function hookPopups(body, res) {
     let pop = document.getElementById('sn-pop');
     if (!pop) { pop = document.createElement('div'); pop.id = 'sn-pop'; pop.className = 'sn-pop'; pop.innerHTML = '<div class="sn-pop-h"></div><div class="sn-pop-c"></div><div class="sn-pop-t"></div>'; document.body.append(pop); }
@@ -579,7 +595,7 @@
     root.querySelector('.sn-pills').innerHTML = res.tfs.map((R) => pillHTML(R, '#tf-' + R.tf.key)).join('');
     const body = root.querySelector('.sn-body');
     body.innerHTML = res.tfs.map((R) => {
-      const rows = (grp) => R.sigs.filter((x) => x.grp === grp).map((x) => '<tr data-tf="' + R.tf.key + '" data-sid="' + x.id + '" class="r-' + x.role + '"' + (chartLink(x.link, res.A) ? ' data-link="' + chartLink(x.link, res.A) + '" tabindex="0"' : '') + '><td class="sn-n">' + esc(tr(x.name)) + (x.role === 'against' ? ' <span class="sn-ag">' + tr(T.against) + '</span>' : '') + '</td><td class="sn-v num">' + esc(x.val) + '</td><td>' + chip(x.s) + '</td><td class="sn-t">' + esc(tr(x.txt)) + (x.note ? ' <span class="muted">' + esc(tr(x.note)) + '</span>' : '') + '</td><td class="sn-s">' + spark(x.spark, x.sparkRef, x.bars) + '</td></tr>').join('');
+      const rows = (grp) => R.sigs.filter((x) => x.grp === grp).map((x) => '<tr data-tf="' + R.tf.key + '" data-sid="' + x.id + '" class="r-' + x.role + '"' + (chartLink(x.link, res.A) ? ' data-link="' + chartLink(x.link, res.A) + '" tabindex="0"' : '') + '><td class="sn-n" title="' + (lang() === 'he' ? 'לחיצה כפולה: תצוגה מלאה' : 'Double-click: full view') + '">' + esc(tr(x.name)) + (x.role === 'against' ? ' <span class="sn-ag">' + tr(T.against) + '</span>' : '') + '</td><td class="sn-v num">' + esc(x.val) + '</td><td>' + chip(x.s) + '</td><td class="sn-t">' + esc(tr(x.txt)) + (x.note ? ' <span class="muted">' + esc(tr(x.note)) + '</span>' : '') + '</td><td class="sn-s">' + spark(x.spark, x.sparkRef, x.bars) + '</td></tr>').join('');
       const lv = R.lv, inv = R.bias > 0 ? lv.sup : R.bias < 0 ? lv.res : NaN;
       return '<section class="sn-tfbox" id="tf-' + R.tf.key + '" style="--c:' + BCOL[R.bias] + '"><header><h2>' + tr(R.tf.name) + ' · <span style="color:' + BCOL[R.bias] + '">' + tr(BIAS[R.bias]) + '</span></h2><span class="sn-cf">' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + ' · ' + R.pos + '↑ ' + R.neg + '↓ ' + R.neu + '→</span></header>' +
         '<p class="sn-sum">' + esc(summary(R, res.A)) + '</p>' +
@@ -591,7 +607,12 @@
     }).join('');
     body.querySelectorAll('.sn-chart').forEach((div) => miniChart(div, res.tfs.find((R) => R.tf.key === div.dataset.tf), res.D));
     hookPopups(body, res);
-    body.querySelectorAll('tr[data-link]').forEach((tr0) => { const go = () => { location.href = tr0.dataset.link; }; tr0.addEventListener('click', go); tr0.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); });
+    // double-click on the indicator's name: its full chart on the site, or (no such chart, e.g. 4H / ETH) a full-screen view of the same chart
+    body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
+      const go = () => { if (tr0.dataset.link) location.href = tr0.dataset.link; else bigView(tr0, res); };
+      tr0.querySelector('td.sn-n').addEventListener('dblclick', (e) => { e.preventDefault(); window.getSelection && window.getSelection().removeAllRanges(); go(); });
+      tr0.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
+    });
   }
 
   // ---------- home dashboard (index.html) ----------
