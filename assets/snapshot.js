@@ -751,16 +751,29 @@
     lines.push(W('זה לא אות כניסה לבד ולא ייעוץ השקעות.', 'Not an entry signal on its own and not investment advice.'));
     return lines.join('\n');
   }
+  // the line under the title: price (and its move since the previous check), score from → to with the band it is in now, confidence in words
+  function biasBody(R, from, to, prevSigs) {
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), sc = R.score;
+    const band = to === 2 ? W('שורי: מעל 0.40', 'bullish: above 0.40') : to === 1 ? W('נוטה לשורי: 0.15 עד 0.40', 'leaning bullish: 0.15 to 0.40') : to === 0 ? W('ניטרלי: 0.15- עד 0.15', 'neutral: −0.15 to 0.15')
+      : to === -1 ? W('נוטה לדובי: 0.40- עד 0.15-', 'leaning bearish: −0.40 to −0.15') : W('דובי: מתחת ל-0.40-', 'bearish: below −0.40');
+    const ps = prevSigs && isFinite(prevSigs._sc) ? prevSigs._sc : null, pp = prevSigs && isFinite(prevSigs._p) ? prevSigs._p : null;
+    const mv = pp ? ' (' + (R.lv.p >= pp ? '+' : '') + ((R.lv.p / pp - 1) * 100).toFixed(2) + W('% מאז הבדיקה הקודמת)', '% since the previous check)') : '';
+    const conf = R.conf === 2 ? W('גבוה: רוב הסימנים מסכימים על הכיוון', 'high: most signals agree on the direction') : R.conf === 1 ? W('בינוני: רוב קטן של הסימנים מסכים', 'medium: a small majority of signals agree')
+      : W('נמוך: הסימנים חלוקים או חלשים, אין לשינוי הזה גיבוי רחב', 'low: signals are split or weak, the change has little backing');
+    return W('מחיר: ', 'Price: ') + usd(R.lv.p) + mv + '\n' +
+      W('ציון: ', 'Score: ') + (ps != null ? ps.toFixed(2) + ' → ' : '') + sc.toFixed(2) + W(' (סולם מ-1- עד 1+; עכשיו בתחום ', ' (scale −1 to +1; now in the band ') + band + ')\n' +
+      W('ביטחון ', 'Confidence ') + conf;
+  }
   function alertsFromSnapshot(res) {
     const he = lang() === 'he', A = res.A, W = (a, b) => (he ? a : b);
     let sigStore = {}; try { sigStore = JSON.parse(localStorage.getItem(ALSIG) || '{}'); } catch (_) { sigStore = {}; }
     res.tfs.forEach((R) => {
       const sk = A + '-' + R.tf.key, prevSigs = sigStore[sk] || null;
       alCheck(A + '-bias-' + R.tf.key, R.bias, 'bias', (a, b) => A_(A + ' · ' + tr(R.tf.name) + ': ' + W('עבר מ"', 'moved from "') + tr(BIAS[a]) + W('" ל"', '" to "') + tr(BIAS[b]) + '"',
-        W('מחיר ', 'Price ') + usd(R.lv.p) + W(' · ציון ', ' · score ') + R.score.toFixed(2) + W(' · ביטחון ', ' · confidence ') + tr(CONF[R.conf]),
+        biasBody(R, a, b, prevSigs),
         biasExplain(R, A, a, b, prevSigs),
         W('תמונת מצב · ', 'Snapshot · ') + tr(R.tf.name), 'snapshot.html?a=' + A + '#tf-' + R.tf.key));
-      const cur = {}; R.sigs.forEach((x) => { cur[x.id] = x.s; }); sigStore[sk] = cur;
+      const cur = { _sc: R.score, _p: R.lv.p }; R.sigs.forEach((x) => { cur[x.id] = x.s; }); sigStore[sk] = cur;
       const inv = R.bias > 0 ? R.lv.sup : R.bias < 0 ? R.lv.res : NaN;
       if (fin(inv)) alCheck(A + '-inv-' + R.tf.key, R.bias > 0 ? (R.lv.p < inv ? 'x' : 'ok') : (R.lv.p > inv ? 'x' : 'ok'), 'inv', (a, b) => (b === 'x' ? A_(A + ' · ' + tr(R.tf.name) + W(': המחיר חצה את נקודת הביטול', ': price crossed the invalidation'), usd(R.lv.p) + W(' מול ', ' vs ') + usd(inv),
         W('המחיר עבר את הרמה שבה המסקנה של הטווח הזה כבר לא תקפה. אם היית בעסקה לפי המסקנה, זה המקום לסטופ; אם לא, חכה לתמונת מצב חדשה.', 'Price passed the level where this timeframe\'s view stops being valid. If you traded the view, this is the stop; if not, wait for a new snapshot.'),
