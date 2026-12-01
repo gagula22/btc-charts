@@ -1881,6 +1881,7 @@
   }
   function buildAll() {
     state.d = derive(state.raw);
+    loadFunding(); // Binance funding history for the Funding Rate chart, loaded in the background
     state.rawMap = {}; Object.keys(state.raw).forEach((k) => { if (state.raw[k]) state.rawMap[k] = new Map(state.raw[k].map(([a, b]) => [Math.floor(a / DAY) * DAY, b])); });
     if (fin(state.live.price)) applyLiveToData(state.live.price);
     state.specs = specs(state.d);
