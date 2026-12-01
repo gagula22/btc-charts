@@ -677,7 +677,8 @@
     ['nupl', L('NUPL: מעבר בין אזורים', 'NUPL: zone changes')],
     ['fng', L('פחד ותאוות בצע: מתחת ל-20 / מעל 80', 'Fear & Greed: below 20 / above 80')],
     ['ribbons', L('Hash Ribbons: כניעת כורים וסיגנל קנייה', 'Hash Ribbons: miner capitulation and buy signal')],
-    ['rainbow', L('Rainbow (Power Law): מעבר בין פסים', 'Rainbow (Power Law): band changes')]];
+    ['rainbow', L('Rainbow (Power Law): מעבר בין פסים', 'Rainbow (Power Law): band changes')],
+    ['efloor', L('רצפת עלות החשמל: המחיר ירד מתחת / חזר מעל', 'Electric floor: price fell below / came back above')]];
   function alCfg() { const def = { on: false, items: {}, sound: true }; AL_ITEMS.forEach(([k]) => { def.items[k] = true; });
     try { const c = JSON.parse(localStorage.getItem(ALK) || 'null'); if (!c) return def; AL_ITEMS.forEach(([k]) => { if (c.items[k] === undefined) c.items[k] = true; }); return c; } catch (_) { return def; } }
   function alSave(c) { try { localStorage.setItem(ALK, JSON.stringify(c)); } catch (_) { /* ignore */ } }
@@ -758,6 +759,11 @@
     if (v.band) { const HE = { Below: 'מתחת לכל הפסים', Low: 'תחתית', Purple: 'סגול', Blue: 'כחול', Green: 'ירוק', Yellow: 'צהוב', Orange: 'כתום', Red: 'אדום' }, ord = ['Below', 'Low', 'Purple', 'Blue', 'Green', 'Yellow', 'Orange', 'Red'];
       alCheck('rainbow', v.band, 'rainbow', (a, b) => A_(W('Rainbow: המחיר עבר לפס ', 'Rainbow: price moved to the ') + (he ? HE[b] : b + ' band'), W('היה: ', 'was: ') + (he ? HE[a] : a) + ' · ' + u,
         ord.indexOf(b) <= 3 ? W('פסים נמוכים (סגול-כחול) היו היסטורית אזורי צבירה ביחס לקו חוק החזקה.', 'Low bands (purple-blue) were historically accumulation zones relative to the power law.') : ord.indexOf(b) >= 6 ? W('פסים גבוהים (כתום-אדום) היו היסטורית אזורי שיא ומימוש.', 'High bands (orange-red) were historically top and profit-taking zones.') : W('פס אמצעי: המחיר קרוב למגמה ארוכת הטווח.', 'A middle band: price is near the long-term trend.'), 'Rainbow (Power Law)', 'index.html#c-rainbow')); }
+    if (fin(v.efl) && v.efl > 0) alCheck('efloor', v.price < v.efl ? 'below' : 'above', 'efloor', (a, b) => A_(b === 'below' ? W('המחיר ירד מתחת לעלות החשמל של הכרייה', 'Price fell below the mining electricity cost') : W('המחיר חזר מעל עלות החשמל של הכרייה', 'Price is back above the mining electricity cost'),
+      u + W(' · עלות חשמל ל-BTC ', ' · power cost per BTC ') + usd(v.efl),
+      b === 'below' ? W('בממוצע הכורים מוציאים על חשמל יותר ממה שהביטקוין שהם כורים שווה. זה קרה רק בתחתיות עמוקות (2015, 2018, 2022): כורים חלשים נסגרים ולחץ המכירה שלהם נגמר. לא אות כניסה לבד, אבל אזור ערך היסטורי.', 'On average miners spend more on power than the bitcoin they mine is worth. This only happened at deep bottoms (2015, 2018, 2022): weak miners shut down and their selling ends. Not an entry signal alone, but a historical value zone.')
+        : W('המחיר שוב מעל עלות החשמל: הכרייה חזרה להיות רווחית, ובעבר זה סימן את היציאה מאזור התחתית.', 'Price is above the power cost again: mining is profitable again, which in the past marked the exit from the bottom zone.'),
+      W('רצפת עלות החשמל (כרייה)', 'Electric Floor Cost (mining)'), 'index.html#c-efloor'));
   }
   window.SiteAlerts = { cycle: (v) => { try { alertsCycle(v); } catch (e) { console.warn(e); } } };
   function alertsPanel() {

@@ -188,6 +188,32 @@
   }
 
   // ---------- derived metrics ----------
+  // ---------- Electric floor: electricity cost to mine one BTC (Bitbo "Electric Floor Cost" method) ----------
+  // cost per BTC = network power × 24 h × $/kWh ÷ BTC mined per day. With hashrate implied from difficulty (144 blocks/day),
+  // blocks cancel out: cost = difficulty·2^32·(J/TH)·24·$/kWh ÷ (86400·1e12·1000·block subsidy). Fees are left out.
+  // Fleet efficiency (J/TH): the mix of machines actually running (GPUs 2011, FPGAs 2012, Avalon 2013, S1–S7 2014–15, S9 2016–18,
+  // S17/S19 2019–21, S19 XP/S21 since 2022), calibrated against Bitbo's published series; the latest day is pinned at 21.55 J/TH.
+  const EF_ANCHORS = [['2011-01-01', 450000], ['2011-10-01', 365000], ['2012-04-01', 102000], ['2013-01-01', 100000], ['2013-04-01', 61000], ['2013-07-01', 25600], ['2013-10-01', 11000],
+    ['2014-01-01', 8000], ['2014-04-01', 5700], ['2014-07-01', 4350], ['2014-10-01', 1720], ['2015-01-01', 1330], ['2015-07-01', 700], ['2016-01-01', 520], ['2016-07-01', 372], ['2017-01-01', 214],
+    ['2017-07-01', 157], ['2018-01-01', 113], ['2019-01-01', 113], ['2019-07-01', 104], ['2020-01-01', 82], ['2020-07-01', 72], ['2021-01-01', 57], ['2021-07-01', 47], ['2022-01-01', 40.5],
+    ['2022-07-01', 38], ['2023-01-01', 32.5], ['2023-07-01', 31.5], ['2024-01-01', 29.2], ['2024-07-01', 27.6], ['2025-01-01', 26.5], ['2025-07-01', 23.2], ['2026-01-01', 23.4]].map(([a, b]) => [toT(a), b]);
+  const EF_NOW = 21.55, EF_KWH = 0.05, EF_LOW = 0.02, EF_HIGH = 0.15;
+  function efEff(tt, tLast) { // log-linear between anchors; from the last anchor to the latest day glide to 21.55
+    const A = EF_ANCHORS.concat([[tLast, EF_NOW]]);
+    if (tt <= A[0][0]) return A[0][1];
+    for (let k = 1; k < A.length; k++) if (tt <= A[k][0]) { const f = (tt - A[k - 1][0]) / (A[k][0] - A[k - 1][0]); return Math.exp(Math.log(A[k - 1][1]) + f * (Math.log(A[k][1]) - Math.log(A[k - 1][1]))); }
+    return EF_NOW;
+  }
+  function efSubsidy(tt) { let s0 = 50; HALVINGS.forEach((h, k) => { if (tt >= h) s0 = 50 / Math.pow(2, k + 1); }); return s0; }
+  // returns {S (difficulty series), v (cost per BTC at kwh), eff (J/TH per day)}; jthNow / kwh = custom cost (fleet curve scaled so the latest day = jthNow)
+  function efloor(Df, kwh, jthNow) {
+    if (!Df || !Df.v.length) return null;
+    const n = Df.v.length, tLast = tAt(Df, n - 1), sc = (jthNow || EF_NOW) / EF_NOW, avg = sma(Df.v.map((x) => (x > 0 ? x : NaN)), 7);
+    const eff = Df.v.map((_, i) => efEff(tAt(Df, i), tLast) * sc);
+    const v = avg.map((dd, i) => (fin(dd) && tAt(Df, i) >= toT('2011-01-01') ? dd * 4294967296 * eff[i] * 24 * (kwh || EF_KWH) / (86400 * 1e12 * 1000 * efSubsidy(tAt(Df, i))) : NaN));
+    return { S: Df, v, eff };
+  }
+
   function derive(raw) {
     const d = { c: {} };
     KEYS.forEach((k) => { d.c[k] = contiguous(raw[k]); });
@@ -1483,6 +1509,39 @@
         ln(nm('זמן בלוק ממוצע (30 יום)', 'Avg BTC Block Time (30-day MA)'), ser(H, m30, F11), '#00F294', { hide: true, ht: '%{y:.2f} min' })],
       layout: { legend: legendBelow, yaxis: linAx(nm('דקות לבלוק', 'Minutes per block'), { tickformat: '.1f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(10, '#9aa3b5', 'dot')] } }; });
 
+    // electric floor (Bitbo "Electric Floor Cost"); "custom cost" = your J/TH and $/kWh (localStorage btc-charts-efloor)
+    add('mining', 'efloor', null);
+    {
+      const efBuild = () => {
+        const Df = d.c.difficulty; if (!Df) return null;
+        const mid = efloor(Df, EF_KWH), lo = efloor(Df, EF_LOW), hi = efloor(Df, EF_HIGH); if (!mid) return null;
+        let cu = null; try { cu = JSON.parse(localStorage.getItem('btc-charts-efloor') || 'null'); } catch (_) { cu = null; }
+        const from = toT('2011-01-01'), tr = [
+          ln(nm('עלות חשמל גבוהה ($' + EF_HIGH + '/קוט"ש)', 'High power cost ($' + EF_HIGH + '/kWh)'), ser(Df, hi.v, from), 'rgba(94,160,214,0.35)', { w: 1, ht: '$%{y:,.0f}' }),
+          ln(nm('עלות חשמל נמוכה ($' + EF_LOW + '/קוט"ש)', 'Low power cost ($' + EF_LOW + '/kWh)'), ser(Df, lo.v, from), 'rgba(94,160,214,0.35)', { w: 1, ht: '$%{y:,.0f}' }),
+          ln(nm('רצפת עלות החשמל', 'Electric Floor Cost'), ser(Df, mid.v, from), '#5EA0D6', { w: 2, ht: '$%{y:,.0f}' }),
+          ln(nm('מחיר ביטקוין', 'Bitcoin Price (USD)'), ser(P, P.v, from), '#E0A526', { w: 1.6, ht: '$%{y:,.0f}' })];
+        if (cu && cu.jth > 0 && cu.kwh > 0) { const c2 = efloor(Df, cu.kwh, cu.jth); tr.push(ln(nm('עלות מותאמת (' + cu.jth + ' J/TH, $' + cu.kwh + ')', 'Custom cost (' + cu.jth + ' J/TH, $' + cu.kwh + ')'), ser(Df, c2.v, from), '#9b59b6', { w: 1.6, dash: 'dash', ht: '$%{y:,.0f}' })); }
+        return { traces: tr, layout: { legend: legendBelow, yaxis: logAx(nm('מחיר ביטקוין (USD)', 'Bitcoin Price (USD)')), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
+          shapes: HALVINGS.map((h) => vline(h, '#9aa3b5', 'dot')) } };
+      };
+      const sp = L.find((x) => x.id === 'efloor'), fig = figure(efBuild);
+      if (sp) { sp.build = (box) => {
+        if (state.thumbMode) return fig(box);
+        let cu = null; try { cu = JSON.parse(localStorage.getItem('btc-charts-efloor') || 'null'); } catch (_) { cu = null; }
+        const he = I.lang === 'he', bar = el('div', 'ef-bar'), plot = el('div', 'ef-plot');
+        bar.innerHTML = '<span>' + (he ? 'עלות מותאמת:' : 'Custom cost:') + '</span><label>J/TH <input type="number" step="0.1" min="1" value="' + (cu ? cu.jth : EF_NOW) + '"></label>' +
+          '<label>' + (he ? '$ לקוט"ש' : '$ per kWh') + ' <input type="number" step="0.005" min="0.001" value="' + (cu ? cu.kwh : EF_KWH) + '"></label><button type="button" class="ef-add">' + (cu ? (he ? 'עדכן' : 'Update') : (he ? 'הוסף לגרף' : 'Add to chart')) + '</button>' +
+          (cu ? '<button type="button" class="ef-del">' + (he ? 'הסר' : 'Remove') + '</button>' : '') + '<span class="muted">' + (he ? 'עקומת המכונות נשמרת, ומוזזת כך שהיום = ה-J/TH שלך.' : 'The hardware curve is kept, scaled so today = your J/TH.') + '</span>';
+        box.append(bar, plot);
+        const r = fig(plot);
+        const [ij, ik] = bar.querySelectorAll('input');
+        bar.querySelector('.ef-add').addEventListener('click', () => { const jth = +ij.value, kwh = +ik.value; if (jth > 0 && kwh > 0) { try { localStorage.setItem('btc-charts-efloor', JSON.stringify({ jth, kwh })); } catch (_) { /* ignore */ } route(); } });
+        const del = bar.querySelector('.ef-del'); if (del) del.addEventListener('click', () => { try { localStorage.removeItem('btc-charts-efloor'); } catch (_) { /* ignore */ } route(); });
+        return r;
+      }; }
+    }
+
     // ----- macro (FRED + Tether) -----
     add('macro', 'usm2', null);
     ov('usm2', macroYoY('us_m2', 'M2', nm('M2 (מיליארדי דולר)', 'M2 (Billions)'), F11));
@@ -1874,7 +1933,7 @@
 
   // ---------- exact matching pages on the reference site (from its sitemap) ----------
   const BITBO = 'https://charts.bitbo.io/';
-  const SRC = {
+  const SRC = { efloor: 'electric-floor',
     powerlaw: 'long-term-power-law', plosc: 'power-law-oscillator', rainbow: 'power-law-rainbow', s2f: 'stock-to-flow', s2fratio: 'sf-multiple',
     cycle: 'cycle-repeat', cycle2012: 'cycle-repeat', models: 'price-prediction',
     wma200: 'ma-200w', mayer: 'mayer-multiple', mayerbands: 'mayer-bands', pi: 'pi-cycle-top-estimate', golden: 'golden-ratio', goldencross: '50-200-day-ma', ma4y: '4y-multiple',
@@ -2273,7 +2332,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
@@ -2341,6 +2400,13 @@
       setCard('hashrate', { value: (a / 1e6).toFixed(0) + ' EH/s', text: L30 + pctFmt(pc, 1), zone: pc > 0 ? 'ok' : pc < -0.1 ? 'bad' : '', spark: last365(d.c.hash_rate, sma(d.c.hash_rate.v, 7)) }); } else setCard('hashrate', '—');
     if (d.c.adr_bal) { const [a, dd, pc] = chg30(d.c.adr_bal);
       setCard('adrbal', { value: big(a), text: L30 + sg(dd) + ' (' + pctFmt(pc, 1) + ')', zone: dd > 0 ? 'ok' : '', spark: last365(d.c.adr_bal, d.c.adr_bal.v) }); } else setCard('adrbal', '—');
+    // electric floor (Bitbo method): what it costs miners in electricity to make 1 BTC; price under it = miners lose money on power
+    { const ef = efloor(d.c.difficulty, EF_KWH);
+      if (ef) { const fl = lastFin(ef.v), r = price / fl, he = I.lang === 'he';
+        state.efNow = fl;
+        setCard('efloor', { value: usd(fl), text: (r >= 1 ? (he ? 'המחיר ' + pctFmt(r - 1, 1) + ' מעל העלות' : 'Price ' + pctFmt(r - 1, 1) + ' above the cost') : (he ? 'המחיר ' + pctFmt(1 - r, 1).replace('+', '') + ' מתחת לעלות: כורים מפסידים' : 'Price ' + pctFmt(1 - r, 1).replace('+', '') + ' below the cost: miners lose')),
+          zone: r < 1.15 ? 'ok' : r > 3 ? 'bad' : '', gauge: [r, 0, 4, [[1, ZC.g], [1.5, ZC.lg], [2.5, ZC.y], [3, ZC.o], [4, ZC.r]]],
+          spark: last365(d.c.difficulty, d.c.difficulty.v.map((_, i) => at(d.P, tAt(d.c.difficulty, i)) / ef.v[i])) }); } else setCard('efloor', '—'); }
     updateSentiment(price);
     // cycle alerts (assets/snapshot.js → SiteAlerts.cycle): the values behind the Look Into Bitcoin-style alerts, at most once a minute
     if (window.SiteAlerts && Date.now() - (state.lastCycleAlert || 0) > 60000) {
@@ -2353,7 +2419,7 @@
         const x = Math.log10((tt - toT('2009-01-03')) / DAY), Q = [['Low', -42.7344051, 18.8848209, -1.665895418], ['Purple', -24.55880112, 9.670401613, -0.4892625052], ['Blue', -10.40825994, 2.511421063, 0.4247153653],
           ['Green', -1.720462935, -1.731389223, 0.9491455467], ['Yellow', 3.694966781, -4.242473845, 1.24401693], ['Orange', 7.286244485, -5.806633671, 1.415596372], ['Red', 9.76577013, -6.805647993, 1.515049347]];
         let band = 'Below'; Q.forEach(([nm0, a, b, c]) => { if (price >= Math.pow(10, a + b * x + c * x * x)) band = nm0; });
-        window.SiteAlerts.cycle({ price, w200, g200, ma2, pi, pu, nu, fg, hr, band, z: d.Z ? lastFin(d.Z) : NaN });
+        window.SiteAlerts.cycle({ price, w200, g200, ma2, pi, pu, nu, fg, hr, band, z: d.Z ? lastFin(d.Z) : NaN, efl: state.efNow || NaN });
       } catch (e) { console.warn(e); }
     }
   }

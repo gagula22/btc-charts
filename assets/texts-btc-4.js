@@ -439,4 +439,29 @@ Open interest (second panel): how much bitcoin is open in futures on each exchan
 Long/short crowding (bottom panels and the card's needle): combines funding (what longs pay shorts), the Binance account ratio and the top-trader ratio, each against its own last month. "Crowded longs" = everyone is long and the market tends to flush the crowded side with a sharp drop. "Crowded shorts" = squeeze risk upward.
 
 Limits: Binance gives 30 days of history and OKX history cannot be pulled from the browser, so their older part is estimated from Bybit. Built by us from live exchange data.`]);
+
+  E('efloor', ['רצפת עלות החשמל (Electric Floor Cost)', 'Electric Floor Cost'],
+    ['כמה עולה לכורים בחשמל בלבד לייצר ביטקוין אחד, מול המחיר. מתחת לקו הכחול הכרייה מפסידה כסף.', 'What it costs miners in electricity alone to produce one bitcoin, against the price. Below the blue line mining loses money.'],
+    [`מה זה: הערכה של עלות החשמל שהכורים משלמים כדי לייצר ביטקוין אחד. בלי מכונות, בלי שכירות ובלי משכורות: רק חשמל. לכן זו "רצפה": מתחת לה רוב הכורים מוציאים על חשמל יותר ממה שהם מרוויחים.
+
+איך מחשבים: קושי הכרייה (ממוצע 7 ימים) × 2³² נותן כמה חישובים צריך בממוצע לבלוק. כופלים ביעילות המכונות (ג'אול לכל טרה-האש, J/TH) ובמחיר החשמל ($0.05 לקוט"ש), ומחלקים בתגמול הבלוק (היום 3.125 BTC). עמלות לא נכללות. היעילות לאורך השנים עוקבת אחרי דורות המכונות (CPU ו-GPU, ואחריהם ASIC: S9, S17, S19, S21), והיום היא 21.55 J/TH.
+
+הפסים: הפס התחתון מחושב עם חשמל זול ($0.02) והעליון עם חשמל יקר ($0.15). כל כורה נמצא איפשהו ביניהם.
+
+איך לקרוא: המחיר כמעט תמיד מעל הקו הכחול. הוא ירד מתחתיו רק בתחתיות עמוקות (2015, סוף 2018, 2022): כורים חלשים נסגרים, מוכרים פחות, ולחץ המכירה נגמר. ככל שהמחיר קרוב יותר לקו, כך האזור זול יותר היסטורית. כל האלווינג חותך את התגמול בחצי, ולכן הקו קופץ פי 2 בבת אחת (הקווים המקווקווים).
+
+עלות מותאמת: מעל הגרף אפשר להזין J/TH ומחיר חשמל משלך (למשל של המכונה שלך) ולקבל קו נוסף.
+
+מגבלות: היעילות ומחיר החשמל הם ממוצעים משוערים, והעלות האמיתית שונה מכורה לכורה. זה אזור, לא מספר מדויק. החישוב שלנו, לפי השיטה ש-Bitbo פרסמו (charts.bitbo.io/electric-floor), ומכויל מול הגרף שלהם (הפרש של כ-1–2%).`,
+    `What it is: an estimate of the electricity miners pay to produce one bitcoin. No machines, no rent, no salaries: power only. That is why it is a "floor": below it most miners spend more on power than they earn.
+
+How it is calculated: mining difficulty (7-day average) × 2³² gives the average number of hashes per block. Multiply by machine efficiency (joules per terahash, J/TH) and the power price ($0.05/kWh), and divide by the block subsidy (3.125 BTC today). Fees are excluded. Efficiency over the years follows the machine generations (CPU and GPU, then ASICs: S9, S17, S19, S21) and is 21.55 J/TH today.
+
+The bands: the lower band uses cheap power ($0.02) and the upper band expensive power ($0.15). Every miner sits somewhere in between.
+
+How to read it: price is almost always above the blue line. It fell below only at deep bottoms (2015, late 2018, 2022): weak miners shut down, sell less, and the selling pressure ends. The closer price is to the line, the cheaper the zone historically. Every halving cuts the subsidy in half, so the line jumps 2× at once (the dotted lines).
+
+Custom cost: above the chart you can enter your own J/TH and power price (for example your own machine's) to get an extra line.
+
+Limits: efficiency and power price are estimated averages, and the real cost differs between miners. It is a zone, not an exact number. Calculated by us with the method Bitbo published (charts.bitbo.io/electric-floor) and calibrated against their chart (about 1–2% apart).`]);
 })(window.TX);

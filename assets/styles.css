@@ -645,3 +645,14 @@ tr.r-against { background: #fff7f7; }
 .al-del { background: none; border: 0; color: #9aa1ad; cursor: pointer; font-size: 14px; padding: 0 2px; }
 .al-del:hover { color: #dc2626; }
 .al-delsel:disabled { opacity: .45; cursor: default; }
+
+/* electric floor: custom cost bar above the chart */
+.cp-chart:has(.ef-bar) { display: flex; flex-direction: column; }
+.ef-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 6px 8px; font-size: 13px; direction: rtl; }
+.ef-bar label { display: inline-flex; align-items: center; gap: 6px; }
+.ef-bar input { width: 80px; padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; font: inherit; direction: ltr; }
+.ef-bar button { padding: 4px 10px; border: 1px solid var(--line); border-radius: 6px; background: #f6f7f9; cursor: pointer; font: inherit; }
+.ef-bar button:hover { background: #eef1f6; }
+.ef-bar .muted { color: #8a93a3; font-size: 12px; }
+.ef-plot { flex: 1; min-height: 0; position: relative; }
+html[lang="en"] .ef-bar { direction: ltr; }
