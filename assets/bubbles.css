@@ -1,11 +1,11 @@
 /* bubbles.css — the market bubbles page (bubbles.html). Dark full-screen layout, tool bar on the left. */
 :root {
-  --bg: #050608; --panel: #0f1217; --panel2: #161a21; --line: #252b35; --tx: #e8ecf2; --mut: #8b94a3;
+  --bg: #000; --panel: #0f1217; --panel2: #161a21; --line: #252b35; --tx: #e8ecf2; --mut: #8b94a3;
   --up: #22c55e; --dn: #ef4444; --acc: #f7931a; --blue: #2f7bf6;
 }
 * { box-sizing: border-box; }
-html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font: 14px/1.45 'Open Sans', 'Heebo', system-ui, sans-serif; overflow: hidden; }
-html[lang="he"] body { font-family: 'Heebo', 'Open Sans', system-ui, sans-serif; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--tx); font: 14px/1.45 'Plus Jakarta Sans', 'Heebo', system-ui, sans-serif; overflow: hidden; }
+html[lang="he"] body { font-family: 'Plus Jakarta Sans', 'Heebo', system-ui, sans-serif; }
 button { font: inherit; color: inherit; cursor: pointer; }
 a { color: #7fb4ff; }
 .bb-up { color: var(--up); } .bb-dn { color: var(--dn); } .muted { color: var(--mut); }
@@ -43,7 +43,7 @@ a { color: #7fb4ff; }
 .bb-ticker { height: 34px; border-bottom: 1px solid var(--line); background: #0b0d11; overflow: hidden; white-space: nowrap; position: relative; }
 .bb-ticker-track { display: inline-flex; align-items: center; height: 34px; gap: 0; animation: bbtick 240s linear infinite; padding-inline-start: 100%; }
 .bb-ticker:hover .bb-ticker-track { animation-play-state: paused; }
-.bb-ticker a { display: inline-block; color: var(--tx); text-decoration: none; font-size: 13px; font-weight: 600; padding: 0 16px; border-inline-end: 1px solid var(--line); }
+.bb-ticker a { display: inline-block; color: #e9edf3; text-decoration: none; font: 600 13.5px 'Space Grotesk', 'Heebo', sans-serif; letter-spacing: .02em; padding: 0 18px; border-inline-end: 1px solid #3a404b; }
 .bb-ticker a:hover { color: #fff; text-decoration: underline; }
 .bb-ticker a span { color: var(--acc); font-weight: 700; margin-inline-end: 6px; }
 @keyframes bbtick { to { transform: translateX(-100%); } }
@@ -242,3 +242,7 @@ body.no-ticker .bb-body { height: calc(100% - 56px); }
 .bb-nl { font-size: 12px; margin: 2px 0 8px; color: var(--mut); }
 .bb-nl a { color: #7fb4ff; text-decoration: none; }
 .bb-nl a:hover { text-decoration: underline; }
+
+.bb-rel button { padding: 6px 9px; text-align: start; line-height: 1.25; }
+.bb-rel button svg { flex: none; margin-inline-start: 4px; }
+.bb-hl .bb-sr { border-bottom: 1px solid #161a21; }

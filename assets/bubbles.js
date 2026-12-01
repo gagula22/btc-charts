@@ -91,7 +91,7 @@
     addTo: ['הוסף לרשימה', 'Add to list'], emptyList: ['הרשימה ריקה. הוסף נכסים עם ☆ בחלון של כל נכס או בתצוגת הרשימה.', 'The list is empty. Add assets with ☆ in an asset window or the list view.'],
     otherMode: ['ברשימה יש גם נכסים מהלשונית השנייה (קריפטו / מניות).', 'This list also has assets from the other tab (crypto / stocks).'],
     allNews: ['הכל', 'All'], cryptoNews: ['קריפטו', 'Crypto'], stockNews: ['מניות', 'Stocks'], watchNews: ['שלי', 'Mine'],
-    noData: ['אין נתונים', 'No data'], whySearch: ['מהמטבעות הכי מחופשים עכשיו (CoinGecko)', 'Among the most searched coins now (CoinGecko)'], whyActive: ['מסחר ותנועה חריגים יחסית לגודל שלו', 'Unusual trading and movement for its size'], trendNote: ['טרנדי: 100 הנכסים שמושכים הכי הרבה תשומת לב עכשיו, מכל הדירוגים. אותה קבוצה בכל טווח זמן.', 'Trending: the 100 assets drawing the most attention now, from every rank. The same set on every timeframe.'], addAssets: ['הוסף נכסים', 'Add assets'], pickCoin: ['חפש מטבע (שם או סימול)…', 'Search a coin (name or symbol)…'], pickStock: ['חפש מניה (שם או סימול)…', 'Search a stock (name or symbol)…'],
+    noData: ['אין נתונים', 'No data'], edit: ['עריכה', 'Edit'], hiddenD2: ['הסתר מטבעות או מניות מהבועות', 'Hide coins or stocks from the bubbles'], discS: ['הסבר ומקורות', 'Disclaimer & sources'], discD: ['לא ייעוץ השקעות; מאיפה הנתונים', 'Not investment advice; where the data comes from'], langNote: ['האתר כולו זמין בעברית ובאנגלית.', 'The site is available in Hebrew and English.'], whySearch: ['מהמטבעות הכי מחופשים עכשיו (CoinGecko)', 'Among the most searched coins now (CoinGecko)'], whyActive: ['מסחר ותנועה חריגים יחסית לגודל שלו', 'Unusual trading and movement for its size'], trendNote: ['טרנדי: 100 הנכסים שמושכים הכי הרבה תשומת לב עכשיו, מכל הדירוגים. אותה קבוצה בכל טווח זמן.', 'Trending: the 100 assets drawing the most attention now, from every rank. The same set on every timeframe.'], addAssets: ['הוסף נכסים', 'Add assets'], pickCoin: ['חפש מטבע (שם או סימול)…', 'Search a coin (name or symbol)…'], pickStock: ['חפש מניה (שם או סימול)…', 'Search a stock (name or symbol)…'],
     inList: ['ברשימה', 'in the list'], allStocks: ['כל 1,000 המניות מהגדולה לקטנה', 'all 1,000 stocks, largest first'], topCoins: ['250 המטבעות הגדולים; לכל השאר חפש בשם', 'top 250 coins; search by name for any other'],
     newCryptoList: ['רשימה שנוצרת כאן היא של מטבעות קריפטו בלבד. ללשונית STOCKS יש רשימות משלה.', 'A list created here holds crypto only. The STOCKS tab has its own lists.'],
     newStockList: ['רשימה שנוצרת כאן היא של מניות בלבד. ללשונית CRYPTO יש רשימות משלה.', 'A list created here holds stocks only. The CRYPTO tab has its own lists.'], industries: ['תעשיות', 'Industries'], noIntra: ['למניה הזאת אין נתונים תוך-יומיים, מוצגים 5 ימי מסחר', 'No intraday data for this stock, showing 5 sessions'], stocksNoH: [' מניות בלי נתון לטווח הזה (שעה ו-4 שעות זמינים לטופ 200).', ' stocks have no value on this timeframe (1H and 4H cover the top 200).'], chartSrc: ['מקור הגרף', 'Chart source'], priceSrc: ['מחיר חי', 'Live price'], tvBtn: ['TradingView', 'TradingView'], ourChart: ['הגרף שלנו', 'Our chart'],
@@ -547,43 +547,46 @@
     g.setTransform(DPR, 0, 0, DPR, 0, 0);
     g.clearRect(0, 0, sz, sz);
     const cx = sz / 2, cy = sz / 2;
-    const col = up ? '34,197,94' : '239,68,68';
-    const mag = clamp(Math.abs(fin(v) ? v : 0) / Math.max(S.maxAbs || 1, 0.5), 0.25, 1);
-    g.save();
-    g.shadowColor = 'rgba(' + col + ',' + (0.35 + 0.45 * mag) + ')';
-    g.shadowBlur = PHONE ? Math.max(3, r * 0.12) : Math.max(6, r * 0.28);
-    const gr = g.createRadialGradient(cx, cy, r * 0.5, cx, cy, r);
-    gr.addColorStop(0, 'rgba(' + col + ',0.04)');
-    gr.addColorStop(0.7, 'rgba(' + col + ',' + (0.1 + 0.12 * mag) + ')');
-    gr.addColorStop(0.93, 'rgba(' + col + ',' + (0.4 + 0.3 * mag) + ')');
-    gr.addColorStop(1, 'rgba(' + col + ',' + (0.75 + 0.25 * mag) + ')');
+    // look of the original: black inside, a bright neon ring with a glow inside and outside, same brightness for every bubble
+    const ring = up ? '57,255,106' : '255,64,64', glow = up ? '24,205,80' : '225,38,38';
+    g.fillStyle = '#000';
+    g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
+    const gr = g.createRadialGradient(cx, cy, r * 0.6, cx, cy, r);
+    gr.addColorStop(0, 'rgba(' + glow + ',0)');
+    gr.addColorStop(0.55, 'rgba(' + glow + ',0.16)');
+    gr.addColorStop(0.85, 'rgba(' + glow + ',0.5)');
+    gr.addColorStop(1, 'rgba(' + glow + ',0.85)');
     g.fillStyle = gr;
     g.beginPath(); g.arc(cx, cy, r, 0, Math.PI * 2); g.fill();
-    g.restore();
-    g.lineWidth = Math.max(1.2, r * 0.035);
-    g.strokeStyle = 'rgba(' + col + ',0.95)';
+    g.save();
+    g.shadowColor = 'rgba(' + ring + ',0.85)';
+    g.shadowBlur = PHONE ? Math.max(3, r * 0.1) : Math.max(5, r * 0.22);
+    g.lineWidth = Math.max(1.6, r * 0.045);
+    g.strokeStyle = 'rgb(' + ring + ')';
     g.beginPath(); g.arc(cx, cy, r - g.lineWidth / 2, 0, Math.PI * 2); g.stroke();
+    g.restore();
     if (hl) { g.lineWidth = Math.max(2, r * 0.06); g.strokeStyle = '#3b82f6'; g.beginPath(); g.arc(cx, cy, r + 2, 0, Math.PI * 2); g.stroke(); }
     if (r >= 11) {
       g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const showLogo = io && io.ok && r >= 24;
+      const F = (w, px) => w + ' ' + px + 'px "Helvetica Neue", Helvetica, Arial, sans-serif';
+      const showLogo = io && io.ok && r >= 22;
       const symTxt = it.sym.length > 9 ? it.sym.slice(0, 8) + '…' : it.sym;
-      let fs = r * (showLogo ? 0.36 : 0.44);
-      g.font = '700 ' + fs + 'px "Open Sans", Arial, sans-serif';
-      const wmax = r * 1.7, wm = g.measureText(symTxt).width;
-      if (wm > wmax) { fs *= wmax / wm; g.font = '700 ' + fs + 'px "Open Sans", Arial, sans-serif'; }
+      let fs = r * (showLogo ? 0.44 : 0.5);
+      g.font = F(500, fs);
+      const wmax = r * 1.72, wm = g.measureText(symTxt).width;
+      if (wm > wmax) { fs *= wmax / wm; g.font = F(500, fs); }
       if (showLogo) {
-        const ls0 = r * 0.42;
-        g.save(); g.beginPath(); g.arc(cx, cy - r * 0.45, ls0 / 2, 0, Math.PI * 2); g.clip();
-        try { g.drawImage(io.im, cx - ls0 / 2, cy - r * 0.45 - ls0 / 2, ls0, ls0); } catch (_) { /* ignore */ }
+        const ls0 = r * 0.5;
+        g.save(); g.beginPath(); g.arc(cx, cy - r * 0.44, ls0 / 2, 0, Math.PI * 2); g.clip();
+        try { g.drawImage(io.im, cx - ls0 / 2, cy - r * 0.44 - ls0 / 2, ls0, ls0); } catch (_) { /* ignore */ }
         g.restore();
-        g.fillText(symTxt, cx, cy + r * 0.06);
-        let f2 = r * 0.22; g.font = '600 ' + f2 + 'px "Open Sans", Arial, sans-serif';
-        const w2 = g.measureText(lab).width; if (w2 > r * 1.6) { f2 *= r * 1.6 / w2; g.font = '600 ' + f2 + 'px "Open Sans", Arial, sans-serif'; }
-        g.fillText(lab, cx, cy + r * 0.42);
+        g.fillText(symTxt, cx, cy + r * 0.07);
+        let f2 = r * 0.25; g.font = F(500, f2);
+        const w2 = g.measureText(lab).width; if (w2 > r * 1.55) { f2 *= r * 1.55 / w2; g.font = F(500, f2); }
+        g.fillText(lab, cx, cy + r * 0.47);
       } else {
-        g.fillText(symTxt, cx, cy - (r >= 16 ? r * 0.12 : 0));
-        if (r >= 16) { let f2 = r * 0.27; g.font = '600 ' + f2 + 'px "Open Sans", Arial, sans-serif'; const w2 = g.measureText(lab).width; if (w2 > r * 1.7) { f2 *= r * 1.7 / w2; g.font = '600 ' + f2 + 'px "Open Sans", Arial, sans-serif'; } g.fillText(lab, cx, cy + r * 0.34); }
+        g.fillText(symTxt, cx, cy - (r >= 16 ? r * 0.13 : 0));
+        if (r >= 16) { let f2 = r * 0.28; g.font = F(500, f2); const w2 = g.measureText(lab).width; if (w2 > r * 1.65) { f2 *= r * 1.65 / w2; g.font = F(500, f2); } g.fillText(lab, cx, cy + r * 0.36); }
       }
     }
     b.spr = c; b.half = sz / 2;
@@ -647,8 +650,8 @@
     });
     if (S.hover && bubbles.has(S.hover.it.k)) {
       const b = S.hover;
-      ctx.lineWidth = 2.5; ctx.strokeStyle = 'rgba(255,255,255,.9)';
-      ctx.beginPath(); ctx.arc(b.x, b.y, b.r + 1, 0, Math.PI * 2); ctx.stroke();
+      ctx.lineWidth = Math.max(2.5, b.r * 0.05); ctx.strokeStyle = '#fff';
+      ctx.beginPath(); ctx.arc(b.x, b.y, b.r - ctx.lineWidth / 2, 0, Math.PI * 2); ctx.stroke();
     }
     for (let i = parts.length - 1; i >= 0; i--) {
       const p = parts[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.15; p.life -= 0.03;
@@ -688,7 +691,7 @@
     const b = hit(x, y);
     S.hover = b;
     cv.style.cursor = b ? (S.pop ? 'crosshair' : 'pointer') : 'default';
-    if (b && e.pointerType === 'mouse') showTip(b, e.clientX, e.clientY); else hideTip();
+    hideTip();
   });
   cv.addEventListener('pointerleave', () => { S.hover = null; hideTip(); });
   cv.addEventListener('pointerup', (e) => {
@@ -997,13 +1000,13 @@
     const tg = (k) => '<button type="button" class="bb-tg' + (S.set[k] ? ' on' : '') + '" data-tg="' + k + '" aria-pressed="' + !!S.set[k] + '"></button>';
     const hid = (S.set.hidden || []);
     left.innerHTML = head(t('settings')) +
-      '<div class="bb-set"><div><b>' + t('language') + '</b><small>' + t('langD') + '</small></div><select data-sel="lang"><option value="he"' + (lang === 'he' ? ' selected' : '') + '>עברית</option><option value="en"' + (lang === 'en' ? ' selected' : '') + '>English</option></select></div>' +
+      '<div class="bb-set"><div><b>' + t('language') + '</b><small>' + t('langD') + '</small></div><button type="button" class="bb-curbtn" data-langpage><img src="https://flagcdn.com/w40/' + (lang === 'he' ? 'il' : 'gb') + '.png" alt="" width="20" height="14" style="border-radius:2px;object-fit:cover"> ' + (lang === 'he' ? 'עברית' : 'English') + ' ›</button></div>' +
       '<div class="bb-set"><div><b>' + t('currency') + '</b><small>' + t('currencyD') + '</small></div><button type="button" class="bb-curbtn" data-curpage>' + curIcon(S.set.cur) + ' ' + S.set.cur.toUpperCase() + ' ›</button></div>' +
       '<div class="bb-set"><div><b>' + t('tickerS') + '</b><small>' + t('tickerD') + '</small></div>' + tg('ticker') + '</div>' +
       '<div class="bb-set"><div><b>' + t('hlS') + '</b><small>' + t('hlD') + '</small></div>' + tg('hl') + '</div>' +
       '<div class="bb-set"><div><b>' + t('logoS') + '</b><small>' + t('logoD') + '</small></div>' + tg('logos') + '</div>' +
-      '<div class="bb-set" style="display:block"><b>' + t('hiddenS') + '</b><small>' + t('hiddenD') + '</small><div class="bb-chips" style="margin-top:8px">' +
-      (hid.length ? hid.map((k) => '<button type="button" class="bb-chip" data-unhide="' + esc(k) + '">' + esc(k.slice(2).toUpperCase()) + ' ✕</button>').join('') : '<span class="muted">' + t('none') + '</span>') + '</div></div>' +
+      '<div class="bb-set"><div><b>' + t('hiddenS') + '</b><small>' + t('hiddenD2') + (hid.length ? ' · ' + hid.length : '') + '</small></div><button type="button" class="bb-curbtn" data-hidpage>' + t('edit') + ' ›</button></div>' +
+      '<div class="bb-set"><div><b>' + t('discS') + '</b><small>' + t('discD') + '</small></div><button type="button" class="bb-btn" data-help>' + t('view') + '</button></div>' +
       '<div class="bb-set"><div><b>' + t('resetS') + '</b><small>' + t('resetD') + '</small></div><button type="button" class="bb-btn danger" data-reset>' + t('resetS') + '</button></div>' +
       '<p class="muted" style="font-size:12px;margin-top:14px">' + t('disclaimer') + '</p>';
   }
@@ -1016,6 +1019,19 @@
     if (S.leftKind !== 'settings') return;
     if (e.target.closest('[data-curpage]')) { paintCurrency(); return; }
     if (e.target.closest('[data-back]')) { paintSettings(); return; }
+    if (e.target.closest('[data-langpage]')) { paintLangPage(); return; }
+    if (e.target.closest('[data-help]')) { openLeft('help'); return; }
+    const lb = e.target.closest('[data-lang]');
+    if (lb) { lang = lb.dataset.lang; ls.set('btc-charts-lang', lang); paintTexts(); paintRange(); paintTicker(); left.dir = dirAttr(); paintLangPage(); bubbles.forEach((x) => { x.key = ''; }); if (S.list) paintList(); return; }
+    if (e.target.closest('[data-hidpage]')) { S.hidQ = ''; paintHidden(); return; }
+    const hb = e.target.closest('[data-hid]');
+    if (hb) {
+      const k = hb.dataset.hid, set0 = new Set(S.set.hidden || []);
+      if (set0.has(k)) set0.delete(k); else set0.add(k);
+      S.set.hidden = Array.from(set0); saveSet(); syncBubbles(); if (S.list) paintList();
+      hb.classList.toggle('on', set0.has(k)); hb.textContent = set0.has(k) ? '⊖' : '⊕';
+      return;
+    }
     const cb = e.target.closest('[data-cur]');
     if (cb) {
       S.set.cur = cb.dataset.cur; saveSet(); await loadFx();
@@ -1038,6 +1054,25 @@
     if (s.dataset.sel === 'lang') { lang = s.value; ls.set('btc-charts-lang', lang); paintTexts(); paintRange(); openLeft('settings'); }
     if (s.dataset.sel === 'cur') { S.set.cur = s.value; saveSet(); await loadFx(); bubbles.forEach((b) => { b.key = ''; }); if (S.list) paintList(); }
   });
+  // settings sub-pages, as on the original: language (flags) and hidden tokens (search + list)
+  function subHead(title) { return '<div class="bb-ph"><h2><button type="button" class="bb-back" data-back>‹</button> ' + esc(title) + '</h2><button type="button" class="bb-x" data-close>✕</button></div>'; }
+  function paintLangPage() {
+    left.innerHTML = subHead(t('language')) + '<div class="bb-curgrid" style="grid-template-columns:repeat(2,1fr)">' +
+      [['he', 'il', 'עברית'], ['en', 'gb', 'English']].map(([k, f, n]) => '<button type="button" class="bb-cur' + (lang === k ? ' on' : '') + '" data-lang="' + k + '"><img src="https://flagcdn.com/w40/' + f + '.png" alt="" width="22" height="15" style="border-radius:2px;object-fit:cover"><b>' + n + '</b></button>').join('') + '</div>' +
+      '<p class="muted" style="font-size:12px;margin-top:12px">' + t('langNote') + '</p>';
+  }
+  function paintHidden() {
+    const hid = new Set(S.set.hidden || []), q = (S.hidQ || '').toLowerCase();
+    const pool = S.items.filter((it) => it.type !== 'g').concat(Object.values(S.wlCache || {}).filter((x) => x.name && !S.items.some((y) => y.k === x.k)));
+    hid.forEach((k) => { if (!pool.some((x) => x.k === k)) pool.unshift({ k, sym: k.slice(2).toUpperCase(), name: k.slice(2), ch: {} }); });
+    const rows = pool.filter((it) => !q || it.sym.toLowerCase().includes(q) || String(it.name).toLowerCase().includes(q)).sort((a, b) => (hid.has(b.k) - hid.has(a.k)) || ((a.rank || 1e9) - (b.rank || 1e9)));
+    if (!left.querySelector('.bb-hidp')) {
+      left.innerHTML = '<div class="bb-hidp">' + subHead(t('hiddenS')) + '<input class="bb-in" id="bb-hq" placeholder="' + t('searchPh') + '" autocomplete="off"><div class="bb-hl" style="margin-top:8px"></div></div>';
+      const inp = left.querySelector('#bb-hq'); inp.value = S.hidQ || '';
+      inp.addEventListener('input', () => { S.hidQ = inp.value.trim(); paintHidden(); });
+    }
+    left.querySelector('.bb-hl').innerHTML = rows.slice(0, 300).map((it) => '<div class="bb-sr"><img src="' + esc(it.img || '') + '" alt="" onerror="this.style.visibility=\'hidden\'"><div class="nm"><b>' + esc(it.name) + ' <small class="muted">' + esc(it.sym) + '</small></b></div><div class="pr ' + cls(it.ch.d) + '">' + pct(it.ch.d) + '</div><button type="button" class="bb-add' + (hid.has(it.k) ? ' on' : '') + '" data-hid="' + esc(it.k) + '">' + (hid.has(it.k) ? '⊖' : '⊕') + '</button></div>').join('');
+  }
   async function loadFx() {
     if (S.set.cur === 'usd' || S.fx[S.set.cur]) return;
     try { const j = await getJSON(CG + '/simple/price?ids=usd-coin&vs_currencies=' + Object.keys(CUR).filter((c) => c !== 'usd').join(','), 600000); Object.assign(S.fx, j['usd-coin'] || {}); } catch (_) { /* keep USD */ }
@@ -1140,13 +1175,18 @@
   }
   const nT = (n) => (heN(n) ? n.th : n.t);
   const nX = (n) => (heN(n) ? n.xh || '' : n.x || '');
+  function miniSpark(arr, up) {
+    if (!arr || arr.length < 2) return '';
+    const st = Math.max(1, Math.floor(arr.length / 40)), a = arr.filter((_, i) => i % st === 0), lo = Math.min(...a), hi = Math.max(...a), k = hi - lo || 1;
+    return '<svg width="56" height="20" viewBox="0 0 56 20"><polyline fill="none" stroke="' + (up ? '#22c55e' : '#ef4444') + '" stroke-width="1.4" points="' + a.map((v, i) => (i / (a.length - 1) * 56).toFixed(1) + ',' + (18 - (v - lo) / k * 16).toFixed(1)).join(' ') + '"/></svg>';
+  }
   function newsCard(n) {
     const rel = related(n), he = heN(n);
     return '<div class="bb-ni" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="hd"><b>' + esc(n.src) + '</b><span>' + ago(n.ts) + '</span></div>' +
       '<a class="t" href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener"' + (he ? ' title="' + esc(n.t) + '"' : '') + '>' + esc(nT(n)) + '</a>' + (nX(n) ? '<p>' + esc(nX(n)) + '</p>' : '') +
       (lang === 'he' ? '<div class="bb-nl"><a href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener">קרא את הכתבה בעברית (תרגום Google) ↗</a> · <a href="' + esc(n.u) + '" target="_blank" rel="noopener">המקור באנגלית</a></div>' : '') +
       (n.img ? '<a href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener"><img src="' + esc(n.img) + '" alt="" loading="lazy" onerror="this.remove()"></a>' : '') +
-      (rel.length ? '<div class="bb-rel">' + rel.map((it) => '<button type="button" data-asset="' + esc(it.k) + '"><img src="' + esc(it.img || '') + '" alt="" onerror="this.remove()">' + esc(it.sym) + ' <span class="' + cls(it.ch.d) + '">' + money(it.price) + ' ' + pct(it.ch.d) + '</span></button>').join('') + '</div>' : '') + '</div>';
+      (rel.length ? '<div class="bb-rel">' + rel.map((it) => '<button type="button" data-asset="' + esc(it.k) + '"><img src="' + esc(it.img || '') + '" alt="" onerror="this.remove()"><span><b>' + esc(it.name) + '</b><br><small class="muted">' + esc(it.sym) + '</small> <span class="' + cls(it.ch.d) + '">' + money(it.price) + ' ' + pct(it.ch.d) + '</span></span>' + miniSpark(it.spark, (it.ch.w || it.ch.d || 0) >= 0) + '</button>').join('') + '</div>' : '') + '</div>';
   }
   const right = $('#bb-right');
   function toggleNews() { if (!right.hidden) { right.hidden = true; $('.bb-side [data-tool="news"]').classList.remove('on'); } else openNews(S.newsTab || (S.mode === 'stocks' ? 's' : 'c')); }
