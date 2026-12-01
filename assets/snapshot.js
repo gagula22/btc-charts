@@ -692,13 +692,24 @@
       const tot = (tm) => valAt(D.usdt, tm) + valAt(D.usdc, tm), now = tot(tN), d30 = now - tot(ago(30)), d7 = now - tot(ago(7));
       const dT = valAt(D.usdt, tN) - valAt(D.usdt, ago(30)), dC = valAt(D.usdc, tN) - valAt(D.usdc, ago(30));
       const sg = (x) => (x >= 0 ? '+' : '−') + '$' + big(Math.abs(x));
+      const d90 = now - tot(ago(90));
+      // SSR: bitcoin market cap / stablecoins; its rank in the last year says whether buying power is high or low
+      let ssr = NaN, ssrWord = '';
+      const C = D.cm;
+      if (C) { const mcAt = (tm) => { let k = C.t.length - 1; while (k > 0 && (C.t[k] > tm || !fin(C.mc[k]))) k--; return C.mc[k]; };
+        ssr = mcAt(tN) / now; const yr = []; for (let dd = 365; dd >= 0; dd -= 7) yr.push(mcAt(ago(dd)) / tot(ago(dd)));
+        const r = yr.filter((v) => fin(v) && v <= ssr).length / yr.filter(fin).length;
+        ssrWord = r <= 0.25 ? (he ? 'גבוה לעומת השנה (חיובי)' : 'high vs the year (positive)') : r >= 0.75 ? (he ? 'נמוך לעומת השנה (שלילי)' : 'low vs the year (negative)') : (he ? 'בינוני לעומת השנה' : 'average for the year'); }
       const inflow = d30 > 0, frac = Math.max(-1, Math.min(1, (d30 / tot(ago(30))) / 0.05));
       const what = inflow ? (he ? 'נכנס כסף חדש לשוק: יש יותר "תחמושת" לקניות' : 'New money is entering: more buying power') : (he ? 'כסף יוצא מהשוק: פחות "תחמושת" לקניות, עליות נחלשות' : 'Money is leaving: less buying power, rallies weaken');
       const html = '<div class="st-main">' + (he ? (inflow ? 'נכנסו ' : 'יצאו ') : (inflow ? 'In: ' : 'Out: ')) + '<b dir="ltr">$' + big(Math.abs(d30)) + '</b>' + (he ? ' ב-30 יום' : ' in 30 days') + '</div>' +
         '<div class="st-bar"><i style="' + (frac >= 0 ? 'inset-inline-start:50%;background:#16a34a' : 'inset-inline-end:50%;background:#dc2626') + ';width:' + (Math.abs(frac) * 50).toFixed(1) + '%"></i></div>' +
         '<div class="st-ends"><span>' + (he ? 'יוצא' : 'out') + '</span><span>' + (he ? 'נכנס' : 'in') + '</span></div>' +
         '<div class="st-row">' + (he ? 'סה״כ: ' : 'Total: ') + '<b dir="ltr">$' + big(tot(ago(30))) + ' → $' + big(now) + '</b></div>' +
-        '<div class="st-row">USDT <span dir="ltr" class="' + (dT >= 0 ? 'up' : 'dn') + '">' + sg(dT) + '</span> · USDC <span dir="ltr" class="' + (dC >= 0 ? 'up' : 'dn') + '">' + sg(dC) + '</span></div>' +
+        '<div class="st-row">USDT: <span dir="ltr" class="' + (dT >= 0 ? 'up' : 'dn') + '">' + sg(dT) + '</span></div>' +
+        '<div class="st-row">USDC: <span dir="ltr" class="' + (dC >= 0 ? 'up' : 'dn') + '">' + sg(dC) + '</span></div>' +
+        (fin(d90) ? '<div class="st-row">' + (he ? '90 יום: ' : '90 days: ') + '<span dir="ltr" class="' + (d90 >= 0 ? 'up' : 'dn') + '">' + sg(d90) + '</span></div>' : '') +
+        (fin(ssr) ? '<div class="st-row" title="' + (he ? 'SSR = שווי ביטקוין חלקי שווי המטבעות היציבים. נמוך = הרבה כסף יציב ביחס לביטקוין (כוח קנייה גבוה). גבוה = מעט.' : 'SSR = bitcoin market cap / stablecoin supply. Low = lots of stablecoins relative to bitcoin (high buying power).') + '">' + (he ? 'כוח קנייה (SSR): ' : 'Buying power (SSR): ') + '<b dir="ltr">' + ssr.toFixed(2) + '</b> · ' + ssrWord + '</div>' : '') +
         '<div class="st-row">' + (he ? '7 ימים אחרונים: ' : 'Last 7 days: ') + '<span dir="ltr" class="' + (d7 >= 0 ? 'up' : 'dn') + '">' + sg(d7) + '</span>' + (he ? (Math.abs(d7) < Math.abs(d30) * 0.1 ? ' (היציאה נעצרה)' : '') : (Math.abs(d7) < Math.abs(d30) * 0.1 ? ' (flow has paused)' : '')) + '</div>' +
         '<div class="st-what ' + (inflow ? 'up' : 'dn') + '">' + what + '</div>';
       dashCard('m-stab', tr(DT.stab), st.val, html, st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy', 'USDT+USDC');
