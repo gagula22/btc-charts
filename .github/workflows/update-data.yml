@@ -44,7 +44,7 @@ jobs:
         env:
           CMC_API_KEY: ${{ secrets.CMC_API_KEY }}   # optional free key from pro.coinmarketcap.com
           GITHUB_TOKEN: ${{ github.token }}          # used only for GitHub Models (news translation)
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}   # optional: news headlines in simple Hebrew (aistudio.google.com)
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GEMINI_API_KE }}   # optional (the secret was saved as GEMINI_API_KE): news headlines in simple Hebrew (aistudio.google.com)
           LOOPS: ${{ github.event_name == 'push' && '1' || (github.event.inputs.loops || '22') }}
         run: |
           git config user.name  "github-actions[bot]"
