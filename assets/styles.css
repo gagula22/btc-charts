@@ -597,3 +597,14 @@ tr.r-against { background: #fff7f7; }
 .calc-out div { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; display: flex; flex-direction: column; }
 .calc-out span { font-size: 11.5px; color: var(--muted); } .calc-out b { font-size: 17px; }
 @media (max-width: 760px) { .tr-grid { grid-template-columns: 1fr; } .lv-src { font-size: 11px; } }
+/* alerts */
+.al-bell { font-size: 16px; line-height: 1; border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 6px 9px; cursor: pointer; filter: grayscale(1); opacity: .7; }
+.al-bell.on { filter: none; opacity: 1; border-color: #f7931a; background: #fff4e6; }
+.al-box { max-width: 560px; }
+.al-box h3 { margin: 0 0 10px; }
+.al-box label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.al-list { border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; margin: 8px 0; background: #fffdf8; }
+.al-perm { margin: 10px 0 4px; font-size: 13px; }
+#al-toasts { position: fixed; bottom: 16px; left: 16px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, 92vw); }
+.al-toast { background: #1f2430; color: #fff; border-radius: 10px; padding: 10px 34px 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.3); position: relative; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
+.al-toast b { font-size: 14px; } .al-toast button { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #fff; cursor: pointer; font-size: 14px; }

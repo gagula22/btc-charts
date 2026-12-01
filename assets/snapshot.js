@@ -660,6 +660,77 @@
     window.addEventListener('scroll', hide, { passive: true });
   }
 
+  // ---------- alerts: browser notifications while the site is open in a tab (no server, no account) ----------
+  const ALK = 'alerts-cfg-v1', ALS = 'alerts-state-v1';
+  const AL_ITEMS = [
+    ['bias', L('תמונת המצב החליפה כיוון (4 שעות / יומי / שבועי)', 'Snapshot changed direction (4H / daily / weekly)')],
+    ['inv', L('המחיר חצה את נקודת הביטול של המסקנה', 'Price crossed the invalidation level')],
+    ['fund', L('Funding קיצוני (מעל 0.05% או מתחת ל-0.03%-)', 'Extreme funding (above 0.05% or below −0.03%)')],
+    ['lev', L('יחס המינוף בשיא של 90 יום (מעל 95%)', 'Leverage ratio at a 90-day high (above 95%)')],
+    ['crowd', L('עומס לונגים או שורטים חזק', 'Strongly crowded longs or shorts')],
+    ['cbp', L('Coinbase Premium חצה ±0.1% (ממוצע 24 שעות)', 'Coinbase Premium crossed ±0.1% (24h average)')],
+    ['mvrv', L('MVRV Z-Score ירד מתחת ל-0 (אזור תחתית היסטורי)', 'MVRV Z-Score fell below 0 (historical bottom zone)')]];
+  function alCfg() { try { return JSON.parse(localStorage.getItem(ALK) || 'null') || { on: false, items: { bias: true, inv: true, fund: true, lev: true, crowd: true, cbp: true, mvrv: true }, sound: true }; } catch (_) { return { on: false, items: {}, sound: true }; } }
+  function alSave(c) { try { localStorage.setItem(ALK, JSON.stringify(c)); } catch (_) { /* ignore */ } }
+  function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 220); } catch (_) { /* no audio */ } }
+  function toast(title, body) {
+    let box = document.getElementById('al-toasts'); if (!box) { box = document.createElement('div'); box.id = 'al-toasts'; document.body.append(box); }
+    const t0 = document.createElement('div'); t0.className = 'al-toast'; t0.innerHTML = '<b>🔔 ' + esc(title) + '</b><span>' + esc(body) + '</span><button type="button" aria-label="Close">✕</button>';
+    t0.querySelector('button').addEventListener('click', () => t0.remove()); box.prepend(t0); setTimeout(() => t0.remove(), 60000);
+  }
+  function notify(title, body) {
+    const c = alCfg(); if (!c.on) return;
+    toast(title, body); if (c.sound) beep();
+    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(title, { body, icon: 'https://cryptologos.cc/logos/bitcoin-btc-logo.png', tag: title }); } catch (_) { /* ignore */ }
+  }
+  // remembers the last value of each condition; fires only when it changes (first sight is stored silently)
+  function alCheck(key, value, item, msg) {
+    const c = alCfg(); let st = {}; try { st = JSON.parse(localStorage.getItem(ALS) || '{}'); } catch (_) { st = {}; }
+    const prev = st[key]; st[key] = value; try { localStorage.setItem(ALS, JSON.stringify(st)); } catch (_) { /* ignore */ }
+    if (prev === undefined || prev === value || !c.on || !c.items[item]) return;
+    const m = msg(prev, value); if (m) notify(m[0], m[1]);
+  }
+  function alertsFromSnapshot(res) {
+    const he = lang() === 'he', A = res.A;
+    res.tfs.forEach((R) => {
+      alCheck(A + '-bias-' + R.tf.key, R.bias, 'bias', (a, b) => [A + ' · ' + tr(R.tf.name) + ': ' + tr(BIAS[b]), (he ? 'היה ' : 'was ') + tr(BIAS[a]) + ' · ' + (he ? 'מחיר ' : 'price ') + usd(R.lv.p)]);
+      const inv = R.bias > 0 ? R.lv.sup : R.bias < 0 ? R.lv.res : NaN;
+      if (fin(inv)) alCheck(A + '-inv-' + R.tf.key, R.bias > 0 ? (R.lv.p < inv ? 'x' : 'ok') : (R.lv.p > inv ? 'x' : 'ok'), 'inv', (a, b) => (b === 'x' ? [A + ' · ' + tr(R.tf.name) + (he ? ': המחיר חצה את נקודת הביטול' : ': price crossed the invalidation'), usd(R.lv.p) + (he ? ' מול ' : ' vs ') + usd(inv)] : null));
+    });
+    if (res.D.zHist && res.D.zHist.z.length) { const z = res.D.zHist.z[res.D.zHist.z.length - 1]; alCheck(A + '-mvrv', z < 0 ? 'low' : 'n', 'mvrv', (a, b) => (b === 'low' ? [A + ': MVRV Z-Score ' + z.toFixed(2), he ? 'ירד מתחת ל-0: אזור תחתית היסטורי' : 'fell below 0: historical bottom zone'] : null)); }
+  }
+  function alertsFromLev(A, X) {
+    const he = lang() === 'he';
+    alCheck(A + '-fund', X.f > 0.05 ? 'hi' : X.f < -0.03 ? 'lo' : 'n', 'fund', (a, b) => (b !== 'n' ? [A + ': Funding ' + X.f.toFixed(4) + '%', b === 'hi' ? (he ? 'הלונגים משלמים ביוקר: סיכון לניקוי לונגים' : 'longs pay a lot: long-flush risk') : (he ? 'השורטים משלמים: סיכון לסחיטת שורטים' : 'shorts pay: short-squeeze risk')] : null));
+    alCheck(A + '-lev', X.pctl >= 0.95 ? 'hi' : 'n', 'lev', (a, b) => (b === 'hi' ? [A + (he ? ': מינוף בשיא של 90 יום' : ': leverage at a 90-day high'), (he ? 'יחס מינוף ' : 'Leverage ratio ') + X.elr.toFixed(3) + (he ? ' · צפויה תנועה חדה' : ' · a sharp move is likely')] : null));
+    alCheck(A + '-crowd', X.crowd > 50 ? 'L' : X.crowd < -50 ? 'S' : 'n', 'crowd', (a, b) => (b !== 'n' ? [A + ': ' + tr(b === 'L' ? DT.crowdL : DT.crowdS), (he ? 'מחוג העומס: ' : 'Crowding: ') + X.crowd] : null));
+  }
+  function alertsFromCbp(A, a24) {
+    const he = lang() === 'he';
+    alCheck(A + '-cbp', a24 > 0.1 ? 'up' : a24 < -0.1 ? 'dn' : 'n', 'cbp', (a, b) => (b !== 'n' ? [A + ': Coinbase Premium ' + (a24 >= 0 ? '+' : '') + a24.toFixed(3) + '%', b === 'up' ? (he ? 'ביקוש אמריקאי חזק' : 'strong US demand') : (he ? 'לחץ מכירה בארה״ב' : 'US selling pressure')] : null));
+  }
+  function alertsPanel() {
+    const he = lang() === 'he', c = alCfg();
+    let m = document.getElementById('al-panel');
+    if (!m) { m = document.createElement('div'); m.id = 'al-panel'; m.className = 'sn-big'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('on'); }); }
+    const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+    m.innerHTML = '<div class="sn-big-box al-box"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'התראות' : 'Alerts') + '</h3>' +
+      '<label class="al-main"><input type="checkbox" data-k="on"' + (c.on ? ' checked' : '') + '> <b>' + (he ? 'הפעל התראות' : 'Enable alerts') + '</b></label>' +
+      '<div class="al-list">' + AL_ITEMS.map(([k, lb]) => '<label><input type="checkbox" data-i="' + k + '"' + (c.items[k] ? ' checked' : '') + '> ' + tr(lb) + '</label>').join('') + '</div>' +
+      '<label><input type="checkbox" data-k="sound"' + (c.sound ? ' checked' : '') + '> ' + (he ? 'צליל' : 'Sound') + '</label>' +
+      '<p class="al-perm">' + (perm === 'granted' ? (he ? '✓ התראות מערכת מאושרות בדפדפן הזה.' : '✓ System notifications are allowed in this browser.') : perm === 'denied' ? (he ? 'התראות מערכת חסומות בדפדפן. אפשר לאשר בהגדרות האתר (סמל המנעול ליד הכתובת). ההתראות עדיין יופיעו בתוך הדף.' : 'System notifications are blocked; allow them in the site settings (lock icon). Alerts still show inside the page.') : '<button type="button" class="sn-run al-ask">' + (he ? 'אשר התראות מערכת' : 'Allow system notifications') + '</button>') + '</p>' +
+      '<p class="muted tr-note">' + (he ? 'ההתראות פועלות כל עוד האתר פתוח בלשונית, גם ברקע: הנתונים נבדקים כל דקה (נגזרים) וכל 5 דקות (תמונת מצב). התראה נשלחת רק כשמצב משתנה. התראות לטלגרם גם כשהמחשב סגור דורשות בוט טלגרם משלך (טוקן שתיצור ותכניס בעצמך ל-GitHub).' : 'Alerts work while the site is open in a tab, even in the background: derivatives are checked every minute and the snapshot every 5 minutes. An alert fires only when a condition changes. Telegram alerts with the computer off need your own Telegram bot (a token you create and add to GitHub yourself).') + '</p>' +
+      '<button type="button" class="sn-copy al-test">' + (he ? 'שלח התראת בדיקה' : 'Send a test alert') + '</button></div>';
+    m.classList.add('on');
+    m.querySelector('.sn-big-x').addEventListener('click', () => m.classList.remove('on'));
+    m.querySelectorAll('input').forEach((i) => i.addEventListener('change', () => { const c2 = alCfg(); if (i.dataset.k) c2[i.dataset.k] = i.checked; else c2.items[i.dataset.i] = i.checked; alSave(c2); paintBells(); }));
+    const ask = m.querySelector('.al-ask'); if (ask) ask.addEventListener('click', async () => { try { await Notification.requestPermission(); } catch (_) { /* ignore */ } alertsPanel(); });
+    m.querySelector('.al-test').addEventListener('click', () => { const c2 = alCfg(); const was = c2.on; c2.on = true; alSave(c2); notify(he ? 'התראת בדיקה' : 'Test alert', he ? 'ככה תיראה התראה מהאתר.' : 'This is how an alert from the site looks.'); c2.on = was; alSave(c2); });
+  }
+  function bellHTML() { return '<button type="button" class="al-bell' + (alCfg().on ? ' on' : '') + '" title="' + (lang() === 'he' ? 'התראות' : 'Alerts') + '">🔔</button>'; }
+  function paintBells() { document.querySelectorAll('.al-bell').forEach((b) => b.classList.toggle('on', alCfg().on)); }
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('.al-bell')) alertsPanel(); });
+
   // ---------- extra blocks in each timeframe box: levels map, track record, trade calculator ----------
   function extras(R, res) {
     const he = lang() === 'he', c = R.tf.key === 'h4' ? res.D.k4 : R.tf.key === 'd1' ? res.D.k1 : res.D.kw;
@@ -729,11 +800,11 @@
   function renderPage(root) {
     try { const q = new URLSearchParams(location.search).get('a'); pageState.A = q === 'ETH' ? 'ETH' : (localStorage.getItem('snap-asset') === 'ETH' ? 'ETH' : 'BTC'); } catch (_) { /* ignore */ }
     root.innerHTML = '<button type="button" class="sn-close" aria-label="Close">✕</button><div class="sn-bar"><button type="button" class="sn-back"></button><div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div>' +
-      '<button type="button" class="sn-run"></button><button type="button" class="sn-copy"></button><span class="sn-at muted"></span></div>' +
+      '<button type="button" class="sn-run"></button><button type="button" class="sn-copy"></button>' + bellHTML() + '<span class="sn-at muted"></span></div>' +
       '<div class="sn-pills"></div><div class="sn-body"></div><details class="sn-method"><summary></summary><p></p></details><p class="sn-disc"></p>';
     const run = async (force) => {
       const btn = root.querySelector('.sn-run'); btn.disabled = true; btn.textContent = tr(T.running);
-      try { pageState.res = await analyze(pageState.A, force); try { logVerdicts(pageState.res); } catch (_) { /* storage */ } paintPage(root); }
+      try { pageState.res = await analyze(pageState.A, force); try { logVerdicts(pageState.res); alertsFromSnapshot(pageState.res); } catch (_) { /* storage */ } paintPage(root); }
       catch (e) { console.warn(e); root.querySelector('.sn-body').innerHTML = '<div class="empty">' + tr(T.fail) + '</div>'; }
       btn.disabled = false; btn.textContent = tr(T.run);
     };
@@ -749,6 +820,8 @@
     root.querySelector('.sn-copy').addEventListener('click', async (e) => { if (!pageState.res) return; try { await navigator.clipboard.writeText(plainSummary(pageState.res)); e.target.textContent = tr(T.copied); setTimeout(() => { e.target.textContent = tr(T.copy); }, 1500); } catch (_) { /* ignore */ } });
     document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintChrome(root); if (pageState.res) paintPage(root); }, 0)));
     paintChrome(root); run(false);
+    // live: refresh every 5 minutes (also in a background tab, so alerts keep working)
+    setInterval(() => run(true), 5 * 60 * 1000);
   }
   function paintChrome(root) {
     root.querySelectorAll('.sn-seg button').forEach((b) => b.classList.toggle('on', b.dataset.a === pageState.A));
@@ -763,6 +836,7 @@
     root.querySelector('.sn-at').textContent = tr(T.upd) + res.at.toLocaleTimeString(he ? 'he-IL' : 'en-GB') + ' · ' + res.A + ' ' + usd(res.tfs[0].lv.p);
     root.querySelector('.sn-pills').innerHTML = res.tfs.map((R) => pillHTML(R, '#tf-' + R.tf.key)).join('');
     const body = root.querySelector('.sn-body');
+    const openState = [...body.querySelectorAll('details.sn-x')].map((d) => d.open), scrollY0 = window.scrollY;
     body.innerHTML = res.tfs.map((R) => {
       const rows = (grp) => R.sigs.filter((x) => x.grp === grp).map((x) => '<tr data-tf="' + R.tf.key + '" data-sid="' + x.id + '" class="r-' + x.role + '"' + (chartLink(x.link, res.A) ? ' data-link="' + chartLink(x.link, res.A) + '" tabindex="0"' : '') + '><td class="sn-n" title="' + (lang() === 'he' ? 'לחיצה כפולה: תצוגה מלאה' : 'Double-click: full view') + '">' + esc(tr(x.name)) + (x.role === 'against' ? ' <span class="sn-ag">' + tr(T.against) + '</span>' : '') + '</td><td class="sn-v num">' + esc(x.val) + '</td><td>' + chip(x.s) + '</td><td class="sn-t">' + esc(tr(x.txt)) + (x.note ? ' <span class="muted">' + esc(tr(x.note)) + '</span>' : '') + '</td><td class="sn-s">' + spark(x.spark, x.sparkRef, x.bars) + '</td></tr>').join('');
       const lv = R.lv, inv = R.bias > 0 ? lv.sup : R.bias < 0 ? lv.res : NaN;
@@ -776,6 +850,7 @@
     }).join('');
     body.querySelectorAll('.sn-chart').forEach((div) => miniChart(div, res.tfs.find((R) => R.tf.key === div.dataset.tf), res.D));
     hookPopups(body, res); hookCalcs(body, res);
+    if (openState.length) { body.querySelectorAll('details.sn-x').forEach((d, i) => { if (i < openState.length) d.open = openState[i]; }); window.scrollTo(0, scrollY0); }
     // double-click on the indicator's name: its full chart on the site, or (no such chart, e.g. 4H / ETH) a full-screen view of the same chart
     body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
       const go = () => { if (tr0.dataset.link) location.href = tr0.dataset.link; else bigView(tr0, res); };
@@ -920,10 +995,11 @@
     if (!strip.innerHTML) strip.innerHTML = '<span class="muted">' + tr(DT.loading) + '</span>';
     const A = mainA; let res; try { res = await analyze(A, force); } catch (e) { console.warn(e); strip.innerHTML = '<span class="muted">' + tr(T.fail) + '</span>'; return; }
     if (A !== mainA) return; // switched while loading
-    strip.innerHTML = '<div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div><span class="dash-snap-h">' + tr(T.title) + ' ' + A + '</span>' + res.tfs.map((R) => pillHTML(R, '#snap')).join('') + '<a class="sn-full" href="#snap">' + tr(DT.stripMore) + '</a>';
+    strip.innerHTML = '<div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div><span class="dash-snap-h">' + tr(T.title) + ' ' + A + '</span>' + res.tfs.map((R) => pillHTML(R, '#snap')).join('') + '<a class="sn-full" href="#snap">' + tr(DT.stripMore) + '</a>' + bellHTML();
     strip.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDash(); }));
     strip.querySelectorAll('.sn-seg button').forEach((bt) => { bt.classList.toggle('on', bt.dataset.a === A); bt.addEventListener('click', () => setMainAsset(bt.dataset.a)); });
     paintEthCards(res);
+    try { alertsFromSnapshot(res); } catch (e) { console.warn(e); }
     const D = res.D, d1 = res.tfs[1], g = (id) => d1.sigs.find((x) => x.id === id);
     const nf = g('nf7');
     if (nf && D.cm) {
@@ -996,6 +1072,7 @@
       const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
       const a24 = mean(prem.slice(-24)), a7 = mean(prem.slice(-168)), pos24 = prem.slice(-24).filter((x) => x > 0).length;
       const z = a24 > 0.05 ? 1 : a24 < -0.05 ? -1 : 0;
+      try { alertsFromCbp(A, a24); } catch (e) { console.warn(e); }
       const f = (x) => '<span dir="ltr">' + (x >= 0 ? '+' : '−') + Math.abs(x).toFixed(3) + '%</span>';
       const col = (x) => (x > 0.02 ? 'up' : x < -0.02 ? 'dn' : '');
       const frac = Math.max(-1, Math.min(1, now / 0.2));
@@ -1057,7 +1134,8 @@
     const c = document.querySelector('[data-sn="lev"]'); if (!c) return;
     const he = lang() === 'he', A = mainA;
     try {
-      const X = await levData(A); if (A !== mainA) return; const { hist, elr, pctl, total, price, oiChg, f, crowd, acc, top } = X;
+      const X = await levData(A); if (A !== mainA) return;
+      try { alertsFromLev(A, X); } catch (e) { console.warn(e); } const { hist, elr, pctl, total, price, oiChg, f, crowd, acc, top } = X;
       const lvl = pctl >= 0.8 ? DT.levHi : pctl <= 0.2 ? DT.levLo : DT.levMid;
       const cw = crowd > 33 ? DT.crowdL : crowd < -33 ? DT.crowdS : DT.crowdN, ccol = crowd > 33 ? '#dc2626' : crowd < -33 ? '#2563eb' : '#6b7280';
       const accNow = +acc[acc.length - 1].longAccount, topNow = +top[top.length - 1].longAccount;
@@ -1160,7 +1238,7 @@
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);
     let n = 0; // live cards every minute; the snapshot (Binance candles + CoinMetrics) every 5 minutes
-    mainTimer = setInterval(() => { if (document.hidden) return; n++; paintCbp(); paintLev(); if (n % 5 === 0) paintMain(true); }, 60 * 1000);
+    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
   }
 
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
