@@ -16,6 +16,7 @@ on:
   push:
     paths:
       - "scripts/fetch_data.py"
+      - "scripts/fetch_bubbles.py"
       - ".github/workflows/update-data.yml"
 
 permissions:

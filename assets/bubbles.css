@@ -224,3 +224,11 @@ body.no-ticker .bb-body { height: calc(100% - 56px); }
   .bb-pr { min-height: 520px; }
   .bb-idx { display: none; }
 }
+
+/* currency picker (settings › currency), like the original: flags + codes in a grid */
+.bb-curbtn { display: inline-flex; align-items: center; gap: 8px; background: var(--blue); color: #fff; border: 0; border-radius: 8px; padding: 7px 12px; font-weight: 700; }
+.bb-back { border: 0; background: transparent; font-size: 22px; line-height: 1; padding: 0 6px 0 0; vertical-align: -2px; }
+.bb-curgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+.bb-cur { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 11px 8px; border-radius: 10px; border: 1px solid var(--line); background: transparent; font-size: 15px; letter-spacing: .04em; }
+.bb-cur:hover { border-color: #3b4452; }
+.bb-cur.on { background: var(--blue); border-color: var(--blue); }

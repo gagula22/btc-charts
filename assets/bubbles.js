@@ -145,7 +145,11 @@
   const listName = (L) => L.name || t('favs');
 
   // ---------------------------------------------------------------- formatting
-  const CUR = { usd: '$', eur: '€', ils: '₪', gbp: '£' };
+  // display currencies (as on the original site, plus ILS); rates from CoinGecko (USDC price in each currency)
+  const CUR = { usd: '$', eur: '€', ils: '₪', rub: '₽', jpy: '¥', gbp: '£', inr: '₹', aud: 'A$', cad: 'C$', krw: '₩', ngn: '₦', brl: 'R$', aed: 'AED ', vnd: '₫', php: '₱', zar: 'R', btc: '₿', eth: 'Ξ', sol: '◎' };
+  const CUR_FLAG = { usd: 'us', eur: 'eu', ils: 'il', rub: 'ru', jpy: 'jp', gbp: 'gb', inr: 'in', aud: 'au', cad: 'ca', krw: 'kr', ngn: 'ng', brl: 'br', aed: 'ae', vnd: 'vn', php: 'ph', zar: 'za' };
+  const CUR_COIN = { btc: 'https://coin-images.coingecko.com/coins/images/1/small/bitcoin.png', eth: 'https://coin-images.coingecko.com/coins/images/279/small/ethereum.png', sol: 'https://coin-images.coingecko.com/coins/images/4128/small/solana.png' };
+  const curIcon = (c) => '<img src="' + (CUR_COIN[c] || 'https://flagcdn.com/w40/' + CUR_FLAG[c] + '.png') + '" alt="" width="20" height="' + (CUR_COIN[c] ? 20 : 14) + '" style="border-radius:' + (CUR_COIN[c] ? '50%' : '2px') + ';object-fit:cover">';
   const fx = () => S.fx[S.set.cur] || 1;
   // numbers stay left-to-right inside Hebrew text (unicode isolates; removed again for the canvas)
   const LRI = '\u2066', PDI = '\u2069', iso = (x) => LRI + x + PDI, plain = (x) => String(x).replace(/[\u2066\u2069]/g, '');
@@ -157,6 +161,7 @@
     v *= fx();
     const c = CUR[S.set.cur] || '$', a = Math.abs(v);
     let s;
+    if (S.set.cur === 'btc' || S.set.cur === 'eth' || S.set.cur === 'sol') return c + (a >= 100 ? v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : a >= 1 ? v.toFixed(4) : v.toPrecision(4));
     if (dec != null) s = v.toLocaleString('en-US', { minimumFractionDigits: dec, maximumFractionDigits: dec });
     else if (a >= 1000) s = v.toLocaleString('en-US', { maximumFractionDigits: a >= 100000 ? 0 : 2 });
     else if (a >= 1) s = v.toFixed(a >= 100 ? 2 : 3).replace(/0$/, '');
@@ -899,7 +904,7 @@
     const hid = (S.set.hidden || []);
     left.innerHTML = head(t('settings')) +
       '<div class="bb-set"><div><b>' + t('language') + '</b><small>' + t('langD') + '</small></div><select data-sel="lang"><option value="he"' + (lang === 'he' ? ' selected' : '') + '>עברית</option><option value="en"' + (lang === 'en' ? ' selected' : '') + '>English</option></select></div>' +
-      '<div class="bb-set"><div><b>' + t('currency') + '</b><small>' + t('currencyD') + '</small></div><select data-sel="cur">' + Object.keys(CUR).map((c) => '<option value="' + c + '"' + (S.set.cur === c ? ' selected' : '') + '>' + c.toUpperCase() + '</option>').join('') + '</select></div>' +
+      '<div class="bb-set"><div><b>' + t('currency') + '</b><small>' + t('currencyD') + '</small></div><button type="button" class="bb-curbtn" data-curpage>' + curIcon(S.set.cur) + ' ' + S.set.cur.toUpperCase() + ' ›</button></div>' +
       '<div class="bb-set"><div><b>' + t('tickerS') + '</b><small>' + t('tickerD') + '</small></div>' + tg('ticker') + '</div>' +
       '<div class="bb-set"><div><b>' + t('hlS') + '</b><small>' + t('hlD') + '</small></div>' + tg('hl') + '</div>' +
       '<div class="bb-set"><div><b>' + t('logoS') + '</b><small>' + t('logoD') + '</small></div>' + tg('logos') + '</div>' +
@@ -908,8 +913,21 @@
       '<div class="bb-set"><div><b>' + t('resetS') + '</b><small>' + t('resetD') + '</small></div><button type="button" class="bb-btn danger" data-reset>' + t('resetS') + '</button></div>' +
       '<p class="muted" style="font-size:12px;margin-top:14px">' + t('disclaimer') + '</p>';
   }
-  left.addEventListener('click', (e) => {
+  function paintCurrency() {
+    left.innerHTML = '<div class="bb-ph"><h2><button type="button" class="bb-back" data-back>‹</button> ' + t('currency') + '</h2><button type="button" class="bb-x" data-close>✕</button></div>' +
+      '<div class="bb-curgrid">' + Object.keys(CUR).map((c) => '<button type="button" class="bb-cur' + (S.set.cur === c ? ' on' : '') + '" data-cur="' + c + '">' + curIcon(c) + '<b>' + c.toUpperCase() + '</b></button>').join('') + '</div>' +
+      '<p class="muted" style="font-size:12px;margin-top:12px">' + t('currencyD') + ' · CoinGecko</p>';
+  }
+  left.addEventListener('click', async (e) => {
     if (S.leftKind !== 'settings') return;
+    if (e.target.closest('[data-curpage]')) { paintCurrency(); return; }
+    if (e.target.closest('[data-back]')) { paintSettings(); return; }
+    const cb = e.target.closest('[data-cur]');
+    if (cb) {
+      S.set.cur = cb.dataset.cur; saveSet(); await loadFx();
+      bubbles.forEach((b) => { b.key = ''; }); if (S.list) paintList(); if (S.cur && !modal.hidden) { paintTiles(); paintStats(); }
+      paintCurrency(); return;
+    }
     const b = e.target.closest('[data-tg]');
     if (b) { const k = b.dataset.tg; S.set[k] = !S.set[k]; saveSet(); applySettings(); paintSettings(); return; }
     const u = e.target.closest('[data-unhide]');
@@ -928,7 +946,8 @@
   });
   async function loadFx() {
     if (S.set.cur === 'usd' || S.fx[S.set.cur]) return;
-    try { const j = await getJSON(CG + '/simple/price?ids=usd-coin&vs_currencies=eur,ils,gbp', 600000); Object.assign(S.fx, j['usd-coin'] || {}); } catch (_) { /* keep USD */ }
+    try { const j = await getJSON(CG + '/simple/price?ids=usd-coin&vs_currencies=' + Object.keys(CUR).filter((c) => c !== 'usd').join(','), 600000); Object.assign(S.fx, j['usd-coin'] || {}); } catch (_) { /* keep USD */ }
+    if (!S.fx[S.set.cur]) { S.set.cur = 'usd'; saveSet(); }
   }
   function applySettings() {
     document.body.classList.toggle('no-ticker', !S.set.ticker);
