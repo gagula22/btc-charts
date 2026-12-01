@@ -131,3 +131,6 @@ See HANDOFF.md §14 items 16–17.
 - Bubbles spread over the full area with drift; Bybit fallback + chart source; stocks 1–1000 with industries, 4H, profiles; 19-currency picker; per-tab watchlists with an asset picker; instant start on phones.
 - News headlines and snippets in simple Hebrew via Google Gemini (GitHub Models failed: answered "OK"); articles open via Google Translate in Hebrew mode.
 - Alert body line: price move since the previous check, score from → to with its band, confidence in words.
+
+## 2026-12-01 23:15 — Bubbles compared with the original
+Trending rebuilt (data/trending.json); bubble look, fonts and header matched; settings sub-pages; news chips with sparklines. See HANDOFF §14 items 20–21.

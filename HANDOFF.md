@@ -2,7 +2,7 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-01 22:55 Israel time** (after the Electric Floor indicator, the bubbles page with Hebrew news, and the clearer bias alerts).
+> Last updated: **2026-12-01 23:20 Israel time** (after the Electric Floor indicator, the bubbles page with Hebrew news, and the clearer bias alerts).
 
 ---
 
@@ -498,3 +498,8 @@
     - News in Hebrew: `add_hebrew()` in fetch_bubbles.py, cache `data/news-he.json`, fields th/xh shown when the page is Hebrew. GitHub Models answered only "OK" (HTTP 200) for this account, so it does not work; WORKING via Google Gemini since 2026-12-01 22:20: the user saved the secret as `GEMINI_API_KE` (typo); the workflow reads `secrets.GEMINI_API_KEY || secrets.GEMINI_API_KE`, key sent in the `x-goog-api-key` header (new `AQ.` key format). Busy model (503) → retries, then gemini-flash-lite-latest / gemini-2.5-flash. Up to 200 headlines per cycle. The long data loop picks up new env/permissions only when it restarts (every ~5.5 h); a push to fetch_bubbles.py starts a one-cycle run with the new settings.
 19. News links in Hebrew mode open the article through Google Translate (plus "המקור באנגלית"); related-coin chips no longer match non-Latin names (2026-12-01 22:45).
 20. Trending rebuilt to match the original (2026-12-01 23:00): Banter's Trending is a fixed set of ~100 "attention" coins from every rank that stays the same when the timeframe changes; ours = `data/trending.json` (see §4). Tooltip says why a coin is trending.
+21. Full comparison with banterbubbles.com (2026-12-01 23:15) and fixes:
+    - Look: pure black background; bubble = black inside, neon ring (green rgb 57,255,106 / red rgb 255,64,64) with inner + outer glow, same brightness for every bubble; labels weight 500 ("Helvetica Neue"/Arial); logo 0.5r at −0.44r, symbol at +0.07r, value at +0.47r; hover = thick white ring, no tooltip (as the original). UI font Plus Jakarta Sans (their font), ticker Space Grotesk; header 60 px with larger controls.
+    - Settings: language and hidden tokens are sub-pages like the original (flags; searchable list with ⊕/⊖); a "Disclaimer & sources" row opens help. Only Hebrew + English (the original has 14 languages).
+    - News chips: name, symbol, price, change and a 7-day sparkline, like the original's token cards.
+    - Intentionally different (no account / no ads / no brand copy): no Account, Spotlight, gift, BTCC/WEEX ads, wallet swap, "Report an issue", Research/Alpha news tabs, "banter bubbles" watermark; our nav links (Bitcoin / Snapshot / Altcoins) stay in the header.
