@@ -397,12 +397,12 @@ def post_follow(url, body, headers, hops=4):
 def translate_gemini(items, key):
     """Google Gemini (free API key in the GEMINI_API_KEY secret): simple Hebrew, JSON answer"""
     model = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": TR_PROMPT}]},
             "contents": [{"role": "user", "parts": [{"text": json.dumps({"items": items}, ensure_ascii=False)}]}],
             "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
-                                 headers={"Content-Type": "application/json", "User-Agent": "btc-charts-news"})
+                                 headers={"Content-Type": "application/json", "User-Agent": "btc-charts-news", "x-goog-api-key": key})
     try:
         with urllib.request.urlopen(req, timeout=120) as r:
             out = json.loads(r.read())
