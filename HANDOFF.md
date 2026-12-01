@@ -2,7 +2,7 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-01 15:40 Israel time** (end of the session that built the snapshot, the dashboard, alerts and ETH support).
+> Last updated: **2026-12-01 22:55 Israel time** (after the Electric Floor indicator, the bubbles page with Hebrew news, and the clearer bias alerts).
 
 ---
 
@@ -11,6 +11,7 @@
 1. `git pull` and `git log --oneline -15`: see what changed since this document.
 2. **Is the data alive?** `gh run list --workflow update-data.yml -L 5`. One `workflow_dispatch` run should be `in_progress` (the self-renewing loop) and recent `Update data …` commits should exist. Or open `data/meta.json` and check `updated` (UTC) and `sources[*].ok`. The site's status line ("הנתונים עודכנו לפני N דק'") shows the same.
 3. `node tools/snapshot-smoketest.js`: it must end with `OK — engine ran without errors`.
+3b. Bubbles page: open `bubbles.html`, check bubbles appear, the newsroom shows Hebrew titles (`data/news.json` items have `th`), and `data/stocks.json` `updated` is recent. Run log lines start with `bubbles:` (`gh run view <id> --log | grep bubbles`).
 4. Read §12 (pitfalls) before touching code, and §13 (open tasks) to know what is pending.
 5. Talk to Moshe **in Hebrew only**, in plain words, results first (see §1).
 
@@ -27,7 +28,7 @@
   - Thorough handoffs.
   - His local working folder is `C:\Users\ACER\Documents\claude AI`.
 - **What the site is:** his free, self-updating, bilingual (Hebrew default, English toggle) crypto charts site. It started as a replacement for charts.bitbo.io (his plan had a view limit) and grew into a decision tool: charts, a live dashboard, a BTC/ETH "snapshot" with a verdict per timeframe, and alerts.
-- **Live:** https://gagula22.github.io/btc-charts/ (`index.html` Bitcoin, `snapshot.html` תמונת מצב, `alts.html` altcoins).
+- **Live:** https://gagula22.github.io/btc-charts/ (`index.html` Bitcoin, `snapshot.html` תמונת מצב, `alts.html` altcoins, `bubbles.html` בועות — crypto + stock market bubbles with Hebrew news).
 - **Repo:** `gagula22/btc-charts` (public). GitHub Pages serves from `main`/root. In the Claude sandbox the clone is at `/home/claude/btc-charts` (re-clone with `add_repo` if missing).
 - **Not investment advice**, and the site says so: fixed notes on the snapshot page, the calculator and the footer.
 
@@ -135,6 +136,13 @@
 ---
 
 ## 4. Data pipeline
+
+**Bubbles data (`scripts/fetch_bubbles.py`, called at the end of `fetch_data.py` main(), every cycle; wrapped so a failure never stops the main update):**
+- `data/stocks.json` — 999 US common stocks by market cap (Nasdaq screener; bonds/preferred/warrants/units skipped; one line per company). Top 200: Yahoo 1y daily + 5d 5-min → 1H/4H/1D/1W/1M/1Y. Ranks 201–1000: price + 1D from the screener, 1W/1M/1Y from `data/stocks-daily.json` (1y daily, ~110 refreshed per cycle, each ~daily). Also `idx` (NASDAQ, S&P 500, Dow) and `full` (=200).
+- `data/stocks-hist-0/1/2.json` — popup chart history split by rank (≤200 with intraday, 201–600, 601–1000).
+- `data/stocks-profile.json` — Nasdaq company profile (description ≤700 chars, website, address), 25 per cycle, refreshed monthly.
+- `data/news.json` — RSS headlines (crypto: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine, CryptoSlate; stocks: CNBC ×2, MarketWatch, Nasdaq, Seeking Alpha, Investing.com), ≤80 per kind, title + link + source + time + image + ≤220-char snippet. **Hebrew:** `th`/`xh` written by Google Gemini (`GEMINI_API_KEY` env ← repo secret, saved by the user as `GEMINI_API_KE`; key in the `x-goog-api-key` header; 503 busy → retry, then gemini-flash-lite-latest / gemini-2.5-flash), batches of 15, ≤200 per cycle, cached by url+title in `data/news-he.json` (each headline translated once). GitHub Models was tried first and only answered "OK" — left as an unused fallback.
+- The workflow env has `GITHUB_TOKEN`, `GEMINI_API_KEY` and `permissions: models: read`; push paths include `scripts/fetch_bubbles.py`.
 
 **Workflow `update-data.yml`:**
 - GitHub's cron never fired for this repo, so a `workflow_dispatch` run loops: 22 cycles 15 minutes apart (≈5.5 h), then `gh workflow run update-data.yml -f loops=22` starts the next run.
@@ -382,6 +390,7 @@
 | `snap-log-v1` | snapshot verdict log (track record "יומן") |
 | `alerts-cfg-v1`, `alerts-state-v1`, `alerts-log-v1` | alerts (§7) |
 | `liq-sym`, `liq-range` | full liquidation heatmap selections |
+| `bub-snap-<mode>-r<range>` | bubbles: last items seen, drawn instantly on the next visit (≤6 h old) |
 | `bub-settings-v1`, `bub-views-v1`, `bub-watch-v1`, `bub-state-v1` | bubbles page: settings (currency, ticker, Binance ring, logos, hidden tokens), custom views, watchlists, last mode/view |
 | `alerts-sig-v1` | last score of every snapshot signal per asset+timeframe (used to say which signals flipped in a bias alert) |
 | `btc-charts-efloor` | Electric Floor custom cost `{jth, kwh}` (extra dashed line on the chart) |
@@ -409,6 +418,10 @@
   - ETF flows: needs a SoSoValue key.
   - Telegram: needs a bot token.
   - BigQuery: needs `GCP_SA_KEY`.
+- **Bubbles page (2026-12-01):** built to match banterbubbles.com feature by feature, but from public sources only — never their private API (`api/data.banterbubbles.com`) and no iframe (they block it). No accounts (lists/settings in the browser), no ads/Spotlight, trade = plain links (Binance/Bybit/OKX), no wallet swap. Stablecoins, tokenized gold and flat treasury tokens are hidden. Watchlists are per tab (crypto lists hold coins only, stock lists stocks only). Coins not on Binance use Bybit, and the popup chart names its source.
+- **News in simple Hebrew** (not word-for-word): titles + snippets via Gemini; in Hebrew mode an article opens through Google Translate (`<host-with-dashes>.translate.goog/...?_x_tr_sl=en&_x_tr_tl=iw`), with a second link to the English original.
+- **Bias alerts** must explain exactly what moved (see §7 / item 17); no fixed one-liners.
+- **Electric Floor Cost** is computed by us with Bitbo's published method and calibrated to their chart — not scraped.
 - **On-chain from BigQuery:** the user chose "option 2". Every chart built this way must say "נבנה על ידינו משאיבת נתונים אונליין" and link to the original page.
 
 ---
@@ -425,6 +438,11 @@
 8. **The Claude in Chrome window cannot be resized** (it stays 1920px). Test phone layouts with an iframe (tools/README.md). JS output containing `& = ? % ;` may be blocked by the tool's filter: `replace(/[&=?%;]/g,' ')` before returning.
 9. **The sandbox shell cannot reach most APIs** (proxy 403: CoinMetrics, Binance, …). Test API behaviour from the live page through Claude in Chrome, and engine logic with `tools/snapshot-smoketest.js`.
 10. **WebFetch to some sites needs approval.** Reading them through the user's open Chrome tab works.
+11. **The data loop keeps the env and permissions it started with** (~5.5 h). A new secret / env var / permission reaches it only after it restarts; a push touching `scripts/fetch_bubbles.py`, `fetch_data.py` or the workflow runs one cycle with the new settings right away. Cancelling the loop from here was refused by the safety classifier — don't.
+12. **Secret names:** the user typed `GEMINI_API_KE`; the workflow reads both names. Check the exact name in Settings → Secrets before assuming a key is missing.
+13. **Python patch scripts with JS inside:** triple-quoted strings that end next to a `'` break; use raw `r'''…'''` strings in a file (`/tmp/x.py`) and assert every replacement.
+14. **Regex from asset names:** strip non-Latin characters first and require a minimum length, or an empty pattern matches every headline (币安人生 bug).
+15. **CoinGecko free API** allows only a few calls a minute: everything goes through `getJSON` (TTL cache, 45 s back-off on 429). Do not add per-bubble CoinGecko calls.
 
 ---
 
@@ -440,6 +458,9 @@
 | 6 | Snapshot track record | The technical part shows no edge. Possible next steps (ask first): re-weight toward signals that do have an edge, add Wyckoff and derivatives to the back-test when enough history is logged, show the edge next to each verdict |
 | 7 | Bitbo charts without an exact page | 64 charts have no exact Bitbo page (decision pending since v2; low priority) |
 | 8 | Economic calendar | The user declined it for now |
+| 9 | Bubbles: on-device check on a phone | Built a fast path (instant snapshot, lighter drawing); not verified on a real phone yet — ask Moshe how it feels |
+| 10 | Bubbles: stock 1H/4H for ranks 201–1000 | Only the top 200 have intraday data (Yahoo call budget). Extend if he asks |
+| 11 | Bubbles: Banter's "Research"/"Alpha" news tabs, wallet swap, Spotlight | Intentionally not built |
 
 ---
 
@@ -474,3 +495,4 @@
     - Watchlists belong to a tab (`kind` 'c'/'s', a Favourites per tab); creating a list opens an asset picker (stocks: all 1000 largest first; crypto: top 250 + CoinGecko search).
     - Phones: last data per mode/range saved in localStorage `bub-snap-<mode>-r<range>` and drawn instantly; exchange lists load in the background; lighter shadows / 2 collision passes on touch screens.
     - News in Hebrew: `add_hebrew()` in fetch_bubbles.py, cache `data/news-he.json`, fields th/xh shown when the page is Hebrew. GitHub Models answered only "OK" (HTTP 200) for this account, so it does not work; WORKING via Google Gemini since 2026-12-01 22:20: the user saved the secret as `GEMINI_API_KE` (typo); the workflow reads `secrets.GEMINI_API_KEY || secrets.GEMINI_API_KE`, key sent in the `x-goog-api-key` header (new `AQ.` key format). Busy model (503) → retries, then gemini-flash-lite-latest / gemini-2.5-flash. Up to 200 headlines per cycle. The long data loop picks up new env/permissions only when it restarts (every ~5.5 h); a push to fetch_bubbles.py starts a one-cycle run with the new settings.
+19. News links in Hebrew mode open the article through Google Translate (plus "המקור באנגלית"); related-coin chips no longer match non-Latin names (2026-12-01 22:45).
