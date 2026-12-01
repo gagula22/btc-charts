@@ -51,6 +51,7 @@ YAHOO = {
     "googl": "GOOGL", "meta_stock": "META", "coin": "COIN", "mara": "MARA", "riot": "RIOT",
     "ibit": "IBIT", "fbtc": "FBTC", "gbtc": "GBTC", "arkb": "ARKB",
     "usdils": "ILS=X",
+    "platinum": "PL=F", "palladium": "PA=F",   # top ticker metals (with gold, silver, copper)
 }
 # for these Yahoo symbols the daily dollar volume is saved too, as <key>_vol
 WITH_VOLUME = {"ibit", "fbtc", "gbtc", "arkb"}

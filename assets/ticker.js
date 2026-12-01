@@ -1,4 +1,4 @@
-/* ticker.js — a thin, always-moving band at the very top of every page:
+/* ticker.js — a thin, always-moving band at the very top of every page (USD/ILS, S&P 500, Dow Jones, NASDAQ, gold, silver, copper, platinum, palladium, then):
  * the 30 largest cryptocurrencies by market cap (CoinGecko) — stablecoins, wrapped/staked copies and tokenized gold/assets excluded, with logo, symbol, price, 24h change and a 7-day sparkline.
  * Refreshes every 60 s; the scroll pauses while hovered. Click opens the coin on CoinGecko.
  */
@@ -35,6 +35,29 @@
     return '<span class="tk tk-fx" title="1 USD in ILS"><b>USD/ILS</b><span class="tk-p">₪' + fx.v.toFixed(3) + '</span>' +
       (fin(fx.ch) ? '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (up ? '▲' : '▼') + Math.abs(fx.ch).toFixed(2) + '%</span>' : '') + '</span>';
   };
+  // metals: Yahoo futures saved by GitHub Actions every 15 min (data/gold.json …); change vs the previous daily close, 7-day sparkline
+  const METALS = [['spx', 'S&P 500', 'S&P 500', 'SP-SPX', '#2563eb'], ['dji', 'דאו ג׳ונס', 'Dow Jones', 'DJ-DJI', '#1e3a8a'], ['ndx', 'נאסד״ק', 'NASDAQ', 'NASDAQ-IXIC', '#0891b2'],
+    ['gold', 'זהב', 'Gold', 'COMEX-GC1!', '#d4a017'], ['silver', 'כסף', 'Silver', 'COMEX-SI1!', '#9ca3af'], ['copper', 'נחושת', 'Copper', 'COMEX-HG1!', '#b87333'],
+    ['platinum', 'פלטינה', 'Platinum', 'NYMEX-PL1!', '#a5b4c3'], ['palladium', 'פלדיום', 'Palladium', 'NYMEX-PA1!', '#6b7280']];
+  let metals = [];
+  async function loadMetals() {
+    const out = [];
+    await Promise.all(METALS.map(async ([k, he, en, tv, col], i) => {
+      for (const b of bases()) {
+        try { const r = await fetch(b + k + '.json', { cache: 'no-cache' }); if (!r.ok) continue; const s = (await r.json()).series; if (!s || s.length < 8) continue;
+          const v = s[s.length - 1][1], p = s[s.length - 2][1]; out[i] = { k, he, en, tv, col, v, ch: (v / p - 1) * 100, spark: s.slice(-8).map((q) => q[1]) }; return;
+        } catch (_) { /* next */ }
+      }
+    }));
+    metals = out.filter(Boolean);
+  }
+  const metalItems = () => {
+    const he = (document.documentElement.lang || 'he') === 'he';
+    return metals.map((m) => { const up = fin(m.ch) && m.ch >= 0;
+      return '<a class="tk tk-metal" href="https://www.tradingview.com/symbols/' + m.tv + '/" target="_blank" rel="noopener" title="' + (he ? m.he : m.en) + (m.k === 'copper' ? ' ($/lb)' : ['spx', 'dji', 'ndx'].includes(m.k) ? '' : ' ($/oz)') + '">' +
+        '<i class="tk-dot" style="background:' + m.col + '"></i><b>' + (he ? m.he : m.en) + '</b><span class="tk-p">' + price(m.v) + '</span>' +
+        '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (fin(m.ch) ? (up ? '▲' : '▼') + Math.abs(m.ch).toFixed(2) + '%' : '') + '</span>' + spark(m.spark, up) + '</a>'; }).join('');
+  };
   // coin list + sparklines: data/markets.json saved by GitHub Actions every 15 min (CoinGecko top 120);
   // prices and 24h change refreshed live from Binance every 60 s; CoinGecko direct only as a last resort
   let coins = null;
@@ -61,7 +84,7 @@
   }
   function render() {
     if (!coins) { if (!track.children.length) track.innerHTML = fxItem() ? '<div class="tk-run">' + fxItem() + '</div>' : '<span class="tk-err">—</span>'; return; }
-    const items = fxItem() + coins.map((c, i) => {
+    const items = fxItem() + metalItems() + coins.map((c, i) => {
       const ch = c.ch24, up = fin(ch) && ch >= 0;
       return '<a class="tk" href="https://www.coingecko.com/en/coins/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener" title="' + esc(c.name) + '">' +
         '<span class="tk-rk">' + (i + 1) + '</span>' + (c.image ? '<img src="' + esc(c.image) + '" alt="" width="16" height="16" loading="lazy">' : '') +
@@ -72,7 +95,7 @@
     if (runs.length === 2) { runs[0].innerHTML = items; runs[1].innerHTML = items; }   // keep the animation running smoothly
     else track.innerHTML = '<div class="tk-run">' + items + '</div><div class="tk-run" aria-hidden="true">' + items + '</div>';
   }
-  async function load() { await Promise.all([loadFx(), loadList()]); render(); await livePrices(); render(); }
+  async function load() { await Promise.all([loadFx(), loadList(), loadMetals()]); render(); await livePrices(); render(); }
   load(); setInterval(load, 15 * 60 * 1000); setInterval(async () => { await livePrices(); render(); }, 60 * 1000);
 
 })();
