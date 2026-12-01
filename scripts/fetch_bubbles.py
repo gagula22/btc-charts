@@ -91,7 +91,8 @@ def screener():
     # one listing per company (GOOGL/GOOG, BRK-A/BRK-B ...): keep the larger line
     seen, uniq = set(), []
     for x in out:
-        key = re.sub(r"\b(inc|corp|corporation|ltd|plc|co|company|holdings?|group|the)\b|[^a-z]", "", x["n"].lower())[:18]
+        key = re.sub(r"\bclass [a-z].*$|\b(capital stock|ordinary shares|common shares|depositary shares)\b.*$", "", x["n"].lower())
+        key = re.sub(r"\b(inc|corp|corporation|ltd|plc|co|company|holdings?|group|the)\b|[^a-z]", "", key)[:18]
         if key in seen:
             continue
         seen.add(key)

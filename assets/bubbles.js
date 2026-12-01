@@ -964,7 +964,7 @@
   }
   function newsCard(n) {
     const rel = related(n);
-    return '<div class="bb-ni"><div class="hd"><b>' + esc(n.src) + '</b><span>' + ago(n.ts) + '</span></div>' +
+    return '<div class="bb-ni" dir="auto"><div class="hd"><b>' + esc(n.src) + '</b><span>' + ago(n.ts) + '</span></div>' +
       '<a class="t" href="' + esc(n.u) + '" target="_blank" rel="noopener">' + esc(n.t) + '</a>' + (n.x ? '<p>' + esc(n.x) + '</p>' : '') +
       (n.img ? '<a href="' + esc(n.u) + '" target="_blank" rel="noopener"><img src="' + esc(n.img) + '" alt="" loading="lazy" onerror="this.remove()"></a>' : '') +
       (rel.length ? '<div class="bb-rel">' + rel.map((it) => '<button type="button" data-asset="' + esc(it.k) + '"><img src="' + esc(it.img || '') + '" alt="" onerror="this.remove()">' + esc(it.sym) + ' <span class="' + cls(it.ch.d) + '">' + money(it.price) + ' ' + pct(it.ch.d) + '</span></button>').join('') + '</div>' : '') + '</div>';
@@ -1181,7 +1181,7 @@
       const d = S.cur.det;
       if (!d) { box.innerHTML = '<p class="bb-empty">' + t('loading') + '</p>'; return; }
       const txt = String((d.description && (d.description.en || '')) || '').replace(/<[^>]+>/g, '').replace(/\r/g, '').trim();
-      box.innerHTML = '<div class="bb-about">' + (txt ? esc(txt) : t('noData')) + '</div><p class="muted" style="font-size:12px">' + (lang === 'he' ? 'תיאור: CoinGecko' : 'Description: CoinGecko') + (d.genesis_date ? ' · Genesis: ' + esc(d.genesis_date) : '') + (d.hashing_algorithm ? ' · ' + esc(d.hashing_algorithm) : '') + '</p>';
+      box.innerHTML = '<div class="bb-about" dir="ltr">' + (txt ? esc(txt) : t('noData')) + '</div><p class="muted" style="font-size:12px">' + (lang === 'he' ? 'תיאור: CoinGecko' : 'Description: CoinGecko') + (d.genesis_date ? ' · Genesis: ' + esc(d.genesis_date) : '') + (d.hashing_algorithm ? ' · ' + esc(d.hashing_algorithm) : '') + '</p>';
     }
   }
   async function paintSimilar(box) {
