@@ -300,7 +300,9 @@
         cap: c.market_cap, vol: c.volume_24h, ch0: { d: c.market_cap_change_24h }, ch: {}, rank: null, price: null
       }));
     }
-    await Promise.all([loadBinanceList(), loadBybitList()]);
+    const ex = Promise.all([loadBinanceList(), loadBybitList()]);
+    if (S.bnList && S.byList) await ex;
+    else ex.then(() => { S.items.forEach((it) => { if (it.type === 'c') { linkBinance(it); refreshLive(it); } }); bubbles.forEach((b) => { b.key = ''; }); });
     list.forEach((it) => { if (it.type === 'c') linkBinance(it); });
     if (f.type !== 'watch') list = list.filter((it) => it.type !== 'c' || !flat(it));
     return list;
@@ -407,10 +409,11 @@
     try {
       let items = S.mode === 'crypto' ? await loadCrypto() : await loadStocks(opts && opts.force);
       if (my !== loadSeq) return;
-      if (S.mode === 'crypto' && TF[view().tf].bn) await loadWindows(view().tf, items);
+      if (S.mode === 'crypto' && TF[view().tf].bn) { if (S.items.length) await loadWindows(view().tf, items); else loadWindows(view().tf, items).then(() => { items.forEach(refreshLive); syncBubbles(); paintNote(); }); }
       if (S.mode === 'crypto' && S.filter.type !== 'compare' && view().tf !== 'h4') loadWindows('h4', items).then(() => items.forEach(refreshLive));
       items.forEach(refreshLive);
       S.items = items;
+      saveSnap(items);
       status('');
       syncBubbles();
       paintViews();
@@ -422,6 +425,20 @@
       status(String(e.message) === 'rate' ? t('rate') : t('failed'));
       if (String(e.message) === 'rate') setTimeout(() => reload(opts), 20000);
     }
+  }
+  const snapKey = () => 'bub-snap-' + S.mode + '-' + (S.filter.type === 'rank' ? 'r' + (S.filter.range || 0) : 'x');
+  function saveSnap(items) {
+    if (S.filter.type !== 'rank') return;
+    try { localStorage.setItem(snapKey(), JSON.stringify({ t: Date.now(), items: items.map((it) => Object.assign({}, it, { spark: null })) })); } catch (_) { /* full */ }
+  }
+  function loadSnap() {
+    if (S.filter.type !== 'rank') return false;
+    try {
+      const j = JSON.parse(localStorage.getItem(snapKey()) || 'null');
+      if (!j || Date.now() - j.t > 6 * 3600e3 || !j.items || !j.items.length) return false;
+      S.items = j.items; S.items.forEach(refreshLive); syncBubbles(); paintViews(); paintNote();
+      return true;
+    } catch (_) { return false; }
   }
   function status(s) { $('#bb-status').textContent = s; }
   function paintNote() {
@@ -441,6 +458,7 @@
   }
 
   // ---------------------------------------------------------------- bubbles: physics + drawing
+  const PHONE = window.matchMedia && window.matchMedia('(max-width: 760px), (pointer: coarse)').matches;
   const cv = $('#bb-canvas'), ctx = cv.getContext('2d');
   let W = 0, H = 0, DPR = 1;
   const bubbles = new Map();
@@ -460,7 +478,7 @@
   }
   function resize() {
     const r = $('#bb-main').getBoundingClientRect();
-    DPR = Math.min(2, window.devicePixelRatio || 1);
+    DPR = Math.min(PHONE ? 1.5 : 2, window.devicePixelRatio || 1);
     W = Math.max(50, r.width); H = Math.max(50, r.height);
     cv.width = Math.round(W * DPR); cv.height = Math.round(H * DPR);
     targets();
@@ -528,7 +546,7 @@
     const mag = clamp(Math.abs(fin(v) ? v : 0) / Math.max(S.maxAbs || 1, 0.5), 0.25, 1);
     g.save();
     g.shadowColor = 'rgba(' + col + ',' + (0.35 + 0.45 * mag) + ')';
-    g.shadowBlur = Math.max(6, r * 0.28);
+    g.shadowBlur = PHONE ? Math.max(3, r * 0.12) : Math.max(6, r * 0.28);
     const gr = g.createRadialGradient(cx, cy, r * 0.5, cx, cy, r);
     gr.addColorStop(0, 'rgba(' + col + ',0.04)');
     gr.addColorStop(0.7, 'rgba(' + col + ',' + (0.1 + 0.12 * mag) + ')');
@@ -587,7 +605,7 @@
       b.ph = (b.ph || Math.random() * 6.28) + 0.006;
       b.vx += Math.cos(b.ph) * 0.012; b.vy += Math.sin(b.ph * 1.3) * 0.012;
     }
-    for (let it = 0; it < 4; it++) {
+    for (let it = 0; it < (PHONE ? 2 : 4); it++) {
       for (let i = 0; i < arr.length; i++) {
         const a = arr[i];
         for (let j = i + 1; j < arr.length; j++) {
@@ -1467,7 +1485,8 @@
   paintRange(); paintViews(); paintLive();
   loadFx();
   if (S.mode === 'crypto') startLive();
-  reload().then(async () => {
+  if (loadSnap()) status('');
+  reload({ quiet: S.items.length > 0 }).then(async () => {
     const coin = qs.get('coin'), stock = qs.get('stock');
     if (coin) {
       let it = S.items.find((x) => x.id === coin);
