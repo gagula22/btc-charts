@@ -919,10 +919,15 @@
     layout: { legend: { x: 0.98, y: 0.4 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), yaxis2: y2({ type: 'linear', title: { text: nm('מכפיל מאייר', 'Mayer multiple') }, range: [0, 10] }),
       xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(2.4, 'rgb(50, 171, 96)', 'dashdot', 'y2')] } }));
     ov('mayerbands', () => {
-      const bands = [[0.8, nm('מכירת יתר', 'Oversold'), '#00ff00'], [1, nm('דובי', 'Bearish'), '#77ff77'], [1.5, nm('שורי', 'Bullish'), '#ffff00'], [2.4, nm('הרחבה שורית', 'Bullish extension'), '#ff7777'], [3.5, nm('קניית יתר', 'Overbought'), '#ff0000']];
-      const tr = bands.map(([m, n, c], j) => ln(n, mapS(ser(P, d.sma200, F11), (x) => x * m), c, { w: 1, ht: priceHT, extra: { fill: j ? 'tonexty' : 'tozeroy' } }));
-      tr.push(ln(nm('מחיר', 'Price'), sp(P, F11), '#ffffff', { w: 1, ht: priceHT }));
-      return { traces: tr, layout: { legend: { x: 0.99, y: 0.05 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate() } };
+      // Bitbo's bands (read from charts.bitbo.io/mayer-bands 2026-12-01): 200-day SMA x 0.55 / 1.1 / 1.7 / 2.5 / 4.5.
+      // Fills = Bitbo's rendered colours (line colour at 50% over its black background).
+      const bands = [[0.55, nm('מכירת יתר', 'Oversold'), '#00ff00', '#008000'], [1.1, nm('דובי', 'Bearish'), '#77ff77', '#3c803c'], [1.7, nm('שורי', 'Bullish'), '#ffff00', '#808000'],
+        [2.5, nm('הרחבה שורית', 'Bullish extension'), '#ff7777', '#803c3c'], [4.5, nm('קניית יתר', 'Overbought'), '#ff0000', '#800000']];
+      const v = P.v, ma = d.sma200.map((x, i) => { if (fin(x)) return x; let s = 0, n = 0; for (let k = Math.max(0, i - 199); k <= i; k++) if (fin(v[k])) { s += v[k]; n++; } return n ? s / n : NaN; });
+      const base = ser(P, ma, F11);
+      const tr = bands.map(([m, n, c, f], j) => ln(n, mapS(base, (x) => x * m), c, { w: 1, ht: priceHT, extra: { fill: j ? 'tonexty' : 'tozeroy', fillcolor: f } }));
+      tr.push(ln(nm('מחיר', 'Price'), sp(P, F11), 'rgb(255,255,255)', { w: 1, ht: priceHT }));
+      return { traces: tr, layout: { legend: { x: 0.99, xanchor: 'right', y: 0.05, traceorder: 'normal', bgcolor: 'rgb(0,0,0)', font: { color: 'rgb(255,255,255)' } }, yaxis: logAx(USD_T, { tickformat: ',.2f', range: [-1.1566, 6.0571], autorange: false }), xaxis: xDate() } };
     });
     ov('pi', () => {
       const from = toT('2020-01-01');

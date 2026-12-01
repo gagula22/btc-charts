@@ -293,7 +293,7 @@
           hovermode: thumb ? false : (L.hovermode || 'x'), dragmode: 'zoom',
           hoverlabel: { namelength: -1, bgcolor: '#ffffff', bordercolor: '#c9ced8', font: { family: font.family, size: 12, color: DARK } }
         });
-        if (!thumb) L.legend = Object.assign({ x: 0.98, y: 0.1 }, L.legend || {}, { bgcolor: 'rgba(255,255,255,0.9)', bordercolor: '#c9ced8', borderwidth: 1, font: { size: 13, color: DARK } });
+        if (!thumb) L.legend = Object.assign({ x: 0.98, y: 0.1, bgcolor: 'rgba(255,255,255,0.9)', bordercolor: '#c9ced8', borderwidth: 1, font: { size: 13, color: DARK } }, L.legend || {}); // a chart may set its own legend colours (e.g. Bitbo's black legend)
         const config = thumb
           ? { staticPlot: true, responsive: true, displayModeBar: false }
           : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'] };
