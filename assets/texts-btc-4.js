@@ -256,4 +256,62 @@ Source: CoinMetrics, updated automatically. The bars are the change versus a yea
     `What it is: like the yearly chart, but the change is versus 30 days earlier, showing slowdowns or accelerations of new money sooner.
 
 Source: CoinMetrics, updated automatically.`]);
+
+  // ===== Bitbo audit 2026-12-01: charts rebuilt to Bitbo's formulas — texts updated to match =====
+  E('powerlaw', ['חוק החזקה לטווח ארוך (Power Law)', 'Long Term Power Law'],
+    ['תעלת הצמיחה של ביטקוין על צירים לוגריתמיים: קו מגמה, תמיכה והתנגדות עד 2040.', "Bitcoin's long-term growth corridor on log-log axes: trend, support and resistance to 2040."],
+    [`מה זה: מודל Power Law (ג'ובאני סנטוסטסי). על ציר זמן לוגריתמי (ימים מ-1 בינואר 2009) המחיר נע בתוך תעלה ישרה. הקו הירוק הוא קו הרגרסיה, האדום תמיכה והסגול התנגדות. הנוסחאות זהות לאלה של Bitbo.
+
+איך לקרוא: מחיר ליד התמיכה היה היסטורית אזור קנייה, וליד ההתנגדות אזור שיא. הקווים ממשיכים עד 2040 ומראים את הטווח שהמודל צופה.`,
+    `What it is: the Power Law model (Giovanni Santostasi). On a logarithmic time axis (days since 1 January 2009) price moves inside a straight corridor. Green is the regression line, red support and purple resistance. The formulas are the same as Bitbo's.
+
+How to read it: price near support has historically been a buying zone, near resistance a top zone. The lines run to 2040 and show the range the model expects.`]);
+  E('ma4y', ['מכפיל 4 שנים', '4 Years Multiple'],
+    ['המחיר היום חלקי המחיר לפני 4 שנים בדיוק: פי כמה הוא עלה במחזור אחד.', 'Today\'s price divided by the price exactly 4 years earlier: how many times it grew over one cycle.'],
+    [`מה זה: יחס בין המחיר היום למחיר ביום המקביל לפני 4 שנים (מחזור האלווינג אחד).
+
+איך לקרוא: היסטורית המכפיל ירד מחזור אחרי מחזור (עשרות ואף מאות פעמים בתחילת הדרך, ובודדים בשנים האחרונות). ערך מתחת ל-1 אומר שהמחיר נמוך ממה שהיה לפני 4 שנים, מצב נדיר שהופיע רק בתחתיות עמוקות.`,
+    `What it is: the ratio of today's price to the price on the same day 4 years earlier (one halving cycle).
+
+How to read it: historically the multiple has fallen cycle after cycle (tens or even hundreds of times early on, single digits in recent years). Below 1 means price is lower than 4 years ago, a rare state seen only at deep bottoms.`]);
+  E('macdw', ['MACD יומי', 'MACD'],
+    ['ממוצע מעריכי 12 יום פחות 26 יום, קו סיגנל של 9 ימים והיסטוגרמה. תצוגת ברירת מחדל: שנה.', '12-day EMA minus 26-day EMA, a 9-day signal line and the histogram. Default view: one year.'],
+    [`מה זה: MACD על נרות יומיים, כמו ב-Bitbo. קו MACD = ממוצע מעריכי 12 יום פחות ממוצע מעריכי 26 יום. קו הסיגנל = ממוצע מעריכי 9 יום של קו ה-MACD. ההיסטוגרמה היא ההפרש ביניהם.
+
+איך לקרוא: חציית MACD מעל הסיגנל (היסטוגרמה ירוקה) היא סימן למומנטום עולה, וחצייה מתחת (אדומה) למומנטום יורד. כדאי לשלב עם מגמה בטווח ארוך יותר.`,
+    `What it is: MACD on daily candles, as on Bitbo. MACD line = 12-day EMA minus 26-day EMA. Signal = 9-day EMA of the MACD line. The histogram is the difference.
+
+How to read it: MACD crossing above the signal (green histogram) signals rising momentum, below it (red) falling momentum. Best combined with the longer-term trend.`]);
+  E('thermomult', ['Thermocap Multiple', 'Thermocap Multiple'],
+    ['המחיר חלקי סך כל ההכנסות שהכורים קיבלו אי פעם (Thermocap), ביחידות של 1e-8, כמו ב-Bitbo.', 'Price divided by everything miners have ever earned (Thermocap), in units of 1e-8, as on Bitbo.'],
+    [`מה זה: Thermocap הוא סך ההכנסה המצטברת של הכורים בדולרים, מעין "כמה עלה לאבטח את הרשת". הגרף מציג מחיר ÷ Thermocap × 10⁸, כמו Bitbo.
+
+איך לקרוא: ערכים גבוהים אומרים שהמחיר רחוק מאוד מעלות האבטחה ההיסטורית, אזור של שוק חם. ערכים נמוכים הופיעו בתחתיות.`,
+    `What it is: Thermocap is miners' cumulative revenue in dollars, roughly "what it has cost to secure the network". The chart shows price ÷ Thermocap × 10⁸, as Bitbo does.
+
+How to read it: high values mean price is far above the historical security spend, a hot market. Low values appeared at bottoms.`]);
+  E('revenue', ['הכנסות כורים חודשיות', 'Miner Monthly Revenue'],
+    ['סך הכנסות הכורים בכל חודש (מיליוני דולר) וכמה ביטקוין נכרו באותו חודש.', 'Total miner revenue per month (USD millions) and how many bitcoin were mined that month.'],
+    [`מה זה: לכל חודש: סכום ההכנסות היומיות של הכורים (תגמול בלוק + עמלות) במיליוני דולרים, ולצידו כמות הביטקוין החדשים שנכרו. כל האלווינג חוצה את הכמות החודשית בחצי (כ-13,500 BTC בחודש מאז 2024).
+
+שימו לב: החודש הנוכחי עדיין חלקי ולכן נמוך יותר.`,
+    `What it is: for each month, the sum of miners' daily revenue (block reward + fees) in USD millions, next to the number of new bitcoin mined. Each halving cuts the monthly amount in half (about 13,500 BTC a month since 2024).
+
+Note: the current month is still partial, so it is lower.`]);
+  E('difficulty', ['קושי כרייה', 'Mining Difficulty'],
+    ['הקושי ההיסטורי, והשינוי באחוזים בכל התאמה (ירוק עלייה, אדום ירידה), כמו ב-Bitbo.', 'Historical difficulty and the percentage change at each adjustment (green up, red down), as on Bitbo.'],
+    [`מה זה: הרשת מתאימה את קושי הכרייה כל 2,016 בלוקים (כשבועיים) כדי לשמור על בלוק כל 10 דקות. החלון העליון מציג את הקושי, התחתון את השינוי בכל התאמה.
+
+איך לקרוא: רצף של עליות אומר שכורים מוסיפים כוח חישוב ומשקיעים ברשת. ירידות חדות הופיעו אחרי קריסות מחיר או אירועים כמו האיסור בסין ב-2021. מחיר הביטקוין זמין במקרא.`,
+    `What it is: the network adjusts mining difficulty every 2,016 blocks (about two weeks) to keep one block every 10 minutes. The top panel shows difficulty, the bottom one the change at each adjustment.
+
+How to read it: a run of increases means miners keep adding hash power. Sharp drops followed price crashes or events like China's 2021 ban. The bitcoin price is available in the legend.`]);
+  E('ndx', ['נאסד"ק בביטקוין', 'NASDAQ Priced in BTC'],
+    ['מדד הנאסד"ק המורכב (COMP) מתומחר בביטקוין: כמה ביטקוין עולה "סל" הנאסד"ק.', 'The NASDAQ Composite priced in bitcoin: how many BTC one unit of the index costs.'],
+    [`מה זה: ערך מדד הנאסד"ק המורכב חלקי מחיר הביטקוין, רק בימי מסחר, כמו ב-Bitbo. קו יורד אומר שביטקוין עולה מהר יותר מהנאסד"ק.
+
+איך לקרוא: מאז 2011 הקו ירד בכמה סדרי גודל. תקופות שבהן הקו עולה הן תקופות שבהן ביטקוין חלש ממניות הטכנולוגיה. מחיר הנאסד"ק בדולרים זמין במקרא.`,
+    `What it is: the NASDAQ Composite divided by the bitcoin price, on trading days only, as on Bitbo. A falling line means bitcoin is outpacing the Nasdaq.
+
+How to read it: since 2011 the line has fallen by several orders of magnitude. Periods when it rises are periods of bitcoin weakness against tech stocks. The Nasdaq in dollars is in the legend.`]);
 })(window.TX);

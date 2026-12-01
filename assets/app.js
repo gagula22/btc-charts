@@ -790,36 +790,50 @@
       for (let tm = lastT(Sp) + DAY; tm <= toT('2041-01-01'); tm += DAY) { const era = HALV_ALL.filter((h) => h <= tm).length; s = Math.min(21e6, s + 144 * 50 / Math.pow(2, era)); v.push(s); }
       return { t0: Sp.t0, v };
     })();
-    const s2fModel = (W) => (supX ? supX.v.map((x, i) => { if (i < W) return NaN; const flow = (x - supX.v[i - W]) * 365 / W; return flow > 0 ? Math.exp(14.6) * Math.pow(x / flow, 3.3) / x : NaN; }) : null);
+    // price = e^a · SF^b, SF = supply / yearly flow over W days. a/b fitted to Bitbo's own S2F lines
+    // (charts.bitbo.io/stock-to-flow, 34 dates 2011-2026, error ~6%).
+    const S2F_AB = { 463: [-1.8273, 3.0727], 10: [-1.8412, 3.0769] };
+    const s2fModel = (W) => (supX ? supX.v.map((x, i) => { if (i < W) return NaN; const flow = (x - supX.v[i - W]) * 365 / W; const [a, b] = S2F_AB[W]; return flow > 0 ? Math.exp(a) * Math.pow(x / flow, b) : NaN; }) : null);
+    // expanding average: before n days exist, average all days so far (Bitbo starts long MAs this way); optional start date
+    const expAvg = (n, fromT) => { const v = P.v, i0 = fromT ? Math.max(0, Math.round((fromT - P.t0) / DAY)) : 0, out = new Array(v.length).fill(NaN); let s = 0;
+      for (let i = i0; i < v.length; i++) { s += v[i]; if (i - i0 >= n) s -= v[i - n]; out[i] = s / Math.min(i - i0 + 1, n); } return out; };
+    // Bitbo's Long Term Power Law (charts.bitbo.io/long-term-power-law): x = days since 2009-01-01 (+1), log10 fits
+    const LTPL = { fit: [-17.017, 5.8456], sup: [-17.4514, 5.8418], res: [-13.368, 5.0298] };
+    const ltplDay = (tm) => (tm - Date.UTC(2009, 0, 1) / 1000) / DAY + 1;
+    const ltpl = (k, tm) => Math.pow(10, LTPL[k][0] + LTPL[k][1] * Math.log10(ltplDay(tm)));
     const s2f463 = s2fModel(463), s2f10 = s2fModel(10);
     const corrSeries = (key, W) => {
-      const c = d.c[key]; if (!c) return { x: [], y: [] };
-      const days = [];
-      for (let tm = Math.max(c.t0, toT('2011-01-01')); tm <= Math.min(lastT(c), end); tm += DAY) { const wd = new Date(tm * 1000).getUTCDay(); if (wd !== 0 && wd !== 6) days.push(tm); }
-      const rs = [];
-      for (let i = 1; i < days.length; i++) {
-        const a = at(c, days[i]) / at(c, days[i - 1]) - 1, b = at(P, days[i]) / at(P, days[i - 1]) - 1;
-        if (fin(a) && fin(b) && a !== 0) rs.push([days[i], a, b]);
-      }
-      const x = [], y = [];
-      for (let i = W; i < rs.length; i++) {
+      // Bitbo (charts.bitbo.io/equities-correlation): Pearson correlation of the two PRICE series over the last W trading days
+      const r = rawS(key, toT('2011-01-01')); if (r.x.length < W) return { x: [], y: [] };
+      const a = r.y, b = r.x.map((tm) => at(P, tm)), x = [], y = [];
+      for (let i = 0; i < a.length; i++) {
+        const j0 = Math.max(0, i - W + 1), n = i - j0 + 1; if (n < 2) continue;
         let sa = 0, sb = 0, saa = 0, sbb = 0, sab = 0;
-        for (let j = i - W + 1; j <= i; j++) { const [, a, b] = rs[j]; sa += a; sb += b; saa += a * a; sbb += b * b; sab += a * b; }
-        const r = (sab - sa * sb / W) / Math.sqrt((saa - sa * sa / W) * (sbb - sb * sb / W));
-        if (fin(r)) { x.push(rs[i][0]); y.push(r); }
+        for (let j = j0; j <= i; j++) { sa += a[j]; sb += b[j]; saa += a[j] * a[j]; sbb += b[j] * b[j]; sab += a[j] * b[j]; }
+        const c = (sab - sa * sb / n) / Math.sqrt((saa - sa * sa / n) * (sbb - sb * sb / n));
+        if (fin(c)) { x.push(r.x[i]); y.push(c); }
       }
       return { x, y };
     };
 
     // ----- projection -----
     ov('plosc', () => {
-      const osc = mapS(ser(P, d.plRes, F11), (r) => ((r - d.plMin) / (d.plMax - d.plMin)) * 2 - 1);
-      const sorted = osc.y.slice().sort((a, b) => a - b); const med = sorted[Math.floor(sorted.length / 2)];
+      // Bitbo (charts.bitbo.io/power-law-oscillator): log10 deviation of price from a power-law fit of ALL
+      // history up to that day (re-fitted daily), and the running median of that oscillator.
+      const v = P.v, osc = new Array(v.length).fill(NaN); let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0;
+      for (let i = 0; i < v.length; i++) {
+        if (!(v[i] > 0)) continue; const x = Math.log10((tAt(P, i) - GENESIS) / DAY), y = Math.log10(v[i]);
+        n++; sx += x; sy += y; sxx += x * x; sxy += x * y;
+        if (n > 30) { const b = (n * sxy - sx * sy) / (n * sxx - sx * sx), a = (sy - b * sx) / n; osc[i] = y - (a + b * x); }
+      }
+      const o = ser(P, osc, toT('2011-01-03')), sorted = [], med = [];
+      o.y.forEach((val) => { let lo = 0, hi = sorted.length; while (lo < hi) { const m = (lo + hi) >> 1; if (sorted[m] < val) lo = m + 1; else hi = m; } sorted.splice(lo, 0, val);
+        const k = sorted.length; med.push(k % 2 ? sorted[(k - 1) / 2] : (sorted[k / 2 - 1] + sorted[k / 2]) / 2); });
       return { traces: [
-        ln(nm('מתנד', 'Oscillator'), osc, '#775ECF', { w: 2, ht: '%{y:.2f}' }),
-        ln(nm('מחיר בדולר', 'USD price'), sp(P, F11), '#00F294', { w: 2, y2: true, ht: priceHT }),
-        ln(nm('חציון', 'Median'), { x: osc.x, y: osc.x.map(() => med) }, '#f29000', { w: 2, ht: '%{y:.2f}' })],
-      layout: { legend: { x: 0.98, y: 0.1 }, yaxis: linAx(nm('מתנד', 'USD oscillator'), { tickformat: ',.2f', nticks: 20, range: [-1.05, 1.05] }),
+        ln(nm('מתנד', 'Oscillator'), o, '#775ECF', { w: 2, ht: '%{y:.2f}' }),
+        ln(nm('מחיר בדולר', 'USD price'), sp(P, toT('2011-01-03')), '#00F294', { w: 2, y2: true, ht: priceHT }),
+        ln(nm('חציון', 'Median'), { x: o.x, y: med }, '#f29000', { w: 2, ht: '%{y:.3f}' })],
+      layout: { legend: { x: 0.98, y: 0.1 }, yaxis: linAx(nm('מתנד', 'USD oscillator'), { tickformat: ',.2f', nticks: 20, range: [-0.9, 1.04] }),
         yaxis2: y2({ type: 'log', title: { text: nm('מחיר בדולר', 'USD price') }, tickformat: ',.0f' }), xaxis: xDate() } };
     });
     // Rainbow: two source versions. Bitbo = Power Law Rainbow (bands fitted to charts.bitbo.io/power-law-rainbow,
@@ -847,8 +861,8 @@
       const he = { Low: 'תחתית', Purple: 'סגול', Blue: 'כחול', Green: 'ירוק', Yellow: 'צהוב', Orange: 'כתום', Red: 'אדום' };
       const cols = { Low: '#b868f5', Purple: '#b868f5', Blue: '#0000ff', Green: '#00c800', Yellow: '#e6d200', Orange: '#ffa500', Red: '#ff0000' };
       const end30 = toT('2030-12-31');
-      const tr = Object.entries(Q).map(([k, c], j) => { const g = grid(toT(c[3]), end30); return ln(nm(he[k], k), { x: g, y: g.map((tm) => { const x = ld(tm); return Math.pow(10, c[0] + c[1] * x + c[2] * x * x); }) }, cols[k], { w: 1, ht: priceHT, extra: j ? { fill: 'tonexty' } : {} }); });
-      const g = grid(toT('2011-01-01'), end30);
+      const tr = Object.entries(Q).map(([k, c], j) => { const g = grid(toT(c[3]), end30, 1); return ln(nm(he[k], k), { x: g, y: g.map((tm) => { const x = ld(tm); return Math.pow(10, c[0] + c[1] * x + c[2] * x * x); }) }, cols[k], { w: 1, ht: priceHT, extra: j ? { fill: 'tonexty' } : {} }); });
+      const g = grid(toT('2011-01-01'), end30, 1);
       tr.push(ln(nm('מחיר', 'Price'), sp(P, F11), '#ffffff', { w: 1, ht: priceHT }));
       tr.push(ln(nm('קו רגרסיית חוק החזקה', 'Power Law Regression Line'), { x: g, y: g.map((tm) => Math.pow(10, -16.9903 + 5.83862 * ld(tm))) }, '#FF5733', { w: 1, ht: priceHT }));
       tr.push(ln(nm('תמיכת חוק החזקה', 'Power Law Support'), { x: g, y: g.map((tm) => Math.pow(10, -17.44214 + 5.83912 * ld(tm))) }, 'red', { hide: true, ht: priceHT }));
@@ -900,22 +914,33 @@
     ov('cycle', cycleFig(2), { defRange: null });
     ov('cycle2012', cycleFig(0), { defRange: null });
     ov('models', () => {
-      const lastDay = toT('2035-12-31'); const grid = []; for (let tm = F11; tm <= lastDay; tm += 3 * DAY) grid.push(tm);
+      // Bitbo price-prediction: Rainbow HPR (power law through halving prices), Stock to Income (S2F with fees in the
+      // flow, 4-year window), Stock to Flow, Power Law (LTPL). HPR / S2I coefficients fitted to Bitbo's lines (error <0.1% / ~6%).
+      const lastDay = toT('2035-12-31'), grid = []; for (let tm = F11; tm <= lastDay; tm += DAY) grid.push(tm);
       const tr = [ln(nm('מחיר', 'Price'), sp(P, F11), '#f2a900', { ht: priceHT }),
-        ln('Rainbow', { x: grid, y: grid.map((tm) => d.plFit(tm) * Math.pow(10, d.plMin + (d.plMax - d.plMin) * 0.5)) }, '#af68f5', { ht: priceHT })];
+        ln('Rainbow HPR', { x: grid, y: grid.map((tm) => Math.pow(10, -18.138 + 6.1005 * Math.log10((tm - GENESIS) / DAY))) }, '#af68f5', { ht: priceHT })];
+      const FB = d.c.fees_btc;
+      if (supX && FB) {
+        const fAvg = (() => { let s = 0, n = 0; for (let k = 0; k < 365; k++) { const x = FB.v[FB.v.length - 1 - k]; if (fin(x)) { s += x; n++; } } return n ? s / n : 0; })();
+        const cum = [], W = 1460; let c = 0;
+        supX.v.forEach((_, i) => { const tm = supX.t0 + i * DAY, f = tm <= lastT(FB) ? at(FB, tm) : fAvg; c += fin(f) ? f : 0; cum.push(c); });
+        const s2i = supX.v.map((x, i) => { if (i < 365) return NaN; const w = Math.min(W, i), flow = ((x - supX.v[i - w]) + (cum[i] - cum[i - w])) * 365 / w; return flow > 0 ? Math.exp(1.947) * Math.pow(x / flow, 2.262) : NaN; });
+        tr.push(ln('Stock to Income', ser(supX, s2i, F11, lastDay), '#00F294', { ht: priceHT }));
+      }
       if (s2f463) tr.push(ln('Stock to Flow', ser(supX, s2f463, F11, lastDay), '#17BECF', { ht: priceHT }));
-      tr.push(ln('Power Law', { x: grid, y: grid.map((tm) => d.plFit(tm)) }, 'green', { ht: priceHT }));
+      tr.push(ln('Power Law', { x: grid, y: grid.map((tm) => ltpl('fit', tm)) }, 'green', { ht: priceHT }));
       return { traces: tr, layout: { showlegend: true, legend: { x: 0.98, y: 0.1 }, yaxis: logAx(PRICE_T, { tickformat: ',.2f' }), xaxis: xDate() }, end: lastDay };
     });
 
     // ----- moving averages -----
-    ov('wma200', () => ({ traces: [ln('SMA 200w', ser(P, d.sma1400, F11), '#89CFF0', { ht: priceHT }), ln(nm('מחיר סוף יום', 'Price end of day'), sp(P, F11), '#f2a900', { ht: priceHT })],
+    ov('wma200', () => ({ traces: [ln('SMA 200w', ser(P, expAvg(1400), F11), '#89CFF0', { ht: priceHT }), ln(nm('מחיר סוף יום', 'Price end of day'), sp(P, F11), '#f2a900', { ht: priceHT })],
       layout: { legend: { x: 0.98, y: 0.08 }, yaxis: logAx(USD_T), xaxis: xDate({ title: { text: nm('חודש', 'Month') } }) } }));
+    const expAvg200 = expAvg(200);
     ov('mayer', () => ({ traces: [
       s2f463 ? ln('Stock/Flow 463 ' + nm('ימים', 'day'), ser(supX, s2f463, F11, end), '#775ECF', { ht: priceHT }) : null,
       s2f10 ? ln('Stock/Flow 10 ' + nm('ימים', 'day'), ser(supX, s2f10, F11, end), '#17BECF', { hide: true, ht: priceHT }) : null,
       halvMarkers(nm('מחיר סוף יום', 'Price end of day'), sp(P, F11), 3),
-      ln(nm('מכפיל מאייר', 'Mayer multiple'), ser(P, d.mayer, F11), '#f00', { w: 1, y2: true, ht: '%{y:.2f}' })].filter(Boolean),
+      ln(nm('מכפיל מאייר', 'Mayer multiple'), ser(P, P.v.map((x, i, a) => x / expAvg200[i]), F11), '#f00', { w: 1, y2: true, ht: '%{y:.2f}' })].filter(Boolean),
     layout: { legend: { x: 0.98, y: 0.4 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), yaxis2: y2({ type: 'linear', title: { text: nm('מכפיל מאייר', 'Mayer multiple') }, range: [0, 10] }),
       xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(2.4, 'rgb(50, 171, 96)', 'dashdot', 'y2')] } }));
     ov('boll', () => {
@@ -955,14 +980,16 @@
     ov('pi', () => {
       const from = toT('2020-01-01');
       const a = ser(P, d.sma111, from), b = mapS(ser(P, d.sma350, from), (x) => x * 2);
-      const proj = (s) => { const n = s.y.length, k = (Math.log(s.y[n - 1]) - Math.log(s.y[n - 31])) / 30, x = [], y = []; for (let j = 0; j <= 180; j++) { x.push(s.x[n - 1] + j * DAY); y.push(s.y[n - 1] * Math.exp(k * j)); } return { x, y }; };
-      const pa = proj(a), pb = proj(b);
-      let cross = -1; for (let j = 1; j < pa.y.length; j++) if ((pa.y[j] - pb.y[j]) * (pa.y[0] - pb.y[0]) < 0) { cross = j; break; }
+      // Bitbo: the slope of each MA over the last 10 days, extended in a straight line until the two lines cross
+      const ka = (a.y[a.y.length - 1] - a.y[a.y.length - 11]) / 10, kb = (b.y[b.y.length - 1] - b.y[b.y.length - 11]) / 10;
+      const a0 = a.y[a.y.length - 1], b0 = b.y[b.y.length - 1], t0 = a.x[a.x.length - 1];
+      let cross = -1; const pa = { x: [], y: [] }, pb = { x: [], y: [] };
+      for (let j = 0; j <= 3650; j++) { const ya = a0 + ka * j, yb = b0 + kb * j; if (ya <= 0 || yb <= 0) break; pa.x.push(t0 + j * DAY); pa.y.push(ya); pb.x.push(t0 + j * DAY); pb.y.push(yb); if (j && (ya - yb) * (a0 - b0) <= 0) { cross = j; break; } }
       const label = cross > 0 ? nm('חצייה צפויה: ', 'Projected cross: ') + isoD(pa.x[cross]) : nm('אין חצייה צפויה', 'No Projected Cross');
       return { traces: [ln(PRICE_T, sp(P, from), '#ada504', { ht: priceHT }), ln('SMA111d', a, '#0ffcf3', { ht: priceHT }), ln('SMA350d X 2', b, '#ff2cf3', { ht: priceHT }),
         ln('SMA111d ' + nm('תחזית', 'Projection'), pa, '#0ffcf3', { dash: 'dot', ht: priceHT }), ln('SMA350d X 2 ' + nm('תחזית', 'Projection'), pb, '#ff2cf3', { dash: 'dot', ht: priceHT })],
       layout: { legend: { x: 0.5, y: 0.98 }, yaxis: logAx(PRICE_T, { tickformat: ',.2f', nticks: 5 }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
-        annotations: [{ x: isoD(end), y: Math.log10(P.v[P.v.length - 1]), xref: 'x', yref: 'y', text: label, showarrow: true, arrowhead: 2, ay: -40 }] }, end: end + 180 * DAY };
+        annotations: [{ x: isoD(end), y: Math.log10(P.v[P.v.length - 1]), xref: 'x', yref: 'y', text: label, showarrow: true, arrowhead: 2, ay: -40 }] }, end: pa.x[pa.x.length - 1] };
     });
     ov('golden', () => {
       const mults = [[1.236, '1,236', '#5d096e'], [1.6, '1,6', '#6e998c'], [2, '2', '#a9b051'], [3, '3', '#0a6ecd'], [5, '5', '#716439'], [8, '8', '#fa21c4'], [13, '13', '#fad77c'], [21, '21', '#62407e']];
@@ -974,13 +1001,13 @@
     ov('goldencross', () => {
       const shapes = [];
       for (let i = 1; i < P.v.length; i++) if (fin(d.sma200[i - 1]) && d.sma50[i] > d.sma200[i] && d.sma50[i - 1] <= d.sma200[i - 1]) shapes.push(vline(tAt(P, i), 'gold', 'dash', 2));
-      return { traces: [ln('SMA 50d', ser(P, d.sma50, F11), '#f2a900', { ht: priceHT }), ln(nm('מחיר סוף יום', 'Price end of day'), sp(P, F11), '#00F294', { ht: priceHT }), ln('SMA 200d', ser(P, d.sma200, F11), '#89CFF0', { ht: priceHT })],
+      return { traces: [ln('SMA 50d', ser(P, d.sma50, F11), '#f2a900', { ht: priceHT }), ln(nm('מחיר סוף יום', 'Price end of day'), sp(P, F11), '#00F294', { ht: priceHT }), ln('SMA 200d', ser(P, expAvg200, F11), '#89CFF0', { ht: priceHT })],
         layout: { legend: { x: 0.98, y: 0.08 }, yaxis: logAx(USD_T), xaxis: xDate({ title: { text: nm('חודש', 'Month') } }), shapes } };
     }, { defRange: null });
     ov('ma4y', () => {
-      const m = ser(P, onP(d, (x, i) => x / d.sma1460[i]));
+      const i0 = Math.round((toT('2011-05-08') - P.t0) / DAY), m = ser(P, P.v.map((x, i) => (i - 1460 >= i0 ? x / P.v[i - 1460] : NaN)));
       return { traces: [halvMarkers(nm('מכפיל 4 שנים', '4 years multiple'), m, 6, { hovertemplate: '%{y:.2f}x' })],
-        layout: { legend: { x: 0.98, y: 0.1 }, yaxis: { type: 'log', title: { text: nm('מכפיל', 'Multiple') }, tickformat: ',.1f', nticks: 4 }, xaxis: xDate() } };
+        layout: { legend: { x: 0.98, y: 0.1 }, yaxis: { type: 'log', title: { text: nm('מכפיל', 'Multiple') }, tickformat: ',.1f', range: [-0.0076, 2.223] }, xaxis: xDate() } };
     });
 
     // ----- indicators -----
@@ -998,17 +1025,17 @@
       layout: { legend: { x: 0.98, y: 0.08 }, yaxis: linAx('RSI 12m'), xaxis: xDate() } };
     });
     ov('macdw', () => {
-      const w = d.weekly.v, e12 = ema(w, 12), e26 = ema(w, 26), macd = w.map((_, i) => e12[i] - e26[i]);
-      const sig = ema(macd.map((x) => (fin(x) ? x : NaN)), 9);
-      const wk = (arr) => { const x = [], y = []; d.weekly.t.forEach((tm, i) => { if (fin(arr[i])) { x.push(tm); y.push(arr[i]); } }); return { x, y }; };
-      const h = wk(macd.map((x, i) => x - sig[i]));
+      // Bitbo (charts.bitbo.io/macd): daily closes, EMA12 - EMA26, signal EMA9, 1-year window by default
+      const v = P.v, e12 = ema(v, 12), e26 = ema(v, 26), macd = v.map((_, i) => e12[i] - e26[i]);
+      const sig = ema(macd.map((x) => (fin(x) ? x : NaN)), 9), from = toT('2010-07-18');
+      const h = ser(P, macd.map((x, i) => x - sig[i]), from);
       return { traces: [
         { type: 'bar', name: nm('היסטוגרמה', 'Histogram'), x: h.x, y: h.y, marker: { color: h.y.map((v) => (v >= 0 ? '#26a69a' : '#ef5350')) }, hovertemplate: '%{y:,.2f}' },
-        ln('MACD', wk(macd), '#2962ff', { ht: '%{y:,.2f}' }), ln(nm('סיגנל', 'Signal'), wk(sig), '#f2a900', { ht: '%{y:,.2f}' }),
-        ln(nm('מחיר', 'Price'), wk(w), '#6f7b94', { w: 1, y2: true, ht: '$%{y:,.0f}' })],
-      layout: { legend: Object.assign({}, legendBelow, { y: -0.15 }), yaxis: linAx('MACD', { zeroline: true, zerolinewidth: 1, tickformat: ',.0f', nticks: 11, showgrid: false }),
-        yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate({ title: { text: nm('שבוע', 'Week') }, showgrid: false }) } };
-    }, { defRange: '4Y' });
+        ln('MACD', ser(P, macd, from), '#2962ff', { ht: '%{y:,.2f}' }), ln(nm('סיגנל', 'Signal'), ser(P, sig, from), '#f2a900', { ht: '%{y:,.2f}' }),
+        ln(nm('מחיר', 'Price'), sp(P, from), '#6f7b94', { w: 1, y2: true, ht: '$%{y:,.0f}' })],
+      layout: { bargap: 0, legend: Object.assign({}, legendBelow, { y: -0.15 }), yaxis: linAx('MACD', { zeroline: true, zerolinewidth: 1, tickformat: ',.0f', nticks: 11, showgrid: false }),
+        yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate({ title: { text: nm('יום', 'Day') }, showgrid: false }) } };
+    }, { defRange: '1Y' });
     // Public companies' bitcoin treasuries (CoinGecko snapshot every 15 min); double-click opens CoinMarketCap
     add('etf', 'treasuries', (box) => { if (state.thumbMode) return null; box.replaceChildren(); loadTreasuries(box); const iv = setInterval(() => { if (!document.body.contains(box)) clearInterval(iv); else loadTreasuries(box); }, 30 * 60 * 1000); return { html: true }; }, { html: true, wide: true });
     // Liquidation heatmap (model estimate from Binance futures OI + candles; assets/liqheat.js)
@@ -1026,8 +1053,15 @@
           annotations: [{ x: 0.5, y: 1.3, xref: 'paper', yref: 'y', text: nm('אזור מכירה', 'SHORT ZONE'), bgcolor: '#dc2626', font: { color: 'rgb(255,255,255)', size: 14 }, borderpad: 6 },
             { x: 0.5, y: -0.3, xref: 'paper', yref: 'y', text: nm('אזור קנייה', 'LONG ZONE'), bgcolor: '#16a34a', font: { color: 'rgb(255,255,255)', size: 14 }, borderpad: 6 }] } };
     });
+    // Bitbo: (mean daily simple return × 365 − Rf) / (stdev × √365); Rf = 365-day average of the 10-year Treasury yield
+    const sharpeArr = () => {
+      const v = P.v, r = v.map((x, i) => (i ? x / v[i - 1] - 1 : NaN)), T = d.c.tnx;
+      const rf = v.map((_, i) => { const y = T ? at(T, tAt(P, i)) : NaN; return fin(y) ? y / 100 : 0; });
+      const mr = sma(r, 365), sr = rollStd(r, 365), mrf = sma(rf, 365);
+      return v.map((_, i) => (sr[i] > 0 ? (mr[i] * 365 - (fin(mrf[i]) ? mrf[i] : 0)) / (sr[i] * Math.sqrt(365)) : NaN));
+    };
     ov('sharpe', () => ({ traces: [ln(nm('מחיר ביטקוין', 'BTC Price'), sp(P, F12), '#f2a900', { ht: priceHT }),
-      ln(nm('יחס שארפ', 'Sharpe Ratio'), ser(P, mR365.map((m, i) => (m * 365) / (sdR365[i] * Math.sqrt(365))), F12), '#00F294', { y2: true, ht: '%{y:.2f}' })],
+      ln(nm('יחס שארפ', 'Sharpe Ratio'), ser(P, sharpeArr(), F12), '#00F294', { y2: true, ht: '%{y:.2f}' })],
     layout: { legend: { x: 0.68, y: 0.08 }, yaxis: logAx(nm('מחיר ביטקוין (דולר)', 'BTC Price (USD)'), { tickformat: ',.2f', nticks: 5, showgrid: false }),
       yaxis2: y2({ type: 'linear', title: { text: nm('יחס שארפ', 'Sharpe ratio') } }), xaxis: xDate({ title: { text: nm('יום', 'Day') }, showgrid: false }) } }));
     ov('roi1y', () => {
@@ -1085,8 +1119,9 @@
     ov('mvrvbands', () => {
       if (!M) return null;
       const m = ser(M, M.v, toT('2011-02-01'));
-      let cnt = 0, mean = 0, m2 = 0; const mu = [], sd = [];
-      m.y.forEach((v) => { cnt++; const dl = v - mean; mean += dl / cnt; m2 += dl * (v - mean); mu.push(mean); sd.push(cnt > 1 ? Math.sqrt(m2 / (cnt - 1)) : 0); });
+      // Bitbo (charts.bitbo.io/mvrv-bands): rolling 90-day mean and standard deviation (fitted: error 0.01)
+      const mu = [], sd = [];
+      m.y.forEach((_, i) => { const w = m.y.slice(Math.max(0, i - 89), i + 1); const mm = w.reduce((a, b) => a + b, 0) / w.length; mu.push(mm); sd.push(Math.sqrt(w.reduce((a, b) => a + (b - mm) * (b - mm), 0) / w.length)); });
       const band = (k) => ({ x: m.x, y: mu.map((x, i) => x + k * sd[i] - 1) });
       const bl = (name, k, color) => ln(name, band(k), color, { w: 2, dash: 'dash', extra: { customdata: band(k).y.map((v) => (v + 1).toFixed(2)), hovertemplate: name + ': %{customdata}<extra></extra>' } });
       return { traces: [
@@ -1099,8 +1134,8 @@
     });
     ov('thermomult', () => {
       if (!d.thermoMult) return null;
-      return { traces: [ln(nm('מחיר', 'Price'), sp(P, F11), '#00F294', { y2: true, ht: priceHT }), ln(nm('מכפיל תרמוקאפ', 'Thermocap multiple'), ser(d.c.miners_revenue, d.thermoMult, F11), '#f2a900', { ht: '%{y:.1f}' })],
-        layout: { legend: { x: 0.05, y: 0.88 }, yaxis: linAx(nm('מכפיל תרמוקאפ', 'Thermocap multiple'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'log', title: { text: USD_T }, tickformat: ',.0f' }),
+      return { traces: [ln(nm('מחיר', 'Price'), sp(P, F11), '#00F294', { y2: true, ht: priceHT }), ln(nm('מכפיל תרמוקאפ', 'Thermocap multiple'), ser(d.c.miners_revenue, d.thermo.map((th, i) => at(P, tAt(d.c.miners_revenue, i)) / th * 1e8), F11), '#f2a900', { ht: '%{y:.2f}' })],
+        layout: { legend: { x: 0.05, y: 0.88 }, yaxis: linAx(nm('מכפיל תרמוקאפ (1e-8)', 'Thermocap multiple (1e-8)'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'log', title: { text: USD_T }, tickformat: ',.0f' }),
           xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
     });
     ov('nvt', () => {
@@ -1483,33 +1518,35 @@
     });
     ov('spxbtc', () => {
       const S5 = d.c.spx; if (!S5) return null;
-      const s = sp(S5, toT('2011-01-03'));
+      const s = rawS('spx', toT('2011-01-03'));
       return { traces: [ln(nm('S&P 500 בביטקוין', 'S&P 500 Priced in BTC'), mapS(s, (v, tm) => v / at(P, tm)), '#00F294', { w: 2, ht: '%{y:.6f} BTC' }),
         ln(nm('S&P 500 סגירה', 'S&P 500 Close'), s, '#FFD700', { w: 2, y2: true, hide: true, ht: '$%{y:,.2f} USD' }),
-        ln(nm('ביטקוין סגירה', 'BTC Close'), sp(P, toT('2011-01-03')), '#f2a900', { w: 2, y2: true, ht: '$%{y:,.2f} USD' })],
+        ln(nm('ביטקוין סגירה', 'BTC Close'), mapS(s, (v, tm) => at(P, tm)), '#f2a900', { w: 2, y2: true, ht: '$%{y:,.2f} USD' })],
       layout: { legend: { x: 0.98, y: 0.5 }, yaxis: logAx('S&P 500/BTC', { tickformat: ',.3f', nticks: 5 }), yaxis2: y2({ type: 'log', title: { text: nm('שווי בדולר', 'USD Value') }, tickformat: ',.0f' }),
         xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
     });
     ov('mstrbtc', () => {
       const MS = d.c.mstr; if (!MS) return null;
-      const from = toT('2020-01-02'), s = sp(MS, from);
+      const from = toT('2020-01-02'), s = rawS('mstr', from);
       return { traces: [ln(nm('צמד MSTR/BTC', 'MSTR/BTC Pair'), mapS(s, (v, tm) => v / at(P, tm)), '#00F294', { w: 2, ht: '%{y:.6f} BTC' }),
         ln(nm('MSTR סגירה', 'MSTR Close'), s, '#FFD700', { w: 2, y2: true, hide: true, ht: '$%{y:,.2f} USD' }),
-        ln(nm('ביטקוין סגירה', 'BTC Close'), sp(P, from), '#f2a900', { w: 2, y2: true, hide: true, ht: '$%{y:,.2f} USD' })],
+        ln(nm('ביטקוין סגירה', 'BTC Close'), mapS(s, (v, tm) => at(P, tm)), '#f2a900', { w: 2, y2: true, hide: true, ht: '$%{y:,.2f} USD' })],
       layout: { legend: { x: 0.98, y: 0.08 }, yaxis: linAx('MSTR/BTC', { tickformat: ',.4f', nticks: 5 }), yaxis2: y2({ type: 'log', title: { text: nm('שווי בדולר', 'USD Value') }, tickformat: ',.0f' }),
         xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [vline(toT('2020-07-28'), 'rgba(255,0,0,0.5)', 'solid', 2)],
         annotations: [{ x: '2020-07-28', y: 0.8, xref: 'x', yref: 'paper', text: nm('רכישת הביטקוין הראשונה: 2020-07-28', 'First bitcoin purchase: 2020-07-28'), xanchor: 'left' }] } };
     });
     ov('dxy', () => {
       const X = d.c.dxy; if (!X) return null;
-      return { traces: [ln('BTC', sp(P, F12), '#f2a900', { y2: true, ht: priceHT }), ln('DXY', sp(X, F12), '#00F294', { ht: '%{y:,.2f}' })],
+      const xs = rawS('dxy', F12);
+      return { traces: [ln('BTC', mapS(xs, (v, tm) => at(P, tm)), '#f2a900', { y2: true, ht: priceHT }), ln('DXY', xs, '#00F294', { ht: '%{y:,.2f}' })],
         layout: { legend: { x: 0.98, y: 0.08 }, yaxis: { type: 'log', title: { text: nm('DXY סגירה', 'DXY Close') }, tickformat: ',.0f', nticks: 5 },
           yaxis2: y2({ type: 'log', title: { text: nm('ביטקוין סגירה', 'BTC Close') }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
     }, { defRange: null });
     ov('corrspx', () => {
       const S5 = d.c.spx; if (!S5) return null;
       const from = toT('2011-03-15');
-      return { traces: [ln(nm('מחיר ביטקוין', 'BTC Price'), sp(P, from), '#f2a900', { w: 2, ht: priceHT }), ln('S&P 500', sp(S5, from), '#00B4D8', { w: 2, y2: true, ht: '%{y:,.0f}' }),
+      const sx = rawS('spx', from);
+      return { traces: [ln(nm('מחיר ביטקוין', 'BTC Price'), mapS(sx, (v, tm) => at(P, tm)), '#f2a900', { w: 2, ht: priceHT }), ln('S&P 500', sx, '#00B4D8', { w: 2, y2: true, ht: '%{y:,.0f}' }),
         ln(nm('מתאם 50 יום', '50d Correlation'), corrSeries('spx', 50), '#00F294', { y3: true, ht: '%{y:.2f}' }), ln(nm('מתאם 200 יום', '200d Correlation'), corrSeries('spx', 200), '#89CFF0', { w: 2, y3: true, hide: true, ht: '%{y:.2f}' })],
       layout: { hoversubplots: 'axis', legend: Object.assign({}, legendBelow, { y: -0.08 }),
         yaxis: { type: 'log', tickformat: ',.0f', nticks: 8, showgrid: false, domain: [0.3, 1] },
@@ -1519,15 +1556,74 @@
     });
     ov('tnx', () => {
       const T = d.c.tnx; if (!T) return null;
-      return { traces: [ln(nm('תשואת אג"ח 10 שנים (%)', 'Bonds Return (10yr) (%)'), sp(T, F11), '#00F294', { w: 2, ht: '%{y:,.2f} %' }), ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, F11), '#FFD700', { w: 2, y2: true, ht: '$%{y:,.2f} USD' })],
+      const ts = rawS('tnx', F11), r4 = mapS(ts, (v, tm) => { const p0 = at(P, tm - 1461 * DAY), p1 = at(P, tm); return p0 > 0 && p1 > 0 ? (Math.pow(p1 / p0, 1 / 4) - 1) * 100 : NaN; });
+      return { traces: [ln(nm('תשואת אג"ח 10 שנים (%)', 'Bonds Return (10yr) (%)'), ts, '#00F294', { w: 2, ht: '%{y:,.2f} %' }), ln(nm('מחיר ביטקוין', 'Bitcoin Price'), mapS(ts, (v, tm) => at(P, tm)), '#FFD700', { w: 2, y2: true, ht: '$%{y:,.2f} USD' }),
+        ln(nm('תשואה שנתית 4 שנים (%, ביטקוין)', '4yr Return (%, BTC)'), r4, '#f2a900', { w: 2, hide: true, ht: '%{y:,.1f} %' })],
         layout: { legend: { x: 0.95, y: 0.05 }, yaxis: { type: 'log', title: { text: nm('תשואת אג"ח ממשלתי ארה"ב 10 שנים (%)', 'Yield on US Treasury Bonds (10yr) (%)') }, tickformat: '.1f', nticks: 11 },
           yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate({ title: { text: nm('שנה', 'Year') }, tickformat: '%Y', dtick: 'M12' }) } };
     }, { defRange: null });
     ov('vix', () => {
       const V = d.c.vix; if (!V) return null;
-      return { traces: [ln('VIX', sp(V, F11), '#00F294', { w: 2, ht: '%{y:,.2f}' }), ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, F11), '#f2a900', { w: 2, y2: true, ht: '$%{y:,.2f} USD' })],
+      const vs = rawS('vix', F11);
+      return { traces: [ln('VIX', vs, '#00F294', { w: 2, ht: '%{y:,.2f}' }), ln(nm('מחיר ביטקוין', 'Bitcoin Price'), mapS(vs, (v, tm) => at(P, tm)), '#f2a900', { w: 2, y2: true, ht: '$%{y:,.2f} USD' })],
         layout: { legend: { x: 0.95, y: 0.45 }, yaxis: linAx('VIX', { tickformat: ',.0f', nticks: 11 }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', nticks: 11 }), xaxis: xDate() } };
     }, { defRange: null });
+
+    // ===== Bitbo audit 2026-12-01: charts rebuilt to Bitbo's layout and formulas =====
+    ov('powerlaw', () => {
+      // charts.bitbo.io/long-term-power-law: log-log, x = days since 2009-01-01, lines to 2040
+      const x0 = 731, x1 = Math.round(ltplDay(toT('2040-01-01'))), xs = [];
+      for (let x = x0; x <= x1; x++) xs.push(x);
+      const tAtDay = (x) => Date.UTC(2009, 0, 1) / 1000 + (x - 1) * DAY;
+      const pr = sp(P, F11), line = (k) => xs.map((x) => ltpl(k, tAtDay(x)));
+      const years = [2011, 2012, 2013, 2014, 2015, 2016, 2018, 2020, 2022, 2025, 2030, 2035, 2040];
+      const cd = xs.map((x) => isoD(tAtDay(x)));
+      const L2 = (name, y, c) => ({ type: 'scatter', mode: 'lines', name, x: xs, y, customdata: cd, line: { color: c, width: 2 }, hovertemplate: '%{customdata}: $%{y:,.2f}<extra>' + name + '</extra>' });
+      return { xNum: true, traces: [
+        { type: 'scatter', mode: 'lines', name: nm('מחיר סוף יום', 'Price end of day'), x: pr.x.map(ltplDay), y: pr.y, customdata: pr.x.map(isoD), line: { color: 'orange', width: 1.6 }, hovertemplate: '%{customdata}: $%{y:,.2f}<extra></extra>' },
+        L2(nm('התנגדות', 'Resistance'), line('res'), 'purple'), L2(nm('קו רגרסיה', 'Linear regression fit'), line('fit'), 'green'), L2(nm('תמיכה', 'Support'), line('sup'), 'red')],
+      layout: { legend: { x: 0.02, y: 0.98 }, yaxis: { type: 'log', title: { text: USD_T }, tickformat: ',.0f', range: [-1.151, 7.452] },
+        xaxis: { type: 'log', title: { text: nm('שנה', 'Year') }, range: [Math.log10(731), Math.log10(x1)], tickvals: years.map((y) => ltplDay(toT(y + '-01-01'))), ticktext: years.map(String) } } };
+    });
+    ov('ndx', () => {
+      // charts.bitbo.io/nasdaq-btc: NASDAQ Composite priced in BTC, trading days only
+      const s = rawS('ndx', toT('2011-01-03')); if (!s.x.length) return null;
+      const btc = mapS(s, (v, tm) => at(P, tm));
+      return { traces: [ln(nm('נאסד"ק COMP בביטקוין', 'NASDAQ COMP Priced in BTC'), mapS(s, (v, tm) => v / at(P, tm)), '#00F294', { w: 2, ht: '%{y:,.4f} BTC' }),
+        ln(nm('נאסד"ק COMP סגירה', 'NASDAQ COMP Close'), s, '#FFD700', { w: 2, y2: true, hide: true, ht: '$%{y:,.2f} USD' }),
+        ln(nm('ביטקוין סגירה', 'BTC Close'), btc, '#f2a900', { w: 2, y2: true, ht: '$%{y:,.2f} USD' })],
+      layout: { legend: { x: 0.98, y: 0.5 }, yaxis: logAx('COMP/BTC', { tickformat: ',.3f', nticks: 5 }), yaxis2: y2({ type: 'log', title: { text: nm('שווי בדולר', 'USD Value') }, tickformat: ',.0f' }),
+        xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
+    });
+    ov('difficulty', () => {
+      // charts.bitbo.io/mining-difficulty: % change per adjustment (bars), difficulty line, price (hidden); ~4-year window
+      const r = rawS('difficulty', toT('2011-01-01')); if (r.x.length < 3) return null;
+      const ex = [], ey = [], ch = [];
+      r.y.forEach((v, i) => { if (!i || Math.abs(v / ey[ey.length - 1] - 1) > 0.001) { ex.push(r.x[i]); ey.push(v); ch.push(ey.length > 1 ? v / ey[ey.length - 2] - 1 : 0); } }); // one point per adjustment (daily data has tiny float noise)
+      return { traces: [
+        { type: 'bar', name: nm('שינוי בקושי %', 'Difficulty % change'), x: ex, y: ch, marker: { color: ch.map((v) => (v >= 0 ? '#00c853' : '#ff3d3d')) }, hovertemplate: '%{y:.2%}<extra></extra>' },
+        ln(nm('קושי', 'Difficulty'), { x: ex, y: ey }, '#f2a900', { w: 2, y2: true, ht: '%{y:,.4s}', extra: { line: { color: '#f2a900', width: 2, shape: 'hv' } } }),
+        ln(nm('מחיר', 'Price'), sp(P, toT('2011-01-01')), '#00F294', { hide: true, ht: priceHT, extra: { yaxis: 'y3' } })],
+      layout: { bargap: 0.1, legend: { x: 0.02, y: 0.98 },
+        yaxis: { type: 'linear', domain: [0, 0.2], tickformat: '.0%', title: { text: nm('שינוי בקושי', 'Difficulty change') }, zeroline: true },
+        yaxis2: { type: 'linear', domain: [0.3, 1], side: 'right', anchor: 'x', tickformat: ',.3s', title: { text: nm('קושי', 'Difficulty') } },
+        yaxis3: { type: 'log', domain: [0.3, 1], overlaying: 'y2', side: 'left', showgrid: false, tickformat: ',.0f', title: { text: PRICE_T } },
+        xaxis: xDate() } };
+    }, { defRange: '4Y' });
+    ov('revenue', () => {
+      // charts.bitbo.io/miner-monthly-revenue: monthly miner revenue (USD millions) and BTC mined that month
+      const R = d.c.miners_revenue, S = d.c.supply; if (!R || !S) return null;
+      const mx = [], rv = [], mined = [];
+      for (let y = 2011, m = 0; ; m++) {
+        if (m === 12) { m = 0; y++; } const a = Date.UTC(y, m, 1) / 1000, b = Date.UTC(y, m + 1, 1) / 1000; if (a > end) break;
+        let s = 0; for (let tm = a; tm < b && tm <= end; tm += DAY) { const x = at(R, tm); if (fin(x)) s += x; }
+        if (s > 0) { mx.push(a); rv.push(s / 1e6); mined.push(at(S, Math.min(b - DAY, lastT(S))) - at(S, a - DAY)); }
+      }
+      return { traces: [ln(nm('הכנסות (מיליוני דולר)', 'Million Revenue (USD)'), { x: mx, y: rv }, '#dda304', { w: 2, ht: '$%{y:,.2f}M' }),
+        ln(nm('ביטקוין שנכרו', 'Mined BTC'), { x: mx, y: mined }, '#0ffcf0', { w: 2, y2: true, ht: '%{y:,.0f} BTC' })],
+      layout: { legend: { x: 0.02, y: 0.98 }, yaxis: logAx(nm('הכנסות (מיליוני דולר)', 'Million Revenue (USD)'), { tickformat: ',.2f' }),
+        yaxis2: y2({ type: 'linear', title: { text: nm('ביטקוין שנכרו', 'Mined BTC') }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
+    });
 
     return L;
   }
