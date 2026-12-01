@@ -11,7 +11,7 @@
     'aapl', 'tsla', 'nvda', 'msft', 'amzn', 'googl', 'meta_stock', 'coin', 'mara', 'riot', 'ibit', 'fbtc', 'gbtc', 'arkb',
     'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol',
     'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget',
-    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'lightning', 'ex_bal'];
+    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'ex_bal'];
   function bases() {
     const out = [], h = location.hostname;
     if (h.endsWith('.github.io')) {

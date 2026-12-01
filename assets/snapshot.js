@@ -614,6 +614,8 @@
     // double-click on the indicator's name: its full chart on the site, or (no such chart, e.g. 4H / ETH) a full-screen view of the same chart
     body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
       const go = () => { if (tr0.dataset.link) location.href = tr0.dataset.link; else bigView(tr0, res); };
+      // phones (no hover): tapping the small chart opens the full-screen view
+      const sc = tr0.querySelector('td.sn-s'); if (sc && window.matchMedia('(hover: none)').matches) sc.addEventListener('click', () => bigView(tr0, res));
       tr0.querySelector('td.sn-n').addEventListener('dblclick', (e) => { e.preventDefault(); window.getSelection && window.getSelection().removeAllRanges(); go(); });
       tr0.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); });
     });

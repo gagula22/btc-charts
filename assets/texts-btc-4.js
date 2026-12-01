@@ -360,22 +360,6 @@ How to read it: high values (above 95%) mean almost everyone who ever bought is 
 Sources: FRED (St. Louis Fed) for the US, and OECD data and FX rates through FRED for the others. The data is monthly and published with a lag, so recent months carry the last known value.
 
 How to read it: expanding global liquidity has historically accompanied bitcoin bull markets, sometimes with a lag of a few months.`]);
-  E('lncap', ['קיבולת רשת הלייטנינג', 'Lightning Network Capacity'],
-    ['כמה ביטקוין נעולים בערוצי רשת הלייטנינג.', 'How much bitcoin is locked in Lightning Network channels.'],
-    [`מה זה: הלייטנינג היא שכבת תשלומים מהירה מעל ביטקוין. הקיבולת היא סך הביטקוין שנעולים בערוצים הפתוחים. הערך בדולרים זמין במקרא.
-
-מקור: mempool.space, מתעדכן אוטומטית. ההיסטוריה מתחילה בשלוש השנים האחרונות ומתארכת מעכשיו.`,
-    `What it is: Lightning is a fast payment layer on top of bitcoin. Capacity is the total bitcoin locked in open channels. The dollar value is in the legend.
-
-Source: mempool.space, updated automatically. The history starts with the last three years and grows from now on.`]);
-  E('lnnodes', ['צמתים ברשת הלייטנינג', 'Lightning Network Nodes'],
-    ['מספר הצמתים הציבוריים ברשת הלייטנינג, ומספר הערוצים במקרא.', 'The number of public Lightning nodes, with channels in the legend.'],
-    [`מה זה: מספר הצמתים (שרתים) הציבוריים שמפעילים לייטנינג, מדד לאימוץ השכבה. מספר הערוצים ביניהם זמין במקרא.
-
-מקור: mempool.space, מתעדכן אוטומטית.`,
-    `What it is: the number of public nodes running Lightning, a measure of adoption of the layer. The number of channels between them is in the legend.
-
-Source: mempool.space, updated automatically.`]);
   E('blocksday', ['בלוקים ביום', 'Bitcoin Blocks Mined'],
     ['כמה בלוקים נמצאו בכל יום. היעד הוא 144 (בלוק כל 10 דקות).', 'How many blocks were found each day. The target is 144 (one every 10 minutes).'],
     [`מה זה: מספר הבלוקים ביום מחושב מכמות המטבעות החדשים ביום חלקי תגמול הבלוק של אותה תקופה. הקו הכהה הוא ממוצע 30 יום, והמנוקד הוא היעד של 144.

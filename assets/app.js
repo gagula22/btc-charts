@@ -1698,21 +1698,6 @@
         .concat(parts.map((p) => ln(p.name, { x, y: p.y }, p.col, { hide: true, ht: '$%{y:,.2f}T' })), [ln(PRICE_T, sp(P, F11), '#f2a900', { y2: true, ht: priceHT })]),
       layout: { legend: legendBelow, yaxis: linAx(nm('טריליון דולר', 'USD trillions'), { tickprefix: '$', ticksuffix: 'T', tickformat: ',.0f' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate() } };
     });
-    const LN = () => ((state.raw && state.raw.lightning) || []).filter((r) => r[1] > 0);
-    add('onchain', 'lncap', null);
-    ov('lncap', () => {
-      const r = LN(); if (r.length < 10) return null;
-      const x = r.map((q) => q[0]), btc = r.map((q) => q[1]);
-      return { traces: [ln(nm('קיבולת (BTC)', 'Capacity (BTC)'), { x, y: btc }, '#f2a900', { w: 2, ht: '%{y:,.0f} BTC' }), ln(nm('קיבולת (דולר)', 'Capacity (USD)'), { x, y: x.map((tm, i) => btc[i] * at(P, tm)) }, '#228B22', { hide: true, y2: true, ht: '$%{y:,.3s}' })],
-        layout: { legend: legendBelow, yaxis: linAx(nm('ביטקוין', 'BTC'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'linear', title: { text: USD_T }, tickformat: '$,.2s' }), xaxis: xDate() } };
-    });
-    add('onchain', 'lnnodes', null);
-    ov('lnnodes', () => {
-      const r = LN(); if (r.length < 10) return null;
-      const x = r.map((q) => q[0]);
-      return { traces: [ln(nm('צמתים', 'Nodes'), { x, y: r.map((q) => q[2]) }, '#1f77b4', { w: 2, ht: '%{y:,.0f}' }), ln(nm('ערוצים', 'Channels'), { x, y: r.map((q) => q[3]) }, '#9467bd', { hide: true, y2: true, ht: '%{y:,.0f}' })],
-        layout: { legend: legendBelow, yaxis: linAx(nm('צמתים', 'Nodes'), { tickformat: ',.0f' }), yaxis2: y2({ type: 'linear', title: { text: nm('ערוצים', 'Channels') }, tickformat: ',.0f' }), xaxis: xDate() } };
-    });
     add('mining', 'blocksday', null);
     ov('blocksday', () => {
       // lookintobitcoin.com/charts/bitcoin-blocks-mined: blocks found per day (new coins / block subsidy of that day)
@@ -1922,7 +1907,7 @@
     hash: LIB + 'hash-ribbons/', difficulty: LIB + 'bitcoin-miner-difficulty/', revenue: LIB + 'bitcoin-miner-revenue-total/', fees: LIB + 'bitcoin-miner-revenue-fees/',
     feeshare: LIB + 'bitcoin-miner-revenue-fees-vs-rewards/', hashprice: LIB + 'bitcoin-hashprice/', hpvol: LIB + 'bitcoin-hash-price-volatility/', blocksday: LIB + 'bitcoin-blocks-mined/',
     fng: LIB + 'bitcoin-fear-and-greed-index/', funding: LIB + 'bitcoin-funding-rates/', addresses: LIB + 'bitcoin-active-addresses/', adrbal: LIB + 'addresses-non-zero-balance/',
-    supply: LIB + 'bitcoin-circulating-supply/', treasuries: LIB + 'bitcoin-treasury-tracker/', lncap: LIB + 'lightning-network-capacity/', lnnodes: LIB + 'lightning-network-nodes/',
+    supply: LIB + 'bitcoin-circulating-supply/', treasuries: LIB + 'bitcoin-treasury-tracker/',
     gliq: LIB + 'global-liquidity/', usm2: LIBM + 'm2-vs-btc/', usm1: LIBM + 'm1-vs-btc/', fedbs: LIBM + 'fed-balance-sheet-vs-btc/', fedfunds: LIBM + 'federal-funds-target-range/',
     cpi: LIBM + 'cpi-vs-btc-yoy/', tnx: LIBM + 'us-treasury-yields-vs-btc/', comparebull: LIBM + 'bull-market-comparison/'
   };
@@ -2129,10 +2114,15 @@
       const m = state.meta || {};
       if (m.updated && !m.preview) parts.push(t('dataUpdated', { n: Math.max(0, Math.round((Date.now() - Date.parse(m.updated)) / 60000)) }));
       if (m.preview) parts.push(I.lang === 'he' ? 'נתוני דמה' : 'sample data');
+      if (LAGGED[id]) parts.push(I.lang === 'he' ? LAGGED[id][0] : LAGGED[id][1]);
       status.textContent = parts.join(' · ');
     };
     paintStatus(); state.statusTimer = setInterval(paintStatus, 1000);
   }
+
+  // charts built on data that is published late: a note next to the "updated" line
+  const M2_NOTE = ['נתון M2 חודשי, מתפרסם באיחור של חודש-חודשיים', 'M2 is monthly data, published 1-2 months late'];
+  const LAGGED = { usm2: M2_NOTE, usm1: ['נתון M1 חודשי, מתפרסם באיחור של חודש-חודשיים', 'M1 is monthly data, published 1-2 months late'], gliq: M2_NOTE, cpi: ['נתון חודשי, מתפרסם באיחור של כחודש', 'Monthly data, published about a month late'] };
 
   // ---------- hover preview in the side menu (like Look Into Bitcoin) ----------
   const PREV = { cache: {}, el: null, timer: null, cur: null };

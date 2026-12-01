@@ -479,7 +479,7 @@ html[dir=rtl] .as-bar { background: linear-gradient(270deg, #f7931a, #8b8fd6 50%
 tr.r-against { background: #fff7f7; }
 .sn-method { margin: 6px 0; font-size: 14px; } .sn-method summary { cursor: pointer; font-weight: 600; }
 .sn-disc { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
-@media (max-width: 760px) { .sn-grid { grid-template-columns: 1fr; } .sn-s { display: none; } .sn-n { min-width: 0; } }
+
 .cards .sn-card h3::after { content: attr(data-asset); }
 .cards .sn-card h3[data-asset=ETH]::after { background: #eef2ff; color: #4338ca; }
 .cards .sn-card[data-sn=stab] h3::after { content: "USDT+USDC"; }
@@ -542,3 +542,31 @@ tr.r-against { background: #fff7f7; }
 .lq-h { font-size: 11.5px; font-weight: 700; }
 [data-card=liqcard] .z, [data-sn] .z { font-weight: 400; }
 [data-sn=m-nf] .st-ends, [data-sn=cbp] .st-ends { gap: 4px; }
+
+/* ---------- phones: snapshot signals as cards, compact toolbars ---------- */
+@media (max-width: 760px) {
+  .sn-grid { grid-template-columns: 1fr; }
+  .sn-tab thead { display: none; }
+  .sn-tab, .sn-tab tbody { display: block; width: 100%; }
+  .sn-tab tr { display: grid; grid-template-columns: 1fr auto auto; gap: 4px 10px; align-items: center; border: 1px solid var(--line); border-radius: 8px; margin: 8px 0; padding: 10px; background: #fff; }
+  .sn-tab tr.r-against { background: #fff7f7; }
+  .sn-tab td { display: block; border: 0; padding: 0; }
+  .sn-tab td.sn-n { grid-column: 1; min-width: 0; }
+  .sn-tab td.sn-v { grid-column: 2; }
+  .sn-tab td:nth-child(3) { grid-column: 3; }
+  .sn-tab td.sn-t { grid-column: 1 / -1; font-size: 13.5px; }
+  .sn-tab td.sn-s { grid-column: 1 / -1; width: auto; }
+  .sn-tab td.sn-s svg { width: 100%; height: 34px; }
+  .sn-tab tr.sn-grp { display: block; border: 0; background: none; padding: 6px 0 0; margin: 10px 0 0; }
+  .sn-tab tr.sn-grp td { background: none; padding: 0; font-size: 13px; }
+  .sn-pills .sn-pill { min-width: 0; flex: 1 1 100%; }
+  .sn-bar { gap: 6px; } .sn-bar .sn-at { flex-basis: 100%; }
+  .sn-sum { font-size: 14px; }
+  .sn-tfbox { padding: 12px 10px; }
+  .sn-big-box { width: 96vw; padding: 12px 8px; }
+  .dash-strip .sn-pill, .dash-snap .sn-pill { min-width: 0; flex: 1 1 30%; padding: 4px 6px; }
+  .dash-strip .sn-pill b { font-size: 13px; }
+  .sp-head { flex-wrap: wrap; }
+  .cp-seg-btn { padding: 5px 8px; font-size: 12px; }
+  .cp-style .cp-seg-lbl { display: none; }
+}

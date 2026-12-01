@@ -461,7 +461,6 @@ def fetch_macro(meta):
         meta["sources"]["fng_hist"] = {"source": "alternative.me", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
     except Exception as e:  # noqa: BLE001
         m = meta["sources"].get("fng_hist", {}); m.update({"source": "alternative.me", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["fng_hist"] = m
-    update_lightning(meta, now)
     fetch_global_m2(meta, now)
     with open(stamp, "w", encoding="utf-8") as f:
         json.dump({"fetched": int(time.time())}, f)
@@ -500,37 +499,6 @@ def fetch_global_m2(meta, now):
             meta["sources"][key] = {"source": src, "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
         except Exception as e:  # noqa: BLE001
             m = meta["sources"].get(key, {}); m.update({"source": "seed", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"][key] = m
-
-
-# ---------- Lightning Network (mempool.space) ----------
-# history endpoint covers ~3 years; rows are merged into data/lightning.json so the history keeps growing
-def update_lightning(meta, now):
-    path = os.path.join(DATA, "lightning.json")
-    try:
-        try:
-            with open(path, encoding="utf-8") as f:
-                rows = {r[0]: r for r in json.load(f).get("series", [])}
-        except Exception:  # noqa: BLE001
-            rows = {}
-        for interval in ("3y", "1y", "1m"):
-            for r in get_json(f"https://mempool.space/api/v1/lightning/statistics/{interval}"):
-                a = r.get("added")
-                if isinstance(a, str):
-                    a = datetime.fromisoformat(a.replace("Z", "+00:00")).timestamp()
-                a = float(a)
-                if a > 1e12:
-                    a /= 1000
-                day = int(a // 86400 * 86400)
-                nodes = r.get("node_count") or sum(r.get(k) or 0 for k in ("tor_nodes", "clearnet_nodes", "unannounced_nodes", "clearnet_tor_nodes")) or None
-                rows[day] = [day, round((r.get("total_capacity") or 0) / 1e8, 2), nodes, r.get("channel_count")]
-            time.sleep(0.5)
-        series = sorted(rows.values(), key=lambda r: r[0])
-        if len(series) < 30:
-            raise RuntimeError(f"too few points ({len(series)})")
-        write_series("lightning", series)
-        meta["sources"]["lightning"] = {"source": "mempool.space", "ok": True, "updated": now, "points": len(series), "last": series[-1][0]}
-    except Exception as e:  # noqa: BLE001
-        m = meta["sources"].get("lightning", {}); m.update({"source": "mempool.space", "ok": False, "error": str(e)[:200], "failed_at": now}); meta["sources"]["lightning"] = m
 
 
 # ---------- BTC dominance (daily snapshots from CMC global metrics) ----------
@@ -636,7 +604,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget", "lightning", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
 
     ok = 0
     for key, source, fn in jobs:
