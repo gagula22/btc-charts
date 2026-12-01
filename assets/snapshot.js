@@ -699,15 +699,66 @@
     box.innerHTML = '<h3>' + tr(DT.heat) + ' · ' + dashA + ' <a class="muted" href="index.html#c-liqheat">›</a></h3><div class="dh-body"></div>';
     window.LiqHeat.mount(box.querySelector('.dh-body'), lang(), { sym: dashA + 'USDT', range: '3d', height: 320, compact: true });
   }
+  // ---------- main view asset (BTC / ETH): strip, netflow, leverage, Coinbase premium, liquidation card and the cycle cards ----------
+  let mainA = 'BTC';
+  try { mainA = localStorage.getItem('main-asset') === 'ETH' ? 'ETH' : 'BTC'; } catch (_) { /* ignore */ }
+  function setMainAsset(A) {
+    if (A === mainA) return; mainA = A; try { localStorage.setItem('main-asset', A); } catch (_) { /* ignore */ }
+    window.__cardAsset = A;
+    document.querySelectorAll('.cards-main [data-sn] .v, .cards-main [data-card] .v').forEach((v) => { v.textContent = '…'; });
+    const lc = document.querySelector('[data-card="liqcard"]'); if (lc && window.LiqHeat) { lc.dataset.sym = A + 'USDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = A; window.LiqHeat.card(lc, lang()); }
+    if (A === 'BTC') document.querySelectorAll('.cards-main [data-card] h3').forEach((h) => { delete h.dataset.asset; });
+    paintMain(false); paintCbp(); paintLev();
+  }
+  function gaugeSVG(v, min, max, bands, w = 120) {
+    const h = w * 0.58, cx = w / 2, cy = w * 0.52, R = w * 0.42, sw = w * 0.1;
+    const ang = (x) => Math.PI * (1 - (Math.min(max, Math.max(min, x)) - min) / (max - min)), pt = (a, r) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
+    let from = min, out = '';
+    bands.forEach(([to, col]) => { const [x0, y0] = pt(ang(from), R), [x1, y1] = pt(ang(Math.min(to, max)), R); out += '<path d="M' + x0.toFixed(1) + ' ' + y0.toFixed(1) + ' A' + R + ' ' + R + ' 0 0 1 ' + x1.toFixed(1) + ' ' + y1.toFixed(1) + '" stroke="' + col + '" stroke-width="' + sw + '" fill="none"/>'; from = to; });
+    if (fin(v)) { const [nx, ny] = pt(ang(v), R - sw * 0.2); out += '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="#1f2430" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="' + (sw * 0.45) + '" fill="#1f2430"/>'; }
+    return '<svg class="gauge" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + out + '</svg>';
+  }
+  const ZC = { g: '#16a34a', lg: '#84cc16', y: '#eab308', o: '#f97316', r: '#dc2626' };
+  function ethCard(key, val, text, zone, gauge, sp) {
+    const c = document.querySelector('[data-card="' + key + '"]'); if (!c) return;
+    const h = c.querySelector('h3'); if (h) h.dataset.asset = 'ETH';
+    c.querySelector('.v').textContent = val;
+    const z = c.querySelector('.z'); z.textContent = text; z.className = 'z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu');
+    let vis = c.querySelector('.vis'); if (!vis) { vis = document.createElement('div'); vis.className = 'vis'; c.insertBefore(vis, z); }
+    vis.innerHTML = gauge ? gaugeSVG.apply(null, gauge) : '';
+    let spd = c.querySelector('.sp'); if (!spd) { spd = document.createElement('div'); spd.className = 'sp'; c.append(spd); }
+    spd.innerHTML = spark(sp, null, false, 120, 30);
+    c.classList.toggle('c-ok', zone > 0); c.classList.toggle('c-bad', zone < 0);
+  }
+  // ETH values for the cycle cards (MVRV Z, NUPL, 200W, Mayer, weekly RSI) while ETH is selected; app.js leaves these cards alone then
+  function paintEthCards(res) {
+    window.__cardAsset = mainA; if (mainA !== 'ETH') return;
+    const D = res.D, he = lang() === 'he', W = (a, b) => (he ? a : b);
+    const p = D.k1[D.k1.length - 1].c, cl1 = D.k1.map((k) => k.c), clw = D.kw.map((k) => k.c);
+    if (D.zHist && D.zHist.z.length) { const z = D.zHist.z[D.zHist.z.length - 1];
+      ethCard('mvrvz', z.toFixed(2), z < 0 ? W('אזור תחתית היסטורי', 'Historical bottom zone') : z > 4 ? W('אזור שיא היסטורי', 'Historical top zone') : W('טווח ניטרלי', 'Neutral range'), z < 0 ? 1 : z > 4 ? -1 : 0, [z, -1, 6, [[0, ZC.g], [1.5, ZC.lg], [3, ZC.y], [4, ZC.o], [6, ZC.r]]], D.zHist.z.slice(-365).filter((_, i) => i % 3 === 0)); }
+    if (D.cm) { const nu = 1 - 1 / lastF(D.cm.mvrv), zi = nu < 0 ? 0 : nu < 0.25 ? 1 : nu < 0.5 ? 2 : nu < 0.75 ? 3 : 4;
+      ethCard('nupl', nu.toFixed(2), [W('כניעה', 'Capitulation'), W('תקווה / פחד', 'Hope / fear'), W('אופטימיות', 'Optimism'), W('אמונה', 'Belief'), W('אופוריה', 'Euphoria')][zi], zi <= 1 ? 1 : zi === 4 ? -1 : 0, [nu, -0.25, 1, [[0, ZC.g], [0.25, ZC.lg], [0.5, ZC.y], [0.75, ZC.o], [1, ZC.r]]], D.cm.mvrv.slice(-365).filter((_, i) => i % 3 === 0).map((m) => 1 - 1 / m)); }
+    const w200 = sma(clw, 200), wv = lastF(w200);
+    if (fin(wv)) { const r = p / wv - 1; ethCard('wma', pct(r, 0), r < 0 ? W('מתחת לממוצע: אזור תחתית היסטורי', 'Below the average: historical bottom zone') : W('ממוצע: ', 'Average: ') + usd(wv), r < 0 ? 1 : r > 3 ? -1 : 0, [r, -0.5, 4, [[0, ZC.g], [1, ZC.lg], [2.5, ZC.y], [4, ZC.r]]], clw.slice(-52).map((x, i) => x / w200[w200.length - 52 + i] - 1)); }
+    const m200 = sma(cl1, 200), mv = p / lastF(m200);
+    ethCard('mayer', mv.toFixed(2), mv < 0.8 ? W('אזור זול היסטורית', 'Historically cheap zone') : mv > 2.4 ? W('אזור יקר היסטורית', 'Historically expensive zone') : W('טווח ניטרלי', 'Neutral range'), mv < 0.8 ? 1 : mv > 2.4 ? -1 : 0, [mv, 0, 3, [[0.8, ZC.g], [1.6, ZC.lg], [2.4, ZC.y], [3, ZC.r]]], cl1.slice(-365).filter((_, i) => i % 3 === 0).map((x, i) => x / m200[m200.length - 365 + i * 3]));
+    const rw = rsi(clw), rv = lastF(rw);
+    ethCard('rsiw', rv.toFixed(1), rv >= 70 ? W('קניית יתר', 'Overbought') : rv <= 30 ? W('מכירת יתר', 'Oversold') : W('טווח ניטרלי', 'Neutral range'), rv <= 30 ? 1 : rv >= 70 ? -1 : 0, [rv, 0, 100, [[30, ZC.g], [45, ZC.lg], [55, ZC.y], [70, ZC.o], [100, ZC.r]]], rw.slice(-52));
+  }
+
   // ---------- always-visible part of the home dashboard: snapshot strip (BTC) + netflow, stablecoins, Coinbase premium ----------
   let mainTimer = null;
   async function paintMain(force) {
     const strip = document.getElementById('snap-strip'); if (!strip) return;
     const he = lang() === 'he';
     if (!strip.innerHTML) strip.innerHTML = '<span class="muted">' + tr(DT.loading) + '</span>';
-    let res; try { res = await analyze('BTC', force); } catch (e) { console.warn(e); strip.innerHTML = '<span class="muted">' + tr(T.fail) + '</span>'; return; }
-    strip.innerHTML = '<span class="dash-snap-h">' + tr(DT.stripH) + '</span>' + res.tfs.map((R) => pillHTML(R, '#snap')).join('') + '<a class="sn-full" href="#snap">' + tr(DT.stripMore) + '</a>';
+    const A = mainA; let res; try { res = await analyze(A, force); } catch (e) { console.warn(e); strip.innerHTML = '<span class="muted">' + tr(T.fail) + '</span>'; return; }
+    if (A !== mainA) return; // switched while loading
+    strip.innerHTML = '<div class="sn-seg" role="group"><button type="button" data-a="BTC">BTC</button><button type="button" data-a="ETH">ETH</button></div><span class="dash-snap-h">' + tr(T.title) + ' ' + A + '</span>' + res.tfs.map((R) => pillHTML(R, '#snap')).join('') + '<a class="sn-full" href="#snap">' + tr(DT.stripMore) + '</a>';
     strip.querySelectorAll('a').forEach((a) => a.addEventListener('click', (e) => { e.preventDefault(); openDash(); }));
+    strip.querySelectorAll('.sn-seg button').forEach((bt) => { bt.classList.toggle('on', bt.dataset.a === A); bt.addEventListener('click', () => setMainAsset(bt.dataset.a)); });
+    paintEthCards(res);
     const D = res.D, d1 = res.tfs[1], g = (id) => d1.sigs.find((x) => x.id === id);
     const nf = g('nf7');
     if (nf && D.cm) {
@@ -718,7 +769,7 @@
       const outDays = net.slice(k - 6, k + 1).filter((x) => x < 0).length;
       const hist7 = []; for (let i = k - 90; i <= k - 7; i++) hist7.push(net.slice(i - 6, i + 1).reduce((p, q) => p + q, 0));
       const sd = stdev(hist7) || 1, zz = n7 / sd, px = D.k1[D.k1.length - 1].c;
-      const sgB = (x) => '<span dir="ltr" class="' + (x > 0 ? 'dn' : 'up') + '">' + (x >= 0 ? '+' : '−') + big(Math.abs(x)) + ' BTC</span>';
+      const sgB = (x) => '<span dir="ltr" class="' + (x > 0 ? 'dn' : 'up') + '">' + (x >= 0 ? '+' : '−') + big(Math.abs(x)) + ' ' + A + '</span>';
       const norm = Math.abs(zz) < 0.5 ? (he ? 'בטווח הרגיל' : 'within normal') : (he ? (Math.abs(zz) > 1.5 ? 'חריג מאוד' : 'מעל הרגיל') : (Math.abs(zz) > 1.5 ? 'very unusual' : 'above normal'));
       const frac = Math.max(-1, Math.min(1, zz / 2));
       const day = new Date(C.t[k] * 1000).toISOString().slice(0, 10);
@@ -731,12 +782,12 @@
         '<div class="st-row">' + (he ? '30 יום: ' : '30 days: ') + sgB(n30) + '</div>' +
         '<div class="st-row">' + (he ? 'ב-7 ימים: נכנסו ' : '7 days: in ') + '<b dir="ltr">' + big(in7) + '</b>' + (he ? ', יצאו ' : ', out ') + '<b dir="ltr">' + big(out7) + '</b></div>' +
         '<div class="st-row">' + (he ? 'ימים עם יציאה נטו: ' : 'Net-outflow days: ') + '<b>' + outDays + '/7</b></div>' +
-        '<div class="st-row">' + (he ? 'יתרה בבורסות: ' : 'Exchange balance: ') + '<b dir="ltr">' + big(lastF(C.ex)) + ' BTC</b></div>' +
+        '<div class="st-row">' + (he ? 'יתרה בבורסות: ' : 'Exchange balance: ') + '<b dir="ltr">' + big(lastF(C.ex)) + ' ' + A + '</b></div>' +
         '<div class="st-what ' + (n7 > 0 ? 'dn' : 'up') + '">' + meaning + '</div>' +
         '<div class="live-stamp">' + (he ? 'נתון יומי של CoinMetrics, מתעדכן פעם ביום' : 'Daily CoinMetrics data, updates once a day') + '</div>';
-      dashCard('m-nf', tr(DT.nf), nf.val + ' BTC', html, nf.s, spark(nf.spark, [0], true, 120, 30), 'index.html#c-exbal', 'BTC');
+      dashCard('m-nf', tr(DT.nf), nf.val + ' ' + A, html, nf.s, spark(nf.spark, [0], true, 120, 30), A === 'BTC' ? 'index.html#c-exbal' : 'snapshot.html?a=ETH#tf-d1', A);
     }
-    else dashCard('m-nf', tr(DT.nf), '—', tr(DT.nodata), 0, '', null, 'BTC');
+    else dashCard('m-nf', tr(DT.nf), '—', tr(DT.nodata), 0, '', null, A);
     const st = g('stable');
     if (st) {
       // stablecoins: how much money entered or left, per coin, and what it means
@@ -770,13 +821,13 @@
   const stamp = () => '<div class="live-stamp">● ' + (lang() === 'he' ? 'עודכן ' : 'updated ') + new Date().toLocaleTimeString(lang() === 'he' ? 'he-IL' : 'en-GB') + '</div>';
   async function paintCbp() {
     const c = document.querySelector('[data-sn="cbp"]'); if (!c) return;
-    const he = lang() === 'he';
+    const he = lang() === 'he', A = mainA;
     try {
-      const [cb, bn] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/candles?granularity=3600'), klines('BTCUSDT', '1h', 300)]);
+      const [cb, bn] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/' + A + '-USD/candles?granularity=3600'), klines(A + 'USDT', '1h', 300)]);
       const cbMap = new Map(cb.map((k) => [k[0], k[4]])); // Coinbase candle: [time, low, high, open, close, volume], newest first
       const rows = bn.map((k) => ({ t: k.t, p: k.c, cb: cbMap.get(k.t) })).filter((r) => fin(r.cb)), prem = rows.map((r) => (r.cb / r.p - 1) * 100);
       let now = prem[prem.length - 1], gap = rows.length ? rows[rows.length - 1].cb - rows[rows.length - 1].p : NaN, cbP = NaN;
-      try { const [tk, px] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/BTC-USD/ticker'), getJSON(SPOT + '/api/v3/ticker/price?symbol=BTCUSDT')]); const v = (+tk.price / +px.price - 1) * 100; if (fin(v)) { now = v; gap = +tk.price - +px.price; cbP = +tk.price; } } catch (_) { /* hourly value */ }
+      try { const [tk, px] = await Promise.all([getJSON('https://api.exchange.coinbase.com/products/' + A + '-USD/ticker'), getJSON(SPOT + '/api/v3/ticker/price?symbol=' + A + 'USDT')]); const v = (+tk.price / +px.price - 1) * 100; if (fin(v)) { now = v; gap = +tk.price - +px.price; cbP = +tk.price; } } catch (_) { /* hourly value */ }
       const mean = (a) => a.reduce((p, q) => p + q, 0) / a.length;
       const a24 = mean(prem.slice(-24)), a7 = mean(prem.slice(-168)), pos24 = prem.slice(-24).filter((x) => x > 0).length;
       const z = a24 > 0.05 ? 1 : a24 < -0.05 ? -1 : 0;
@@ -790,17 +841,17 @@
       const meaning = z < 0 ? (he ? 'האמריקאים והמוסדיים מוכרים יותר מהשוק הגלובלי. כל עוד זה נמשך, עליות נוטות להיחלש.' : 'US and institutional players sell more than the global market. While it lasts, rallies tend to fade.')
         : z > 0 ? (he ? 'ביקוש אמריקאי חזק מושך את המחיר למעלה. בעליות חזקות זה הסימן הכי טוב לכך שיש קונים אמיתיים.' : 'Strong US demand is pulling price up; in strong rallies this is the best sign of real buyers.')
         : (he ? 'אין הבדל משמעותי בין ארה״ב לשאר העולם.' : 'No meaningful gap between the US and the rest of the world.');
-      const html = '<div class="st-main">' + (he ? 'פער מחיר: ' : 'Price gap: ') + '<b dir="ltr">' + (gap >= 0 ? '+' : '−') + '$' + Math.abs(gap).toFixed(0) + '</b> ' + (he ? 'לביטקוין' : 'per BTC') + '</div>' +
+      const html = '<div class="st-main">' + (he ? 'פער מחיר: ' : 'Price gap: ') + '<b dir="ltr">' + (gap >= 0 ? '+' : '−') + '$' + Math.abs(gap).toFixed(A === 'BTC' ? 0 : 2) + '</b> ' + (he ? 'ל-' + A : 'per ' + A) + '</div>' +
         '<div class="st-bar"><i style="' + (frac >= 0 ? 'inset-inline-start:50%;background:#16a34a' : 'inset-inline-end:50%;background:#dc2626') + ';width:' + (Math.abs(frac) * 50).toFixed(1) + '%"></i></div>' +
         '<div class="st-ends"><span>' + (he ? 'מכירה בארה״ב' : 'US selling') + '</span><span>' + (he ? 'קנייה בארה״ב' : 'US buying') + '</span></div>' +
         '<div class="st-row">' + (he ? 'ממוצע 24 שעות: ' : '24h average: ') + '<b class="' + col(a24) + '">' + f(a24) + '</b></div>' +
         '<div class="st-row">' + (he ? 'ממוצע 7 ימים: ' : '7-day average: ') + '<b class="' + col(a7) + '">' + f(a7) + '</b> · ' + (Math.abs(trend) < 0.02 ? (he ? 'ללא שינוי' : 'unchanged') : trend > 0 ? (he ? 'משתפר' : 'improving') : (he ? 'מחמיר' : 'worsening')) + '</div>' +
         '<div class="st-row">' + (he ? 'שעות חיוביות ב-24 שעות: ' : 'Positive hours in 24h: ') + '<b>' + pos24 + '/24</b></div>' +
         '<div class="st-row">' + (he ? 'מסחר בארה״ב: ' : 'US session: ') + '<b>' + (usOpen ? (he ? 'פתוח עכשיו (הנתון הכי משמעותי)' : 'open now (most meaningful)') : (he ? 'סגור (16:30–23:00 שעון ישראל)' : 'closed (9:30–16:00 New York)')) + '</b></div>' +
-        (fin(cbP) ? '<div class="st-row">Coinbase <b dir="ltr">$' + Math.round(cbP).toLocaleString('en-US') + '</b> · Binance <b dir="ltr">$' + Math.round(cbP - gap).toLocaleString('en-US') + '</b></div>' : '') +
+        (fin(cbP) ? '<div class="st-row">Coinbase <b dir="ltr">$' + (A === 'BTC' ? Math.round(cbP).toLocaleString('en-US') : cbP.toFixed(2)) + '</b> · Binance <b dir="ltr">$' + (A === 'BTC' ? Math.round(cbP - gap).toLocaleString('en-US') : (cbP - gap).toFixed(2)) + '</b></div>' : '') +
         '<div class="st-what ' + (z > 0 ? 'up' : z < 0 ? 'dn' : '') + '">' + meaning + '</div>' + stamp();
-      dashCard('cbp', tr(DT.cbp), f(now), html, z, spark(prem.slice(-72), [0], true, 120, 30), 'index.html#c-cbprem', 'BTC');
-    } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, 'BTC'); }
+      dashCard('cbp', tr(DT.cbp), f(now), html, z, spark(prem.slice(-72), [0], true, 120, 30), A === 'BTC' ? 'index.html#c-cbprem' : null, A);
+    } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, A); }
   }
   // ---------- market leverage card: estimated leverage ratio, open interest on 3 exchanges, long/short crowding needle ----------
   function needle(v, w = 130) { // v in [-100, 100]: left = crowded shorts, right = crowded longs
@@ -810,12 +861,13 @@
     return '<svg class="gauge" viewBox="0 0 ' + w + ' ' + h + '" width="' + w + '" height="' + h + '" aria-hidden="true">' + seg(Math.PI, Math.PI * 2 / 3, '#2563eb') + seg(Math.PI * 2 / 3, Math.PI / 3, '#a3a3a3') + seg(Math.PI / 3, 0, '#dc2626') +
       '<line x1="' + cx + '" y1="' + cy + '" x2="' + nx.toFixed(1) + '" y2="' + ny.toFixed(1) + '" stroke="#1f2430" stroke-width="2.5" stroke-linecap="round"/><circle cx="' + cx + '" cy="' + cy + '" r="4" fill="#1f2430"/></svg>';
   }
-  async function levData() {
+  async function levData(A = 'BTC') {
+    const SY = A + 'USDT';
     const [bnNow, bnH, by, okx, prem, acc, top, fund, D] = await Promise.all([
-      getJSON(FUT + '/fapi/v1/openInterest?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/openInterestHist?symbol=BTCUSDT&period=1d&limit=30'),
-      getJSON('https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1d&limit=90'), safe(getJSON('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=BTC-USDT-SWAP')),
-      getJSON(FUT + '/fapi/v1/premiumIndex?symbol=BTCUSDT'), getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=BTCUSDT&period=4h&limit=180'),
-      getJSON(FUT + '/futures/data/topLongShortPositionRatio?symbol=BTCUSDT&period=4h&limit=180'), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=BTCUSDT&limit=100')), gather('BTC')]);
+      getJSON(FUT + '/fapi/v1/openInterest?symbol=' + SY), getJSON(FUT + '/futures/data/openInterestHist?symbol=' + SY + '&period=1d&limit=30'),
+      getJSON('https://api.bybit.com/v5/market/open-interest?category=linear&symbol=' + SY + '&intervalTime=1d&limit=90'), safe(getJSON('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=' + A + '-USDT-SWAP')),
+      getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + SY), getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=' + SY + '&period=4h&limit=180'),
+      getJSON(FUT + '/futures/data/topLongShortPositionRatio?symbol=' + SY + '&period=4h&limit=180'), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + SY + '&limit=100')), gather(A)]);
     // open interest in BTC (one side). Bybit's openInterest counts both sides when singleOpenInterest is given
     const byL = (by.result && by.result.list || []).map((q) => ({ t: Math.floor(+q.timestamp / 86400000) * 86400, v: +(q.singleOpenInterest || q.openInterest) })).sort((p, q) => p.t - q.t);
     const bnL = bnH.map((q) => ({ t: Math.floor(q.timestamp / 86400000) * 86400, v: +q.sumOpenInterest }));
@@ -835,11 +887,12 @@
     const crowd = Math.round((sF * 0.4 + sA * 0.3 + sT * 0.3) * 100);
     return { D, rows, hist, elr, pctl, total, price, oiChg, bn, byNow, okNow, f, sF, sA, sT, crowd, acc, top, fund };
   }
+  const goLev = () => { if (mainA === 'BTC') location.hash = '#c-leverage'; else location.href = 'snapshot.html?a=ETH#tf-h4'; };
   async function paintLev() {
     const c = document.querySelector('[data-sn="lev"]'); if (!c) return;
-    const he = lang() === 'he';
+    const he = lang() === 'he', A = mainA;
     try {
-      const X = await levData(); const { hist, elr, pctl, total, price, oiChg, f, crowd, acc, top } = X;
+      const X = await levData(A); if (A !== mainA) return; const { hist, elr, pctl, total, price, oiChg, f, crowd, acc, top } = X;
       const lvl = pctl >= 0.8 ? DT.levHi : pctl <= 0.2 ? DT.levLo : DT.levMid;
       const cw = crowd > 33 ? DT.crowdL : crowd < -33 ? DT.crowdS : DT.crowdN, ccol = crowd > 33 ? '#dc2626' : crowd < -33 ? '#2563eb' : '#6b7280';
       const accNow = +acc[acc.length - 1].longAccount, topNow = +top[top.length - 1].longAccount;
@@ -856,14 +909,14 @@
         : crowd < -33 ? (he ? 'עומס שורטים במינוף רגיל: יש דלק לעלייה.' : 'Crowded shorts at normal leverage: fuel for a rally.')
         : lvl === DT.levLo ? (he ? 'מעט מינוף ושוק מאוזן: תנועות "נקיות" יותר, פחות חיסולים.' : 'Little leverage and a balanced market: cleaner moves, fewer liquidations.')
         : (he ? 'מינוף בינוני ושוק מאוזן: אין סיכון מיוחד מצד המינוף.' : 'Medium leverage and a balanced market: no special leverage risk.');
-      const ex = (nm, v) => (fin(v) ? '<div class="st-row">' + nm + ': <b dir="ltr">' + big(v) + ' BTC</b> <span class="muted">(' + Math.round(v / total * 100) + '%)</span></div>' : '');
-      c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3>' +
+      const ex = (nm, v) => (fin(v) ? '<div class="st-row">' + nm + ': <b dir="ltr">' + big(v) + ' ' + A + '</b> <span class="muted">(' + Math.round(v / total * 100) + '%)</span></div>' : '');
+      c.innerHTML = '<h3 data-asset="' + A + '">' + tr(DT.lev) + '</h3>' +
         '<div class="v num">' + elr.toFixed(3) + ' <span class="lev-lvl" style="color:' + (high ? '#dc2626' : lvl === DT.levLo ? '#16a34a' : '#a16207') + '">' + tr(lvl) + '</span></div>' +
         '<div class="lev-sub">' + (he ? 'יחס מינוף: כמה חוזים ממונפים על כל ביטקוין בבורסות' : 'Leverage ratio: leveraged futures per bitcoin on exchanges') + '</div>' +
         '<div class="st-bar lev-pbar"><i style="inset-inline-start:0;width:' + (pctl * 100).toFixed(1) + '%;background:' + (high ? '#dc2626' : lvl === DT.levLo ? '#16a34a' : '#eab308') + '"></i></div>' +
         '<div class="st-ends"><span>' + (he ? 'נמוך' : 'low') + '</span><span>' + Math.round(pctl * 100) + (he ? '% מ-90 יום' : '% of 90 days') + '</span><span>' + (he ? 'גבוה' : 'high') + '</span></div>' +
         '<div class="lev-h">' + (he ? 'כסף פתוח בחוזים (OI)' : 'Open interest (OI)') + '</div>' +
-        '<div class="st-row">' + (he ? 'סה״כ: ' : 'Total: ') + '<b dir="ltr">' + big(total) + ' BTC</b> <span dir="ltr">($' + big(total * price) + ')</span></div>' +
+        '<div class="st-row">' + (he ? 'סה״כ: ' : 'Total: ') + '<b dir="ltr">' + big(total) + ' ' + A + '</b> <span dir="ltr">($' + big(total * price) + ')</span></div>' +
         '<div class="st-row">' + (he ? 'יום: ' : '1 day: ') + sgP(oiChg) + ' · ' + (he ? '7 ימים: ' : '7 days: ') + sgP(oi7) + '</div>' +
         ex('Binance', X.bn) + ex('Bybit', X.byNow) + ex('OKX', X.okNow) +
         '<div class="lev-h">' + (he ? 'לאיזה צד נוטים הממונפים' : 'Which side leverage leans to') + '</div>' +
@@ -875,8 +928,8 @@
         stamp() + '<div class="sp">' + spark(hist, null, false, 120, 26) + '</div>';
       c.classList.toggle('c-bad', lvl === DT.levHi || Math.abs(crowd) > 33); c.classList.toggle('c-ok', lvl === DT.levLo && Math.abs(crowd) <= 33);
       c.dataset.tipId = 'leverage';
-      if (!c.dataset.linked) { c.dataset.linked = '1'; c.tabIndex = 0; c.style.cursor = 'pointer'; c.addEventListener('click', () => { location.hash = '#c-leverage'; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-leverage'; }); }
-    } catch (e) { console.warn(e); c.innerHTML = '<h3 data-asset="BTC">' + tr(DT.lev) + '</h3><div class="v num">—</div><div class="z zneu">' + tr(DT.nodata) + '</div>'; }
+      if (!c.dataset.linked) { c.dataset.linked = '1'; c.tabIndex = 0; c.style.cursor = 'pointer'; c.addEventListener('click', () => { goLev(); }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') goLev(); }); }
+    } catch (e) { console.warn(e); c.innerHTML = '<h3 data-asset="' + A + '">' + tr(DT.lev) + '</h3><div class="v num">—</div><div class="z zneu">' + tr(DT.nodata) + '</div>'; }
   }
   // ---------- full charts (index.html#c-cbprem, #c-leverage), mounted by app.js ----------
   const baseLay = (h) => ({ height: h, paper_bgcolor: '#fff', plot_bgcolor: '#fff', margin: { l: 10, r: 64, t: 10, b: 36 }, hovermode: 'x unified', bargap: 0.1,
@@ -936,6 +989,8 @@
   }
   function startMain() {
     // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
+    window.__cardAsset = mainA;
+    const lc = document.querySelector('[data-card="liqcard"]'); if (lc && mainA === 'ETH') { lc.dataset.sym = 'ETHUSDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = 'ETH'; }
     const go = () => { paintCbp(); paintMain(false); paintLev(); };
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);

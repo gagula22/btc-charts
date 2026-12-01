@@ -570,3 +570,6 @@ tr.r-against { background: #fff7f7; }
   .cp-seg-btn { padding: 5px 8px; font-size: 12px; }
   .cp-style .cp-seg-lbl { display: none; }
 }
+.cards .card h3[data-asset]::after { content: attr(data-asset); }
+.cards .card h3[data-asset=ETH]::after { background: #eef2ff; color: #4338ca; }
+.dash-strip .sn-seg button { padding: 4px 10px; }

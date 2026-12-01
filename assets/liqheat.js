@@ -174,7 +174,7 @@
     const draw = async () => {
       if (!document.body.contains(el)) return;
       let c, m;
-      try { c = await load('BTCUSDT', '3d'); m = model(c); } catch (_) { el.querySelector('.v').textContent = '—'; return; }
+      try { c = await load(el.dataset.sym || 'BTCUSDT', '3d'); m = model(c); } catch (_) { el.querySelector('.v').textContent = '—'; return; }
       const last = c[c.length - 1].c, z = cluster(m, last, 1);
       const W = 240, H = 90, cv = document.createElement('canvas'); cv.width = W; cv.height = H; cv.className = 'lh-mini';
       const g = cv.getContext('2d'), rows = m.z.length, cols = m.z[0].length;

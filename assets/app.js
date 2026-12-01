@@ -2257,8 +2257,10 @@
   function barHTML(frac, color) { return '<div class="pbar"><span style="width:' + Math.max(0, Math.min(100, frac * 100)).toFixed(1) + '%;background:' + color + '"></span></div>'; }
   const last365 = (c, arr) => { if (!arr) return []; const n = arr.length, out = []; for (let i = Math.max(0, n - 365); i < n; i += 3) out.push(arr[i]); return out; };
   // o = { value, text, zone: 'ok'|'bad'|'', gauge: [v,min,max,bands], bar: [frac,color], spark: [] }
+  const ETH_OWNED = new Set(['mvrvz', 'nupl', 'wma', 'mayer', 'rsiw']);
   function setCard(key, o) {
     const c = document.querySelector('[data-card="' + key + '"]'); if (!c) return;
+    if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) return; // these cards show ETH values (assets/snapshot.js) while ETH is selected
     if (typeof o !== 'object') o = { value: o };
     c.querySelector('.v').textContent = o.value;
     const z = c.querySelector('.z'); z.textContent = o.text || '';
@@ -2271,7 +2273,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; c.addEventListener('click', () => { location.hash = '#c-' + id; }); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') location.hash = '#c-' + id; }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
