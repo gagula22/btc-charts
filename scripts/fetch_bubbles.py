@@ -6,7 +6,8 @@
   data/news.json         latest headlines from public RSS feeds (crypto + stocks): title, link, source,
                          time, image and a short snippet. Only headlines and a link to the source are kept.
                          Each item also gets th / xh: the title and snippet in simple, clear Hebrew, written by a
-                         model on GitHub Models (free, uses the workflow's GITHUB_TOKEN with models: read).
+                         model: Google Gemini when the GEMINI_API_KEY secret exists (free key from aistudio.google.com),
+                         otherwise GitHub Models (workflow GITHUB_TOKEN with models: read; returned only "OK" in Dec 2026).
                          Translations are cached in data/news-he.json so every headline is translated once.
 
 Crypto bubbles do NOT come from here: the page reads CoinGecko (markets, categories, trending) and Binance
@@ -393,7 +394,32 @@ def post_follow(url, body, headers, hops=4):
     raise RuntimeError("too many redirects")
 
 
+def translate_gemini(items, key):
+    """Google Gemini (free API key in the GEMINI_API_KEY secret): simple Hebrew, JSON answer"""
+    model = os.environ.get("GEMINI_MODEL", "gemini-flash-latest")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    body = {"systemInstruction": {"parts": [{"text": TR_PROMPT}]},
+            "contents": [{"role": "user", "parts": [{"text": json.dumps({"items": items}, ensure_ascii=False)}]}],
+            "generationConfig": {"temperature": 0.2, "responseMimeType": "application/json"}}
+    req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
+                                 headers={"Content-Type": "application/json", "User-Agent": "btc-charts-news"})
+    try:
+        with urllib.request.urlopen(req, timeout=120) as r:
+            out = json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        raise RuntimeError(f"gemini HTTP {e.code}: {e.read()[:200]!r}") from None
+    txt = "".join(p.get("text", "") for p in ((out.get("candidates") or [{}])[0].get("content") or {}).get("parts", []))
+    txt = re.sub(r"^```(?:json)?|```$", "", txt.strip()).strip()
+    return json.loads(txt).get("items", [])
+
+
 def translate_batch(batch):
+    items0 = [{"i": i, "t": n["t"], "x": n.get("x", "")} for i, n in enumerate(batch)]
+    gk = os.environ.get("GEMINI_API_KEY")
+    if gk:
+        res = translate_gemini(items0, gk)
+        return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
+
     token = os.environ.get("GITHUB_TOKEN") or os.environ.get("GH_TOKEN")
     if not token:
         raise RuntimeError("no GITHUB_TOKEN")
