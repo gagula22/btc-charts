@@ -1698,6 +1698,7 @@
     ext: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M14 3h7v7h-2V6.4l-9.3 9.3-1.4-1.4L17.6 5H14V3zM5 5h6v2H5v12h12v-6h2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/></svg>',
     dl: '<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M11 3h2v9.2l3.3-3.3 1.4 1.4L12 16 6.3 10.3l1.4-1.4 3.3 3.3V3zM4 18h16v2H4z"/></svg>'
   };
+  const DEF_DAYS = { '1M': 30, '6M': 182, '1Y': 365, '2Y': 730, '4Y': 1460 };
   const RANGES = [[0, 'rAll'], [3650, 'r10y'], [2920, 'r8y'], [1460, 'r4y'], [730, 'r2y'], [365, 'r1y'], [182, 'r6m'], [91, 'r3m']];
   function favs() { try { return JSON.parse(localStorage.getItem('btc-charts-favs') || '[]'); } catch (_) { return []; } }
   function setFavs(a) { try { localStorage.setItem('btc-charts-favs', JSON.stringify(a)); } catch (_) { /* ignore */ } }
@@ -1721,7 +1722,7 @@
     state.thumbMode = false;
     if (built && built.chart) {
       if (thumb) state.thumbs.push(built.chart);
-      else if (!thumb && spec.defRange) built.chart.range = [built.end - (spec.defRange === '4Y' ? 4 : 1) * 365 * DAY, built.end + 20 * DAY];
+      else if (!thumb && spec.defRange) built.chart.range = [built.end - (DEF_DAYS[spec.defRange] || 365) * DAY, built.end + 10 * DAY];
       built.chart.render();
     }
     return built;
@@ -1846,7 +1847,7 @@
     state.current = { spec, built };
     if (built && built.chart) {
       const ch = built.chart;
-      const def = spec.defRange === '4Y' ? 1460 : spec.defRange === '1Y' ? 365 : 0;
+      const def = DEF_DAYS[spec.defRange] || 0;
       range.value = String(def);
       range.addEventListener('change', () => { const dd = +range.value; if (!dd || !built.end) ch.timeScale().fitContent(); else ch.timeScale().setVisibleRange({ from: built.end - dd * DAY, to: built.end + 10 * DAY }); });
       if (!built.end) range.disabled = true;
