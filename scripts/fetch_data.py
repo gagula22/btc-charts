@@ -506,7 +506,7 @@ def update_lightning(meta, now):
                 rows = {r[0]: r for r in json.load(f).get("series", [])}
         except Exception:  # noqa: BLE001
             rows = {}
-        for interval in ("3y", "1m"):
+        for interval in ("3y", "1y", "1m"):
             for r in get_json(f"https://mempool.space/api/v1/lightning/statistics/{interval}"):
                 a = r.get("added")
                 if isinstance(a, str):
@@ -515,7 +515,8 @@ def update_lightning(meta, now):
                 if a > 1e12:
                     a /= 1000
                 day = int(a // 86400 * 86400)
-                rows[day] = [day, round((r.get("total_capacity") or 0) / 1e8, 2), r.get("node_count"), r.get("channel_count")]
+                nodes = r.get("node_count") or sum(r.get(k) or 0 for k in ("tor_nodes", "clearnet_nodes", "unannounced_nodes", "clearnet_tor_nodes")) or None
+                rows[day] = [day, round((r.get("total_capacity") or 0) / 1e8, 2), nodes, r.get("channel_count")]
             time.sleep(0.5)
         series = sorted(rows.values(), key=lambda r: r[0])
         if len(series) < 30:
