@@ -55,7 +55,7 @@
     const he = (document.documentElement.lang || 'he') === 'he';
     return metals.map((m) => { const up = fin(m.ch) && m.ch >= 0;
       return '<a class="tk tk-metal" href="https://www.tradingview.com/symbols/' + m.tv + '/" target="_blank" rel="noopener" title="' + (he ? m.he : m.en) + (m.k === 'copper' ? ' ($/lb)' : ['spx', 'dji', 'ndx'].includes(m.k) ? '' : ' ($/oz)') + '">' +
-        '<i class="tk-dot" style="background:' + m.col + '"></i><b>' + (he ? m.he : m.en) + '</b><span class="tk-p">' + price(m.v) + '</span>' +
+        '<i class="tk-dot" style="background:' + m.col + '"></i><b>' + (he ? m.he : m.en) + '</b><span class="tk-p">' + (['spx', 'dji', 'ndx'].includes(m.k) ? m.v.toLocaleString('en-US', { maximumFractionDigits: 2 }) : price(m.v)) + '</span>' +
         '<span class="tk-c ' + (up ? 'up' : 'dn') + '">' + (fin(m.ch) ? (up ? '▲' : '▼') + Math.abs(m.ch).toFixed(2) + '%' : '') + '</span>' + spark(m.spark, up) + '</a>'; }).join('');
   };
   // coin list + sparklines: data/markets.json saved by GitHub Actions every 15 min (CoinGecko top 120);
