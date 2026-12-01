@@ -381,6 +381,7 @@
 | `snap-log-v1` | snapshot verdict log (track record "יומן") |
 | `alerts-cfg-v1`, `alerts-state-v1`, `alerts-log-v1` | alerts (§7) |
 | `liq-sym`, `liq-range` | full liquidation heatmap selections |
+| `btc-charts-efloor` | Electric Floor custom cost `{jth, kwh}` (extra dashed line on the chart) |
 
 ---
 
@@ -455,3 +456,4 @@
 12. Ticker: indices and metals.
 13. Header alert bell with log, delete and limits; cycle alerts.
 14. XMR (delisted) fix; treasuries CSS clash fix; this handoff.
+15. Electric Floor Cost (2026-12-01): chart `efloor` in mining (`#c-efloor`), dashboard card `data-card="efloor"` (main row), bell alert item `efloor` (price below / back above the power cost). Computed by us in app.js (`EF_ANCHORS`, `efEff`, `efSubsidy`, `efloor()`): 7-day avg difficulty × 2^32 × J/TH × 24 × $/kWh ÷ (86400·1e12·1000·subsidy); $0.05/kWh, bands $0.02/$0.15, fleet J/TH anchors calibrated to Bitbo's published series (latest day pinned 21.55 J/TH). Texts in texts-btc-4.js. We do NOT scrape Bitbo; only the method and calibration. Value matched Bitbo within ~1–2% on 2026-12-01.

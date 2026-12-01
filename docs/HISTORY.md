@@ -120,3 +120,6 @@ Target: `https://gagula22.github.io/btc-charts/` (repo `gagula22/btc-charts`, pu
 - **CSS clash fixed:** the track-record grid uses `.trk-grid` (`.tr-grid` belongs to the treasuries chart; reusing it broke that layout).
 
 - **Handoff restructured (2026-12-01 15:40):** HANDOFF.md rewritten as the master document; these notes moved to docs/HISTORY.md; tools/ added (snapshot-smoketest.js, check-all-charts.js); README rewritten; alts.js / i18n.js cache versions bumped to 94 (the previous bump had been skipped).
+
+## 2026-12-01 — Electric Floor Cost
+Added the Electric Floor Cost chart (mining), dashboard card and bell alert. See HANDOFF.md §14 item 15.
