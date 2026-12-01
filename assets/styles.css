@@ -480,3 +480,6 @@ tr.r-against { background: #fff7f7; }
 .sn-method { margin: 6px 0; font-size: 14px; } .sn-method summary { cursor: pointer; font-weight: 600; }
 .sn-disc { font-size: 13px; color: var(--muted); border-top: 1px solid var(--line); padding-top: 10px; }
 @media (max-width: 760px) { .sn-grid { grid-template-columns: 1fr; } .sn-s { display: none; } .sn-n { min-width: 0; } }
+.cards .sn-card h3::after { content: attr(data-asset); }
+.cards .sn-card h3[data-asset=ETH]::after { background: #eef2ff; color: #4338ca; }
+.cards .sn-card[data-sn=stab] h3::after { content: "USDT+USDC"; }

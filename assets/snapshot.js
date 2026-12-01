@@ -524,7 +524,7 @@
   };
   function dashCard(key, title, val, txt, zone, sparkHTML, link) {
     const c = document.querySelector('[data-sn="' + key + '"]'); if (!c) return;
-    c.innerHTML = '<h3>' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
+    c.innerHTML = '<h3 data-asset="' + dashA + '">' + esc(title) + '</h3><div class="v num">' + val + '</div><div class="z ' + (zone > 0 ? 'zok' : zone < 0 ? 'zbad' : 'zneu') + '">' + txt + '</div>' + (sparkHTML ? '<div class="sp">' + sparkHTML + '</div>' : '');
     c.classList.toggle('c-ok', zone > 0); c.classList.toggle('c-bad', zone < 0);
     if (link) { c.tabIndex = 0; c.onclick = () => { location.href = link; }; c.onkeydown = (e) => { if (e.key === 'Enter') location.href = link; }; c.style.cursor = 'pointer'; }
   }
@@ -541,7 +541,8 @@
     // row 1: derivatives
     const dots = [[TF.h4, g(h4, 'ma')], [TF.d1, g(d1, 'ma')], [TF.w1, g(w1, 'bmsb')]].map(([tf, x]) => '<span class="tdot"><i style="background:' + BCOL[x ? x.s : 0] + '"></i>' + tr(tf.short) + '</span>').join('');
     const tsum = [g(h4, 'ma'), g(d1, 'ma'), g(w1, 'bmsb')].reduce((p, x) => p + (x ? x.s : 0), 0);
-    dashCard('trend', tr(DT.trend), '<span class="tdots">' + dots + '</span>', tr(g(h4, 'ma').txt).split(':')[0] + '.', tsum, '', 'snapshot.html?a=' + res.A);
+    const nUp = [g(h4, 'ma'), g(d1, 'ma'), g(w1, 'bmsb')].filter((x) => x && x.s > 0).length;
+    dashCard('trend', tr(DT.trend), '<span class="tdots">' + dots + '</span>', he ? `${nUp} מתוך 3 טווחים במגמה עולה (ירוק = מעל הממוצעים)` : `${nUp} of 3 timeframes in an uptrend (green = above the averages)`, tsum, '', 'snapshot.html?a=' + res.A);
     const fn = g(h4, 'fund'), f7 = g(d1, 'fund7');
     if (fn) dashCard('fund', tr(DT.fund), fn.val, (he ? 'ממוצע 7 ימים: ' : '7d avg: ') + (f7 ? f7.val : '—'), fn.s + (f7 ? f7.s : 0), spark(fn.spark, [0], false, 120, 30), res.A === 'BTC' ? 'index.html#c-funding' : null);
     const oi = g(h4, 'oi24');
@@ -549,13 +550,13 @@
     const ls = g(h4, 'lsr'), tk = g(h4, 'taker');
     if (ls || tk) dashCard('lsr', tr(DT.lsr), (ls ? ls.val : '—') + ' · ' + (tk ? tk.val : '—'), (he ? 'Taker 6ש׳: ' : 'Taker 6h: ') + (tk ? (tk.s > 0 ? (he ? 'קונים שולטים' : 'buyers lead') : tk.s < 0 ? (he ? 'מוכרים שולטים' : 'sellers lead') : (he ? 'מאוזן' : 'balanced')) : '—'), (ls ? ls.s : 0) + (tk ? tk.s : 0), tk ? spark(tk.spark, [1], false, 120, 30) : '', null);
     const lq = g(h4, 'liq');
-    if (lq) { const z = lq.zones; dashCard('liq', tr(DT.liq), '<span class="lq"><span class="dn">▲ ' + usd(z.above[0].p) + '</span><span class="up">▼ ' + usd(z.below[0].p) + '</span></span>', pct(z.above[0].p / z.last - 1) + ' / ' + pct(z.below[0].p / z.last - 1) + ' · $' + big(z.above[0].amt) + ' / $' + big(z.below[0].amt), lq.s, '', 'index.html#c-liqheat'); }
+    if (lq) { const z = lq.zones; dashCard('liq', tr(DT.liq), '<span class="lq"><span class="dn">▲ ' + usd(z.above[0].p) + '</span><span class="up">▼ ' + usd(z.below[0].p) + '</span></span>', '<span dir="ltr">▲ ' + pct(z.above[0].p / z.last - 1) + ' ($' + big(z.above[0].amt) + ') · ▼ ' + pct(z.below[0].p / z.last - 1) + ' ($' + big(z.below[0].amt) + ')</span>', lq.s, '', 'index.html#c-liqheat'); }
     else dashCard('liq', tr(DT.liq), '—', tr(DT.nodata), 0, '', 'index.html#c-liqheat');
     // row 2: momentum / on-chain
     const nf = g(d1, 'nf7'); if (nf) dashCard('nf', tr(DT.nf), nf.val + ' ' + res.A, nf.s > 0 ? (he ? 'יציאה מהבורסות (החזקה)' : 'leaving exchanges (holding)') : nf.s < 0 ? (he ? 'כניסה לבורסות (לחץ מכירה)' : 'entering exchanges (sell pressure)') : (he ? 'בטווח הרגיל' : 'within normal range'), nf.s, spark(nf.spark, [0], true, 120, 30), null); else dashCard('nf', tr(DT.nf), '—', tr(DT.nodata), 0);
-    const eb = g(d1, 'exbal'); if (eb) dashCard('exb', tr(DT.exb) + ' ' + res.A, big(lastF(D.cm.ex)), (he ? '30 יום: ' : '30d: ') + eb.val, eb.s, spark(eb.spark, null, false, 120, 30), res.A === 'BTC' ? 'index.html#c-exbal' : null); else dashCard('exb', tr(DT.exb), '—', tr(DT.nodata), 0);
+    const eb = g(d1, 'exbal'); if (eb) dashCard('exb', tr(DT.exb), big(lastF(D.cm.ex)), (he ? '30 יום: ' : '30d: ') + eb.val, eb.s, spark(eb.spark, null, false, 120, 30), res.A === 'BTC' ? 'index.html#c-exbal' : null); else dashCard('exb', tr(DT.exb), '—', tr(DT.nodata), 0);
     const st = g(d1, 'stable'); if (st) dashCard('stab', tr(DT.stab), st.val, 'USDT + USDC: $' + big(stableSeries(D).slice(-1)[0][1]), st.s, spark(st.spark, null, false, 120, 30), 'index.html#c-tetheryoy');
-    const rd = g(d1, 'rsi'); if (rd) dashCard('rsid', tr(DT.rsid) + ' ' + res.A, rd.val, tr(rd.txt).split(':')[1].split('.')[0].split('(')[0].trim(), rd.s, spark(rd.spark, [30, 70], false, 120, 30), res.A === 'BTC' ? 'index.html#c-rsid' : null);
+    const rd = g(d1, 'rsi'); if (rd) dashCard('rsid', tr(DT.rsid), rd.val, tr(rd.txt).split(':')[1].split('.')[0].split('(')[0].trim(), rd.s, spark(rd.spark, [30, 70], false, 120, 30), res.A === 'BTC' ? 'index.html#c-rsid' : null);
     const ro = g(d1, 'rot'); if (ro) dashCard('rot', tr(ro.name), ro.val, tr(ro.txt).split(':').slice(-1)[0].trim().replace(/\.$/, ''), res.A === 'ETH' ? ro.s : 0, spark(ro.spark, null, false, 120, 30), ro.link ? 'index.html#c-' + ro.link : null);
   }
   async function paintAlt() {
@@ -574,7 +575,7 @@
   function mountHeat() {
     const box = document.getElementById('dash-heat'); if (!box || !window.LiqHeat) return;
     box.innerHTML = '<h3>' + tr(DT.heat) + ' · ' + dashA + ' <a class="muted" href="index.html#c-liqheat">›</a></h3><div class="dh-body"></div>';
-    window.LiqHeat.mount(box.querySelector('.dh-body'), lang(), { sym: dashA + 'USDT', range: '3d', height: 360, compact: true });
+    window.LiqHeat.mount(box.querySelector('.dh-body'), lang(), { sym: dashA + 'USDT', range: '3d', height: 320, compact: true });
   }
   function renderDash() {
     const root = document.getElementById('dash'); if (!root) return;
