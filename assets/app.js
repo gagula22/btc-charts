@@ -2226,14 +2226,15 @@
     buildNav();
   }
   function buildAll() {
-    state.d = derive(state.raw);
+    const pm = (n) => { if (performance.mark) performance.mark(n); };
+    pm('btc-derive0'); state.d = derive(state.raw); pm('btc-derive1');
     loadFunding(); // Binance funding history for the Funding Rate chart, loaded in the background
     state.rawMap = {}; Object.keys(state.raw).forEach((k) => { if (state.raw[k]) state.rawMap[k] = new Map(state.raw[k].map(([a, b]) => [Math.floor(a / DAY) * DAY, b])); });
     if (fin(state.live.price)) applyLiveToData(state.live.price);
     state.specs = specs(state.d);
-    state.specById = Object.fromEntries(state.specs.map((s) => [s.id, s]));
-    route();
-    updateCards(); renderMeta();
+    state.specById = Object.fromEntries(state.specs.map((s) => [s.id, s])); pm('btc-specs');
+    route(); pm('btc-route');
+    updateCards(); renderMeta(); pm('btc-cards');
   }
 
   // ---------- metric cards ----------
