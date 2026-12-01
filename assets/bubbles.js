@@ -208,6 +208,11 @@
     const a = (v) => (fin(v) ? Math.abs(v) : 0);
     return a(c.d) < 0.35 && a(c.w) < 0.8 && a(c.m) < 1.8;
   }
+  function shortCat(id, name) {
+    const own = ECOS.concat(NARR).find((x) => x[0] === id), nm = own ? own[1] : name.replace(/ Ecosystem$/, '');
+    const m = nm.match(/\(([^)]+)\)/);
+    return m ? m[1] : nm.replace('Lending/Borrowing Protocols', 'Lending').replace('Exchange-based Tokens', 'Exchange tokens').replace('Smart Contract Platform', 'Smart contracts').replace('NFT Marketplace', 'NFT');
+  }
   const MK = (q) => CG + '/coins/markets?vs_currency=usd&order=market_cap_desc&sparkline=true&price_change_percentage=1h,24h,7d,30d,1y' + q;
 
   async function loadBinanceList() {
@@ -253,7 +258,7 @@
       if (!S.cats) S.cats = await getJSON(CG + '/coins/categories', 600000);
       const want = (f.set === 'eco' ? ECOS : NARR).map((x) => x[0]);
       list = S.cats.filter((c) => want.includes(c.id)).map((c) => ({
-        k: 'g:' + c.id, type: 'g', id: c.id, sym: c.name.replace(/ Ecosystem$/, '').replace(/ \(.*\)$/, ''), name: c.name, img: (c.top_3_coins || [])[0], imgs: c.top_3_coins || [],
+        k: 'g:' + c.id, type: 'g', id: c.id, sym: shortCat(c.id, c.name), name: c.name, img: (c.top_3_coins || [])[0], imgs: c.top_3_coins || [],
         cap: c.market_cap, vol: c.volume_24h, ch0: { d: c.market_cap_change_24h }, ch: {}, rank: null, price: null
       }));
     }
@@ -323,9 +328,9 @@
     if (S.mode === 'stocks') { el.className = 'bb-live off'; el.firstChild.nodeValue = 'PRICE'; return; }
     el.className = 'bb-live' + (S.bnLive ? '' : ' off'); el.firstChild.nodeValue = 'LIVE';
   }
-  async function loadWindows(tf) {
+  async function loadWindows(tf, items) {
     const w = TF[tf].bn; if (!w) return;
-    const syms = S.items.filter((it) => it.bn).map((it) => it.bn);
+    const syms = (items || S.items).filter((it) => it.bn && !(S.bnWin[tf] && S.bnWin[tf][it.bn] && Date.now() - S.bnWin[tf][it.bn].t < 25000)).map((it) => it.bn);
     const out = S.bnWin[tf] || {};
     for (let i = 0; i < syms.length; i += 90) {
       const chunk = syms.slice(i, i + 90);
@@ -345,8 +350,8 @@
     try {
       let items = S.mode === 'crypto' ? await loadCrypto() : await loadStocks(opts && opts.force);
       if (my !== loadSeq) return;
-      if (S.mode === 'crypto' && TF[view().tf].bn) await loadWindows(view().tf);
-      if (S.mode === 'crypto' && S.filter.type !== 'compare' && !S.bnWin.h4) loadWindows('h4').then(() => items.forEach(refreshLive));
+      if (S.mode === 'crypto' && TF[view().tf].bn) await loadWindows(view().tf, items);
+      if (S.mode === 'crypto' && S.filter.type !== 'compare' && view().tf !== 'h4') loadWindows('h4', items).then(() => items.forEach(refreshLive));
       items.forEach(refreshLive);
       S.items = items;
       status('');
