@@ -22,6 +22,45 @@
   }
   function rgbaFill(c) { return c; }
 
+  // Plotly's y autorange looks at ALL data, not only the visible x window. When a range (1Y, 2Y, zoom)
+  // is shown, compute each y axis' range from the points inside the window instead.
+  function yFit(gd, x0, x1, skip) {
+    const ext = {};
+    (gd.data || []).forEach((t) => {
+      if (!t.x || !t.y || t.visible === 'legendonly' || t.visible === false || t.type === 'heatmap' || t.hoverinfo === 'skip' && !t.fill) return;
+      const ax = 'yaxis' + (t.yaxis && t.yaxis !== 'y' ? t.yaxis.slice(1) : '');
+      const lay = gd.layout && gd.layout[ax]; if (!lay || (skip && skip.has(ax))) return;
+      const log = lay.type === 'log', e = ext[ax] || (ext[ax] = { mn: Infinity, mx: -Infinity, log });
+      for (let i = 0; i < t.x.length; i++) {
+        const xv = t.x[i], tv = typeof xv === 'number' ? xv : Date.parse(xv);
+        if (!(tv >= x0 && tv <= x1)) continue;
+        const v = t.y[i]; if (!fin(v) || (log && v <= 0)) continue;
+        if (v < e.mn) e.mn = v; if (v > e.mx) e.mx = v;
+      }
+      if (!log && (t.fill === 'tozeroy' || t.type === 'bar')) { if (e.mn > 0) e.mn = 0; if (e.mx < 0) e.mx = 0; }
+    });
+    const upd = {};
+    Object.keys(ext).forEach((ax) => {
+      const e = ext[ax]; if (!(e.mx >= e.mn) || !isFinite(e.mn)) { upd[ax + '.autorange'] = true; return; }
+      let a = e.log ? Math.log10(e.mn) : e.mn, b = e.log ? Math.log10(e.mx) : e.mx;
+      const pad = (b - a) * 0.06 || (e.log ? 0.05 : Math.abs(b) * 0.05 || 1);
+      if (!e.log && e.mn === 0) a = 0 - (b - a) * 0.02; else a -= pad;
+      upd[ax + '.range'] = [a, b + pad]; upd[ax + '.autorange'] = false;
+    });
+    return upd;
+  }
+  // re-fit y after a box-zoom on the x axis
+  function hookZoom(gd, getSkip) {
+    if (gd.__yfit) return; gd.__yfit = true;
+    gd.on('plotly_relayout', (ev) => {
+      if (!ev || Object.keys(ev).some((k) => k.startsWith('yaxis'))) return;
+      const r0 = ev['xaxis.range[0]'] ?? (ev['xaxis.range'] && ev['xaxis.range'][0]), r1 = ev['xaxis.range[1]'] ?? (ev['xaxis.range'] && ev['xaxis.range'][1]);
+      if (r0 === undefined || typeof r0 === 'number') return;
+      const upd = yFit(gd, Date.parse(r0), Date.parse(r1), getSkip());
+      if (Object.keys(upd).length) window.Plotly.relayout(gd, upd);
+    });
+  }
+
   function createChart(container, options) {
     options = options || {};
     const chart = {
@@ -53,7 +92,8 @@
         const rx = (t) => (chart.logDays ? Math.log10((t - GENESIS) / DAY) : iso(t));
         const upd = chart.range ? { 'xaxis.range': [rx(chart.range[0]), rx(chart.range[1])], 'xaxis.autorange': false } : { 'xaxis.autorange': true };
         // let y axes re-fit to the visible window
-        upd['yaxis.autorange'] = true; upd['yaxis2.autorange'] = true;
+        if (chart.range && !chart.logDays) Object.assign(upd, yFit(container, chart.range[0] * 1000, chart.range[1] * 1000));
+        else { upd['yaxis.autorange'] = true; upd['yaxis2.autorange'] = true; }
         window.Plotly.relayout(container, upd);
       },
       xOf(t) { return chart.dayAxis ? Math.round(t / DAY - 1) : chart.logDays ? (t - GENESIS) / DAY : iso(t); },
@@ -78,6 +118,10 @@
           : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'], locale: chart.lang === 'he' ? 'en' : 'en' };
         P.react(container, fig.data, fig.layout, config);
         chart.rendered = true;
+        if (!chart.thumb && !chart.dayAxis && !chart.logDays) {
+          hookZoom(container, () => null);
+          if (chart.range) { const u = yFit(container, chart.range[0] * 1000, chart.range[1] * 1000); if (Object.keys(u).length) P.relayout(container, u); }
+        }
       }
     };
     function addSeries(kind, o) {
@@ -227,7 +271,8 @@
       relayoutRange() {
         if (!fig.rendered || !fig.spec || fig.spec.xNum) return;
         const upd = fig.range ? { 'xaxis.range': [iso(fig.range[0]), iso(fig.range[1])], 'xaxis.autorange': false } : { 'xaxis.autorange': true };
-        ['yaxis', 'yaxis2', 'yaxis3'].forEach((a) => { if (fig.layoutAxes && fig.layoutAxes.has(a)) upd[a + '.autorange'] = true; });
+        if (fig.range) Object.assign(upd, yFit(container, fig.range[0] * 1000, fig.range[1] * 1000, fig.fixedY));
+        else ['yaxis', 'yaxis2', 'yaxis3'].forEach((a) => { if (fig.layoutAxes && fig.layoutAxes.has(a) && !(fig.fixedY && fig.fixedY.has(a))) upd[a + '.autorange'] = true; });
         window.Plotly.relayout(container, upd);
       },
       remove() { try { window.Plotly.purge(container); } catch (_) { /* ignore */ } fig.rendered = false; },
@@ -268,6 +313,7 @@
         if (!L.xaxis) { L.xaxis = {}; axes.push('xaxis'); }
         if (!L.yaxis) { L.yaxis = {}; axes.push('yaxis'); }
         fig.layoutAxes = new Set(axes);
+        fig.fixedY = new Set(axes.filter((a) => a.startsWith('y') && (L[a].autorange === false || L[a].fixedrange)));
         // log axes: one label per power of ten when the data spans many decades, 1-2-5 otherwise
         const span = {};
         data.forEach((t) => { const k = 'yaxis' + (t.yaxis && t.yaxis !== 'y' ? t.yaxis.slice(1) : ''); (t.y || []).forEach((v) => { if (fin(v) && v > 0) { const e = span[k] || (span[k] = [Infinity, 0]); if (v < e[0]) e[0] = v; if (v > e[1]) e[1] = v; } }); });
@@ -299,6 +345,10 @@
           : { responsive: true, displaylogo: false, scrollZoom: false, doubleClick: 'reset+autosize', modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d', 'toggleSpikelines', 'hoverClosestCartesian', 'hoverCompareCartesian'] };
         P.react(container, data, L, config);
         fig.rendered = true;
+        if (!thumb && !sp.xNum) {
+          hookZoom(container, () => fig.fixedY);
+          if (fig.range) { const u = yFit(container, fig.range[0] * 1000, fig.range[1] * 1000, fig.fixedY); if (Object.keys(u).length) P.relayout(container, u); }
+        }
       }
     };
     return fig;

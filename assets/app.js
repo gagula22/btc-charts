@@ -918,6 +918,29 @@
       ln(nm('מכפיל מאייר', 'Mayer multiple'), ser(P, d.mayer, F11), '#f00', { w: 1, y2: true, ht: '%{y:.2f}' })].filter(Boolean),
     layout: { legend: { x: 0.98, y: 0.4 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), yaxis2: y2({ type: 'linear', title: { text: nm('מכפיל מאייר', 'Mayer multiple') }, range: [0, 10] }),
       xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: [hline(2.4, 'rgb(50, 171, 96)', 'dashdot', 'y2')] } }));
+    ov('boll', () => {
+      // Bitbo layout (charts.bitbo.io/bollinger-bands, read 2026-12-01): SMA20 ± 2σ on a linear price panel,
+      // %B and bandwidth panels below, 2Y window by default.
+      const sd = rollStd(P.v, 20), m = d.sma20, from = toT('2011-01-02');
+      const up = m.map((x, i) => x + 2 * sd[i]), lo = m.map((x, i) => x - 2 * sd[i]);
+      const pb = P.v.map((v, i) => (up[i] > lo[i] ? (v - lo[i]) / (up[i] - lo[i]) : NaN)), bw = m.map((x, i) => (x > 0 ? (up[i] - lo[i]) / x : NaN));
+      const pB = ser(P, pb, from), one = { x: pB.x, y: pB.x.map(() => 1) }, zero = { x: pB.x, y: pB.x.map(() => 0) };
+      const guide = { color: 'rgba(120,120,120,0.45)', width: 1, dash: 'dot' };
+      return { traces: [
+        ln(nm('רצועה תחתונה', 'Lower Band'), ser(P, lo, from), '#00bfff', { w: 1.5, ht: priceHT }),
+        ln(nm('רצועה עליונה', 'Upper Band'), ser(P, up, from), '#00bfff', { w: 1.5, ht: priceHT, extra: { fill: 'tonexty', fillcolor: 'rgba(0, 191, 255, 0.07)' } }),
+        ln('SMA 20', ser(P, m, from), '#f2a900', { w: 1.5, ht: priceHT }),
+        ln(nm('מחיר', 'Price'), sp(P, from), '#ffffff', { w: 1.5, ht: priceHT }),
+        { type: 'scatter', mode: 'lines', name: '%B = 1', x: one.x, y: one.y, yaxis: 'y2', line: guide, showlegend: false, hoverinfo: 'skip' },
+        { type: 'scatter', mode: 'lines', name: '%B = 0', x: zero.x, y: zero.y, yaxis: 'y2', line: guide, showlegend: false, hoverinfo: 'skip' },
+        ln('%B', pB, '#f2a900', { w: 1.5, ht: '%{y:.2f}', extra: { yaxis: 'y2' } }),
+        ln(nm('רוחב רצועה', 'Bandwidth'), ser(P, bw, from), '#00F294', { w: 1.5, ht: '%{y:.3f}', extra: { yaxis: 'y3', fill: 'tozeroy', fillcolor: 'rgba(0, 242, 148, 0.08)' } })],
+      layout: { legend: { x: 0.99, y: 0.99, xanchor: 'right', yanchor: 'top', traceorder: 'normal' },
+        yaxis: { type: 'linear', domain: [0.34, 1], tickformat: ',.2f', anchor: 'x' },
+        yaxis2: { type: 'linear', domain: [0.17, 0.3], tickformat: ',.1f', anchor: 'x', showgrid: false, zeroline: false },
+        yaxis3: { type: 'linear', domain: [0, 0.13], tickformat: ',.2f', anchor: 'x', showgrid: false },
+        xaxis: xDate({ anchor: 'y3' }) } };
+    }, { defRange: '2Y' });
     ov('mayerbands', () => {
       // Bitbo's bands (read from charts.bitbo.io/mayer-bands 2026-12-01): 200-day SMA x 0.55 / 1.1 / 1.7 / 2.5 / 4.5.
       // Fills = Bitbo's rendered colours (line colour at 50% over its black background).
