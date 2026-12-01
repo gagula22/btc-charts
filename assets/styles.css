@@ -637,7 +637,7 @@ tr.r-against { background: #fff7f7; }
 .al-h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .al-h b { font-size: 15px; } .al-h .muted { font-size: 12px; white-space: nowrap; }
 .al-b { font-size: 13px; color: #374151; margin-top: 2px; direction: auto; }
-.al-e { font-size: 13.5px; line-height: 1.55; margin-top: 6px; }
+.al-e { font-size: 13.5px; line-height: 1.6; margin-top: 6px; white-space: pre-line; }
 .al-w { font-size: 12.5px; margin-top: 6px; } .al-w a { color: #c2410c; font-weight: 600; text-decoration: none; }
 .al-actions { display: flex; gap: 8px; margin-top: 10px; }
 .al-all { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 6px 0 0; cursor: pointer; }

@@ -706,17 +706,67 @@
     const m = msg(prev, value); if (m) notify(m, item);
   }
   const A_ = (title, body, expl, where, link) => ({ title, body, expl, where, link });
+  // bias alert: says exactly what moved (from which view to which), the score against its thresholds, which signals
+  // flipped since the previous check, the current balance of signals, the key levels and what the change means in practice
+  const ALSIG = 'alerts-sig-v1';
+  function biasExplain(R, A, from, to, prevSigs) {
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), sc = R.score;
+    const lines = [];
+    const thr = to === 2 ? W('מעל 0.40 = שורי', 'above 0.40 = bullish') : to === 1 ? W('בין 0.15 ל-0.40 = נוטה לשורי', '0.15 to 0.40 = leaning bullish') : to === 0 ? W('בין 0.15- ל-0.15 = ניטרלי', '−0.15 to 0.15 = neutral') : to === -1 ? W('בין 0.40- ל-0.15- = נוטה לדובי', '−0.40 to −0.15 = leaning bearish') : W('מתחת ל-0.40- = דובי', 'below −0.40 = bearish');
+    lines.push(W('הציון המשוקלל של ' + R.sigs.length + ' הסימנים בגרף ' + tr(R.tf.name) + ' הוא עכשיו ' + sc.toFixed(2) + ' (' + thr + '). הציון נע בין 1- ל-1+: כל סימן מקבל ציון מ-2- עד 2+ ומשקל לפי החשיבות שלו.',
+      'The weighted score of the ' + R.sigs.length + ' signals on the ' + tr(R.tf.name) + ' chart is now ' + sc.toFixed(2) + ' (' + thr + '). The score runs from −1 to +1: each signal scores −2 to +2 and has a weight by importance.'));
+    // which signals flipped
+    if (prevSigs) {
+      const ch = R.sigs.filter((x) => prevSigs[x.id] !== undefined && prevSigs[x.id] !== x.s).sort((x, y) => Math.abs(y.s - prevSigs[y.id]) * y.w - Math.abs(x.s - prevSigs[x.id]) * x.w).slice(0, 4);
+      const dir = (v) => (v > 0 ? W('חיובי', 'bullish') : v < 0 ? W('שלילי', 'bearish') : W('ניטרלי', 'neutral'));
+      if (ch.length) lines.push(W('מה התהפך מאז הבדיקה הקודמת: ', 'What flipped since the previous check: ') + ch.map((x) => tr(x.name) + ' ' + W('מ', 'from ') + dir(prevSigs[x.id]) + W(' ל', ' to ') + dir(x.s) + (x.val ? ' (' + x.val + ')' : '')).join('; ') + '.');
+    }
+    lines.push(W('המאזן עכשיו: ' + R.pos + ' סימנים חיוביים, ' + R.neg + ' שליליים ו-' + R.neu + ' ניטרליים. רמת הביטחון: ' + tr(CONF[R.conf]) + '.',
+      'Balance now: ' + R.pos + ' bullish, ' + R.neg + ' bearish and ' + R.neu + ' neutral signals. Confidence: ' + tr(CONF[R.conf]) + '.'));
+    const p = R.lv.p, ds = (x) => ((x / p - 1) * 100).toFixed(1) + '%';
+    lines.push(W('רמות קרובות: תמיכה ' + usd(R.lv.sup) + ' (' + ds(R.lv.sup) + ') · התנגדות ' + usd(R.lv.res) + ' (+' + ds(R.lv.res).replace('-', '') + ').',
+      'Nearby levels: support ' + usd(R.lv.sup) + ' (' + ds(R.lv.sup) + ') · resistance ' + usd(R.lv.res) + ' (+' + ds(R.lv.res).replace('-', '') + ').'));
+    // practical meaning, by the kind of move
+    const up = to > from, tfn = tr(R.tf.name);
+    let m;
+    if (from > 0 && to === 0) m = W('הכוח השורי נחלש: הסימנים שתמכו בעלייה כבר לא מספיקים כדי להצדיק כיוון. זה לא אומר שהמחיר יירד, אלא שאין יותר יתרון ברור ללונג בטווח ' + tfn + '. מי שבלונג יכול להדק סטופ מתחת לתמיכה; כניסה חדשה עדיף לחכות לכיוון ברור.',
+      'Bullish strength faded: the signals that supported a rise no longer justify a direction. It does not mean price will fall, only that longs no longer have a clear edge on the ' + tfn + ' view. If long, consider tightening the stop under support; for new entries wait for a clear direction.');
+    else if (from < 0 && to === 0) m = W('הלחץ הדובי נחלש: הסימנים השליליים איבדו משקל והשוק עבר למצב מאוזן. זה עוד לא אות קנייה, אבל הירידה מאבדת תאוצה. מי שבשורט יכול להדק סטופ מעל ההתנגדות.',
+      'Bearish pressure faded: the negative signals lost weight and the market is balanced. Not a buy signal yet, but the decline is losing momentum. If short, consider tightening the stop above resistance.');
+    else if (from === 0 && to > 0) m = W('השוק יצא מאיזון לכיוון עלייה: מספיק סימנים הפכו חיוביים כדי לתת יתרון לצד הקונה בטווח ' + tfn + '. אישור טוב יהיה סגירה מעל ההתנגדות ' + usd(R.lv.res) + '; אם המחיר נשבר מתחת ל-' + usd(R.lv.sup) + ' המסקנה מתבטלת.',
+      'The market left balance to the upside: enough signals turned positive to give buyers the edge on the ' + tfn + ' view. A close above resistance ' + usd(R.lv.res) + ' would confirm it; a break under ' + usd(R.lv.sup) + ' cancels the view.');
+    else if (from === 0 && to < 0) m = W('השוק יצא מאיזון לכיוון ירידה: מספיק סימנים הפכו שליליים כדי לתת יתרון למוכרים בטווח ' + tfn + '. אישור יהיה סגירה מתחת לתמיכה ' + usd(R.lv.sup) + '; חזרה מעל ' + usd(R.lv.res) + ' מבטלת את המסקנה.',
+      'The market left balance to the downside: enough signals turned negative to give sellers the edge on the ' + tfn + ' view. A close under support ' + usd(R.lv.sup) + ' would confirm it; a move back above ' + usd(R.lv.res) + ' cancels the view.');
+    else if (from === 1 && to === 2) m = W('המגמה השורית התחזקה: רוב הסימנים מסכימים עכשיו על עלייה. זה המצב החזק ביותר במודל, אבל כדאי לבדוק שהמחיר לא רחוק מדי מהתמיכה לפני כניסה (סיכון גדול לסטופ).',
+      'The bullish view strengthened: most signals now agree on a rise. This is the strongest state in the model, but check that price is not too far above support before entering (a wide stop).');
+    else if (from === 2 && to === 1) m = W('עדיין שורי, אבל פחות: חלק מהסימנים איבדו כוח (לרוב מומנטום או קניית יתר). המגמה בעינה; זה זמן להיזהר מרדיפה אחרי המחיר.',
+      'Still bullish, but less: some signals lost strength (often momentum or overbought). The trend holds; this is a time to avoid chasing price.');
+    else if (from === -1 && to === -2) m = W('המגמה הדובית התחזקה: רוב הסימנים מסכימים על ירידה. קניות נגד המגמה כאן מסוכנות; עדיף לחכות לסימני היפוך.',
+      'The bearish view strengthened: most signals agree on a fall. Buying against the trend here is risky; better to wait for reversal signs.');
+    else if (from === -2 && to === -1) m = W('עדיין דובי, אבל פחות: הלחץ השלילי מתמתן. זה עוד לא היפוך, אבל ייתכן שהירידה מתקרבת לסיום.',
+      'Still bearish, but less: the negative pressure is easing. Not a reversal yet, but the decline may be nearing its end.');
+    else m = up ? W('תפנית חדה למעלה: הסימנים עברו מצד המוכרים לצד הקונים בבת אחת. שינוי כזה קורה לרוב אחרי תנועה חזקה; כדאי לחכות לאישור בסגירת נר.', 'A sharp turn up: the signals jumped from the sellers\' side to the buyers\'. This usually follows a strong move; wait for a candle close to confirm.')
+      : W('תפנית חדה למטה: הסימנים עברו מצד הקונים לצד המוכרים בבת אחת. שינוי כזה קורה לרוב אחרי תנועה חזקה; כדאי לחכות לאישור בסגירת נר.', 'A sharp turn down: the signals jumped from the buyers\' side to the sellers\'. This usually follows a strong move; wait for a candle close to confirm.');
+    lines.push(m);
+    lines.push(W('זה לא אות כניסה לבד ולא ייעוץ השקעות.', 'Not an entry signal on its own and not investment advice.'));
+    return lines.join('\n');
+  }
   function alertsFromSnapshot(res) {
     const he = lang() === 'he', A = res.A, W = (a, b) => (he ? a : b);
+    let sigStore = {}; try { sigStore = JSON.parse(localStorage.getItem(ALSIG) || '{}'); } catch (_) { sigStore = {}; }
     res.tfs.forEach((R) => {
-      alCheck(A + '-bias-' + R.tf.key, R.bias, 'bias', (a, b) => A_(A + ' · ' + tr(R.tf.name) + ': ' + tr(BIAS[b]), W('היה ', 'was ') + tr(BIAS[a]) + ' · ' + W('מחיר ', 'price ') + usd(R.lv.p),
-        W('הציון המשוקלל של הסימנים בטווח הזה חצה סף ושינה את המסקנה. זה לא אות כניסה לבד: בדוק אילו סימנים התהפכו ואת רמות המפתח.', 'The weighted score of this timeframe crossed a threshold and changed the view. Not an entry signal by itself: check which signals flipped and the key levels.'),
+      const sk = A + '-' + R.tf.key, prevSigs = sigStore[sk] || null;
+      alCheck(A + '-bias-' + R.tf.key, R.bias, 'bias', (a, b) => A_(A + ' · ' + tr(R.tf.name) + ': ' + W('עבר מ"', 'moved from "') + tr(BIAS[a]) + W('" ל"', '" to "') + tr(BIAS[b]) + '"',
+        W('מחיר ', 'Price ') + usd(R.lv.p) + W(' · ציון ', ' · score ') + R.score.toFixed(2) + W(' · ביטחון ', ' · confidence ') + tr(CONF[R.conf]),
+        biasExplain(R, A, a, b, prevSigs),
         W('תמונת מצב · ', 'Snapshot · ') + tr(R.tf.name), 'snapshot.html?a=' + A + '#tf-' + R.tf.key));
+      const cur = {}; R.sigs.forEach((x) => { cur[x.id] = x.s; }); sigStore[sk] = cur;
       const inv = R.bias > 0 ? R.lv.sup : R.bias < 0 ? R.lv.res : NaN;
       if (fin(inv)) alCheck(A + '-inv-' + R.tf.key, R.bias > 0 ? (R.lv.p < inv ? 'x' : 'ok') : (R.lv.p > inv ? 'x' : 'ok'), 'inv', (a, b) => (b === 'x' ? A_(A + ' · ' + tr(R.tf.name) + W(': המחיר חצה את נקודת הביטול', ': price crossed the invalidation'), usd(R.lv.p) + W(' מול ', ' vs ') + usd(inv),
         W('המחיר עבר את הרמה שבה המסקנה של הטווח הזה כבר לא תקפה. אם היית בעסקה לפי המסקנה, זה המקום לסטופ; אם לא, חכה לתמונת מצב חדשה.', 'Price passed the level where this timeframe\'s view stops being valid. If you traded the view, this is the stop; if not, wait for a new snapshot.'),
         W('תמונת מצב · ', 'Snapshot · ') + tr(R.tf.name), 'snapshot.html?a=' + A + '#tf-' + R.tf.key) : null));
     });
+    try { localStorage.setItem(ALSIG, JSON.stringify(sigStore)); } catch (_) { /* ignore */ }
     if (res.D.zHist && res.D.zHist.z.length && A === 'ETH') { const z = res.D.zHist.z[res.D.zHist.z.length - 1]; alCheck('ETH-mvrv', z < 0 ? 'low' : z > 4 ? 'high' : 'n', 'mvrv', (a, b) => (b !== 'n' ? A_('ETH: MVRV Z-Score ' + z.toFixed(2), b === 'low' ? W('מתחת ל-0', 'below 0') : W('מעל 4', 'above 4'),
       b === 'low' ? W('שווי השוק של איתריום מתחת לבסיס העלות של המחזיקים: היסטורית אזור צבירה.', 'Ethereum\'s market value is below holders\' cost basis: historically an accumulation zone.') : W('איתריום מתומחר הרבה מעל בסיס העלות: היסטורית אזור שיאים.', 'Ethereum is priced far above cost basis: historically a top zone.'), W('תמונת מצב ETH · שבועי', 'ETH snapshot · weekly'), 'snapshot.html?a=ETH#tf-w1') : null)); }
   }
@@ -801,7 +851,7 @@
     let m = document.getElementById('al-log'); if (!m) { m = document.createElement('div'); m.id = 'al-log'; m.className = 'sn-big'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('on'); }); }
     m.innerHTML = '<div class="sn-big-box al-box al-logbox"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'התראות' : 'Alerts') + '</h3>' +
       (l.length ? '<label class="al-all"><input type="checkbox" class="al-selall"> ' + (he ? 'סמן הכל' : 'Select all') + '</label><ol class="al-items">' + l.map((q, i) => '<li data-i="' + i + '" class="' + (q.read ? '' : 'new') + '"><div class="al-h"><label class="al-chk"><input type="checkbox" data-i="' + i + '"> <b>' + esc(q.title) + '</b></label><span class="muted">' + ago(q.t) + '</span><button type="button" class="al-del" data-i="' + i + '" title="' + (he ? 'מחק' : 'Delete') + '">✕</button></div>' +
-        '<div class="al-b">' + esc(q.body || '') + '</div>' + (q.expl ? '<div class="al-e"><b>' + (he ? 'מה זה אומר: ' : 'What it means: ') + '</b>' + esc(q.expl) + '</div>' : '') +
+        '<div class="al-b">' + esc(q.body || '') + '</div>' + (q.expl ? '<div class="al-e"><b>' + (he ? 'הסבר: ' : 'Explanation: ') + '</b>' + esc(q.expl) + '</div>' : '') +
         (q.where ? '<div class="al-w">' + (he ? 'מיקום באתר: ' : 'Where on the site: ') + (q.link ? '<a href="' + esc(q.link) + '">' + esc(q.where) + ' ›</a>' : esc(q.where)) + '</div>' : '') + '</li>').join('') + '</ol>'
         : '<p class="muted">' + (he ? 'אין התראות עדיין. התראה נוצרת כשאחד התנאים משתנה.' : 'No alerts yet. An alert is created when a condition changes.') + '</p>') +
       '<div class="al-actions">' + (l.length ? '<button type="button" class="sn-run al-delsel" disabled>' + (he ? 'מחק את המסומנות' : 'Delete selected') + '</button><button type="button" class="sn-copy al-clear">' + (he ? 'נקה הכל' : 'Clear all') + '</button>' : '') + '<button type="button" class="sn-copy al-settings">' + (he ? 'הגדרות התראות' : 'Alert settings') + '</button></div>' +
