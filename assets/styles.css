@@ -608,3 +608,19 @@ tr.r-against { background: #fff7f7; }
 #al-toasts { position: fixed; bottom: 16px; left: 16px; z-index: 80; display: flex; flex-direction: column; gap: 8px; max-width: min(360px, 92vw); }
 .al-toast { background: #1f2430; color: #fff; border-radius: 10px; padding: 10px 34px 10px 12px; box-shadow: 0 10px 30px rgba(0,0,0,.3); position: relative; display: flex; flex-direction: column; gap: 2px; font-size: 13px; }
 .al-toast b { font-size: 14px; } .al-toast button { position: absolute; top: 6px; right: 8px; background: none; border: 0; color: #fff; cursor: pointer; font-size: 14px; }
+/* phones and narrow windows: one column (the later desktop rule at line ~166 overrode the original 900px rule) */
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; gap: 10px; }
+  .index { position: static; max-height: none; }
+  .cp-bar, .cp-actions { flex-wrap: wrap; gap: 6px; }
+  .cp-frame { padding: 8px 6px; }
+  .top-inner { flex-wrap: wrap; gap: 8px; }
+  .sitenav { flex-wrap: wrap; }
+}
+@media (max-width: 640px) {
+  .brand h1 { font-size: 20px; } .tagline { font-size: 12.5px; }
+  .live-price { font-size: 22px; }
+  .dash-strip { padding: 8px; }
+  .row-h { font-size: 14px; }
+  .card .v { font-size: 20px; }
+}
