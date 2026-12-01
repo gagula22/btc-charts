@@ -139,8 +139,18 @@ def fetch_coinmetrics(metric):
     return to_daily(points)
 
 
+# Bitbo plots daily CLOSES; blockchain.com's market-price is a 24h average (3-10% off on volatile days),
+# so price and market cap come from CoinMetrics first (PriceUSD / CapMrktCurUSD) and blockchain.com second.
+CM_FIRST = {"price": "PriceUSD", "market_cap": "CapMrktCurUSD"}
+
+
 def with_fallback(key, name):
     """blockchain.com first; for keys with a CoinMetrics equivalent, fall back to it."""
+    if key in CM_FIRST:
+        try:
+            return fetch_coinmetrics(CM_FIRST[key]), "CoinMetrics"
+        except Exception:  # noqa: BLE001
+            pass
     try:
         return fetch_blockchain(name), "blockchain.com"
     except Exception as e:  # noqa: BLE001
