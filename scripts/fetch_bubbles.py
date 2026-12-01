@@ -466,7 +466,7 @@ def translate_batch(batch):
     return {int(x["i"]): x for x in res if isinstance(x, dict) and "i" in x}
 
 
-def add_hebrew(res, per_run=60, batch_size=15):
+def add_hebrew(res, per_run=200, batch_size=15):
     path = os.path.join(DATA, "news-he.json")
     try:
         with open(path, encoding="utf-8") as f:
