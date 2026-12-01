@@ -388,18 +388,116 @@
       (fors.length ? `Strongest signals${R.bias === 0 ? '' : ' for the view'}: ${fors.join(', ')}. ` : '') + (ag.length ? `Against it: ${ag.join(', ')}. ` : (R.bias !== 0 ? 'No meaningful signal contradicts the view. ' : '')) +
       `Price ${usd(lv.p)}, nearest support ${sup}, nearest resistance ${res}. ${inv}`;
   }
+  // ---------- Wyckoff: trading range + the latest event (Spring / Upthrust-UTAD / SOS / SOW / LPS / LPSY) ----------
+  function wyckoff(c, tfLbl) {
+    const n = c.length, a = lastF(atr(c)), W = 50, i0 = n - W - 6, i1 = n - 6; if (i0 < 60) return null;
+    const rng = c.slice(i0, i1), sup = Math.min(...rng.map((k) => k.l)), res = Math.max(...rng.map((k) => k.h)), mid = (sup + res) / 2;
+    const vAvg = c.slice(n - 56, n - 6).reduce((p, k) => p + k.v, 0) / 50, pre = c[i0].c / c[Math.max(0, i0 - 50)].c - 1;
+    const kind = pre < -0.08 ? 'acc' : pre > 0.08 ? 'dist' : (c[n - 1].c >= mid ? 'reacc' : 'redist');
+    const last = c.slice(n - 6), p = c[n - 1].c; let ev = null;
+    last.forEach((k, j) => {
+      const big = k.v > 1.4 * vAvg;
+      if (k.l < sup && k.l > sup - 2.5 * a && k.c > sup) ev = { e: 'spring', j, k };
+      else if (k.h > res && k.h < res + 2.5 * a && k.c < res) ev = { e: 'ut', j, k };
+      else if (k.c > res && big) ev = { e: 'sos', j, k };
+      else if (k.c < sup && big) ev = { e: 'sow', j, k };
+    });
+    if (ev && ev.e === 'sos' && p > res && last.slice(ev.j + 1).some((k) => k.l <= res + 0.5 * a)) ev.e = 'lps';
+    if (ev && ev.e === 'sow' && p < sup && last.slice(ev.j + 1).some((k) => k.h >= sup - 0.5 * a)) ev.e = 'lpsy';
+    const KIND = { acc: L('צבירה (אחרי ירידה)', 'Accumulation (after a decline)'), dist: L('חלוקה (אחרי עלייה)', 'Distribution (after a rise)'), reacc: L('צבירה מחדש / טווח', 'Re-accumulation / range'), redist: L('חלוקה מחדש / טווח', 'Re-distribution / range') };
+    const EV = {
+      spring: [2, 'Spring', 'C', L('המחיר שבר לרגע את תחתית הטווח וחזר פנימה: ניעור של מחזיקים חלשים. אם יבוא Test בנפח נמוך שלא שובר את השפל, זה סימן חזק לעלייה.', 'Price briefly broke the range low and closed back inside: a shake-out of weak holders. A low-volume test that holds the low is a strong bullish sign.')],
+      ut: [-2, 'Upthrust / UTAD', 'C', L('המחיר פרץ לרגע מעל ראש הטווח ונסגר בחזרה מתחתיו: פריצת שווא שמלכדת קונים. סימן חלוקה, סיכון לירידה.', 'Price briefly broke above the range top and closed back below: a false breakout trapping buyers. A distribution sign, risk of a drop.')],
+      sos: [2, 'SOS', 'D', L('סגירה מעל ראש הטווח בנפח גבוה (Sign of Strength): הביקוש השתלט. הכניסה הקלאסית היא ב-LPS, בתיקון שמחזיק מעל הפריצה.', 'A close above the range top on high volume (Sign of Strength): demand took control. The classic entry is the LPS, a pullback that holds above the breakout.')],
+      sow: [-2, 'SOW', 'D', L('סגירה מתחת לתחתית הטווח בנפח גבוה (Sign of Weakness): ההיצע השתלט. ריבאונד שנכשל מתחת לשבירה (LPSY) הוא נקודת שורט קלאסית.', 'A close below the range low on high volume (Sign of Weakness): supply took control. A failed bounce below the break (LPSY) is the classic short point.')],
+      lps: [2, 'LPS', 'D/E', L('אחרי SOS המחיר חזר לבדוק את ראש הטווח והחזיק (Last Point of Support): נקודת כניסה קלאסית בוויקוף.', 'After the SOS price retested the range top and held (Last Point of Support): a classic Wyckoff entry.')],
+      lpsy: [-2, 'LPSY', 'D/E', L('אחרי SOW המחיר עלה לבדוק את השבירה ונכשל (Last Point of Supply): סימן להמשך ירידה.', 'After the SOW price rallied into the break and failed (Last Point of Supply): a sign of further decline.')] };
+    let s0, name, phase, txt;
+    if (ev) { const E = EV[ev.e]; s0 = E[0]; name = E[1]; phase = E[2]; txt = E[3]; }
+    else if (p > res) { s0 = 1; name = L('מעל הטווח', 'Above the range')[lang() === 'he' ? 0 : 1]; phase = 'E'; txt = L('המחיר מעל ראש הטווח בלי אירוע חדש: שלב E (מגמה) אם ממשיך להחזיק.', 'Price is above the range top with no new event: phase E (trend) if it keeps holding.'); }
+    else if (p < sup) { s0 = -1; name = L('מתחת לטווח', 'Below the range')[lang() === 'he' ? 0 : 1]; phase = 'E'; txt = L('המחיר מתחת לתחתית הטווח בלי אירוע חדש: שלב E של ירידה אם לא חוזר פנימה.', 'Price is below the range low with no new event: a phase E decline unless it gets back inside.'); }
+    else { s0 = 0; name = L('בתוך הטווח', 'Inside the range')[lang() === 'he' ? 0 : 1]; phase = 'B'; txt = L('המחיר בתוך טווח המסחר בלי Spring או Upthrust: שלב B, בניית סיבה. מחכים לאירוע בקצוות.', 'Price is inside the trading range with no spring or upthrust: phase B, building cause. Wait for an event at the edges.'); }
+    const pos = (p - sup) / ((res - sup) || 1);
+    return { s: s0, name, phase, kind: KIND[kind], txt, sup, res, i0, i1, ev, pos };
+  }
+  function sigWyckoff(c, tfLbl, w) {
+    const W0 = wyckoff(c, tfLbl); if (!W0) return null;
+    const txt = L(`${tr(W0.kind)} · שלב ${W0.phase}. טווח: ${usd(W0.sup)}–${usd(W0.res)} (המחיר ב-${Math.round(W0.pos * 100)}% מהטווח). ${W0.txt[0]}`, `${W0.kind[1]} · phase ${W0.phase}. Range: ${usd(W0.sup)}–${usd(W0.res)} (price at ${Math.round(W0.pos * 100)}% of it). ${W0.txt[1]}`);
+    return S({ id: 'wyck', name: L('וויקוף: שלב ואירוע אחרון', 'Wyckoff: phase and latest event'), val: W0.name, s: W0.s, w, txt, wy: W0, lv: [W0.sup, W0.res],
+      note: L('זיהוי אוטומטי לפי כללים, לא תחליף לקריאה ידנית של הגרף.', 'Automatic rule-based detection, not a substitute for reading the chart yourself.') });
+  }
+
+  // ---------- levels map: every level from every source, merged when they are close; strength = how many sources agree ----------
+  function levelMap(c, D, tf, R) {
+    const p = c[c.length - 1].c, a = lastF(atr(c)), cl = c.map((k) => k.c), src = [];
+    const add = (v, nm) => { if (fin(v) && v > 0) src.push({ v, nm }); };
+    const pv = pivots(c.slice(-(tf === 'w1' ? 150 : 200)), tf === 'h4' ? 3 : tf === 'd1' ? 5 : 3);
+    pv.lo.slice(-6).forEach((v) => add(v, 'Pivot')); pv.hi.slice(-6).forEach((v) => add(v, 'Pivot'));
+    const MAS = tf === 'h4' ? [['EMA20', ema(cl, 20)], ['EMA50', ema(cl, 50)], ['EMA200', ema(cl, 200)]] : tf === 'd1' ? [['MA20', sma(cl, 20)], ['MA50', sma(cl, 50)], ['MA200', sma(cl, 200)]] : [['20W', sma(cl, 20)], ['21W EMA', ema(cl, 21)], ['50W', sma(cl, 50)], ['200W', sma(cl, 200)]];
+    MAS.forEach(([nm, arr]) => add(lastF(arr), nm));
+    if (tf === 'h4' && D.liq) { D.liq.above.forEach((q) => add(q.p, lang() === 'he' ? 'חיסולים' : 'Liquidations')); D.liq.below.forEach((q) => add(q.p, lang() === 'he' ? 'חיסולים' : 'Liquidations')); }
+    if (tf === 'd1') { const m = sma(cl, 20), i = cl.length - 1, sd = stdev(cl.slice(i - 19, i + 1)); add(m[i] + 2 * sd, 'BB'); add(m[i] - 2 * sd, 'BB'); }
+    const prevW = D.kw[D.kw.length - 2], prevD = D.k1[D.k1.length - 2];
+    if (tf !== 'w1') { add(prevD.h, lang() === 'he' ? 'שיא אתמול' : 'Prev. day high'); add(prevD.l, lang() === 'he' ? 'שפל אתמול' : 'Prev. day low'); }
+    add(prevW.h, lang() === 'he' ? 'שיא שבוע קודם' : 'Prev. week high'); add(prevW.l, lang() === 'he' ? 'שפל שבוע קודם' : 'Prev. week low');
+    const wy = R && R.sigs.find((x) => x.id === 'wyck'); if (wy) { add(wy.wy.sup, lang() === 'he' ? 'תחתית טווח וויקוף' : 'Wyckoff range low'); add(wy.wy.res, lang() === 'he' ? 'ראש טווח וויקוף' : 'Wyckoff range high'); }
+    const mag = Math.pow(10, Math.floor(Math.log10(p))) / (p / Math.pow(10, Math.floor(Math.log10(p))) < 3 ? 10 : 2); // round numbers: 1,000 / 5,000 for BTC, 50 / 100 for ETH
+    for (let k = -3; k <= 3; k++) add(Math.round(p / mag) * mag + k * mag, lang() === 'he' ? 'מספר עגול' : 'Round number');
+    const span = tf === 'w1' ? 0.45 : 0.25, pool = src.filter((q) => Math.abs(q.v / p - 1) < span && Math.abs(q.v - p) > 0.25 * a).sort((x, y) => x.v - y.v), cl2 = [];
+    pool.forEach((q) => { const g = cl2[cl2.length - 1]; if (g && q.v - g.hi <= 0.4 * a) { g.items.push(q); g.hi = q.v; } else cl2.push({ lo: q.v, hi: q.v, items: [q] }); });
+    cl2.forEach((g) => { g.v = g.items.reduce((s0, q) => s0 + q.v, 0) / g.items.length; g.names = [...new Set(g.items.map((q) => q.nm))]; g.str = g.names.filter((x) => !/מספר עגול|Round/.test(x)).length + (g.names.some((x) => /מספר עגול|Round/.test(x)) ? 0.5 : 0); });
+    const above = cl2.filter((g) => g.v > p).sort((x, y) => x.v - y.v).slice(0, 4), below = cl2.filter((g) => g.v < p).sort((x, y) => y.v - x.v).slice(0, 4);
+    return { p, above, below };
+  }
+
+  // ---------- track record: how the technical part of the snapshot did in the past (same rules, recomputed bar by bar) ----------
+  function trackRecord(c, tf) {
+    const cl = c.map((k) => k.c), n = cl.length, H = tf === 'h4' ? 6 : tf === 'd1' ? 7 : 4;
+    const r = rsi(cl), M = macd(cl), ind = tf === 'h4' ? [ema(cl, 20), ema(cl, 50), ema(cl, 200)] : tf === 'd1' ? [sma(cl, 50), sma(cl, 200)] : [sma(cl, 20), ema(cl, 21), sma(cl, 50), sma(cl, 200)];
+    const out = { bull: [0, 0, 0], bear: [0, 0, 0], neu: 0, base: [0, 0], H };
+    const start = Math.max(tf === 'w1' ? 210 : 210, n - (tf === 'h4' ? 450 : tf === 'd1' ? 800 : 300));
+    for (let i = start; i < n - H; i++) {
+      const p = cl[i], lv = ind.map((a) => a[i]); if (lv.some((x) => !fin(x)) || !fin(r[i]) || !fin(M.h[i - 1])) continue;
+      const ab = lv.filter((x) => p > x).length, m = lv.length;
+      let sMa = ab === m ? 2 : ab === 0 ? -2 : ab >= m / 2 ? 1 : -1;
+      const sR = r[i] >= 55 ? 1 : r[i] <= 45 ? -1 : 0, h = M.h[i], hp = M.h[i - 1], sM = h > 0 && h >= hp ? 2 : h > 0 ? 1 : h < 0 && h > hp ? -1 : -2;
+      const sc = (sMa * 2 + sR + sM * 1.5) / (2 * (2 + 1 + 1.5));
+      const fwd = cl[i + H] / p - 1; out.base[0]++; if (fwd > 0) out.base[1]++;
+      if (sc >= 0.15) { out.bull[0]++; if (fwd > 0) out.bull[1]++; out.bull[2] += fwd; } else if (sc <= -0.15) { out.bear[0]++; if (fwd < 0) out.bear[1]++; out.bear[2] += fwd; } else out.neu++;
+    }
+    return out;
+  }
+  // live log of verdicts (this browser): checked once the horizon has passed
+  const LOGK = 'snap-log-v1';
+  function logVerdicts(res) {
+    let log = []; try { log = JSON.parse(localStorage.getItem(LOGK) || '[]'); } catch (_) { log = []; }
+    const now = Date.now(), H = { h4: 24 * 3600e3, d1: 7 * 86400e3, w1: 28 * 86400e3 };
+    res.tfs.forEach((R) => { const lastSame = log.filter((q) => q.A === res.A && q.tf === R.tf.key).pop(); if (lastSame && now - lastSame.t < H[R.tf.key] / 6) return;
+      log.push({ A: res.A, tf: R.tf.key, t: now, p: R.lv.p, b: R.bias }); });
+    log = log.slice(-600); try { localStorage.setItem(LOGK, JSON.stringify(log)); } catch (_) { /* full */ }
+    return { log, H };
+  }
+  function liveRecord(res, tf) {
+    let log = []; try { log = JSON.parse(localStorage.getItem(LOGK) || '[]'); } catch (_) { return null; }
+    const H = { h4: 24 * 3600e3, d1: 7 * 86400e3, w1: 28 * 86400e3 }[tf], c = tf === 'h4' ? res.D.k4 : res.D.k1, now = Date.now();
+    const priceAt = (t) => { let best = null; for (const k of c) { if (k.t * 1000 <= t) best = k.c; else break; } return best; };
+    let n = 0, ok = 0, pend = 0;
+    log.filter((q) => q.A === res.A && q.tf === tf && q.b !== 0).forEach((q) => { if (now - q.t < H) { pend++; return; } const p2 = priceAt(q.t + H); if (!fin(p2)) return; n++; if (Math.sign(p2 - q.p) === Math.sign(q.b)) ok++; });
+    return { n, ok, pend };
+  }
+
   async function analyze(A, force) {
     const D = await gather(A, force);
     const zx = D.liq ? [D.liq.above[0] && D.liq.above[0].p, D.liq.below[0] && D.liq.below[0].p] : [];
     const m4 = sigMaStack(D.k4, [['e', 20], ['e', 50], ['e', 200]], TF.h4.lbl, 2);
-    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1)],
+    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1), sigWyckoff(D.k4, TF.h4.lbl, 1.5)],
       levelsFor(D.k4, 3, m4.lv.concat(zx), 120));
     const md = sigMaStack(D.k1, [['s', 50], ['s', 200]], TF.d1.lbl, 2);
     const cl1 = D.k1.map((k) => k.c), ma50 = sma(cl1, 50), ma200 = sma(cl1, 200), gc = lastF(ma50) > lastF(ma200);
     md.txt = [md.txt[0] + (gc ? ' ממוצע 50 מעל ממוצע 200 (Golden Cross).' : ' ממוצע 50 מתחת לממוצע 200 (Death Cross).'), md.txt[1] + (gc ? ' The 50-day is above the 200-day (golden cross).' : ' The 50-day is below the 200-day (death cross).')];
     if (md.s === 2 && !gc) md.s = 1; if (md.s === -2 && gc) md.s = -1;
     const bb = sigBoll(D.k1, 1, 'boll');
-    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5)],
+    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5), sigWyckoff(D.k1, TF.d1.lbl, 1.5)],
       levelsFor(D.k1, 5, md.lv.concat(bb.lv), 200));
     const bm = sigBullBand(D.kw, 2);
     const w50 = sigWma(D.kw, 50, 1, null), w200 = sigWma(D.kw, 200, 1, D.A === 'BTC' ? 'wma200' : null);
@@ -503,6 +601,9 @@
     if (id === 'm2') { const M = D.m2; if (!M.usm2) return null; const last = M.usm2[M.usm2.length - 1][0], xs = [], ys = [];
       for (let k = 72; k >= 0; k--) { const d = new Date(last * 1000); d.setUTCMonth(d.getUTCMonth() - k); const tm = d.getTime() / 1000; const g = globalM2(Object.assign({}, M, { usm2: M.usm2.filter((q) => q[0] <= tm) })); if (g && fin(g.now)) { xs.push(isoD(tm)); ys.push(g.now / 1e12); } }
       return { data: [{ type: 'scatter', mode: 'lines', x: xs, y: ys, name: he ? 'M2 גלובלי (טריליון $)' : 'Global M2 ($T)', line: { color: '#111827', width: 1.8 } }] }; }
+    if (id === 'wyck' && sig.wy) { const W0 = sig.wy, off = c.length - n, x0 = isoD(c[Math.max(W0.i0, off)].t), x1 = isoD(c[W0.i1].t);
+      const ann = W0.ev ? [{ x: isoD(W0.ev.k.t), y: /spring|sow|lpsy/.test(W0.ev.e) ? W0.ev.k.l : W0.ev.k.h, text: '<b>' + W0.name + '</b>', showarrow: true, arrowhead: 2, ay: /spring|sow|lpsy/.test(W0.ev.e) ? 36 : -36, font: { size: 12, color: '#1f2430' }, bgcolor: '#fff7e6' }] : [];
+      return { data: [candles], shapes: [{ type: 'rect', x0, x1, y0: W0.sup, y1: W0.res, fillcolor: 'rgba(247,147,26,.10)', line: { color: '#f7931a', width: 1, dash: 'dot' } }].concat(hl([W0.sup], '#16a34a'), hl([W0.res], '#dc2626')), ann }; }
     if (id === 'dxy' && D.dxy) { const o = D.dxy.slice(-520); return { data: [{ type: 'scatter', mode: 'lines', x: o.map((q) => isoD(q[0])), y: o.map((q) => q[1]), name: 'DXY', line: { color: '#2563eb', width: 1.6 } }] }; }
     return null;
   }
@@ -519,7 +620,7 @@
     const lay = { height: H, margin: { l: 10, r: 64, t: 10, b: 36 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: true, legend: { orientation: 'h', y: 1.06, x: 0 },
       font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 12, color: '#1f2430' }, hovermode: 'x unified', bargap: 0.15,
       xaxis: sp.xnum ? { tickprefix: '$', tickformat: '~s', gridcolor: '#eef0f4' } : { type: 'date', rangeslider: { visible: false }, showgrid: false },
-      yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr }, shapes: sp.shapes || [] };
+      yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr }, shapes: sp.shapes || [], annotations: sp.ann || [] };
     lay.width = W; if (sp.y2) lay.yaxis2 = { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' };
     host.style.height = H + 'px';
     // fixed size (no "responsive" resize observer inside the overlay); fresh plot each time
@@ -545,7 +646,7 @@
         font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 11, color: '#1f2430' }, hovermode: 'x unified', bargap: 0.15,
         xaxis: sp.xnum ? { showgrid: true, gridcolor: '#eef0f4', tickprefix: '$', tickformat: '~s' } : { type: 'date', rangeslider: { visible: false }, showgrid: false },
         yaxis: { side: 'right', gridcolor: '#eef0f4', type: sp.log ? 'log' : 'linear', tickformat: sp.fmt || (sp.xnum ? ',.0f' : '~s'), range: sp.yr },
-        shapes: sp.shapes || [] };
+        shapes: sp.shapes || [], annotations: sp.ann || [] };
       if (sp.y2) lay.yaxis2 = { overlaying: 'y', side: 'left', showgrid: false, tickformat: ',.0f' };
       window.Plotly.react(pop.querySelector('.sn-pop-c'), sp.data, lay, { displayModeBar: false, staticPlot: true });
     };
@@ -559,6 +660,70 @@
     window.addEventListener('scroll', hide, { passive: true });
   }
 
+  // ---------- extra blocks in each timeframe box: levels map, track record, trade calculator ----------
+  function extras(R, res) {
+    const he = lang() === 'he', c = R.tf.key === 'h4' ? res.D.k4 : R.tf.key === 'd1' ? res.D.k1 : res.D.kw;
+    let out = '';
+    try { const M = levelMap(c, res.D, R.tf.key, R), dots = (n) => '●'.repeat(Math.min(4, Math.round(n))) + '○'.repeat(Math.max(0, 4 - Math.round(n)));
+      const row = (g, up) => '<tr class="' + (g.str >= 2.5 ? 'lv-strong' : '') + '"><td class="num ' + (up ? 'dn' : 'up') + '"><b>' + usd(g.v) + '</b></td><td class="num" dir="ltr">' + (g.v >= M.p ? '+' : '') + ((g.v / M.p - 1) * 100).toFixed(1) + '%</td><td class="lv-dots" title="' + g.str + '">' + dots(g.str) + '</td><td class="lv-src">' + esc(g.names.join(' · ')) + '</td></tr>';
+      out += '<details class="sn-x" open><summary>' + (he ? 'מפת רמות' : 'Levels map') + ' <span class="muted">' + (he ? '(רמה שכמה מקורות מסכימים עליה חזקה יותר)' : '(a level several sources agree on is stronger)') + '</span></summary>' +
+        '<table class="lv-tab"><thead><tr><th>' + (he ? 'רמה' : 'Level') + '</th><th>' + (he ? 'מרחק' : 'Distance') + '</th><th>' + (he ? 'חוזק' : 'Strength') + '</th><th>' + (he ? 'מקורות' : 'Sources') + '</th></tr></thead><tbody>' +
+        M.above.slice().reverse().map((g) => row(g, true)).join('') + '<tr class="lv-now"><td class="num"><b>' + usd(M.p) + '</b></td><td colspan="3">' + (he ? '◄ מחיר עכשיו' : '◄ price now') + '</td></tr>' + M.below.map((g) => row(g, false)).join('') + '</tbody></table></details>';
+    } catch (e) { console.warn(e); }
+    try { const T0 = trackRecord(c, R.tf.key), hz = R.tf.key === 'h4' ? (he ? '24 שעות' : '24 hours') : R.tf.key === 'd1' ? (he ? '7 ימים' : '7 days') : (he ? '4 שבועות' : '4 weeks');
+      const pc = (a, b) => (b ? Math.round(a / b * 100) + '%' : '—'), avg = (x) => (x[0] ? ((x[2] / x[0]) * 100).toFixed(2) + '%' : '—');
+      const LR = liveRecord(res, R.tf.key);
+      out += '<details class="sn-x"><summary>' + (he ? 'דיוק היסטורי' : 'Track record') + ' <span class="muted">' + (he ? `(החלק הטכני, ${T0.bull[0] + T0.bear[0] + T0.neu} נרות אחורה)` : `(technical part, ${T0.bull[0] + T0.bear[0] + T0.neu} bars back)`) + '</span></summary><div class="tr-grid">' +
+        '<div><b class="up">' + pc(T0.bull[1], T0.bull[0]) + '</b><span>' + (he ? `כשהיה שורי, המחיר עלה תוך ${hz}` : `when bullish, price rose within ${hz}`) + '</span><i>' + T0.bull[0] + (he ? ' מקרים · ממוצע ' : ' cases · avg ') + '<span dir="ltr">' + avg(T0.bull) + '</span></i></div>' +
+        '<div><b class="dn">' + pc(T0.bear[1], T0.bear[0]) + '</b><span>' + (he ? `כשהיה דובי, המחיר ירד תוך ${hz}` : `when bearish, price fell within ${hz}`) + '</span><i>' + T0.bear[0] + (he ? ' מקרים · ממוצע ' : ' cases · avg ') + '<span dir="ltr">' + avg(T0.bear) + '</span></i></div>' +
+        '<div><b>' + pc(T0.base[1], T0.base[0]) + '</b><span>' + (he ? `בסיס להשוואה: כמה פעמים המחיר עלה תוך ${hz} בכלל` : `baseline: how often price rose within ${hz} at all`) + '</span><i>' + T0.base[0] + (he ? ' נרות' : ' bars') + '</i></div>' +
+        '</div><p class="muted tr-note">' + (he ? 'מחושב מחדש על נרות העבר עם אותם כללים של המגמה, RSI ו-MACD (בלי נגזרים ו-On-chain, שאין להם היסטוריה חינמית מספקת). מעל הבסיס = לכלי יש יתרון. ' : 'Recomputed on past bars with the same trend, RSI and MACD rules (no derivatives or on-chain: not enough free history). Above the baseline = the tool has an edge. ') +
+        (LR ? (he ? `יומן בדפדפן הזה: ${LR.ok}/${LR.n} תחזיות צדקו${LR.pend ? `, ${LR.pend} עוד ממתינות` : ''}.` : `Log in this browser: ${LR.ok}/${LR.n} calls were right${LR.pend ? `, ${LR.pend} pending` : ''}.`) : '') + '</p></details>';
+    } catch (e) { console.warn(e); }
+    out += calcHTML(R, res);
+    return out;
+  }
+  function calcHTML(R, res) {
+    const he = lang() === 'he', lv = R.lv, long = R.bias >= 0;
+    let st = {}; try { st = JSON.parse(localStorage.getItem('snap-calc') || '{}'); } catch (_) { st = {}; }
+    const acct = st.acct || 10000, risk = st.risk || 1;
+    const stop = long ? lv.sup : lv.res, t1 = long ? lv.res : lv.sup, t2 = long ? lv.res2 : lv.sup2;
+    const f = (v) => (fin(v) ? (v >= 100 ? v.toFixed(0) : v.toFixed(2)) : '');
+    return '<details class="sn-x sn-calc" data-tf="' + R.tf.key + '"><summary>' + (he ? 'מחשבון עסקה' : 'Trade calculator') + ' <span class="muted">' + (he ? '(גודל פוזיציה לפי סיכון קבוע)' : '(position size for a fixed risk)') + '</span></summary>' +
+      '<div class="calc-grid">' +
+      '<label>' + (he ? 'כיוון' : 'Side') + '<select data-k="side"><option value="L"' + (long ? ' selected' : '') + '>' + (he ? 'לונג' : 'Long') + '</option><option value="S"' + (!long ? ' selected' : '') + '>' + (he ? 'שורט' : 'Short') + '</option></select></label>' +
+      '<label>' + (he ? 'גודל תיק ($)' : 'Account ($)') + '<input data-k="acct" type="number" min="0" step="100" value="' + acct + '"></label>' +
+      '<label>' + (he ? 'סיכון לעסקה (%)' : 'Risk per trade (%)') + '<input data-k="risk" type="number" min="0.1" step="0.1" value="' + risk + '"></label>' +
+      '<label>' + (he ? 'כניסה' : 'Entry') + '<input data-k="entry" type="number" step="any" value="' + f(lv.p) + '"></label>' +
+      '<label>' + (he ? 'סטופ (נקודת הביטול)' : 'Stop (invalidation)') + '<input data-k="stop" type="number" step="any" value="' + f(stop) + '"></label>' +
+      '<label>' + (he ? 'יעד 1' : 'Target 1') + '<input data-k="t1" type="number" step="any" value="' + f(t1) + '"></label>' +
+      '<label>' + (he ? 'יעד 2' : 'Target 2') + '<input data-k="t2" type="number" step="any" value="' + f(t2) + '"></label>' +
+      '</div><div class="calc-out"></div><p class="muted tr-note">' + (he ? 'הסטופ והיעדים ממולאים מרמות המפתח של הטווח הזה. אפשר לשנות כל שדה. לא ייעוץ השקעות.' : 'Stop and targets are filled from this timeframe\'s key levels; every field can be changed. Not investment advice.') + '</p></details>';
+  }
+  function hookCalcs(body, res) {
+    const he = lang() === 'he';
+    body.querySelectorAll('.sn-calc').forEach((box) => {
+      const v = (k) => { const e = box.querySelector('[data-k="' + k + '"]'); return e.tagName === 'SELECT' ? e.value : parseFloat(e.value); };
+      const calc = () => {
+        const long = v('side') === 'L', acct = v('acct'), risk = v('risk'), en = v('entry'), sl = v('stop'), t1 = v('t1'), t2 = v('t2');
+        try { localStorage.setItem('snap-calc', JSON.stringify({ acct, risk })); } catch (_) { /* ignore */ }
+        const out = box.querySelector('.calc-out'), per = long ? en - sl : sl - en;
+        if (!(acct > 0 && risk > 0 && en > 0 && per > 0)) { out.innerHTML = '<span class="dn">' + (he ? 'הסטופ צריך להיות ' + (long ? 'מתחת' : 'מעל') + ' לכניסה.' : 'The stop must be ' + (long ? 'below' : 'above') + ' the entry.') + '</span>'; return; }
+        const riskUsd = acct * risk / 100, qty = riskUsd / per, pos = qty * en, lev = pos / acct;
+        const rr = (t) => (fin(t) && t > 0 ? ((long ? t - en : en - t) / per) : NaN), r1 = rr(t1), r2 = rr(t2);
+        const cell = (a, b, cls) => '<div><span>' + a + '</span><b class="num ' + (cls || '') + '" dir="ltr">' + b + '</b></div>';
+        out.innerHTML = cell(he ? 'סיכון בדולרים' : 'Risk ($)', '$' + riskUsd.toFixed(0)) + cell(he ? 'גודל פוזיציה' : 'Position size', qty.toFixed(res.A === 'BTC' ? 4 : 3) + ' ' + res.A) + cell(he ? 'שווי פוזיציה' : 'Position value', '$' + Math.round(pos).toLocaleString('en-US')) +
+          cell(he ? 'מינוף נדרש' : 'Leverage needed', '×' + lev.toFixed(2), lev > 5 ? 'dn' : '') + cell(he ? 'מרחק לסטופ' : 'Stop distance', (per / en * 100).toFixed(2) + '%') +
+          cell(he ? 'יחס סיכוי/סיכון יעד 1' : 'R:R target 1', fin(r1) ? r1.toFixed(2) + 'R' : '—', r1 >= 2 ? 'up' : r1 < 1 ? 'dn' : '') + cell(he ? 'יחס סיכוי/סיכון יעד 2' : 'R:R target 2', fin(r2) ? r2.toFixed(2) + 'R' : '—', r2 >= 2 ? 'up' : r2 < 1 ? 'dn' : '') +
+          cell(he ? 'רווח ביעד 1' : 'Profit at target 1', fin(r1) ? '$' + Math.round(r1 * riskUsd).toLocaleString('en-US') : '—');
+      };
+      box.querySelectorAll('input, select').forEach((e) => e.addEventListener('input', calc)); box.querySelector('select').addEventListener('change', (e) => {
+        const R = res.tfs.find((q) => q.tf.key === box.dataset.tf), long = e.target.value === 'L', set = (k, x) => { const el2 = box.querySelector('[data-k="' + k + '"]'); if (fin(x)) el2.value = x >= 100 ? x.toFixed(0) : x.toFixed(2); };
+        set('stop', long ? R.lv.sup : R.lv.res); set('t1', long ? R.lv.res : R.lv.sup); set('t2', long ? R.lv.res2 : R.lv.sup2); calc(); });
+      calc();
+    });
+  }
+
   // ---------- snapshot page ----------
   let pageState = { A: 'BTC', res: null };
   function renderPage(root) {
@@ -568,7 +733,7 @@
       '<div class="sn-pills"></div><div class="sn-body"></div><details class="sn-method"><summary></summary><p></p></details><p class="sn-disc"></p>';
     const run = async (force) => {
       const btn = root.querySelector('.sn-run'); btn.disabled = true; btn.textContent = tr(T.running);
-      try { pageState.res = await analyze(pageState.A, force); paintPage(root); }
+      try { pageState.res = await analyze(pageState.A, force); try { logVerdicts(pageState.res); } catch (_) { /* storage */ } paintPage(root); }
       catch (e) { console.warn(e); root.querySelector('.sn-body').innerHTML = '<div class="empty">' + tr(T.fail) + '</div>'; }
       btn.disabled = false; btn.textContent = tr(T.run);
     };
@@ -607,10 +772,10 @@
         '<dt>' + tr(T.res) + ' 2</dt><dd class="num">' + usd(lv.res2) + '</dd><dt>' + tr(T.res) + '</dt><dd class="num dn">' + usd(lv.res) + '</dd><dt>' + (he ? 'מחיר' : 'Price') + '</dt><dd class="num"><b>' + usd(lv.p) + '</b></dd><dt>' + tr(T.sup) + '</dt><dd class="num up">' + usd(lv.sup) + '</dd><dt>' + tr(T.sup) + ' 2</dt><dd class="num">' + usd(lv.sup2) + '</dd>' +
         (fin(inv) ? '<dt>' + tr(T.inv) + '</dt><dd class="num"><b>' + usd(inv) + '</b></dd>' : '') + '<dt>ATR</dt><dd class="num">' + usd(lv.atr) + '</dd></dl></div></div>' +
         '<table class="sn-tab"><thead><tr><th>' + tr(T.sig) + '</th><th>' + tr(T.val) + '</th><th>' + tr(T.score) + '</th><th>' + tr(T.why) + '</th><th></th></tr></thead>' +
-        '<tbody><tr class="sn-grp"><td colspan="5">' + tr(T.off) + '</td></tr>' + rows('off') + (R.sigs.some((x) => x.grp === 'on') ? '<tr class="sn-grp"><td colspan="5">' + tr(T.on) + '</td></tr>' + rows('on') : '') + '</tbody></table></section>';
+        '<tbody><tr class="sn-grp"><td colspan="5">' + tr(T.off) + '</td></tr>' + rows('off') + (R.sigs.some((x) => x.grp === 'on') ? '<tr class="sn-grp"><td colspan="5">' + tr(T.on) + '</td></tr>' + rows('on') : '') + '</tbody></table>' + extras(R, res) + '</section>';
     }).join('');
     body.querySelectorAll('.sn-chart').forEach((div) => miniChart(div, res.tfs.find((R) => R.tf.key === div.dataset.tf), res.D));
-    hookPopups(body, res);
+    hookPopups(body, res); hookCalcs(body, res);
     // double-click on the indicator's name: its full chart on the site, or (no such chart, e.g. 4H / ETH) a full-screen view of the same chart
     body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
       const go = () => { if (tr0.dataset.link) location.href = tr0.dataset.link; else bigView(tr0, res); };
@@ -1042,5 +1207,5 @@
     if (location.hash === '#snap') openDash();
   }
 
-  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec, mountCbp, mountLev };
+  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec, mountCbp, mountLev, levelMap, trackRecord, wyckoff };
 })();
