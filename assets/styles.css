@@ -640,3 +640,8 @@ tr.r-against { background: #fff7f7; }
 .al-e { font-size: 13.5px; line-height: 1.55; margin-top: 6px; }
 .al-w { font-size: 12.5px; margin-top: 6px; } .al-w a { color: #c2410c; font-weight: 600; text-decoration: none; }
 .al-actions { display: flex; gap: 8px; margin-top: 10px; }
+.al-all { display: flex; gap: 6px; align-items: center; font-size: 13px; margin: 6px 0 0; cursor: pointer; }
+.al-chk { display: flex; gap: 6px; align-items: center; cursor: pointer; flex: 1; margin: 0 !important; }
+.al-del { background: none; border: 0; color: #9aa1ad; cursor: pointer; font-size: 14px; padding: 0 2px; }
+.al-del:hover { color: #dc2626; }
+.al-delsel:disabled { opacity: .45; cursor: default; }
