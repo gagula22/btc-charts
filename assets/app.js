@@ -2358,7 +2358,7 @@
     const box = el('div', 'tipbox'); box.setAttribute('role', 'tooltip'); document.body.append(box);
     const MT = { tr: 'tipTr', cap: 'tipCap', vol: 'tipVol', fng: 'tipFng', dom: 'tipDom', sent: 'tipSent', movers: 'tipMovers', alt: 'tipAlt', trend: 'tipTrend', deriv: 'tipDeriv' };
     const textFor = (n) => {
-      if (n.dataset.m) return t(MT[n.dataset.m]);
+      if (n.dataset.m) return t(MT[n.dataset.m]) + (n.dataset.m === 'sent' && state.sentList ? '\n\n' + state.sentList : '');
       if (n.dataset.tipId) { const tx = TX[n.dataset.tipId] || {}; return (pick(tx.d) || '') + '\n' + t('tipClick'); }
       return '';
     };
@@ -2459,6 +2459,14 @@
     const votes = [price > d.sma20[i], price > d.sma50[i], price > d.sma200[i], d.sma50[i] > d.sma200[i], price > d.sma1400[i],
       lastFin(rd) > 50, lastFin(rw) > 50, macd[macd.length - 1] > sig[sig.length - 1], price / d.sma200[i] > 1];
     const up = votes.filter(Boolean).length, s = Math.round(up / votes.length * 100);
+    { // the 9 signals with ✓/✗, shown in the hover popup of this tile (hoverTips, data-m="sent")
+      const he = I.lang === 'he', u = (x) => '$' + Math.round(x).toLocaleString('en-US'), pr = u(price);
+      const lbl = he ? [`מחיר מעל ממוצע 20 יום (${u(d.sma20[i])})`, `מחיר מעל ממוצע 50 יום (${u(d.sma50[i])})`, `מחיר מעל ממוצע 200 יום (${u(d.sma200[i])})`, `ממוצע 50 יום מעל ממוצע 200 יום`, `מחיר מעל ממוצע 200 שבועות (${u(d.sma1400[i])})`,
+        `RSI יומי מעל 50 (עכשיו ${lastFin(rd).toFixed(0)})`, `RSI שבועי מעל 50 (עכשיו ${lastFin(rw).toFixed(0)})`, `MACD שבועי מעל קו הסיגנל`, `Mayer Multiple מעל 1 (עכשיו ${(price / d.sma200[i]).toFixed(2)})`]
+        : [`Price above the 20-day MA (${u(d.sma20[i])})`, `Price above the 50-day MA (${u(d.sma50[i])})`, `Price above the 200-day MA (${u(d.sma200[i])})`, `50-day MA above the 200-day MA`, `Price above the 200-week MA (${u(d.sma1400[i])})`,
+          `Daily RSI above 50 (now ${lastFin(rd).toFixed(0)})`, `Weekly RSI above 50 (now ${lastFin(rw).toFixed(0)})`, `Weekly MACD above its signal line`, `Mayer Multiple above 1 (now ${(price / d.sma200[i]).toFixed(2)})`];
+      state.sentList = (he ? `הסימנים עכשיו (מחיר ${pr}):` : `Signals now (price ${pr}):`) + '\n' + lbl.map((x, k) => (votes[k] ? '✓ ' : '✗ ') + x).join('\n');
+    }
     setHTML('.sentg', gaugeBlock(s, pick(I.UI.sentWords))); setTxt('.sfoot', t('mSignals', { u: up, n: votes.length }));
   }
   // CoinGecko snapshot saved by GitHub Actions (data/<name>.json); falls back to the live CoinGecko URL
