@@ -20,6 +20,7 @@ import html
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -399,23 +400,22 @@ def translate_batch(batch):
     items = [{"i": i, "t": n["t"], "x": n.get("x", "")} for i, n in enumerate(batch)]
     last = None
     # two GitHub Models endpoints (the newer one first); both accept the workflow's GITHUB_TOKEN
-    tries = [(GH_MODELS, TR_MODEL, True), ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini", True),
-             ("https://models.inference.ai.azure.com/chat/completions", "gpt-4o-mini", False)]
+    tries = [(TR_MODEL, True), (TR_MODEL, False), ("openai/gpt-4o-mini", False)]
     res = None
-    for url, model, fmt in tries:
+    for model, fmt in tries:
         payload = {"model": model, "temperature": 0.2,
                    "messages": [{"role": "system", "content": TR_PROMPT},
                                 {"role": "user", "content": json.dumps({"items": items}, ensure_ascii=False)}]}
         if fmt:
             payload["response_format"] = {"type": "json_object"}
-        try:
-            raw = post_follow(url, json.dumps(payload).encode("utf-8"), {
-                "Authorization": "Bearer " + token, "Content-Type": "application/json", "Accept": "application/json",
-                "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "btc-charts-news"})
-        except urllib.error.HTTPError as e:
-            last = f"{url} HTTP {e.code}: {e.read()[:300]!r}"
-            print("bubbles: " + last, file=sys.stderr)
-            continue
+        # curl, exactly as GitHub documents the call (-L keeps the POST across redirects)
+        with open("/tmp/tr-body.json", "w", encoding="utf-8") as f:
+            json.dump(payload, f, ensure_ascii=False)
+        cmd = ["curl", "-sS", "-L", "-X", "POST", GH_MODELS, "-H", "Accept: application/vnd.github+json",
+               "-H", "Authorization: Bearer " + token, "-H", "X-GitHub-Api-Version: 2022-11-28",
+               "-H", "Content-Type: application/json", "--data-binary", "@/tmp/tr-body.json", "-w", "\n%{http_code}", "-m", "120"]
+        p = subprocess.run(cmd, capture_output=True, text=True)
+        raw, _, code = p.stdout.rpartition("\n")
         try:
             out = json.loads(raw)
             txt = out["choices"][0]["message"]["content"].strip()
@@ -423,7 +423,7 @@ def translate_batch(batch):
             res = json.loads(txt).get("items", [])
             break
         except Exception as e:  # noqa: BLE001
-            last = f"{url} bad answer ({e}): {raw[:200]!r}"
+            last = f"{model} HTTP {code} ({e}): {raw[:240]!r} {p.stderr[:160]!r}"
             print("bubbles: " + last, file=sys.stderr)
     if res is None:
         raise RuntimeError(last)
