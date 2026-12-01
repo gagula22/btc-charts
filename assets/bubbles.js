@@ -1108,7 +1108,7 @@
     const items = allNews().slice(0, 40);
     const tr = $('.bb-ticker-track');
     if (!items.length) { tr.innerHTML = ''; return; }
-    tr.innerHTML = items.map((n) => '<a href="' + esc(n.u) + '" target="_blank" rel="noopener" dir="' + (heN(n) ? 'rtl' : 'ltr') + '"' + (heN(n) ? ' title="' + esc(n.t) + '"' : '') + '><span>' + esc(n.src) + '</span>' + esc(nT(n)) + '</a>').join('');
+    tr.innerHTML = items.map((n) => '<a href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener" dir="' + (heN(n) ? 'rtl' : 'ltr') + '"' + (heN(n) ? ' title="' + esc(n.t) + '"' : '') + '><span>' + esc(n.src) + '</span>' + esc(nT(n)) + '</a>').join('');
     tr.style.animationDuration = Math.max(90, items.length * 9) + 's';
   }
   // which loaded assets does a headline mention (symbols of 3+ letters, or the name)
@@ -1117,22 +1117,31 @@
     const pool = S.items.filter((it) => it.type !== 'g').concat(Object.values(S.wlCache || {}).filter((x) => x.name));
     for (const it of pool) {
       if (out.length >= 3 || out.some((o) => o.k === it.k)) continue;
-      const nm = String(it.name || '').split(/[ .(,]/)[0];
-      const re1 = it.sym.length >= 3 ? new RegExp('[^A-Za-z$]\\$?' + it.sym.replace(/[^A-Z0-9]/gi, '') + '[^A-Za-z]') : null;
-      const re2 = nm.length >= 4 ? new RegExp('\\b' + nm.replace(/[^A-Za-z0-9]/g, '') + '\\b', 'i') : null;
+      const nm = String(it.name || '').split(/[ .(,]/)[0].replace(/[^A-Za-z0-9]/g, ''), sy = it.sym.replace(/[^A-Z0-9]/gi, '');
+      const re1 = sy.length >= 3 ? new RegExp('[^A-Za-z$]\\$?' + sy + '[^A-Za-z]') : null;
+      const re2 = nm.length >= 4 ? new RegExp('\\b' + nm + '\\b', 'i') : null;
       if ((re1 && re1.test(txt)) || (re2 && re2.test(txt))) out.push(it);
     }
     return out;
   }
   // headlines in simple Hebrew (th / xh from scripts/fetch_bubbles.py) when the page is in Hebrew; the English original stays in the tooltip
   const heN = (n) => lang === 'he' && n.th;
+  // in Hebrew the article opens through Google Translate (the whole page in Hebrew); the original stays one click away
+  function heLink(u) {
+    if (lang !== 'he') return u;
+    try {
+      const x = new URL(u);
+      return 'https://' + x.hostname.replace(/-/g, '--').replace(/\./g, '-') + '.translate.goog' + x.pathname + (x.search ? x.search + '&' : '?') + '_x_tr_sl=en&_x_tr_tl=iw&_x_tr_hl=iw&_x_tr_pto=wapp' + x.hash;
+    } catch (_) { return u; }
+  }
   const nT = (n) => (heN(n) ? n.th : n.t);
   const nX = (n) => (heN(n) ? n.xh || '' : n.x || '');
   function newsCard(n) {
     const rel = related(n), he = heN(n);
     return '<div class="bb-ni" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="hd"><b>' + esc(n.src) + '</b><span>' + ago(n.ts) + '</span></div>' +
-      '<a class="t" href="' + esc(n.u) + '" target="_blank" rel="noopener"' + (he ? ' title="' + esc(n.t) + '"' : '') + '>' + esc(nT(n)) + '</a>' + (nX(n) ? '<p>' + esc(nX(n)) + '</p>' : '') +
-      (n.img ? '<a href="' + esc(n.u) + '" target="_blank" rel="noopener"><img src="' + esc(n.img) + '" alt="" loading="lazy" onerror="this.remove()"></a>' : '') +
+      '<a class="t" href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener"' + (he ? ' title="' + esc(n.t) + '"' : '') + '>' + esc(nT(n)) + '</a>' + (nX(n) ? '<p>' + esc(nX(n)) + '</p>' : '') +
+      (lang === 'he' ? '<div class="bb-nl"><a href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener">קרא את הכתבה בעברית (תרגום Google) ↗</a> · <a href="' + esc(n.u) + '" target="_blank" rel="noopener">המקור באנגלית</a></div>' : '') +
+      (n.img ? '<a href="' + esc(heLink(n.u)) + '" target="_blank" rel="noopener"><img src="' + esc(n.img) + '" alt="" loading="lazy" onerror="this.remove()"></a>' : '') +
       (rel.length ? '<div class="bb-rel">' + rel.map((it) => '<button type="button" data-asset="' + esc(it.k) + '"><img src="' + esc(it.img || '') + '" alt="" onerror="this.remove()">' + esc(it.sym) + ' <span class="' + cls(it.ch.d) + '">' + money(it.price) + ' ' + pct(it.ch.d) + '</span></button>').join('') + '</div>' : '') + '</div>';
   }
   const right = $('#bb-right');
@@ -1325,8 +1334,8 @@
     const it = S.cur.it, tab = S.cur.tab;
     if (tab === 'chart') return paintChartTab(box);
     if (tab === 'news') {
-      const nm = String(it.name).split(/[ .(,]/)[0];
-      const re = new RegExp('(^|[^A-Za-z])(\\$?' + it.sym.replace(/[^A-Z0-9]/gi, '') + (nm.length >= 4 ? '|' + nm.replace(/[^A-Za-z0-9]/g, '') : '') + ')([^A-Za-z]|$)', it.sym.length >= 3 ? 'i' : '');
+      const nm = String(it.name).split(/[ .(,]/)[0].replace(/[^A-Za-z0-9]/g, ''), sy = it.sym.replace(/[^A-Z0-9]/gi, '') || '\u0000';
+      const re = new RegExp('(^|[^A-Za-z])(\\$?' + sy + (nm.length >= 4 ? '|' + nm : '') + ')([^A-Za-z]|$)', sy.length >= 3 ? 'i' : '');
       const go = () => { const list = allNews().filter((n) => re.test(n.t) || (nm.length >= 4 && re.test(n.x || ''))).slice(0, 30); box.innerHTML = list.length ? list.map(newsCard).join('') : '<p class="bb-empty">' + t('noNews') + '<br><br><a href="https://news.google.com/search?q=' + encodeURIComponent(it.name + (it.type === 's' ? ' stock' : ' crypto')) + '" target="_blank" rel="noopener">' + t('searchNews') + ' ↗</a></p>'; };
       if (!S.news) { box.innerHTML = '<p class="bb-empty">' + t('loading') + '</p>'; loadNews().then(go); } else go();
       return;

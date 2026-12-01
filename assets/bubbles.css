@@ -238,3 +238,7 @@ body.no-ticker .bb-body { height: calc(100% - 56px); }
 .bb-plist .bb-sr.on { background: rgba(47,123,246,.12); }
 .bb-add { flex: none; width: 32px; height: 32px; border-radius: 8px; border: 1px solid var(--line); background: transparent; font-size: 16px; }
 .bb-add.on { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+.bb-nl { font-size: 12px; margin: 2px 0 8px; color: var(--mut); }
+.bb-nl a { color: #7fb4ff; text-decoration: none; }
+.bb-nl a:hover { text-decoration: underline; }
