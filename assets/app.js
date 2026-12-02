@@ -20,7 +20,7 @@
   const DATA_REFRESH_MS = 5 * 60 * 1000;
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
-  const CAT_ORDER = ['projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc'];
+  const CAT_ORDER = ['risk', 'projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc'];
   const UNAVAILABLE = { onchain: ['HODL Waves', 'SOPR', 'Reserve Risk', 'STH Realized Price'], etf: ['ETF Flows'] };
 
   const COL = {
@@ -1542,6 +1542,191 @@
       }; }
     }
 
+    // ----- risk (2026-12-02): our 0-1 risk model inspired by Into The Cryptoverse (scripts/risk_model.py) -----
+    // data/risk_price.json, risk_onchain.json, risk_sum.json, risk_stbr.json (daily) + data/risk_meta.json
+    // (log-regression bands, components, band statistics, multi-asset table). Every chart has a "reading now" box above it.
+    {
+      const RISK_CS = [[0, '#2563eb'], [0.2, '#16a34a'], [0.4, '#a3c936'], [0.6, '#eab308'], [0.8, '#f97316'], [1, '#dc2626']];
+      const RM = () => window.__riskMeta || null;
+      const rkEsc = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+      if (!window.__riskMetaP) {
+        window.__riskMetaP = (async () => {
+          for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'risk_meta.json'); if (j && j.current) return j; } catch (_) { /* next */ } }
+          return null;
+        })().then((j) => { window.__riskMeta = j; if (j && /^#c-(risk|logreg|stbr)/.test(location.hash)) route(); return j; });
+      }
+      const he = () => I.lang === 'he';
+      const f2 = (v) => (fin(v) ? v.toFixed(2) : '—');
+      const pc = (v) => (fin(v) ? (v >= 0 ? '+' : '') + Math.round(v * 100) + '%' : '—');
+      const bandOf = (r) => (r < 0.2 ? 0 : r < 0.4 ? 1 : r < 0.6 ? 2 : r < 0.8 ? 3 : 4);
+      const BAND_N = [['נמוך מאוד', 'very low'], ['נמוך', 'low'], ['בינוני', 'medium'], ['גבוה', 'high'], ['גבוה מאוד', 'very high']];
+      const BAND_C = ['#2563eb', '#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
+      const BAND_MEAN = [
+        ['היסטורית זה אזור הצבירה של המחזור: המחיר קרוב לקו השווי ההוגן או מתחתיו, והאופוריה נמחקה. מי שקנה כאן החזיק לרוב רווח אחרי שנה, אבל המחיר יכול להמשיך לדשדש או לרדת עוד חודשים. מתאים ל-DCA הדרגתי, לא לכניסה במכה.',
+          'Historically the accumulation zone of the cycle: price is near or below fair value and the euphoria is gone. Buyers here were usually in profit a year later, but price can keep ranging or falling for months. Suits gradual DCA, not one big entry.'],
+        ['סיכון נמוך: השוק עדיין זול ביחס למגמה ארוכת הטווח. שלב מוקדם של התאוששות או סוף ירידה. היסטורית יחס סיכוי/סיכון טוב לקנייה הדרגתית.',
+          'Low risk: the market is still cheap versus the long-term trend. Early recovery or the end of a decline. Historically a good risk/reward for gradual buying.'],
+        ['אזור אמצע: לא זול ולא יקר. כאן ההחלטה תלויה יותר במגמה (ממוצעים, מבנה וויקוף) ובמאקרו. קנייה מכאן הניבה תוצאות מעורבות היסטורית.',
+          'Middle zone: neither cheap nor expensive. Decisions depend more on trend (averages, Wyckoff structure) and macro. Buying here gave mixed results historically.'],
+        ['סיכון גבוה: המחיר מתוח מעל הקו ההוגן ונתוני האון-צ\'יין מראים רווחים גדולים שלא מומשו. היסטורית זה החלק המאוחר של שוק שורי. זה הזמן לתכנן מימוש הדרגתי ולא להגדיל סיכון.',
+          'High risk: price is stretched above fair value and on-chain data shows large unrealised profits. Historically the late part of a bull market. Time to plan gradual profit-taking, not to add risk.'],
+        ['סיכון גבוה מאוד: כמעט כל שיא מחזור היה כאן. שנה אחרי, המחיר היה לרוב נמוך יותר. זה האזור שבו בן קאוון ממליץ לממש בהדרגה, ושבו קנייה חדשה מסוכנת במיוחד.',
+          'Very high risk: almost every cycle top was here. A year later, price was usually lower. This is where Ben Cowen suggests gradual selling, and where new buying is especially dangerous.']];
+      const statsRow = (stats, r) => { const k = Math.min(9, Math.floor(r * 10)); return stats ? stats[k] : null; };
+      const histLine = (st) => {
+        if (!st) return '';
+        const H = he();
+        const share = Math.round((st.share || 0) * 100);
+        return (H ? 'מאז 2010 ביטקוין היה בתחום ' + st.band[0].toFixed(1) + '–' + st.band[1].toFixed(1) + ' בכ-' + share + '% מהימים (' + st.days + ' ימים). מה קרה אחרי זה: '
+          : 'Since 2010 bitcoin spent about ' + share + '% of days (' + st.days + ') in the ' + st.band[0].toFixed(1) + '–' + st.band[1].toFixed(1) + ' band. What happened next: ') +
+          (H ? 'אחרי 90 יום חציון ' + pc(st.r90) + '; אחרי שנה חציון ' + pc(st.r365) + ', עלה ב-' + Math.round((st.p365 || 0) * 100) + '% מהמקרים, ובמקרה הרע (10% התחתונים) ' + pc(st.w365) + '.'
+            : 'after 90 days median ' + pc(st.r90) + '; after a year median ' + pc(st.r365) + ', up in ' + Math.round((st.p365 || 0) * 100) + '% of cases, bad case (bottom 10%) ' + pc(st.w365) + '.');
+      };
+      const trendLine = (h) => {
+        if (!h) return '';
+        const H = he(), arrow = (a, b) => (fin(a) && fin(b) ? (b > a + 0.02 ? '↑' : b < a - 0.02 ? '↓' : '→') : '');
+        return (H ? 'לפני שבוע ' + f2(h.d7) + ', לפני חודש ' + f2(h.d30) + ', לפני 3 חודשים ' + f2(h.d90) + ', לפני שנה ' + f2(h.d365) + '. טווח השנה האחרונה: ' + f2(h.min365) + '–' + f2(h.max365) + '.'
+          : 'A week ago ' + f2(h.d7) + ', a month ago ' + f2(h.d30) + ', 3 months ago ' + f2(h.d90) + ', a year ago ' + f2(h.d365) + '. Last-year range: ' + f2(h.min365) + '–' + f2(h.max365) + '.') + ' ' + arrow(h.d30, null);
+      };
+      // the box above each risk chart: value, band, trend, what history says, and the practical conclusion
+      const nowBox = (title, v, h, st, extra) => {
+        const H = he(), b = bandOf(v);
+        return '<div class="rk-now" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + BAND_C[b] + '"><b style="color:' + BAND_C[b] + '">' + f2(v) + '</b><span>' + (H ? 'סיכון ' : 'risk ') + BAND_N[b][H ? 0 : 1] + '</span></div>' +
+          '<div class="rk-t"><h4>' + title + (H ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' +
+          '<p>' + BAND_MEAN[b][H ? 0 : 1] + '</p>' +
+          (h ? '<p class="muted">' + trendLine(h) + (fin(h.d30) ? (H ? (v > h.d30 + 0.03 ? ' הסיכון עלה בחודש האחרון: המחיר מתרחק מהקו ההוגן.' : v < h.d30 - 0.03 ? ' הסיכון ירד בחודש האחרון: המחיר מתקרב לאזור זול יותר.' : ' הסיכון יציב בחודש האחרון.')
+            : (v > h.d30 + 0.03 ? ' Risk rose over the last month: price is moving away from fair value.' : v < h.d30 - 0.03 ? ' Risk fell over the last month: price is moving towards a cheaper zone.' : ' Risk is stable over the last month.')) : '') + '</p>' : '') +
+          (st ? '<p><b>' + (H ? 'מה ההיסטוריה אומרת להמשך: ' : 'What history says next: ') + '</b>' + histLine(st) + '</p>' : '') +
+          (extra || '') +
+          '<p class="rk-dis">' + (H ? 'מודל שלנו בהשראת Into The Cryptoverse (הנוסחה שלהם לא פורסמה). תיאור עבר, לא תחזית ולא ייעוץ השקעות.' : 'Our model inspired by Into The Cryptoverse (their formula is not public). A description of the past, not a forecast or investment advice.') + '</p></div></div>';
+      };
+      // wrap a figure with the "reading now" box (charts open full; thumbnails stay plain)
+      const withNow = (id, build, boxHTML) => {
+        const s = L.find((x) => x.id === id); if (!s) return;
+        const fig = figure(build);
+        s.build = (box) => {
+          if (state.thumbMode) return fig(box);
+          const top = el('div', 'rk-wrap'), plot = el('div', 'ef-plot');
+          const m = RM();
+          top.innerHTML = m ? boxHTML(m) : '<div class="rk-now"><p class="muted">' + (he() ? 'טוען את מודל הסיכון…' : 'Loading the risk model…') + '</p></div>';
+          box.append(top, plot);
+          return fig(plot);
+        };
+        delete s.html;
+      };
+      const riskAx = (t) => linAx(t || nm('סיכון (0–1)', 'Risk (0–1)'), { range: [0, 1], dtick: 0.1, tickformat: '.1f' });
+      const bandShapes = (yref) => [0.2, 0.4, 0.6, 0.8].map((y) => hline(y, 'rgba(120,120,120,0.35)', 'dot', yref || 'y2'));
+      const coloredPrice = (riskC, from) => {
+        const R = ser(riskC, riskC && riskC.v, from), x = [], y = [], c = [];
+        R.x.forEach((tm, i) => { const p = at(P, tm); if (fin(p)) { x.push(tm); y.push(p); c.push(R.y[i]); } });
+        return { type: 'scatter', mode: 'markers', name: nm('מחיר צבוע לפי סיכון', 'Price coloured by risk'), x, y,
+          marker: { color: c, colorscale: RISK_CS, cmin: 0, cmax: 1, size: 3, colorbar: { title: { text: nm('סיכון', 'Risk'), side: 'right' }, thickness: 10, x: 1.07 } },
+          hovertemplate: '$%{y:,.0f} · ' + nm('סיכון', 'risk') + ' %{marker.color:.2f}<extra></extra>' };
+      };
+      const riskChart = (key, title, color, comps) => () => {
+        const C = d.c[key]; if (!C) return null;
+        const from = toT('2011-01-01'), tr = [coloredPrice(C, from), ln(title, sp(C, from), color, { y2: true, w: 1.8, ht: '%{y:.2f}' })];
+        const m = RM();
+        if (comps && m && m.components) comps.forEach(([k, n, c]) => { const x = [], y = []; m.components.t.forEach((t, i) => { const v = m.components[k][i]; if (fin(v) && t >= from) { x.push(t); y.push(v); } }); tr.push(ln(n, { x, y }, c, { y2: true, w: 1, dash: 'dot', hide: true, ht: '%{y:.2f}' })); });
+        return { traces: tr, layout: { legend: legendBelow, yaxis: logAx(nm('מחיר ביטקוין (USD)', 'Bitcoin Price (USD)')), yaxis2: y2(riskAx()), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
+          shapes: bandShapes('y2').concat(HALVINGS.map((h) => vline(h, '#9aa3b5', 'dot'))) } };
+      };
+
+      add('risk', 'risk', null);
+      withNow('risk', riskChart('risk_sum', nm('סיכון מסכם', 'Summary risk'), '#111827'), (m) => nowBox(nm('סיכון מסכם', 'Summary risk'), m.current.sum, m.hist.sum, statsRow(m.stats_sum, m.current.sum),
+        '<p class="muted">' + nm('מורכב מ: סיכון מחיר ', 'Made of: price risk ') + f2(m.current.price) + nm(' + סיכון און-צ\'יין ', ' + on-chain risk ') + f2(m.current.onchain) + nm(' (ממוצע).', ' (average).') + '</p>'));
+      add('risk', 'riskprice', null);
+      withNow('riskprice', riskChart('risk_price', nm('סיכון מחיר', 'Price risk'), '#7c3aed', [['band', nm('מיקום בין רצועות הרגרסיה', 'Position between regression bands'), '#0ea5e9'], ['ext', nm('מתיחה מעל ממוצע 200 יום', 'Stretch above 200-day MA'), '#f59e0b']]),
+        (m) => nowBox(nm('סיכון מחיר', 'Price risk'), m.current.price, m.hist.price, statsRow(m.stats_price, m.current.price)));
+      add('risk', 'riskonchain', null);
+      withNow('riskonchain', riskChart('risk_onchain', nm('סיכון און-צ\'יין', 'On-chain risk'), '#0891b2', [['mvrv', 'MVRV', '#16a34a'], ['mcap_thermo', nm('שווי שוק / Thermocap', 'Market cap / Thermocap'), '#ea580c']]),
+        (m) => nowBox(nm('סיכון און-צ\'יין', 'On-chain risk'), m.current.onchain, m.hist.onchain, null,
+          '<p class="muted">' + nm('רכיבים עכשיו (0–1): MVRV ', 'Components now (0–1): MVRV ') + f2(m.components.mvrv[m.components.mvrv.length - 1]) + nm(', שווי שוק/Thermocap ', ', market cap/Thermocap ') + f2(m.components.mcap_thermo[m.components.mcap_thermo.length - 1]) + '.</p>'));
+
+      // time in each risk band + what happened 90 / 365 days later
+      add('risk', 'riskbands', null);
+      withNow('riskbands', () => {
+        const m = RM(); if (!m) return null;
+        const S = m.stats_sum, labels = S.map((r) => r.band[0].toFixed(1) + '–' + r.band[1].toFixed(1)), cur = Math.min(9, Math.floor(m.current.sum * 10));
+        return { xNum: true, traces: [
+          { type: 'bar', name: nm('% מהימים בתחום', '% of days in band'), x: labels, y: S.map((r) => (r.share || 0) * 100), marker: { color: S.map((_, i) => (i === cur ? '#111827' : '#94a3b8')) }, hovertemplate: '%{y:.1f}%<extra></extra>' },
+          { type: 'scatter', mode: 'lines+markers', name: nm('חציון תשואה אחרי שנה', 'Median return after 1 year'), x: labels, y: S.map((r) => (fin(r.r365) ? r.r365 * 100 : null)), yaxis: 'y2', line: { color: '#16a34a', width: 2 }, hovertemplate: '%{y:.0f}%<extra></extra>' },
+          { type: 'scatter', mode: 'lines+markers', name: nm('חציון תשואה אחרי 90 יום', 'Median return after 90 days'), x: labels, y: S.map((r) => (fin(r.r90) ? r.r90 * 100 : null)), yaxis: 'y2', line: { color: '#2563eb', width: 1.5, dash: 'dot' }, hovertemplate: '%{y:.0f}%<extra></extra>' },
+          { type: 'scatter', mode: 'lines+markers', name: nm('מקרה רע אחרי שנה (10% תחתונים)', 'Bad case after 1 year (bottom 10%)'), x: labels, y: S.map((r) => (fin(r.w365) ? r.w365 * 100 : null)), yaxis: 'y2', line: { color: '#dc2626', width: 1.2, dash: 'dash' }, hovertemplate: '%{y:.0f}%<extra></extra>' }],
+          layout: { legend: legendBelow, xaxis: { type: 'category', title: { text: nm('תחום סיכון מסכם', 'Summary risk band') } }, yaxis: linAx(nm('% מהימים', '% of days'), { rangemode: 'tozero' }), yaxis2: y2({ title: { text: nm('תשואה אחרי (%)', 'Return after (%)') }, zeroline: true, zerolinecolor: '#9ca3af' }) } };
+      }, (m) => nowBox(nm('זמן בכל תחום סיכון', 'Time in risk bands'), m.current.sum, null, statsRow(m.stats_sum, m.current.sum),
+        '<p class="muted">' + nm('העמודה הכהה = התחום של היום. הקווים: מה קרה למחיר 90 יום ושנה אחרי ימים בכל תחום.', 'The dark bar is today\'s band. Lines: what price did 90 days and a year after days in each band.') + '</p>'));
+
+      // logarithmic regression: fair value and the diminishing-returns bands, one year ahead
+      add('risk', 'logreg', null);
+      withNow('logreg', () => {
+        const m = RM(); if (!m) return null;
+        const B = m.bands, F = m.future, from = toT('2011-01-01');
+        const line = (k, n, c, o) => { const x = [], y = []; B.t.forEach((t, i) => { if (t >= from && fin(B[k][i])) { x.push(t); y.push(B[k][i]); } }); return ln(n, { x, y }, c, Object.assign({ ht: '$%{y:,.0f}' }, o || {})); };
+        const fut = (k, c) => ln(nm('המשך צפוי', 'Projection'), { x: F.t, y: F[k] }, c, { dash: 'dot', w: 1, ht: '$%{y:,.0f}', extra: { showlegend: false } });
+        return { traces: [line('top', nm('תקרה (סיכון 1.0)', 'Top (risk 1.0)'), '#dc2626', { w: 1 }), line('high', nm('סיכון 0.8', 'Risk 0.8'), '#f97316', { w: 1, dash: 'dash' }),
+          line('fair', nm('קו שווי הוגן (רגרסיה)', 'Fair value (regression)'), '#111827', { w: 2 }), line('low', nm('סיכון 0.2', 'Risk 0.2'), '#16a34a', { w: 1, dash: 'dash' }), line('bottom', nm('רצפה (סיכון 0)', 'Floor (risk 0)'), '#2563eb', { w: 1 }),
+          ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, from), '#E0A526', { w: 1.6, ht: '$%{y:,.0f}' }),
+          fut('top', '#dc2626'), fut('high', '#f97316'), fut('fair', '#111827'), fut('low', '#16a34a'), fut('bottom', '#2563eb')],
+          layout: { legend: legendBelow, yaxis: logAx(nm('מחיר ביטקוין (USD)', 'Bitcoin Price (USD)')), xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: HALVINGS.map((h) => vline(h, '#9aa3b5', 'dot')) } };
+      }, (m) => {
+        const B = m.bands, i = B.t.length - 1, p = m.last_price, H = he();
+        const fv = B.fair[i], dev = p / fv - 1, oneY = m.future.fair[m.future.fair.length - 1];
+        const extra = '<p><b>' + (H ? 'המספרים היום: ' : 'Today\'s numbers: ') + '</b>' + (H ? 'מחיר $' : 'price $') + Math.round(p).toLocaleString('en-US') + (H ? ' · שווי הוגן $' : ' · fair value $') + Math.round(fv).toLocaleString('en-US') +
+          ' (' + pc(dev) + ')' + (H ? ' · תחום סיכון 0.2–0.8: $' : ' · risk 0.2–0.8 range: $') + Math.round(B.low[i]).toLocaleString('en-US') + '–$' + Math.round(B.high[i]).toLocaleString('en-US') +
+          (H ? ' · קו השווי ההוגן בעוד שנה: $' : ' · fair value in a year: $') + Math.round(oneY).toLocaleString('en-US') + '.</p>';
+        return nowBox(nm('רגרסיה לוגריתמית', 'Logarithmic regression'), m.current.price, m.hist.price, null, extra);
+      });
+
+      // short-term bubble risk: price / 20-week SMA
+      add('risk', 'stbr', null);
+      withNow('stbr', () => {
+        const C = d.c.risk_stbr; if (!C) return null; const from = toT('2011-06-01');
+        return { traces: [ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, from), '#E0A526', { y2: true, w: 1.2, ht: '$%{y:,.0f}' }), ln(nm('מחיר / ממוצע 20 שבועות', 'Price / 20-week SMA'), sp(C, from), '#7c3aed', { w: 1.6, ht: '%{y:.2f}' })],
+          layout: { legend: legendBelow, yaxis: logAx(nm('יחס למחיר הממוצע', 'Ratio to the average'), { tickformat: '.2f' }), yaxis2: y2({ type: 'log', title: { text: USD_T }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
+            shapes: [hline(1, '#6b7280', 'dash', 'y'), hline(1.5, '#f97316', 'dot', 'y'), hline(2, '#dc2626', 'dot', 'y'), hline(0.8, '#16a34a', 'dot', 'y')] } };
+      }, (m) => {
+        const v = m.current.stbr, H = he();
+        const r = v >= 2 ? 0.95 : v >= 1.5 ? 0.75 : v >= 1.1 ? 0.5 : v >= 0.9 ? 0.3 : 0.1;
+        const txt = v >= 2 ? (H ? 'המחיר יותר מכפול מהממוצע של 20 שבועות: זה קרה רק בשיאי בועות (2011, 2013, 2017, 2021). תיקון חד היה כמעט תמיד בהמשך.' : 'Price is more than double the 20-week average: this only happened at bubble peaks (2011, 2013, 2017, 2021). A sharp correction almost always followed.')
+          : v >= 1.5 ? (H ? 'מתיחה גבוהה מעל הממוצע: עלייה מהירה מדי לטווח הקצר. היסטורית תיקונים של 20–40% הגיעו מאזורים כאלה.' : 'High stretch above the average: too fast for the short term. Historically 20–40% pullbacks started from here.')
+            : v >= 1.1 ? (H ? 'מעל הממוצע במידה בריאה: מגמה עולה בלי בועה.' : 'Healthily above the average: an uptrend without a bubble.')
+              : v >= 0.9 ? (H ? 'צמוד לממוצע של 20 שבועות: השוק מתלבט. בשוק שורי זו תמיכה, בשוק דובי התנגדות.' : 'Right at the 20-week average: the market is undecided. Support in bull markets, resistance in bear markets.')
+                : (H ? 'מתחת לממוצע של 20 שבועות: מומנטום שלילי לטווח הקצר. היסטורית אזור כזה הופיע בתיקונים ובשווקים דוביים; אין בועה, אבל גם אין עדיין מגמה עולה.' : 'Below the 20-week average: negative short-term momentum. It appeared in corrections and bear markets; no bubble, but no uptrend yet either.');
+        return nowBox(nm('סיכון בועה קצר טווח', 'Short-term bubble risk'), r, null, null, '<p><b>' + (H ? 'היחס היום: ' : 'Ratio today: ') + f2(v) + '</b> · ' + txt + '</p>').replace(/<p>[^<]*<\/p>/, '');
+      });
+
+      // multi-asset risk table (crypto, indices, metals, stocks) with confidence 1-9 like ITC
+      add('risk', 'risktable', null);
+      {
+        const s = L.find((x) => x.id === 'risktable');
+        if (s) {
+          delete s.html;
+          s.build = (box) => {
+            const m = RM(), H = he();
+            if (!m) { box.innerHTML = '<p class="muted" style="padding:20px">' + (H ? 'טוען…' : 'Loading…') + '</p>'; return null; }
+            if (state.thumbMode) { box.innerHTML = '<div class="rk-mini">' + m.table.slice(0, 12).map((r) => '<span style="background:' + BAND_C[bandOf(r.risk || 0)] + '">' + rkEsc(r.s.toUpperCase()) + ' ' + f2(r.risk) + '</span>').join('') + '</div>'; return { html: true }; }
+            const KIND = { crypto: ['קריפטו', 'Crypto'], index: ['מדדים', 'Indices'], metal: ['מתכות', 'Metals'], stock: ['מניות', 'Stocks'] };
+            const spark = (a) => { const v = (a || []).filter(fin); if (v.length < 2) return ''; return '<svg viewBox="0 0 100 24" width="100" height="24" preserveAspectRatio="none"><polyline fill="none" stroke="#64748b" stroke-width="1.3" points="' + v.map((y, i) => (i / (v.length - 1) * 100).toFixed(1) + ',' + (22 - y * 20).toFixed(1)).join(' ') + '"/></svg>'; };
+            const arrow = (a, b) => (fin(a) && fin(b) ? (b - a > 0.03 ? '<span style="color:#dc2626">↑</span>' : b - a < -0.03 ? '<span style="color:#16a34a">↓</span>' : '→') : '');
+            let html = nowBox(nm('טבלת סיכון', 'Risk table'), m.current.sum, m.hist.sum, null, '<p class="muted">' + (H ? 'ביטקוין: המודל המלא (מחיר + און-צ\'יין). שאר הנכסים: מודל כללי (מיקום בין השפל לשיא של 4 השנים האחרונות + מתיחה מעל ממוצע 200 יום). ציון הביטחון (1–9) עולה עם שנות ההיסטוריה.' : 'Bitcoin: the full model (price + on-chain). Other assets: a generic model (position between the 4-year low and high + stretch above the 200-day MA). Confidence (1–9) grows with years of history.') + '</p>');
+            html += '<div class="rk-table"><table><thead><tr><th>' + (H ? 'נכס' : 'Asset') + '</th><th>' + (H ? 'סיכון' : 'Risk') + '</th><th>' + (H ? 'לפני חודש' : '1M ago') + '</th><th>' + (H ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (H ? 'שנה אחרונה' : 'Last year') + '</th><th>' + (H ? 'ביטחון' : 'Confidence') + '</th><th>' + (H ? 'שנות נתונים' : 'Years') + '</th></tr></thead><tbody>';
+            ['crypto', 'index', 'metal', 'stock'].forEach((k) => {
+              const rows = m.table.filter((r) => r.k === k); if (!rows.length) return;
+              html += '<tr class="rk-g"><td colspan="7">' + KIND[k][H ? 0 : 1] + '</td></tr>';
+              rows.forEach((r) => {
+                const b = bandOf(r.risk || 0);
+                html += '<tr><td><b>' + rkEsc(r.s.toUpperCase()) + '</b> <small class="muted">' + rkEsc(r.n) + '</small></td><td><span class="rk-pill" style="background:' + BAND_C[b] + '">' + f2(r.risk) + '</span> ' + arrow(r.r30, r.risk) + '</td><td>' + f2(r.r30) + '</td><td>' + f2(r.r90) + '</td><td>' + spark(r.spark) + '</td><td>' + r.conf + '/9</td><td>' + r.years + '</td></tr>';
+              });
+            });
+            html += '</tbody></table>' + (m.table_failed && m.table_failed.length ? '<p class="muted" style="font-size:12px">' + (H ? 'לא נטענו: ' : 'Not loaded: ') + rkEsc(m.table_failed.map((x) => x.split(':')[0]).join(', ')) + '</p>' : '') + '</div>';
+            box.innerHTML = html;
+            return { html: true };
+          };
+        }
+      }
+    }
+
     // ----- macro (FRED + Tether) -----
     add('macro', 'usm2', null);
     ov('usm2', macroYoY('us_m2', 'M2', nm('M2 (מיליארדי דולר)', 'M2 (Billions)'), F11));
@@ -1970,7 +2155,7 @@
     gliq: LIB + 'global-liquidity/', usm2: LIBM + 'm2-vs-btc/', usm1: LIBM + 'm1-vs-btc/', fedbs: LIBM + 'fed-balance-sheet-vs-btc/', fedfunds: LIBM + 'federal-funds-target-range/',
     cpi: LIBM + 'cpi-vs-btc-yoy/', tnx: LIBM + 'us-treasury-yields-vs-btc/', comparebull: LIBM + 'bull-market-comparison/'
   };
-  const EXT_SRC = { treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map', cbprem: 'https://cryptoquant.com/asset/btc/chart/market-data/coinbase-premium-index', leverage: 'https://cryptoquant.com/asset/btc/chart/market-indicator/estimated-leverage-ratio' };
+  const EXT_SRC = { risk: 'https://www.intothecryptoverse.com/', riskprice: 'https://www.intothecryptoverse.com/', riskonchain: 'https://www.intothecryptoverse.com/', riskbands: 'https://www.intothecryptoverse.com/', logreg: 'https://www.intothecryptoverse.com/', stbr: 'https://www.intothecryptoverse.com/', risktable: 'https://www.intothecryptoverse.com/', treasuries: 'https://coinmarketcap.com/charts/bitcoin-treasuries/', liqheat: 'https://coinank.com/chart/derivatives/liq-heat-map', cbprem: 'https://cryptoquant.com/asset/btc/chart/market-data/coinbase-premium-index', leverage: 'https://cryptoquant.com/asset/btc/chart/market-indicator/estimated-leverage-ratio' };
   const srcUrl = (id) => { if (EXT_SRC[id]) return EXT_SRC[id]; const sp = state.specById && state.specById[id]; const v = sp && sp.variants && curVariant(sp); return v ? v.url : (SRC[id] ? BITBO + SRC[id] + '/' : null); };
   // charts with several source versions (e.g. Rainbow: Bitbo / CoinCodex) remember the choice per chart
   function curVariant(spec) { let k = null; try { k = localStorage.getItem('btc-charts-var-' + spec.id); } catch (_) { /* ignore */ } return spec.variants.find((v) => v.key === k) || spec.variants[0]; }
@@ -2332,7 +2517,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
@@ -2407,6 +2592,14 @@
         setCard('efloor', { value: usd(fl), text: (r >= 1 ? (he ? 'המחיר ' + pctFmt(r - 1, 1) + ' מעל העלות' : 'Price ' + pctFmt(r - 1, 1) + ' above the cost') : (he ? 'המחיר ' + pctFmt(1 - r, 1).replace('+', '') + ' מתחת לעלות: כורים מפסידים' : 'Price ' + pctFmt(1 - r, 1).replace('+', '') + ' below the cost: miners lose')),
           zone: r < 1.15 ? 'ok' : r > 3 ? 'bad' : '', gauge: [r, 0, 4, [[1, ZC.g], [1.5, ZC.lg], [2.5, ZC.y], [3, ZC.o], [4, ZC.r]]],
           spark: last365(d.c.difficulty, d.c.difficulty.v.map((_, i) => at(d.P, tAt(d.c.difficulty, i)) / ef.v[i])) }); } else setCard('efloor', '—'); }
+    // risk model card (data/risk_sum.json + risk_meta.json)
+    { const R = d.c.risk_sum, v = R ? lastFin(R.v) : NaN, m = window.__riskMeta;
+      if (fin(v)) { const he = I.lang === 'he', b = v < 0.2 ? 0 : v < 0.4 ? 1 : v < 0.6 ? 2 : v < 0.8 ? 3 : 4;
+        const nmB = [['נמוך מאוד: אזור צבירה', 'very low: accumulation zone'], ['נמוך', 'low'], ['בינוני', 'medium'], ['גבוה: לתכנן מימוש', 'high: plan profit-taking'], ['גבוה מאוד: אזור שיאים', 'very high: top zone']][b][he ? 0 : 1];
+        const d30 = m && m.hist && m.hist.sum ? m.hist.sum.d30 : NaN;
+        state.riskNow = v;
+        setCard('risk', { value: v.toFixed(2), text: (he ? 'סיכון ' : 'Risk ') + nmB + (fin(d30) ? (he ? ' · לפני חודש ' : ' · 1M ago ') + d30.toFixed(2) : ''),
+          zone: b <= 1 ? 'ok' : b >= 3 ? 'bad' : '', gauge: [v, 0, 1, [[0.2, '#2563eb'], [0.4, ZC.g], [0.6, ZC.y], [0.8, ZC.o], [1, ZC.r]]], spark: last365(R, R.v) }); } else setCard('risk', '—'); }
     updateSentiment(price);
     // cycle alerts (assets/snapshot.js → SiteAlerts.cycle): the values behind the Look Into Bitcoin-style alerts, at most once a minute
     if (window.SiteAlerts && Date.now() - (state.lastCycleAlert || 0) > 60000) {
@@ -2419,7 +2612,7 @@
         const x = Math.log10((tt - toT('2009-01-03')) / DAY), Q = [['Low', -42.7344051, 18.8848209, -1.665895418], ['Purple', -24.55880112, 9.670401613, -0.4892625052], ['Blue', -10.40825994, 2.511421063, 0.4247153653],
           ['Green', -1.720462935, -1.731389223, 0.9491455467], ['Yellow', 3.694966781, -4.242473845, 1.24401693], ['Orange', 7.286244485, -5.806633671, 1.415596372], ['Red', 9.76577013, -6.805647993, 1.515049347]];
         let band = 'Below'; Q.forEach(([nm0, a, b, c]) => { if (price >= Math.pow(10, a + b * x + c * x * x)) band = nm0; });
-        window.SiteAlerts.cycle({ price, w200, g200, ma2, pi, pu, nu, fg, hr, band, z: d.Z ? lastFin(d.Z) : NaN, efl: state.efNow || NaN });
+        window.SiteAlerts.cycle({ price, w200, g200, ma2, pi, pu, nu, fg, hr, band, z: d.Z ? lastFin(d.Z) : NaN, efl: state.efNow || NaN, risk: fin(state.riskNow) ? state.riskNow : NaN });
       } catch (e) { console.warn(e); }
     }
   }

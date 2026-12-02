@@ -60,7 +60,7 @@
     cMayer: ['Mayer Multiple', 'Mayer Multiple'], cMvrv: ['MVRV', 'MVRV'], cZ: ['MVRV Z-Score', 'MVRV Z-Score'],
     cPuell: ['Puell Multiple', 'Puell Multiple'], cPl: ['סטייה מ-Power Law', 'Power Law deviation'],
     cPi: ['Pi Cycle (קרבה לחצייה)', 'Pi Cycle (proximity)'], cWma: ['מחיר מול ממוצע 200 שבועות', 'Price vs 200-week MA'],
-    cHalv: ['מיקום במחזור (ימים מאז ההאלווינג)', 'Cycle position (days since halving)'], cExbal: ['יתרה בבורסות', 'Exchange Balance'], cHeat: ['מפת חום 200 שבועות', '200W MA Heatmap'], cS2f: ['מודל Stock-to-Flow', 'Stock-to-Flow Model'], cThermo: ['שווי שוק / Thermocap', 'Market Cap to Thermocap'], cS2fdef: ['סטיית Stock-to-Flow', 'Stock-to-Flow Deflection'], cHash: ['Hash Rate', 'Hash Rate'], cLiq: ['מפת חום חיסולים (3 ימים)', 'Liquidation heatmap (3d)'], cAdrbal: ['כתובות עם יתרה', 'Addresses with Balance'], cEf: ['רצפת עלות החשמל (כרייה)', 'Electric Floor Cost'], cNupl: ['NUPL', 'NUPL'], cRsi: ['RSI שבועי', 'Weekly RSI'],
+    cHalv: ['מיקום במחזור (ימים מאז ההאלווינג)', 'Cycle position (days since halving)'], cExbal: ['יתרה בבורסות', 'Exchange Balance'], cHeat: ['מפת חום 200 שבועות', '200W MA Heatmap'], cS2f: ['מודל Stock-to-Flow', 'Stock-to-Flow Model'], cThermo: ['שווי שוק / Thermocap', 'Market Cap to Thermocap'], cS2fdef: ['סטיית Stock-to-Flow', 'Stock-to-Flow Deflection'], cHash: ['Hash Rate', 'Hash Rate'], cLiq: ['מפת חום חיסולים (3 ימים)', 'Liquidation heatmap (3d)'], cAdrbal: ['כתובות עם יתרה', 'Addresses with Balance'], cEf: ['רצפת עלות החשמל (כרייה)', 'Electric Floor Cost'], cRisk: ['סיכון ביטקוין (0–1)', 'Bitcoin risk (0–1)'], cNupl: ['NUPL', 'NUPL'], cRsi: ['RSI שבועי', 'Weekly RSI'],
     zCheap: ['אזור זול היסטורית', 'Historically cheap zone'], zExp: ['אזור יקר היסטורית', 'Historically expensive zone'],
     zNeutral: ['טווח ניטרלי', 'Neutral range'], zBottom: ['אזור תחתית היסטורי', 'Historical bottom zone'],
     zTop: ['אזור שיא היסטורי', 'Historical top zone'], zBelowCost: ['מתחת לבסיס העלות', 'Below cost basis'],
@@ -100,6 +100,7 @@
     zoomHint: ['גרור על הגרף כדי להגדיל אזור. לחיצה כפולה מחזירה לתצוגה המלאה.', 'Drag on the chart to zoom into an area. Double-click to reset.']
   };
   const CATS = {
+    risk: [['סיכון (Risk)', 'מודל סיכון 0–1 בהשראת Into The Cryptoverse: איפה אנחנו במחזור, מה קרה היסטורית מכל רמת סיכון, ורגרסיה לוגריתמית.'], ['Risk', 'A 0–1 risk model inspired by Into The Cryptoverse: where we are in the cycle, what happened from each risk level, and logarithmic regression.']],
     projection: [['תחזיות מחיר', 'מודלים ארוכי טווח שמנסים להעריך לאן המחיר נוטה, ואיפה הוא ביחס לטווח ההיסטורי שלו.'], ['Price projections', 'Long-term models that estimate where price tends to go and where it sits within its historical range.']],
     ma: [['ממוצעים נעים', 'ממוצעים נעים ארוכים שסימנו היסטורית תחתיות ושיאים של מחזורים.'], ['Moving averages', 'Long moving averages that historically marked cycle bottoms and tops.']],
     indicators: [['אינדיקטורים', 'מתנדים, תנודתיות ותשואה מותאמת סיכון.'], ['Indicators', 'Oscillators, volatility and risk-adjusted return.']],

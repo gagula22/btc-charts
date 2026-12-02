@@ -645,6 +645,12 @@ def main():
         print(f"cmc  failed: {e}", file=sys.stderr)
     update_dominance(meta)
     update_retarget(meta)
+    try:  # risk model (scripts/risk_model.py): BTC 0-1 risk, log regression, risk table
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import risk_model
+        risk_model.main(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"risk failed: {e}", file=sys.stderr)
     try:  # bubbles page: stocks + news headlines (scripts/fetch_bubbles.py)
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import fetch_bubbles

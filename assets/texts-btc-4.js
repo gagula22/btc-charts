@@ -464,4 +464,165 @@ How to read it: price is almost always above the blue line. It fell below only a
 Custom cost: above the chart you can enter your own J/TH and power price (for example your own machine's) to get an extra line.
 
 Limits: efficiency and power price are estimated averages, and the real cost differs between miners. It is a zone, not an exact number. Calculated by us with the method Bitbo published (charts.bitbo.io/electric-floor) and calibrated against their chart (about 1–2% apart).`]);
+
+  E('risk', ['סיכון מסכם (0–1)', 'Summary Risk (0–1)'],
+    ['ציון אחד בין 0 ל-1 שאומר איפה ביטקוין נמצא במחזור: 0 = זול היסטורית, 1 = יקר היסטורית. המחיר בגרף צבוע לפי הציון.', 'One score from 0 to 1 that says where bitcoin is in its cycle: 0 = historically cheap, 1 = historically expensive. The price is coloured by the score.'],
+    [`מה זה: המדד המרכזי של Into The Cryptoverse (בן קאוון) הוא "Risk Metric": מספר בין 0 ל-1 שמסכם אם המחיר זול או יקר ביחס להיסטוריה שלו. בנינו גרסה משלנו, כי הנוסחה שלו לא פורסמה. אצלנו הסיכון המסכם הוא הממוצע של שני חלקים: סיכון מחיר (כמה המחיר רחוק מהקו ההוגן ארוך הטווח וכמה הוא מתוח) וסיכון און-צ'יין (כמה רווח לא ממומש יש למחזיקים).
+
+איך קוראים: כחול-ירוק (0–0.4) = אזור זול, בו נבנו רוב התחתיות. צהוב (0.4–0.6) = אמצע. כתום-אדום (0.6–1) = אזור יקר, בו נבנו כל שיאי המחזורים. הקווים המקווקווים מסמנים 0.2, 0.4, 0.6 ו-0.8.
+
+מה זה אומר בזמן אמת: בתיבה שמעל הגרף מופיעים הערך של היום, לאן הוא זז בשבוע, בחודש ובשנה, ומה קרה היסטורית למחיר אחרי ימים באותו תחום (חציון אחרי 90 יום ואחרי שנה, אחוז הפעמים שהמחיר עלה, והמקרה הרע).
+
+איך משתמשים (הדרך של קאוון): קונים בהדרגה כשהסיכון נמוך (DCA גדל ככל שהסיכון יורד), ומממשים בהדרגה כשהוא גבוה. לא מחכים לנקודה המדויקת.
+
+מגבלות: הקווים מותאמים לכל ההיסטוריה, אז הערכים הישנים הם תיאור של העבר, לא אות שהיה ידוע בזמן אמת. המודל יכול להישבר אם המחזורים ישתנו. זה לא ייעוץ השקעות.`,
+     `What it is: the flagship of Into The Cryptoverse (Benjamin Cowen) is the "Risk Metric": a number from 0 to 1 that says whether price is cheap or expensive versus its own history. We built our own version, because his formula is not public. Ours is the average of two parts: price risk (how far price is from the long-term fair value and how stretched it is) and on-chain risk (how much unrealised profit holders have).
+
+How to read it: blue-green (0–0.4) = cheap zone, where most bottoms formed. Yellow (0.4–0.6) = middle. Orange-red (0.6–1) = expensive zone, where every cycle top formed. Dotted lines mark 0.2, 0.4, 0.6 and 0.8.
+
+What it says live: the box above the chart shows today's value, how it moved over a week, a month and a year, and what price did historically after days in the same band (median after 90 days and after a year, how often it rose, and the bad case).
+
+How to use it (Cowen's way): buy gradually when risk is low (bigger DCA the lower it is) and take profit gradually when it is high. Don't wait for the exact point.
+
+Limits: the lines are fitted to the whole history, so old values describe the past, not a signal that was known at the time. The model can break if cycles change. Not investment advice.`]);
+  E('riskprice', ['סיכון מחיר (0–1)', 'Price Risk (0–1)'],
+    ['החלק של המחיר במודל הסיכון: איפה המחיר בין רצועות הרגרסיה הלוגריתמית (עם תשואות פוחתות) וכמה הוא מתוח מעל ממוצע 200 יום.', 'The price part of the risk model: where price sits between the log-regression bands (with diminishing returns) and how stretched it is above the 200-day average.'],
+    [`מה זה: סיכון שמבוסס רק על המחיר. 65% ממנו הוא המיקום של המחיר בין "רצפה" ל"תקרה" של הרגרסיה הלוגריתמית, ו-35% הוא כמה המחיר מתוח מעל ממוצע 200 יום (באחוזון מתוך כל ההיסטוריה עד אותו יום).
+
+תשואות פוחתות: את התקרה והרצפה אנחנו מותחים דרך השיא והשפל של כל מחזור האלווינג שהסתיים. כל מחזור עלה פחות מהקודם, ולכן התקרה יורדת עם הזמן: כדי להגיע לסיכון גבוה, היום צריך עלייה קטנה יותר ממה שהיה צריך ב-2013.
+
+איך קוראים: הקו הסגול הוא הסיכון (ציר ימין). המחיר צבוע לפי הסיכון. בלחיצה במקרא אפשר להציג את שני הרכיבים (מקווקווים).
+
+מה זה אומר בזמן אמת: בתיבה למעלה מופיע הערך היום, התנועה שלו, ומה קרה היסטורית אחרי ימים באותו תחום של סיכון מחיר.
+
+מגבלות: מבוסס על מחיר בלבד, בלי און-צ'יין ובלי סנטימנט. מותאם לכל ההיסטוריה.`,
+     `What it is: risk based on price alone. 65% is where price sits between the "floor" and the "ceiling" of the logarithmic regression, and 35% is how stretched price is above the 200-day average (as a percentile of all history up to that day).
+
+Diminishing returns: the ceiling and floor are drawn through the top and bottom of every completed halving cycle. Each cycle rose less than the one before, so the ceiling falls over time: reaching high risk today takes a smaller rally than it did in 2013.
+
+How to read it: the purple line is the risk (right axis). Price is coloured by risk. Click the legend to show the two components (dotted).
+
+What it says live: the box above shows today's value, its movement, and what happened after days in the same price-risk band.
+
+Limits: price only, no on-chain or sentiment. Fitted to the whole history.`]);
+  E('riskonchain', ['סיכון און-צ\'יין (0–1)', 'On-chain Risk (0–1)'],
+    ['החלק של הבלוקצ\'יין במודל: כמה רווח לא ממומש יש בשוק (MVRV) וכמה שווי השוק גבוה ביחס לכל מה שהכורים הרוויחו אי פעם (Thermocap).', 'The blockchain part of the model: how much unrealised profit is in the market (MVRV) and how high market cap is versus everything miners ever earned (Thermocap).'],
+    [`מה זה: אצל Into The Cryptoverse יש "סיכון און-צ'יין" שמשלב כמה מדדים מהבלוקצ'יין, כל אחד מנורמל ל-0 עד 1 (לפי תיאור הסרטון שלהם, הנתונים מ-Coin Metrics, כמו אצלנו). אצלנו יש שני רכיבים:
+1. MVRV: שווי השוק חלקי השווי הממומש (המחיר הממוצע שבו כל מטבע זז בפעם האחרונה). גבוה = למחזיקים יש רווח גדול שעלול להימכר.
+2. שווי שוק / Thermocap: שווי השוק חלקי סך כל הכנסות הכורים מאז 2009. גבוה = המחיר רחוק מאוד מהעלות שהושקעה באבטחת הרשת.
+
+כל רכיב מנורמל בין רצפה ותקרה שיורדות ממחזור למחזור (תשואות פוחתות), והסיכון הוא הממוצע.
+
+איך קוראים: הקו הכחול הוא הסיכון (ציר ימין). אפשר להציג את שני הרכיבים מהמקרא.
+
+מה זה אומר בזמן אמת: התיבה למעלה מראה את הערך, את שני הרכיבים היום ואת התנועה. כשהאון-צ'יין גבוה מהמחיר, הרווח הלא ממומש גדול ביחס למחיר, וזה סימן מוקדם לשיא.
+
+מגבלות: מדד MVRV מושפע ממטבעות אבודים ומ-ETF. אין לנו את כל רכיבי האון-צ'יין של ITC (למשל HODL Waves, שממתין לנתוני BigQuery).`,
+     `What it is: Into The Cryptoverse has an "on-chain risk" that combines several blockchain metrics, each scaled 0 to 1 (their video says the data is from Coin Metrics, like ours). Ours has two parts:
+1. MVRV: market cap divided by realised cap (the average price at which each coin last moved). High = holders sit on large profits that may be sold.
+2. Market cap / Thermocap: market cap divided by all miner revenue since 2009. High = price is far above what was spent securing the network.
+
+Each part is scaled between a floor and a ceiling that fall from cycle to cycle (diminishing returns), and the risk is their average.
+
+How to read it: the blue line is the risk (right axis). Show the two components from the legend.
+
+What it says live: the box above shows the value, both components today, and the movement. When on-chain is above price risk, unrealised profit is large for the price, an early sign of a top.
+
+Limits: MVRV is affected by lost coins and ETFs. We don't have all of ITC's on-chain parts (e.g. HODL Waves, waiting for BigQuery data).`]);
+  E('riskbands', ['זמן בכל תחום סיכון ומה קרה אחרי', 'Time in Risk Bands and What Came Next'],
+    ['כמה זמן ביטקוין בילה בכל תחום של הסיכון המסכם, ומה המחיר עשה 90 יום ושנה אחרי ימים בכל תחום.', 'How long bitcoin spent in each summary-risk band, and what price did 90 days and a year after days in each band.'],
+    [`מה זה: אצל ITC יש "Time in Risk Bands". הרחבנו אותו כדי שיענה על השאלה המעשית: "אם הסיכון היום X, מה קרה בעבר מכאן?"
+
+איך קוראים:
+• העמודות: אחוז הימים מאז 2010 שבהם הסיכון היה בכל תחום (0–0.1, 0.1–0.2 וכו'). העמודה הכהה היא התחום של היום.
+• הקו הירוק: חציון התשואה שנה אחרי יום בתחום הזה.
+• הקו הכחול המקווקו: חציון התשואה אחרי 90 יום.
+• הקו האדום: המקרה הרע (10% מהמקרים היו גרועים ממנו).
+
+מה זה אומר בזמן אמת: התיבה למעלה כותבת במילים את הנתונים של התחום הנוכחי.
+
+מגבלות: מעט מחזורים (ארבעה), אז הסטטיסטיקה של התחומים הגבוהים נשענת על מעט ימים. ימים צמודים זה לזה אינם מקרים בלתי תלויים. עבר אינו מבטיח עתיד.`,
+     `What it is: ITC has "Time in Risk Bands". We extended it to answer the practical question: "if risk is X today, what happened from here in the past?"
+
+How to read it:
+• Bars: share of days since 2010 with risk in each band (0–0.1, 0.1–0.2, etc.). The dark bar is today's band.
+• Green line: median return one year after a day in that band.
+• Dotted blue line: median return after 90 days.
+• Red line: the bad case (10% of cases were worse).
+
+What it says live: the box above spells out the numbers of today's band.
+
+Limits: few cycles (four), so the high bands rest on few days. Neighbouring days are not independent cases. The past does not guarantee the future.`]);
+  E('logreg', ['רגרסיה לוגריתמית ורצועות שווי הוגן', 'Logarithmic Regression and Fair-Value Bands'],
+    ['קו "שווי הוגן" ארוך טווח של ביטקוין, עם תקרה ורצפה שמתקרבות זו לזו כי כל מחזור מביא תשואה קטנה יותר. כולל המשך צפוי לשנה.', 'Bitcoin\'s long-term "fair value" line, with a ceiling and floor that converge because each cycle returns less. Includes a one-year projection.'],
+    [`מה זה: הכלי הכי מזוהה עם בן קאוון. מעבירים קו ישר דרך כל ההיסטוריה כששני הצירים לוגריתמיים (לוג המחיר מול לוג הזמן מאז 2009). זה הקו השחור, "השווי ההוגן". ביטקוין חוצה אותו שוב ושוב: מעליו בשווקים שוריים, מתחתיו בדוביים.
+
+הרצועות: התקרה האדומה עוברת דרך שיאי המחזורים, והרצפה הכחולה דרך השפלים. מכיוון שכל שיא היה נמוך יותר יחסית לקו, התקרה יורדת לעבר הקו (תשואות פוחתות). הקווים הכתום והירוק המקווקווים הם רמות סיכון 0.8 ו-0.2 במחיר.
+
+ההמשך המנוקד: לאן הקווים צפויים להגיע בשנה הקרובה, אם המודל ימשיך להחזיק.
+
+מה זה אומר בזמן אמת: בתיבה למעלה מופיעים המחיר מול השווי ההוגן (באחוזים), טווח המחירים של סיכון 0.2–0.8 היום, ואיפה יהיה הקו ההוגן בעוד שנה.
+
+מגבלות: ההתאמה לכל ההיסטוריה משנה מעט את הקווים כשנוספים נתונים. שלושה-ארבעה מחזורים זה מעט נקודות. אין הבטחה שהמחזור הבא יכבד את הרצועות.`,
+     `What it is: the tool most associated with Benjamin Cowen. A straight line is fitted through all history with both axes logarithmic (log price vs log time since 2009). That's the black "fair value" line. Bitcoin crosses it again and again: above in bull markets, below in bear markets.
+
+The bands: the red ceiling runs through the cycle tops and the blue floor through the bottoms. Each top was lower relative to the line, so the ceiling falls towards it (diminishing returns). The dashed orange and green lines are risk levels 0.8 and 0.2 in price.
+
+The dotted continuation: where the lines are expected to be over the next year if the model holds.
+
+What it says live: the box above shows price versus fair value (in %), today's price range for risk 0.2–0.8, and where fair value will be in a year.
+
+Limits: refitting to new data moves the lines slightly. Three or four cycles are few points. There is no guarantee the next cycle respects the bands.`]);
+  E('stbr', ['סיכון בועה קצר טווח (מחיר / ממוצע 20 שבועות)', 'Short-term Bubble Risk (Price / 20-week SMA)'],
+    ['כמה המחיר רחוק מהממוצע של 20 השבועות האחרונים. מעל פי 2 זה קרה רק בשיאי בועות; מתחת ל-1 זה מומנטום שלילי.', 'How far price is from its 20-week average. Above 2x it only happened at bubble peaks; below 1 is negative momentum.'],
+    [`מה זה: אצל ITC זה "Short Term Bubble Risk". המחיר חלקי הממוצע הפשוט של 20 שבועות (140 יום). הממוצע הזה הוא חלק מ"רצועת התמיכה של שוק שורי".
+
+איך קוראים (ציר שמאל, לוגריתמי):
+• מעל 2: המחיר כפול מהממוצע. קרה רק בשיאי 2011, 2013, 2017 ו-2021, ותמיד הגיע אחריו תיקון חד.
+• 1.5–2: מתיחה גבוהה, עלייה מהירה מדי לטווח הקצר.
+• 1–1.5: מגמה עולה בריאה.
+• סביב 1: המחיר צמוד לממוצע. בשוק שורי זו תמיכה, בדובי התנגדות.
+• מתחת ל-1: מומנטום שלילי, אופייני לתיקונים ולשווקים דוביים.
+
+מה זה אומר בזמן אמת: בתיבה למעלה מופיעים היחס היום ומה הוא אומר.
+
+מגבלות: מדד לטווח קצר. הוא לא אומר איפה אנחנו במחזור הגדול; לשם כך יש את הסיכון המסכם.`,
+     `What it is: ITC calls it "Short Term Bubble Risk". Price divided by the 20-week simple average (140 days). That average is part of the Bull Market Support Band.
+
+How to read it (left axis, log):
+• Above 2: price is double the average. Only at the 2011, 2013, 2017 and 2021 peaks, always followed by a sharp correction.
+• 1.5–2: high stretch, too fast for the short term.
+• 1–1.5: a healthy uptrend.
+• Around 1: price hugs the average. Support in bull markets, resistance in bear markets.
+• Below 1: negative momentum, typical of corrections and bear markets.
+
+What it says live: the box above shows today's ratio and its meaning.
+
+Limits: a short-term gauge. It doesn't say where we are in the big cycle; the summary risk does.`]);
+  E('risktable', ['טבלת סיכון לכל הנכסים', 'Risk Table for All Assets'],
+    ['ציון סיכון 0–1 לביטקוין, 17 מטבעות, מדדי מניות, הדולר, מתכות ומניות, עם השינוי בחודש וב-3 חודשים וציון ביטחון.', 'A 0–1 risk score for bitcoin, 17 coins, stock indices, the dollar, metals and stocks, with the change over 1 and 3 months and a confidence score.'],
+    [`מה זה: הלוח המרכזי של Into The Cryptoverse הוא טבלת סיכון לעשרות נכסים, עם "ציון ביטחון" ליד כל אחד. בנינו טבלה דומה.
+
+איך מחושב:
+• ביטקוין: המודל המלא (סיכון מחיר + סיכון און-צ'יין).
+• שאר הנכסים: מודל כללי, כי אין להם מחזורי האלווינג: 50% מיקום המחיר בין השפל לשיא של 4 השנים האחרונות, ו-50% כמה הוא מתוח מעל ממוצע 200 יום (באחוזון מכל ההיסטוריה).
+• ציון ביטחון 1–9: עולה עם מספר שנות הנתונים. ל-ITC יש גם רכיב של שיקול דעת; אצלנו זה רק אורך ההיסטוריה.
+
+איך קוראים: הצבע לפי התחום (כחול נמוך מאוד, ירוק נמוך, צהוב בינוני, כתום גבוה, אדום גבוה מאוד). חץ אדום = הסיכון עלה בחודש האחרון, ירוק = ירד. הגרף הקטן = הסיכון בשנה האחרונה.
+
+מקורות: מטבעות מ-Coin Metrics (או Binance כשאין), מדדים, מתכות ומניות מ-Yahoo Finance. מתעדכן כל 15 דקות.
+
+מגבלות: נכס עם מעט שנים מקבל ציון פחות אמין. המודל הכללי לא מכיר את המאפיינים המיוחדים של כל נכס.`,
+     `What it is: Into The Cryptoverse's main board is a risk table for dozens of assets, with a "confidence" next to each. We built a similar table.
+
+How it's computed:
+• Bitcoin: the full model (price risk + on-chain risk).
+• Other assets: a generic model, since they have no halving cycles: 50% price position between the 4-year low and high, 50% stretch above the 200-day average (percentile of all history).
+• Confidence 1–9: grows with years of data. ITC also adds judgement; ours is history length only.
+
+How to read it: colour by band (blue very low, green low, yellow medium, orange high, red very high). A red arrow = risk rose over the last month, green = fell. The small chart = risk over the last year.
+
+Sources: coins from Coin Metrics (or Binance), indices, metals and stocks from Yahoo Finance. Updated every 15 minutes.
+
+Limits: an asset with few years gets a less reliable score. The generic model doesn't know each asset's quirks.`]);
 })(window.TX);

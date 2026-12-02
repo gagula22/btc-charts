@@ -678,7 +678,8 @@
     ['fng', L('פחד ותאוות בצע: מתחת ל-20 / מעל 80', 'Fear & Greed: below 20 / above 80')],
     ['ribbons', L('Hash Ribbons: כניעת כורים וסיגנל קנייה', 'Hash Ribbons: miner capitulation and buy signal')],
     ['rainbow', L('Rainbow (Power Law): מעבר בין פסים', 'Rainbow (Power Law): band changes')],
-    ['efloor', L('רצפת עלות החשמל: המחיר ירד מתחת / חזר מעל', 'Electric floor: price fell below / came back above')]];
+    ['efloor', L('רצפת עלות החשמל: המחיר ירד מתחת / חזר מעל', 'Electric floor: price fell below / came back above')],
+    ['risk', L('סיכון ביטקוין (0–1): מעבר בין תחומים', 'Bitcoin risk (0–1): band changes')]];
   function alCfg() { const def = { on: false, items: {}, sound: true }; AL_ITEMS.forEach(([k]) => { def.items[k] = true; });
     try { const c = JSON.parse(localStorage.getItem(ALK) || 'null'); if (!c) return def; AL_ITEMS.forEach(([k]) => { if (c.items[k] === undefined) c.items[k] = true; }); return c; } catch (_) { return def; } }
   function alSave(c) { try { localStorage.setItem(ALK, JSON.stringify(c)); } catch (_) { /* ignore */ } }
@@ -827,6 +828,21 @@
       b === 'below' ? W('בממוצע הכורים מוציאים על חשמל יותר ממה שהביטקוין שהם כורים שווה. זה קרה רק בתחתיות עמוקות (2015, 2018, 2022): כורים חלשים נסגרים ולחץ המכירה שלהם נגמר. לא אות כניסה לבד, אבל אזור ערך היסטורי.', 'On average miners spend more on power than the bitcoin they mine is worth. This only happened at deep bottoms (2015, 2018, 2022): weak miners shut down and their selling ends. Not an entry signal alone, but a historical value zone.')
         : W('המחיר שוב מעל עלות החשמל: הכרייה חזרה להיות רווחית, ובעבר זה סימן את היציאה מאזור התחתית.', 'Price is above the power cost again: mining is profitable again, which in the past marked the exit from the bottom zone.'),
       W('רצפת עלות החשמל (כרייה)', 'Electric Floor Cost (mining)'), 'index.html#c-efloor'));
+    riskAlert(v, u);
+  }
+  function riskAlert(v, u) {
+    if (!fin(v.risk)) return;
+    const he = lang() === 'he', W = (a, b) => (he ? a : b);
+    const b = v.risk < 0.2 ? 0 : v.risk < 0.4 ? 1 : v.risk < 0.6 ? 2 : v.risk < 0.8 ? 3 : 4;
+    const N = [W('נמוך מאוד (0–0.2)', 'very low (0–0.2)'), W('נמוך (0.2–0.4)', 'low (0.2–0.4)'), W('בינוני (0.4–0.6)', 'medium (0.4–0.6)'), W('גבוה (0.6–0.8)', 'high (0.6–0.8)'), W('גבוה מאוד (0.8–1)', 'very high (0.8–1)')];
+    const M = [W('היסטורית אזור צבירה: מי שקנה כאן היה לרוב ברווח שנה אחרי. מתאים ל-DCA הדרגתי.', 'Historically an accumulation zone: buyers here were usually in profit a year later. Suits gradual DCA.'),
+      W('השוק עדיין זול ביחס למגמה ארוכת הטווח. יחס סיכוי/סיכון טוב לקנייה הדרגתית.', 'Still cheap versus the long-term trend. Good risk/reward for gradual buying.'),
+      W('אזור אמצע: ההחלטה תלויה יותר במגמה ובמאקרו.', 'Middle zone: decisions depend more on trend and macro.'),
+      W('החלק המאוחר של שוק שורי לפי ההיסטוריה. זמן לתכנן מימוש הדרגתי.', 'Historically the late part of a bull market. Time to plan gradual profit-taking.'),
+      W('כמעט כל שיא מחזור היה כאן. קנייה חדשה מסוכנת במיוחד; מימוש הדרגתי.', 'Almost every cycle top was here. New buying is especially risky; sell gradually.')];
+    alCheck('risk', b, 'risk', (a, c) => A_(W('סיכון ביטקוין עבר מתחום ', 'Bitcoin risk moved from ') + N[a] + W(' לתחום ', ' to ') + N[c], u + W(' · סיכון ', ' · risk ') + v.risk.toFixed(2),
+      (c > a ? W('הסיכון עלה: המחיר מתרחק מהקו ההוגן. ', 'Risk rose: price is moving away from fair value. ') : W('הסיכון ירד: המחיר מתקרב לאזור זול יותר. ', 'Risk fell: price is moving towards a cheaper zone. ')) + M[c],
+      W('סיכון (0–1)', 'Risk (0–1)'), 'index.html#c-risk'));
   }
   window.SiteAlerts = { cycle: (v) => { try { alertsCycle(v); } catch (e) { console.warn(e); } } };
   function alertsPanel() {
