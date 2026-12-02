@@ -160,4 +160,19 @@ How to read it: deep gold is high correlation and blue is negative. Most of the 
 
 Practical use: a quick way to spot independent coins and groups that move together.`]
   });
+
+  // "המטרה" + "מה רואים בגרף" at the top of every altcoin explanation (2026-12-02)
+  const PA = {
+    breadth: ['לבדוק אם עלייה או ירידה בשוק רחבה (רוב המטבעות משתתפים) או צרה (כמה מטבעות בודדים).', 'עמודה של כמה מטבעות עלו מול כמה ירדו ב-24 השעות האחרונות, והשינוי החציוני של המטבע הטיפוסי.', 'Check whether a market move is broad (most coins join) or narrow (a few coins).', 'A bar of how many coins rose versus fell over 24 hours, and the median change of the typical coin.'],
+    movers: ['לראות מי מוביל ומי מפגר היום מבין 100 המטבעות הגדולים.', 'שתי רשימות: העולים הגדולים והיורדים הגדולים ב-24 שעות. לחיצה על שורה פותחת את המטבע.', 'See who leads and who lags today among the top 100 coins.', 'Two lists: the biggest gainers and losers over 24 hours. Click a row to open the coin.'],
+    volatile: ['למצוא את המטבעות שזזים הכי חזק עכשיו, להזדמנויות או לזהירות.', 'רשימה של המטבעות עם הטווח הגדול ביותר (גבוה מול נמוך) ב-24 השעות האחרונות.', 'Find the coins moving the most right now, for opportunities or caution.', 'A list of the coins with the widest 24-hour range (high versus low).'],
+    altseason: ['לדעת אם אנחנו ב"עונת אלטים" (רוב המטבעות מנצחים את ביטקוין) או ב"עונת ביטקוין".', 'מד מ-0 עד 100: כמה מהמטבעות הגדולים עשו יותר מביטקוין ב-90 יום. מעל 75 = עונת אלטים.', 'Know whether it is "altseason" (most coins beat bitcoin) or "bitcoin season".', 'A gauge from 0 to 100: how many of the top coins beat bitcoin over 90 days. Above 75 = altseason.'],
+    ethbtc: ['לבדוק אם את\'ריום מתחזק או נחלש מול ביטקוין, סמן מוביל לכל שוק האלטים.', 'קו של מחיר ETH במונחי ביטקוין. עולה = ETH מנצח את ביטקוין.', 'Check whether Ethereum is gaining or losing against bitcoin, a lead signal for all altcoins.', 'A line of ETH priced in bitcoin. Rising = ETH beats bitcoin.'],
+    coin: ['לנתח מטבע אחד לעומק: מגמה, ממוצעים ומומנטום.', 'נרות של המטבע, ממוצעים נעים ו-RSI. בוחרים מטבע ברשימה.', 'Analyse one coin in depth: trend, averages and momentum.', 'The coin\'s candles, moving averages and RSI. Pick a coin from the list.'],
+    coinbtc: ['לבדוק אם המטבע שבחרת מנצח את ביטקוין או מפגר אחריו.', 'המחיר של המטבע במונחי ביטקוין. עולה = המטבע חזק מביטקוין.', 'Check whether the chosen coin beats bitcoin or lags it.', 'The coin\'s price in bitcoin. Rising = the coin is stronger than bitcoin.'],
+    btclaw: ['למדוד כמה כל מטבע תלוי בביטקוין: כמה הוא זז כשביטקוין זז.', 'נקודה לכל מטבע: הקשר לביטקוין (מתאם) והעוצמה (בטא). למעלה מימין = זז חזק יחד עם ביטקוין.', 'Measure how dependent each coin is on bitcoin: how much it moves when bitcoin moves.', 'A dot per coin: its link to bitcoin (correlation) and strength (beta). Top right = moves strongly with bitcoin.'],
+    topcorr: ['למצוא מטבעות שזזים הכי צמוד או הכי הפוך למטבע אחר.', 'שתי רשימות: 5 המתואמים ביותר ו-5 ההפוכים ביותר.', 'Find coins moving most closely with, or most opposite to, another coin.', 'Two lists: the 5 most correlated and the 5 most inverse.'],
+    heat: ['לראות במבט אחד אילו מטבעות זזים יחד ואילו עצמאיים.', 'מפת חום של המתאם בין 20 המטבעות הגדולים: זהב = זזים יחד, כחול = הפוך, חיוור = עצמאי.', 'See at a glance which coins move together and which move on their own.', 'A heat map of correlations among the top 20 coins: gold = together, blue = opposite, pale = independent.'],
+  };
+  Object.keys(PA).forEach((id) => { const T = window.TXA && window.TXA[id], u = PA[id]; if (!T) return; T[0] = 'המטרה: ' + u[0] + '\n\nמה רואים בגרף: ' + u[1] + '\n\n' + T[0]; T[1] = 'Purpose: ' + u[2] + '\n\nWhat you see: ' + u[3] + '\n\n' + T[1]; });
 })();
