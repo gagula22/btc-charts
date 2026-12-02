@@ -101,6 +101,7 @@
   };
   const CATS = {
     risk: [['סיכון (Risk)', 'מודל סיכון 0–1 בהשראת Into The Cryptoverse: איפה אנחנו במחזור, מה קרה היסטורית מכל רמת סיכון, ורגרסיה לוגריתמית.'], ['Risk', 'A 0–1 risk model inspired by Into The Cryptoverse: where we are in the cycle, what happened from each risk level, and logarithmic regression.']],
+    cycles: [['מחזורים', 'איפה אנחנו במחזור של 4 שנים: תשואה מתחתית המחזור, שנות המחזור, ימים מאז ירידה של 30%, שווי שוק הקריפטו מול המגמה וקורלציות.'], ['Cycles', 'Where we are in the 4-year cycle: ROI from the cycle low, cycle years, days since a 30% fall, total crypto market cap vs trend and correlations.']],
     projection: [['תחזיות מחיר', 'מודלים ארוכי טווח שמנסים להעריך לאן המחיר נוטה, ואיפה הוא ביחס לטווח ההיסטורי שלו.'], ['Price projections', 'Long-term models that estimate where price tends to go and where it sits within its historical range.']],
     ma: [['ממוצעים נעים', 'ממוצעים נעים ארוכים שסימנו היסטורית תחתיות ושיאים של מחזורים.'], ['Moving averages', 'Long moving averages that historically marked cycle bottoms and tops.']],
     indicators: [['אינדיקטורים', 'מתנדים, תנודתיות ותשואה מותאמת סיכון.'], ['Indicators', 'Oscillators, volatility and risk-adjusted return.']],

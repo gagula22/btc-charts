@@ -915,4 +915,86 @@ How to read it: 3–8% a year is healthy growth; below zero is contraction (2009
 Why it matters for bitcoin: available credit = spending and liquidity. Contraction is a headwind.
 
 Limits: published about six weeks late.`);
+  // ----- cycles (2026-12-02) -----
+  const CYL = ['\n\nמה זה אומר בזמן אמת: בתיבה שמעל הגרף מופיעים המצב היום, השוואה למחזורים קודמים ומסקנה להמשך. מתעדכן לבד עם המחיר.', '\n\nWhat it says live: the box above the chart shows today\'s state, a comparison with past cycles and a conclusion. Updates by itself with the price.'];
+  const CYE = (id, t, d, he, en) => E(id, t, d, [he + CYL[0], en + CYL[1]]);
+  CYE('roibottom', ['תשואה מתחתית המחזור', 'ROI from the Cycle Low'], ['פי כמה עלה המחיר מתחתית כל שוק דובי, לפי מספר הימים מהתחתית. כל המחזורים זה על זה.', 'How many times price rose from each bear-market low, by days since the low. All cycles overlaid.'],
+    `מה זה: לכל מחזור לוקחים את מחיר הסגירה הנמוך ביותר של השוק הדובי (2011, 2015, 2018, 2022) ובודקים פי כמה המחיר עלה ממנו בכל יום אחרי. הקו העבה הוא המחזור הנוכחי.
+
+איך קוראים: ציר X = ימים מהתחתית, ציר Y = פי כמה מהתחתית (לוגריתמי). רואים שכל מחזור עלה פחות מהקודם (תשואה פוחתת), אבל הזמנים דומים: השיא הגיע בערך שנה וחצי עד שלוש שנים אחרי התחתית, והתחתית הבאה כ-4 שנים אחרי.
+
+למה זה חשוב: עוזר לדעת "באיזה יום" של המחזור אנחנו ומה קרה בעבר באותו שלב.
+
+מגבלות: רק 3 מחזורים מלאים להשוואה. אין התחייבות שהעתיד יחזור.`,
+    `What it is: for each cycle take the lowest bear-market close (2011, 2015, 2018, 2022) and measure how many times price rose from it on every day after. The thick line is the current cycle.
+
+How to read it: X = days since the low, Y = multiple of the low (log). Each cycle rose less than the one before (diminishing returns), but the timing is similar: the peak came about 1.5–3 years after the low, and the next low about 4 years after.
+
+Why it matters: it shows which "day" of the cycle we are on and what happened at the same stage before.
+
+Limits: only 3 complete cycles to compare. No promise the future repeats.`);
+  CYE('cycleyears', ['שנות המחזור של 4 שנים', 'The 4-Year Cycle by Year'], ['התשואה השנתית של ביטקוין, צבועה לפי סוג השנה במחזור: שנת האלווינג, שנת שיא, שנה דובית ושנת התאוששות.', 'Bitcoin\'s yearly return, coloured by the year\'s place in the cycle: halving year, peak year, bear year and recovery year.'],
+    `מה זה: ההאלווינג קורה כל 4 שנים (2012, 2016, 2020, 2024), ולכן כל שנה קלנדרית שייכת לאחד מארבעה סוגים:
+• שנת האלווינג (2012, 2016, 2020, 2024): עליות מתונות עד חזקות.
+• שנת השיא (2013, 2017, 2021, 2025): השנה שבה הגיעו שיאי המחזור.
+• שנה דובית (2014, 2018, 2022, 2026): ירידות של 55%–75%.
+• שנת התאוששות (2015, 2019, 2023): השנה שלפני ההאלווינג, חיובית בכל המחזורים.
+
+איך קוראים: עמודות באותו צבע = שנים מאותו סוג. הכוכבית מסמנת את השנה הנוכחית עד היום.
+
+מגבלות: רק 3–4 דוגמאות לכל סוג. כניסת קרנות ה-ETF ומוסדיים יכולה לשנות את הדפוס.`,
+    `What it is: the halving happens every 4 years (2012, 2016, 2020, 2024), so every calendar year is one of four types:
+• Halving year (2012, 2016, 2020, 2024): moderate to strong gains.
+• Peak year (2013, 2017, 2021, 2025): when cycle tops came.
+• Bear year (2014, 2018, 2022, 2026): falls of 55%–75%.
+• Recovery year (2015, 2019, 2023): the year before the halving, positive in every cycle.
+
+How to read it: bars of the same colour = years of the same type. The asterisk marks the current year to date.
+
+Limits: only 3–4 examples per type. ETFs and institutions may change the pattern.`);
+  CYE('dayssince', ['ימים מאז ירידה של 30%', 'Days Since a 30% Fall'], ['כמה ימים עברו מאז שהמחיר היה 30% ויותר מתחת לשיא של השנה האחרונה.', 'How many days have passed since price was 30% or more below its 1-year high.'],
+    `מה זה: בכל יום בודקים את השיא של 365 הימים האחרונים. אם המחיר נמוך ממנו ב-30% ויותר, המונה מתאפס. אחרת הוא סופר עוד יום. קו נוסף (מוסתר, אפשר להדליק במקרא): ימים מאז שהמחיר פרץ 25% מעל השפל של השנה.
+
+איך קוראים: בשווקים שוריים חזקים המונה מגיע למאות ימים. איפוס אחרי רצף ארוך סימן בעבר את סוף השוק השורי. בשוק דובי המונה תקוע קרוב לאפס.
+
+למה זה חשוב: מראה בפשטות אם אנחנו במגמה בריאה או בתוך תיקון עמוק.
+
+מגבלות: 30% הוא סף שרירותי. גם בשוקי שור היו תיקונים של 30% (2017, 2021) שלא סיימו את המחזור.`,
+    `What it is: each day take the highest close of the last 365 days. If price is 30% or more below it, the counter resets; otherwise it adds a day. An extra line (hidden, switch it on in the legend): days since price broke 25% above the 1-year low.
+
+How to read it: in strong bull markets the counter reaches hundreds of days. A reset after a long streak marked the end of past bull markets. In bear markets it stays near zero.
+
+Why it matters: it shows simply whether we are in a healthy trend or inside a deep correction.
+
+Limits: 30% is an arbitrary threshold. Bull markets also had 30% corrections (2017, 2021) that did not end the cycle.`);
+  CYE('totalcap', ['שווי שוק הקריפטו הכולל מול המגמה', 'Total Crypto Market Cap vs Trend'], ['שווי כל שוק הקריפטו, מול קו מגמה לוגריתמי ורצועות של סטיות תקן.', 'The value of the whole crypto market against a logarithmic trend line and standard-deviation bands.'],
+    `מה זה: שווי השוק של כל המטבעות יחד (Total Market Cap). מעליו קו מגמה שמותאם לכל ההיסטוריה מאז 2015 (רגרסיה בלוג-לוג, כמו מודל חוק החזקה), ורצועות של ±1 ו-±2 סטיות תקן.
+
+איך קוראים: שיאי 2017 ו-2021 נגעו בערך ב-‎+2 סטיות. התחתיות של 2018–2019 ו-2022 היו בין ‎-1 ל-‎-2. המספר בתיבה = כמה סטיות תקן השוק נמצא מהקו היום.
+
+למה זה חשוב: מראה אם כל השוק (לא רק ביטקוין) זול או יקר ביחס למגמה ארוכת הטווח.
+
+מגבלות: השווי הכולל מחושב משווי ביטקוין חלקי הדומיננטיות שלו. קו המגמה מחושב מחדש עם כל נתון חדש, כך שהוא זז מעט עם הזמן.`,
+    `What it is: the value of all coins together (Total Market Cap), with a trend line fitted to all history since 2015 (log-log regression, like the power-law model) and bands at ±1 and ±2 standard deviations.
+
+How to read it: the 2017 and 2021 tops touched about +2 SD. The 2018–2019 and 2022 lows were between -1 and -2. The number in the box = how many standard deviations the market is from the line today.
+
+Why it matters: it shows whether the whole market (not just bitcoin) is cheap or expensive versus its long-term trend.
+
+Limits: total cap is bitcoin's cap divided by its dominance. The trend is refitted with each new data point, so it shifts a little over time.`);
+  CYE('corrtable', ['טבלת קורלציות', 'Correlation Table'], ['עד כמה ביטקוין זז יחד עם מניות, זהב, הדולר, אג"ח, נפט, VIX ואת\'ריום, ב-30, 90 ו-365 יום.', 'How closely bitcoin moves with stocks, gold, the dollar, bonds, oil, VIX and Ethereum, over 30, 90 and 365 days.'],
+    `מה זה: מתאם פירסון בין התשואות היומיות של ביטקוין לתשואות של כל נכס, בשלושה חלונות זמן. לא בין המחירים עצמם, כי מחירים שעולים לאורך זמן נראים "קשורים" גם בלי קשר אמיתי.
+
+איך קוראים: ‎+1 = זזים יחד לגמרי, 0 = אין קשר, ‎-1 = זזים הפוך. מעל 0.6 קשר חזק, 0.35–0.6 בינוני, מתחת ל-0.15 אין קשר. העמודה "לפני 3 חודשים" מראה אם הקשר התחזק או נחלש.
+
+למה זה חשוב: כשהקשר למניות חזק, דו"חות מאקרו ונפילות בוול סטריט מגיעים ישר לביטקוין. קשר הפוך לדולר = דולר חזק מכביד.
+
+מגבלות: מתאם משתנה מהר ולא אומר מה גורם למה. ימים שבהם אין מסחר במניות (סופי שבוע, חגים) לא נספרים.`,
+    `What it is: the Pearson correlation between bitcoin's daily returns and each asset's daily returns, over three windows. Not between prices themselves, because prices that rise over time look "related" even without a real link.
+
+How to read it: +1 = move together fully, 0 = no link, -1 = move opposite. Above 0.6 strong, 0.35–0.6 moderate, below 0.15 none. The "3 months ago" column shows whether the link strengthened or weakened.
+
+Why it matters: when the stock link is strong, macro reports and Wall Street sell-offs hit bitcoin directly. An inverse dollar link = a strong dollar weighs.
+
+Limits: correlation changes quickly and says nothing about cause. Days without stock trading (weekends, holidays) are not counted.`);
 })(window.TX);

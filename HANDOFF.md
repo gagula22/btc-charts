@@ -461,7 +461,7 @@
 | 8 | Economic calendar | The user declined it for now |
 | 9 | Bubbles: on-device check on a phone | Built a fast path (instant snapshot, lighter drawing); not verified on a real phone yet — ask Moshe how it feels |
 | 10 | Bubbles: stock 1H/4H for ranks 201–1000 | Only the top 200 have intraday data (Yahoo call budget). Extend if he asks |
-| 12 | Risk model next phases | FRED macro done (§14 item 23). Next, approved order: cycles/ROI (4) → on-chain extras (5) → tools (7) |
+| 12 | Risk model next phases | FRED macro (§14 item 23) and cycles (item 24) done. Next: on-chain extras (5) → tools (7) |
 | 11 | Bubbles: Banter's "Research"/"Alpha" news tabs, wallet swap, Spotlight | Intentionally not built |
 
 ---
@@ -521,3 +521,11 @@
     - **Texts:** texts-btc-4.js `MXE()` entries (he/en: what, how to read, why it matters for bitcoin, limits + live-box note).
     - **Watch list + release calendar (2026-12-02):** each MX config has `rel` (agency, report name, rule: ff first Friday / lf last Friday / lt last Tuesday / d day N / bd business day / thu / wed / q30 / q85, lag) and optional `hot()` (= especially good). `nextRel`/`relTxt` estimate the next report date from the last observation (~ = estimate; "late" when past due). The board box lists every weighing (▼) or especially good (★) indicator with why, what to watch and the next report; the table has a "next update" column; each indicator box and row tooltip shows 🗓 next report.
     - **At build:** score +4 (8 supportive, 4 weighing): core PCE 3.26%, real yield 2.78%, HY spread widened 2.63→3.60%, sentiment 48 falling.
+24. Cycles category (2026-12-02), approved phase "item 4". New category `cycles` (CAT_ORDER right after risk; i18n CATS.cycles). Block in app.js before `ov('halvingprog'`, helper `withBox(id, build, boxFn)` (box `.rk-wrap` repaints with the live price) and `cyBox`.
+    - `roibottom`: multiple of each bear low (lowest close ±60 days of 2011-11-18, 2015-01-14, 2018-12-15, 2022-11-21) by days since the low; box = today's day / multiple / drawdown from this cycle's peak, past cycles' peak day + next-low day, conclusion vs those windows.
+    - `cycleyears`: calendar-year returns coloured by 4-year type ((y-2012) mod 4: halving / peak / bear / recovery), Y cut at 400% with real value labels; box = this year's type, same-type history + median, next year's type and history.
+    - `dayssince`: days since a close ≥30% below the 365-day high (+ hidden line: days since a +25% break above the 365-day low); box = current distance from 1-year high/low, record streak, reset price.
+    - `totalcap`: total crypto cap = BTC cap / dominance (domSeries, since 2015-08) vs log10(cap)~log10(days since genesis) fit with ±1/±2 SD bands; box = SD from trend, zone, trend in a year.
+    - `corrtable`: Pearson correlation of daily log returns, BTC vs spx, ndx, gold, dxy, tnx, oil, vix, eth_cap over 30/90/365 days + 90-day value 3 months ago; headline excludes ETH; legend + row tooltips.
+    - Texts: texts-btc-4.js `CYE()` entries.
+

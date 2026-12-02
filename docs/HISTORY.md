@@ -140,3 +140,6 @@ Summary / price / on-chain risk 0–1, time in bands, log regression, STBR, risk
 
 ## 2026-12-02 — Live risk + FRED macro
 Risk values follow the live price; 18 FRED macro indicators with live boxes, macro board and card. See HANDOFF §14 items 22–23.
+
+## 2026-12-02 — Cycles category
+ROI from cycle lows, 4-year cycle years, days since a 30% fall, total crypto cap vs trend, correlation table. See HANDOFF §14 item 24.
