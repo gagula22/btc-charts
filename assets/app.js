@@ -2172,25 +2172,49 @@
       });
       add('cycles', 'roibottom', null);
       withBox('roibottom', () => {
-        const R = cycRuns(), cols = ['#a855f7', '#0ea5e9', '#16a34a', '#f2a900'];
+        const R = cycRuns(), cols = ['#a855f7', '#0ea5e9', '#16a34a', '#dc2626'];
         return { xNum: true, traces: R.map((r, j) => ({ type: 'scatter', mode: 'lines', name: nm('מחזור מתחתית ', 'Cycle from low ') + r.yr + (r.cur ? nm(' (נוכחי)', ' (current)') : ''), x: r.x, y: r.y, line: { color: cols[j], width: r.cur ? 3 : 1.6 },
           hovertemplate: nm('יום ', 'Day ') + '%{x} · x%{y:.2f}<extra>' + r.yr + '</extra>' })),
           layout: { legend: legendBelow, yaxis: { type: 'log', title: { text: nm('פי כמה מהתחתית', 'Multiple of the low') }, tickformat: ',.2~f' }, xaxis: { type: 'linear', title: { text: nm('ימים מתחתית המחזור', 'Days since the cycle low') } },
             shapes: [hline(1, '#94a3b8', 'dot', 'y')] } };
       }, () => {
         const R = cycRuns(), c = R[R.length - 1], H = he(), N = c.x[c.x.length - 1], m = c.y[c.y.length - 1], past = R.slice(0, -1);
-        const atN = past.map((r) => { const i = r.x.indexOf(N); return { yr: r.yr, m: i >= 0 ? r.y[i] : NaN, len: r.x[r.x.length - 1], pk: r.pk, pkD: r.pkD, dd: i >= 0 ? r.y[i] / Math.max(...r.y.slice(0, i + 1)) - 1 : NaN }; });
-        const lens = atN.map((r) => r.len), pkDs = atN.map((r) => r.pkD), ddNow = m / c.pk - 1;
+        const dS = (tm) => { const q = new Date(tm * 1000); return q.getUTCDate() + '.' + (q.getUTCMonth() + 1) + '.' + q.getUTCFullYear(); };
+        const mS = (tm) => { const q = new Date(tm * 1000); return H ? ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'][q.getUTCMonth()] + ' ' + q.getUTCFullYear() : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][q.getUTCMonth()] + ' ' + q.getUTCFullYear(); };
+        // past cycles: peak price/day, next low, drawdown, days peak->low and low->peak
+        const P0 = past.map((r, j) => { const nb = BOTTOMS[j + 1]; const pkP = r.b.p * r.pk; return { yr: r.yr, pk: r.pk, pkD: r.pkD, len: r.x[r.x.length - 1], dd: nb.p / pkP - 1, p2l: r.x[r.x.length - 1] - r.pkD, pkT: r.b.t + r.pkD * DAY }; });
+        const ddNow = m / c.pk - 1, pkP = c.b.p * c.pk, pkT = c.b.t + c.pkD * DAY, sincePk = N - c.pkD;
+        let lowI = c.pkD; for (let k = c.pkD; k < c.y.length; k++) if (c.y[k] < c.y[lowI]) lowI = k;
+        const lowP = c.b.p * c.y[lowI], lowT = c.b.t + c.x[lowI] * DAY, ddLow = lowP / pkP - 1;
+        const rec = P0.slice(-3), dds = rec.map((r) => r.dd), p2ls = rec.map((r) => r.p2l), l2ps = P0.slice(-2).map((r) => r.pkD), lens = P0.map((r) => r.len);
+        const ddNext = dds[dds.length - 1] + (dds[dds.length - 1] - dds[dds.length - 2]); // diminishing drawdowns continued one step
+        const ddA = Math.max(ddNext, dds[dds.length - 1]), ddB = Math.min(ddNext, dds[dds.length - 1]);
+        const botHi = pkP * (1 + ddA), botLo = pkP * (1 + ddB);
+        const tA = pkT + Math.min(...p2ls) * DAY, tB = pkT + Math.max(...p2ls) * DAY;
+        const H5 = HALVINGS[HALVINGS.length - 1] + 1458 * DAY; // next halving: ~210,000 blocks at ~10 min ≈ 4 years
+        const h2p = [P0[0], P0[1], P0[2]].map((r, j) => r ? r.pkT - HALVINGS[j] : NaN).concat([pkT - HALVINGS[3]]).filter(fin).map((x) => x / DAY);
+        const nPkA = H5 + Math.min(...h2p) * DAY, nPkB = H5 + Math.max(...h2p) * DAY;
+        const ratios = []; for (let j = 1; j < R.length; j++) ratios.push(R[j - 1].pk / R[j].pk);
+        const lastRatio = ratios[ratios.length - 1], minRatio = Math.min(...ratios);
+        const nMultLo = c.pk / Math.max(...ratios.slice(-2)), nMultHi = c.pk / Math.min(...ratios.slice(-2));
         const col = ddNow < -0.4 ? '#2563eb' : ddNow < -0.2 ? '#ca8a04' : '#16a34a';
-        const p1 = H ? 'היום יום ' + N.toLocaleString('en-US') + ' מאז תחתית ' + c.yr + ' (' + usdS(c.b.p) + '). המחיר פי ' + fx(m, 2) + ' מהתחתית. שיא המחזור הנוכחי: פי ' + fx(c.pk, 2) + ' ביום ' + c.pkD + ', ומאז ירידה של ' + pcS(ddNow).replace('-', '') + '.'
-          : 'Today is day ' + N.toLocaleString('en-US') + ' since the ' + c.yr + ' low (' + usdS(c.b.p) + '). Price is ' + fx(m, 2) + 'x the low. This cycle\'s peak: ' + fx(c.pk, 2) + 'x on day ' + c.pkD + ', and ' + pcS(ddNow) + ' since.';
-        const p2 = (H ? 'מחזורים קודמים: ' : 'Past cycles: ') + atN.map((r) => r.yr + (H ? ': שיא ביום ' + r.pkD + ' (פי ' + fx(r.pk, 0) + '), התחתית הבאה ביום ' + r.len + (fin(r.m) ? '; ביום ' + N + ' היו פי ' + fx(r.m, 1) + ', ' + pcS(r.dd) + ' מהשיא' : '') : ': peak on day ' + r.pkD + ' (' + fx(r.pk, 0) + 'x), next low on day ' + r.len + (fin(r.m) ? '; on day ' + N + ' they were ' + fx(r.m, 1) + 'x, ' + pcS(r.dd) + ' from the peak' : ''))).join(H ? ' · ' : ' · ') + '.';
-        const minL = Math.min(...lens), maxL = Math.max(...lens), pkMin = Math.min(...pkDs), pkMax = Math.max(...pkDs);
-        const p3 = '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? 'במחזורים הקודמים השיא הגיע בין יום ' + pkMin + ' ליום ' + pkMax + ' מהתחתית, והתחתית הבאה הגיעה בין יום ' + minL + ' ליום ' + maxL + '. ' +
-          (N < pkMin ? 'אנחנו עוד לפני חלון השיא ההיסטורי.' : N <= maxL ? 'אנחנו כבר אחרי חלון השיא ובתוך החלון שבו מחזורים קודמים עשו את התחתית שלהם. אם הדפוס חוזר, אזור התחתית של המחזור הזה קרוב בזמן, גם אם המחיר עוד יכול לרדת.' : 'עברנו את האורך של כל מחזור קודם (מתחתית לתחתית). המחזור הזה ארוך מהרגיל.')
-          : 'In past cycles the peak came between day ' + pkMin + ' and ' + pkMax + ' after the low, and the next low came between day ' + minL + ' and ' + maxL + '. ' +
-          (N < pkMin ? 'We are still before the historical peak window.' : N <= maxL ? 'We are past the peak window and inside the window where previous cycles made their lows. If the pattern repeats, this cycle\'s low zone is near in time, even if price can still fall.' : 'We are past the length of every previous cycle (low to low). This cycle is longer than usual.'));
-        return cyBox(col, 'x' + fx(m, 2), H ? 'יום ' + N : 'day ' + N, nm('תשואה מתחתית המחזור', 'ROI from the cycle low'), [p1, p2, p3]);
+        const inWin = Date.now() / 1000 >= tA && Date.now() / 1000 <= tB + 60 * DAY, after = Date.now() / 1000 > tB + 60 * DAY;
+        const p1 = H ? 'היום יום ' + N.toLocaleString('en-US') + ' מאז תחתית ' + c.yr + ' (' + usdS(c.b.p) + '). המחיר פי ' + fx(m, 2) + ' מהתחתית. שיא המחזור: ' + usdS(pkP) + ' (פי ' + fx(c.pk, 2) + ') ב-' + dS(pkT) + ', יום ' + c.pkD + ' מהתחתית. מאז עברו ' + sincePk + ' ימים והמחיר ' + pcS(ddNow) + ' מהשיא. השפל הנמוך ביותר מאז השיא: ' + usdS(lowP) + ' (' + pcS(ddLow) + ') ב-' + dS(lowT) + '.'
+          : 'Today is day ' + N.toLocaleString('en-US') + ' since the ' + c.yr + ' low (' + usdS(c.b.p) + '). Price is ' + fx(m, 2) + 'x the low. Cycle peak: ' + usdS(pkP) + ' (' + fx(c.pk, 2) + 'x) on ' + dS(pkT) + ', day ' + c.pkD + '. Since then ' + sincePk + ' days and price is ' + pcS(ddNow) + ' from the peak. Lowest close since the peak: ' + usdS(lowP) + ' (' + pcS(ddLow) + ') on ' + dS(lowT) + '.';
+        const p2 = (H ? 'מחזורים קודמים: ' : 'Past cycles: ') + P0.map((r) => r.yr + (H ? ': שיא ביום ' + r.pkD + ' (פי ' + fx(r.pk, 0) + '), ירידה של ' + pcS(r.dd) + ' עד התחתית הבאה, ' + r.p2l + ' ימים אחרי השיא (תחתית ביום ' + r.len + ')' : ': peak on day ' + r.pkD + ' (' + fx(r.pk, 0) + 'x), ' + pcS(r.dd) + ' to the next low, ' + r.p2l + ' days after the peak (low on day ' + r.len + ')')).join(' · ') + '.';
+        const p3 = '<b>' + (H ? 'מה זה אומר ש"המחזור ארוך מהקודמים": ' : 'What "longer than past cycles" means: ') + '</b>' + (H
+          ? 'השיא של המחזור הזה הגיע בדיוק בזמן (יום ' + c.pkD + ', כמו ' + P0.slice(-2).map((r) => r.pkD).join(' ו-') + ' במחזורים הקודמים). מה שמתארך הוא השוק הדובי: מתחתית לתחתית המחזורים נמשכו ' + Math.min(...lens) + '–' + Math.max(...lens) + ' ימים, ואנחנו ביום ' + N + '. כלומר: או שהתחתית של המחזור הזה כבר נמצאת מאחורינו (השפל של ' + usdS(lowP) + ') ולא הייתה עמוקה כמו בעבר, או שהיא עוד לפנינו והמחזורים מתארכים, כמו שחלק מהאנליסטים (כולל בן קאוון) טוענים מאז כניסת קרנות ה-ETF.'
+          : 'This cycle\'s peak came right on time (day ' + c.pkD + ', like ' + P0.slice(-2).map((r) => r.pkD).join(' and ') + ' before). What is stretching is the bear market: low-to-low cycles lasted ' + Math.min(...lens) + '–' + Math.max(...lens) + ' days, and we are on day ' + N + '. So either this cycle\'s low is already behind us (the ' + usdS(lowP) + ' low) and was shallower than before, or it is still ahead and cycles are lengthening, as some analysts (including Ben Cowen) argue since the ETFs arrived.');
+        const p4 = '<b>' + (H ? 'השפל, אם הדפוס חוזר: ' : 'The low, if the pattern repeats: ') + '</b>' + (H
+          ? 'הירידות משיא לתחתית קטנו ממחזור למחזור (' + dds.map((x) => pcS(x)).join(', ') + '). אם הירידה הפעם תהיה בין ' + pcS(ddA) + ' ל-' + pcS(ddB) + ', התחתית תהיה סביב ' + usdS(botHi) + '–' + usdS(botLo) + '. היום אנחנו ' + pcS(ddNow) + ' מהשיא, כך ש' + (ddNow <= ddA ? 'המחיר כבר בתוך הטווח הזה.' : 'לפי הדפוס יש עוד מקום לרדת ' + pcS(botHi / m / c.b.p - 1) + ' עד ' + pcS(botLo / m / c.b.p - 1) + '.') +
+            ' בזמן: התחתיות הגיעו ' + Math.min(...p2ls) + '–' + Math.max(...p2ls) + ' ימים אחרי השיא, כלומר בין ' + dS(tA) + ' ל-' + dS(tB) + '. ' + (after ? 'החלון הזה כבר עבר, מה שמחזק את האפשרות שהמחזור מתארך.' : inWin ? 'אנחנו בתוך החלון הזה עכשיו.' : 'החלון עוד לא הגיע.')
+          : 'Peak-to-low falls shrank each cycle (' + dds.map((x) => pcS(x)).join(', ') + '). If this time the fall is between ' + pcS(ddA) + ' and ' + pcS(ddB) + ', the low would be around ' + usdS(botHi) + '–' + usdS(botLo) + '. Today we are ' + pcS(ddNow) + ' from the peak, so ' + (ddNow <= ddA ? 'price is already inside that range.' : 'by the pattern there is room for another ' + pcS(botHi / m / c.b.p - 1) + ' to ' + pcS(botLo / m / c.b.p - 1) + '.') +
+            ' Timing: lows came ' + Math.min(...p2ls) + '–' + Math.max(...p2ls) + ' days after the peak, i.e. between ' + dS(tA) + ' and ' + dS(tB) + '. ' + (after ? 'That window has passed, which supports the lengthening-cycle view.' : inWin ? 'We are inside that window now.' : 'The window has not arrived yet.'));
+        const p5 = '<b>' + (H ? 'השיא הבא ולוחות זמנים: ' : 'The next peak and timeline: ') + '</b>' + (H
+          ? 'ההאלווינג הבא צפוי בערך ב-' + mS(H5) + '. השיאים הגיעו ' + Math.round(Math.min(...h2p)) + '–' + Math.round(Math.max(...h2p)) + ' ימים אחרי ההאלווינג, כלומר חלון לשיא הבא: ' + mS(nPkA) + ' עד ' + mS(nPkB) + '. מתחתית לשיא עברו ' + l2ps.join(' ו-') + ' ימים במחזורים האחרונים. בגובה: כל שיא היה קטן פי ' + ratios.map((x) => fx(x, 1)).join(', ') + ' מהקודם (במכפיל מהתחתית). אם זה ממשיך, השיא הבא יהיה בערך פי ' + fx(nMultLo, 1) + '–' + fx(nMultHi, 1) + ' מהתחתית שתיקבע. מכיוון שהתשואות הפוחתות חזקות, יש סיכוי שהשיא הבא לא יהיה רחוק בהרבה מהשיא הקודם (' + usdS(pkP) + ').'
+          : 'The next halving is expected around ' + mS(H5) + '. Peaks came ' + Math.round(Math.min(...h2p)) + '–' + Math.round(Math.max(...h2p)) + ' days after the halving, so a window for the next peak: ' + mS(nPkA) + ' to ' + mS(nPkB) + '. Low to peak took ' + l2ps.join(' and ') + ' days in the last cycles. In size: each peak was ' + ratios.map((x) => fx(x, 1)).join(', ') + 'x smaller than the one before (as a multiple of the low). If that continues, the next peak would be about ' + fx(nMultLo, 1) + '–' + fx(nMultHi, 1) + 'x the low that forms. With returns diminishing this fast, the next peak may not be far above the last one (' + usdS(pkP) + ').');
+        const p6 = '~' + (H ? 'כל הטווחים כאן הם המשך מכני של 3 מחזורים קודמים בלבד, לא תחזית. הם מתעדכנים לבד עם המחיר החי: אם ייקבע שפל חדש, כל החישובים זזים איתו.' : 'All ranges here are a mechanical extension of only 3 past cycles, not a forecast. They update by themselves with the live price: if a new low forms, every number moves with it.');
+        return cyBox(col, 'x' + fx(m, 2), H ? 'יום ' + N : 'day ' + N, nm('תשואה מתחתית המחזור', 'ROI from the cycle low'), [p1, p2, p3, p4, p5, p6]);
       });
 
       // 2) the 4-year cycle by calendar year (halving years 2012/16/20/24)
