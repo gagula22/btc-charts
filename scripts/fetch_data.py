@@ -445,7 +445,7 @@ def fetch_macro(meta):
         with open(stamp, encoding="utf-8") as f:
             fresh = time.time() - json.load(f).get("fetched", 0) < 2 * 3600
         # a newly added series is fetched right away instead of waiting for the 2-hour stamp
-        if fresh and all(os.path.exists(os.path.join(DATA, k + ".json")) for k in FRED):
+        if fresh and all(os.path.exists(os.path.join(DATA, k + ".json")) for k in list(FRED) + list(CM_CAPS)):
             return
     except Exception:  # noqa: BLE001
         pass

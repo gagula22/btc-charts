@@ -20,11 +20,13 @@ on:
       - "scripts/risk_model.py"
       - "scripts/fetch_onchain.py"
       - "scripts/fetch_chains.py"
+      - "scripts/check_health.py"
       - ".github/workflows/update-data.yml"
 
 permissions:
   contents: write
   actions: write
+  issues: write   # data-health alerts (scripts/check_health.py)
   models: read   # GitHub Models: translates the news headlines into simple Hebrew (scripts/fetch_bubbles.py)
 
 concurrency:
@@ -46,7 +48,7 @@ jobs:
       - name: Fetch every 15 minutes
         env:
           CMC_API_KEY: ${{ secrets.CMC_API_KEY }}   # optional free key from pro.coinmarketcap.com
-          GITHUB_TOKEN: ${{ github.token }}          # used only for GitHub Models (news translation)
+          GITHUB_TOKEN: ${{ github.token }}          # GitHub Models (news translation) + data-health issues
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GEMINI_API_KE }}   # optional (the secret was saved as GEMINI_API_KE): news headlines in simple Hebrew (aistudio.google.com)
           LOOPS: ${{ github.event_name == 'push' && '1' || (github.event.inputs.loops || '22') }}
         run: |
@@ -59,6 +61,8 @@ jobs:
             git rebase --abort >/dev/null 2>&1 || true
             git fetch -q origin main && git reset -q --hard origin/main
             python scripts/fetch_data.py || echo "fetch failed (cycle $i)"
+            # is every source really updating? writes data/health.json and opens / closes a GitHub issue (emails the owner)
+            python scripts/check_health.py || echo "health check failed (cycle $i)"
             git add data/
             if git diff --cached --quiet; then
               echo "No data changes"
