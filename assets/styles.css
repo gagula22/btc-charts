@@ -696,3 +696,4 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .mx-watch { margin: 8px 0 4px; padding: 8px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
 .mx-watch ul { margin: 6px 0 0; padding-inline-start: 18px; }
 .mx-watch li { margin: 5px 0; line-height: 1.55; }
+.mx-en { display: block; color: #64748b; font-size: 11.5px; font-weight: 500; text-align: right; margin-top: 1px; }
