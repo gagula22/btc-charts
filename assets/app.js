@@ -930,16 +930,27 @@
       const comb = P.v.slice();
       for (let tm = end + DAY; tm <= lastDay; tm += DAY) { const x = at(P, hk + Math.round((tm - H) / DAY) * DAY); comb.push(x > 0 ? now * x / base : NaN); }
       for (let i = 1; i < comb.length; i++) if (!fin(comb[i])) comb[i] = comb[i - 1];
+      // diminishing-returns version (2026-12-02): every move of the old cycle is shrunk in log terms by
+      // f = ln(this cycle's halving-to-peak multiple) / ln(the reference cycle's halving-to-peak multiple)
+      const pkMult = (j) => { const h0 = HALVINGS[j], h1 = j + 1 < HALVINGS.length ? HALVINGS[j + 1] : end, p0 = at(P, h0); let pk = 0; for (let tm = h0; tm <= h1; tm += DAY) { const v = at(P, tm); if (v > pk) pk = v; } return pk / p0; };
+      const mRef = pkMult(k), mCur = pkMult(HALVINGS.length - 1), f = Math.max(0.05, Math.min(1, Math.log(mCur) / Math.log(mRef)));
+      const combD = P.v.slice(); for (let tm = end + DAY; tm <= lastDay; tm += DAY) { const x = at(P, hk + Math.round((tm - H) / DAY) * DAY); combD.push(x > 0 ? now * Math.pow(x / base, f) : NaN); }
+      for (let i = 1; i < combD.length; i++) if (!fin(combD[i])) combD[i] = combD[i - 1];
       const C = { t0: P.t0, v: comb }, from = toT('2022-12-20');
       const s = ser(C, comb, from), ma1458 = ser(C, sma(comb, 1458), from), ma200 = ser(C, sma(comb, 200), from);
       let topA = -1, topAi = 0, bot = Infinity, botI = 0, topP = -1, topPi = 0;
       s.x.forEach((tm, i) => { const v = s.y[i]; if (tm <= end && v > topA) { topA = v; topAi = i; } if (tm > end && tm < end + 800 * DAY && v < bot) { bot = v; botI = i; } });
       s.x.forEach((tm, i) => { if (i > botI && s.y[i] > topP) { topP = s.y[i]; topPi = i; } });
+      const sD = ser({ t0: P.t0, v: combD }, combD, end); let botD = Infinity, botDi = 0, topD = -1, topDi = 0;
+      sD.x.forEach((tm, i) => { if (tm < end + 800 * DAY && sD.y[i] < botD) { botD = sD.y[i]; botDi = i; } });
+      sD.x.forEach((tm, i) => { if (i > botDi && sD.y[i] > topD) { topD = sD.y[i]; topDi = i; } });
+      const annD = (i, label) => ({ x: isoD(sD.x[i]), y: Math.log10(sD.y[i]), xref: 'x', yref: 'y', text: label + '<br>' + usdFull(sD.y[i]), showarrow: true, arrowhead: 2, ax: 40, ay: label.length > 10 ? -30 : 30, font: { color: '#7c3aed' }, arrowcolor: '#7c3aed' });
+      cycleFig.damp = cycleFig.damp || {}; cycleFig.damp[k] = { f, mRef, mCur };
       const ann = (i, label) => ({ x: isoD(s.x[i]), y: Math.log10(s.y[i]), xref: 'x', yref: 'y', text: label + '<br>' + usdFull(s.y[i]), showarrow: true, arrowhead: 2, ax: 0, ay: label.length > 4 ? -40 : 40 });
-      return { traces: [ln('MA1458d', ma1458, DEF[0], { w: 2, ht: priceHT }), ln('MA200d', ma200, DEF[1], { w: 2, ht: priceHT }), ln(nm('מחיר סוף יום', 'Price end of day'), s, DEF[2], { w: 2, ht: priceHT })],
+      return { traces: [ln('MA1458d', ma1458, DEF[0], { w: 2, ht: priceHT }), ln('MA200d', ma200, DEF[1], { w: 2, ht: priceHT }), ln(nm('מחיר סוף יום (והקרנה מקורית)', 'Price end of day (and original projection)'), s, DEF[2], { w: 2, ht: priceHT }), ln(nm('הקרנה מתוקנת לתשואה פוחתת', 'Projection adjusted for diminishing returns'), sD, '#7c3aed', { w: 2.4, dash: 'dash', ht: priceHT })],
         layout: { legend: { x: 0.97, y: 0.08 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
           shapes: [vline(end, 'grey', 'dot', 1.5)],
-          annotations: [{ x: isoD(end), y: 0.95, xref: 'x', yref: 'paper', text: isoD(end) }, ann(topAi, nm('שיא', 'Top')), ann(botI, nm('תחתית', 'Bottom')), ann(topPi, nm('שיא', 'Top'))] },
+          annotations: [{ x: isoD(end), y: 0.95, xref: 'x', yref: 'paper', text: isoD(end) }, ann(topAi, nm('שיא', 'Top')), ann(botI, nm('תחתית', 'Bottom')), ann(topPi, nm('שיא', 'Top')), annD(botDi, nm('תחתית מתוקנת', 'Adjusted low')), annD(topDi, nm('שיא מתוקן', 'Adjusted top'))] },
         end: lastDay };
     };
     ov('cycle', cycleFig(2), { defRange: null });
@@ -3009,12 +3020,14 @@
 
       // 5) cycle repeat (2016/2020 and 2012): read the projection's top / bottom from the figure
       const cyBoxP = (k, title) => () => {
-        const f = cycleFig(k)(); if (!f) return ''; const a = f.layout.annotations, bt = a[2], tp = a[3], { p } = pNow();
+        const f = cycleFig(k)(); if (!f) return ''; const a = f.layout.annotations, bt = a[2], tp = a[3], bd = a[4], td = a[5], { p } = pNow();
         const num = (txt) => +String(txt).split('<br>')[1].replace(/[^0-9.]/g, '');
-        const bP = num(bt.text), tP = num(tp.text);
-        return pBox('#7c3aed', '$' + Math.round(tP / 1000) + 'K', H() ? 'השיא בהקרנה' : 'projected top', title, [
-          H() ? 'ההקרנה מעתיקה את האחוזים של מחזור ' + (k === 0 ? '2012' : '2016 ו-2020') + ' מאותה נקודה אחרי ההאלווינג. לפיה: תחתית ' + usdS(bP) + ' ב-' + bt.x + ' (' + pcS(bP / p - 1) + ' מהיום), ואחריה שיא ' + usdS(tP) + ' ב-' + tp.x + ' (' + pcS(tP / p - 1) + ').'
-            : 'The projection copies the percentage moves of the ' + (k === 0 ? '2012' : '2016 and 2020') + ' cycle from the same point after the halving. By it: a low of ' + usdS(bP) + ' on ' + bt.x + ' (' + pcS(bP / p - 1) + ' from today), then a top of ' + usdS(tP) + ' on ' + tp.x + ' (' + pcS(tP / p - 1) + ').',
+        const bP = num(bt.text), tP = num(tp.text), bDP = num(bd.text), tDP = num(td.text), D0 = (cycleFig.damp || {})[k] || {};
+        return pBox('#7c3aed', '$' + Math.round(tDP / 1000) + 'K', H() ? 'השיא בהקרנה המתוקנת' : 'adjusted projected top', title, [
+          '<b>' + (H() ? 'ההקרנה המתוקנת (הקו הסגול המקווקו): ' : 'The adjusted projection (purple dashed line): ') + '</b>' + (H() ? 'כל תנועה של המחזור הישן מוקטנת לפי היחס בין המחזורים. מההאלווינג לשיא, המחזור הישן עלה פי ' + fx(D0.mRef, 1) + ' והמחזור הנוכחי רק פי ' + fx(D0.mCur, 2) + ', ולכן התנועות מוקטנות (מקדם ' + fx(D0.f, 2) + ' בסולם הלוגריתמי). לפיה: תחתית ' + usdS(bDP) + ' ב-' + bd.x + ' (' + pcS(bDP / p - 1) + '), ואחריה שיא ' + usdS(tDP) + ' ב-' + td.x + ' (' + pcS(tDP / p - 1) + ').'
+            : 'Every move of the old cycle is shrunk by the ratio between the cycles. From halving to top the old cycle rose ' + fx(D0.mRef, 1) + 'x and the current one only ' + fx(D0.mCur, 2) + 'x, so the moves are scaled down (factor ' + fx(D0.f, 2) + ' on the log scale). By it: a low of ' + usdS(bDP) + ' on ' + bd.x + ' (' + pcS(bDP / p - 1) + '), then a top of ' + usdS(tDP) + ' on ' + td.x + ' (' + pcS(tDP / p - 1) + ').'),
+          H() ? '<b>ההקרנה המקורית (המשך הקו הכתום):</b> מעתיקה את האחוזים של מחזור ' + (k === 0 ? '2012' : '2016 ו-2020') + ' כמו שהם, מאותה נקודה אחרי ההאלווינג. לפיה: תחתית ' + usdS(bP) + ' ב-' + bt.x + ' (' + pcS(bP / p - 1) + ' מהיום), ואחריה שיא ' + usdS(tP) + ' ב-' + tp.x + ' (' + pcS(tP / p - 1) + ').'
+            : '<b>The original projection (the orange line continued):</b> copies the percentage moves of the ' + (k === 0 ? '2012' : '2016 and 2020') + ' cycle from the same point after the halving. By it: a low of ' + usdS(bP) + ' on ' + bt.x + ' (' + pcS(bP / p - 1) + ' from today), then a top of ' + usdS(tP) + ' on ' + tp.x + ' (' + pcS(tP / p - 1) + ').',
           '<b>' + (H() ? 'זהירות: ' : 'Caution: ') + '</b>' + (H() ? 'כל מחזור הניב פחות מהקודם (תשואה פוחתת), ולכן העתקה של האחוזים של מחזור ישן מנפחת את השיא. ' + (k === 0 ? 'מחזור 2012 היה החזק ביותר אי פעם, אז ההקרנה הזו היא הקצה האופטימי ביותר.' : '') + ' לתרחיש מאוזן יותר ראו "תרחישי תשואה למחזור" בקטגוריית מחזורים.'
             : 'Each cycle returned less than the one before (diminishing returns), so copying an old cycle\'s percentages inflates the top. ' + (k === 0 ? 'The 2012 cycle was the strongest ever, so this projection is the most optimistic edge.' : '') + ' For a more balanced scenario see "Cycle return scenarios" in the Cycles category.')]);
       };
