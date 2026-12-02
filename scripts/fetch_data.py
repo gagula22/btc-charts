@@ -417,7 +417,10 @@ FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF",
         "mx_houst": "HOUST", "mx_credit": "TOTALSL", "mx_usrec": "USREC"}
 CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD"),
            "adr_bal": ("btc", "AdrBalCnt"),   # addresses with a non-zero balance
-           "ex_bal": ("btc", "SplyExNtv")}    # BTC held on exchanges (CoinMetrics community)
+           "ex_bal": ("btc", "SplyExNtv"),    # BTC held on exchanges (CoinMetrics community)
+           # Ethereum on-chain for the on-chain asset switch (2026-12-02): realized price = price / MVRV
+           "eth_mvrv": ("eth", "CapMVRVCur"), "eth_aa": ("eth", "AdrActCnt"), "eth_tx": ("eth", "TxCnt"),
+           "eth_fee": ("eth", "FeeTotNtv"), "eth_sply": ("eth", "SplyCur")}
 
 
 def _fred(series_id):
@@ -613,7 +616,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("oc_bg", "fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("oc_bg", "oc_chains", "fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
 
     ok = 0
     for key, source, fn in jobs:
@@ -653,6 +656,12 @@ def main():
         print(f"cmc  failed: {e}", file=sys.stderr)
     update_dominance(meta)
     update_retarget(meta)
+    try:  # chain activity for BTC / ETH / SOL / BNB from DefiLlama (scripts/fetch_chains.py)
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fetch_chains
+        fetch_chains.main(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"chains failed: {e}", file=sys.stderr)
     try:  # on-chain cohorts from BGeometrics (scripts/fetch_onchain.py): supply in profit, CDD, HODL waves
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import fetch_onchain
