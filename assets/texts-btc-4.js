@@ -465,7 +465,7 @@ Custom cost: above the chart you can enter your own J/TH and power price (for ex
 
 Limits: efficiency and power price are estimated averages, and the real cost differs between miners. It is a zone, not an exact number. Calculated by us with the method Bitbo published (charts.bitbo.io/electric-floor) and calibrated against their chart (about 1–2% apart).`]);
 
-  E('risk', ['סיכון מסכם (0–1)', 'Summary Risk (0–1)'],
+  E('risk', ['סיכון מסכם (0–1) · המדד הראשי', 'Summary Risk (0–1) · the main measure'],
     ['ציון אחד בין 0 ל-1 שאומר איפה ביטקוין נמצא במחזור: 0 = זול היסטורית, 1 = יקר היסטורית. המחיר בגרף צבוע לפי הציון.', 'One score from 0 to 1 that says where bitcoin is in its cycle: 0 = historically cheap, 1 = historically expensive. The price is coloured by the score.'],
     [`מה זה: המדד המרכזי של Into The Cryptoverse (בן קאוון) הוא "Risk Metric": מספר בין 0 ל-1 שמסכם אם המחיר זול או יקר ביחס להיסטוריה שלו. בנינו גרסה משלנו, כי הנוסחה שלו לא פורסמה. אצלנו הסיכון המסכם הוא הממוצע של שני חלקים: סיכון מחיר (כמה המחיר רחוק מהקו ההוגן ארוך הטווח וכמה הוא מתוח) וסיכון און-צ'יין (כמה רווח לא ממומש יש למחזיקים).
 

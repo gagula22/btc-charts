@@ -1682,11 +1682,13 @@
       const bandShapes = (yref) => [0.2, 0.4, 0.6, 0.8].map((y) => hline(y, 'rgba(120,120,120,0.35)', 'dot', yref || 'y2'));
       // risk-level filter (state.rkLvl = [lo, hi]): only days whose risk is inside the range keep their colour, like ITC's level picker
       const LVLS = [[0, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 1.0001]];
-      const lvlSplit = (tr) => { const L0 = state.rkLvl; if (!L0 || !tr || !tr.marker || !Array.isArray(tr.marker.color)) return [tr];
+      const priceLine = (tr, faint) => ({ type: 'scatter', mode: 'lines', name: nm('מחיר', 'Price'), x: tr.x, y: tr.y, line: { color: faint ? 'rgba(100,116,139,0.45)' : 'rgba(30,41,59,0.55)', width: faint ? 1 : 1.2 }, hoverinfo: 'skip', showlegend: false });
+      const lvlSplit = (tr) => { const L0 = state.rkLvl; if (!tr || !tr.marker || !Array.isArray(tr.marker.color)) return [tr];
+        if (!L0) return [priceLine(tr, false), Object.assign({}, tr, { marker: Object.assign({}, tr.marker, { size: 4 }) })];
         const gx = [], gy = [], sx = [], sy = [], sc = [];
         tr.x.forEach((x, i) => { const r = tr.marker.color[i]; if (r >= L0[0] && r < L0[1]) { sx.push(x); sy.push(tr.y[i]); sc.push(r); } else { gx.push(x); gy.push(tr.y[i]); } });
-        return [{ type: 'scatter', mode: 'markers', name: nm('ימים מחוץ לרמה שנבחרה', 'Days outside the chosen level'), x: gx, y: gy, marker: { color: '#d1d5db', size: 2 }, hoverinfo: 'skip' },
-          Object.assign({}, tr, { name: tr.name + ' · \u200E' + L0[0].toFixed(1) + '–' + Math.min(1, L0[1]).toFixed(1) + '\u200E', x: sx, y: sy, marker: Object.assign({}, tr.marker, { color: sc, size: 5 }) })]; };
+        return [Object.assign(priceLine(tr, true), { name: nm('מחיר (ימים מחוץ לרמה שנבחרה)', 'Price (days outside the chosen level)'), showlegend: true }),
+          Object.assign({}, tr, { name: tr.name + ' · \u200E' + L0[0].toFixed(1) + '–' + Math.min(1, L0[1]).toFixed(1) + '\u200E', x: sx, y: sy, marker: Object.assign({}, tr.marker, { color: sc, size: 7, line: { color: 'rgba(15,23,42,0.35)', width: 0.5 } }) })]; };
       const lvlChips = (id) => '<div class="cy-assets rk-lvls" data-id="' + id + '"><span class="muted">' + (he() ? 'הדגש רמת סיכון על המחיר:' : 'Highlight a risk level on the price:') + '</span><button type="button" class="rk-lvl' + (!state.rkLvl ? ' on' : '') + '" data-l="">' + (he() ? 'הכל' : 'All') + '</button>' +
         LVLS.map((l, i) => '<button type="button" class="rk-lvl' + (state.rkLvl && state.rkLvl[0] === l[0] ? ' on' : '') + '" data-l="' + i + '" style="--c:' + ['#2563eb', '#16a34a', '#ca8a04', '#ea580c', '#dc2626'][i] + '">' + l[0].toFixed(1) + '–' + Math.min(1, l[1]).toFixed(1) + '</button>').join('') + '</div>';
       if (!window.__rkLvlBound) { window.__rkLvlBound = true;
@@ -1716,7 +1718,7 @@
       };
       const riskChart = (key, title, color, comps) => () => {
         const C = d.c[key]; if (!C) return null;
-        const from = toT('2011-01-01'), tr = lvlSplit(coloredPrice(C, from, title)).concat([ln(title + nm(' (קו שחור, ציר ימני)', ' (line, right axis)'), sp(C, from), color, { y2: true, w: 1.8, ht: '%{y:.2f}' })]);
+        const from = toT('2011-01-01'), tr = lvlSplit(coloredPrice(C, from, title)).concat([ln(title + nm(' (קו, ציר ימני)', ' (line, right axis)'), sp(C, from), state.rkLvl ? 'rgba(17,24,39,0.35)' : color, { y2: true, w: state.rkLvl ? 1 : 1.5, ht: '%{y:.2f}' })]);
         const m = RM();
         if (comps && m && m.components) comps.forEach(([k, n, c]) => { const x = [], y = []; m.components.t.forEach((t, i) => { const v = m.components[k][i]; if (fin(v) && t >= from) { x.push(t); y.push(v); } }); tr.push(ln(n, { x, y }, c, { y2: true, w: 1, dash: 'dot', hide: true, ht: '%{y:.2f}' })); });
         return { traces: tr, layout: { legend: legendBelow, yaxis: logAx(nm('מחיר ביטקוין (USD)', 'Bitcoin Price (USD)')), yaxis2: y2(riskAx()), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
@@ -1724,7 +1726,9 @@
       };
 
       add('risk', 'risk', null);
-      withNow('risk', riskChart('risk_sum', nm('סיכון מסכם', 'Summary risk'), '#111827'), (m) => nowBox(nm('סיכון מסכם', 'Summary risk'), m.current.sum, m.hist.sum, statsRow(m.stats_sum, m.current.sum),
+      const mainBadge = (m) => '<div class="rk-main">★ ' + (he() ? '<b>המדד הראשי.</b> הסיכון המסכם הוא <b>הממוצע</b> של שני המדדים האחרים: (סיכון מחיר <b>' + f2(m.current.price) + '</b> + סיכון און-צ\'יין <b>' + f2(m.current.onchain) + '</b>) ÷ 2 = <b>' + f2(m.current.sum) + '</b>. כששני המדדים מסכימים, האות חזק יותר; כשהם חלוקים, כדאי לבדוק כל אחד בנפרד.'
+        : '<b>The main measure.</b> Summary risk is the <b>average</b> of the other two: (price risk <b>' + f2(m.current.price) + '</b> + on-chain risk <b>' + f2(m.current.onchain) + '</b>) ÷ 2 = <b>' + f2(m.current.sum) + '</b>. When both agree, the signal is stronger; when they differ, check each one.') + '</div>';
+      withNow('risk', riskChart('risk_sum', nm('סיכון מסכם', 'Summary risk'), '#111827'), (m) => mainBadge(m) + nowBox(nm('סיכון מסכם', 'Summary risk'), m.current.sum, m.hist.sum, statsRow(m.stats_sum, m.current.sum),
         '<p class="muted">' + nm('מורכב מ: סיכון מחיר ', 'Made of: price risk ') + f2(m.current.price) + nm(' + סיכון און-צ\'יין ', ' + on-chain risk ') + f2(m.current.onchain) + nm(' (ממוצע).', ' (average).') + '</p>'));
       add('risk', 'riskprice', null);
       withNow('riskprice', riskChart('risk_price', nm('סיכון מחיר', 'Price risk'), '#7c3aed', [['band', nm('מיקום בין רצועות הרגרסיה', 'Position between regression bands'), '#0ea5e9'], ['ext', nm('מתיחה מעל ממוצע 200 יום', 'Stretch above 200-day MA'), '#f59e0b']]),
@@ -1812,7 +1816,7 @@
         const from = Math.max(toT('2017-01-01'), C.t0), R = sp(C, from), x = [], y = [], c = [];
         R.x.forEach((tm, i) => { const p = at(PX, tm); if (fin(p)) { x.push(tm); y.push(p); c.push(R.y[i]); } });
         return { traces: lvlSplit({ type: 'scatter', mode: 'markers', name: nm('מחיר צבוע לפי הסיכון', 'Price coloured by risk'), x, y, marker: { color: c, colorscale: RISK_CS, cmin: 0, cmax: 1, size: 3, colorbar: { title: { text: nm('סיכון', 'Risk'), side: 'right' }, thickness: 10, x: 1.07 } }, hovertemplate: '$%{y:,.4~f} · ' + nm('סיכון', 'risk') + ' %{marker.color:.2f}<extra></extra>' }).concat([
-          ln(nm('סיכון (מודל כללי)', 'Risk (generic model)'), R, '#111827', { y2: true, w: 1.6, ht: '%{y:.2f}' })]),
+          ln(nm('סיכון (מודל כללי)', 'Risk (generic model)'), R, state.rkLvl ? 'rgba(17,24,39,0.35)' : '#111827', { y2: true, w: state.rkLvl ? 1 : 1.5, ht: '%{y:.2f}' })]),
           layout: { legend: legendBelow, yaxis: logAx(nm('מחיר (דולר)', 'Price (USD)')), yaxis2: y2(riskAx()), xaxis: xDate({ title: { text: nm('יום', 'Day') } }), shapes: bandShapes('y2') } }; };
       altFigs.risk = altRiskFig; altFigs.riskprice = altRiskFig;
       const altRiskBox = (title) => (m, a) => { const A0 = altM(m, a); if (!A0) return '<div class="rk-now"><p class="muted">' + (he() ? 'הנתונים של ' + a + ' עוד לא חושבו (יגיעו בעדכון הבא).' : a + ' data not computed yet (comes with the next update).') + '</p></div>';
