@@ -1553,7 +1553,7 @@
         window.__riskMetaP = (async () => {
           for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'risk_meta.json'); if (j && j.current) return j; } catch (_) { /* next */ } }
           return null;
-        })().then((j) => { window.__riskMeta = j; if (j && fin(state.live.price) && window.__riskLive) window.__riskLive(state.live.price, true); if (j && /^#c-(risk|logreg|stbr)/.test(location.hash)) route(); return j; });
+        })().then((j) => { window.__riskMeta = j; if (j && fin(state.live.price) && window.__riskLive) window.__riskLive(state.live.price, true); if (j && /^#c-(risk|logreg|stbr|modelboard|models|cycscen)/.test(location.hash)) route(); return j; });
       }
       const he = () => I.lang === 'he';
       const f2 = (v) => (fin(v) ? v.toFixed(2) : '—');
@@ -2949,6 +2949,87 @@
           H() ? 'הטבלה מתחת מראה את שלושת הקווים ב-1 בינואר של כל שנה עד 10 שנים קדימה. "הוגן" הוא הקו שהמחיר חוזר אליו לאורך זמן; "תמיכה" ו"התנגדות" הם הקצוות ההיסטוריים.' : 'The table below shows the three lines on January 1 of each year for 10 years ahead. "Fair" is the line price returns to over time; "support" and "resistance" are the historical extremes.',
           '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? 'אם המחיר יחזור לקו ההוגן בעוד שנה, זה ' + usdS(d.plFit(t + 365 * DAY)) + ' (' + pcS(d.plFit(t + 365 * DAY) / p - 1) + ' מהיום). זו לא תחזית לזמן, רק המקום שאליו המחיר נמשך היסטורית.' : 'If price returns to the fair line in a year, that is ' + usdS(d.plFit(t + 365 * DAY)) + ' (' + pcS(d.plFit(t + 365 * DAY) / p - 1) + ' from today). Not a timing forecast, only where price was pulled historically.')]);
       }, true);
+    }
+    // ----- model board (2026-12-02, ITC-style items 2+3): every projection model in one table with a uniform 0-1 risk
+    // (percentile of today's log(price / model) within that model's own history since 2012), the typical miss over all
+    // history and since 2022 (reliability), consensus fair value today and in a year. First chart of the Projections category.
+    {
+      const H = () => I.lang === 'he';
+      const fx = (v, n = 2) => (fin(v) ? v.toFixed(n) : '—');
+      const pcS = (v) => (fin(v) ? (v >= 0 ? '+' : '') + Math.round(v * 100) + '%' : '—');
+      const usdS = (v) => (fin(v) ? '$' + Math.round(v).toLocaleString('en-US') : '—');
+      const zc = (r) => (r < 0.2 ? '#2563eb' : r < 0.4 ? '#16a34a' : r < 0.6 ? '#ca8a04' : r < 0.8 ? '#ea580c' : '#dc2626');
+      const zt = (r) => (H() ? (r < 0.2 ? 'זול מאוד' : r < 0.4 ? 'זול' : r < 0.6 ? 'הוגן' : r < 0.8 ? 'יקר' : 'יקר מאוד') : (r < 0.2 ? 'very cheap' : r < 0.4 ? 'cheap' : r < 0.6 ? 'fair' : r < 0.8 ? 'expensive' : 'very expensive'));
+      const lgD = (tm) => Math.log10(Math.max((tm - GENESIS) / DAY, 1));
+      const MODELS = () => {
+        const rm = window.__riskMeta && window.__riskMeta.live, mv = d.c.mvrv;
+        return [
+          { k: 'ltpl', n: ['חוק החזקה (Bitbo)', 'Power law (Bitbo)'], f: (tm) => ltpl('fit', tm), go: 'powerlaw', fam: 'pl' },
+          { k: 'pl', n: ['חוק החזקה (הקו שלנו)', 'Power law (our line)'], f: (tm) => d.plFit(tm), go: 'pltable', fam: 'pl' },
+          { k: 'hpr', n: ['Rainbow HPR', 'Rainbow HPR'], f: (tm) => 10 ** (-18.138 + 6.1005 * lgD(tm)), go: 'rainbow', fam: 'pl' },
+          { k: 'logreg', n: ['רגרסיה לוגריתמית', 'Log regression'], f: (tm) => (rm ? 10 ** (rm.a + rm.b * lgD(tm)) : NaN), go: 'logreg', fam: 'reg' },
+          { k: 's2f', n: ['Stock-to-Flow', 'Stock-to-Flow'], f: (tm) => (s2f463 ? at({ t0: supX.t0, v: s2f463 }, tm) : NaN), go: 's2f', fam: 's2f' },
+          { k: 'rp', n: ['Realized Price (און-צ\'יין)', 'Realized Price (on-chain)'], f: (tm) => { const m = at(mv, tm), p = at(P, tm); return fin(m) && m > 0 ? p / m : NaN; }, go: 'realized', fam: 'chain', floor: true }];
+      };
+      const evalM = (M) => {
+        let i = P.v.length - 1; while (i > 0 && !fin(P.v[i])) i--; const t = tAt(P, i), p = P.v[i];
+        let mNow = M.f(t); if (M.k === 'rp' && !fin(mNow)) { const mv0 = d.c.mvrv; let j = mv0 ? mv0.v.length - 1 : -1; while (j > 0 && !fin(mv0.v[j])) j--; if (j > 0) mNow = at(P, tAt(mv0, j)) / mv0.v[j]; }
+        if (M.k === 'rp' && !fin(mNow)) { const rm = window.__riskMeta && window.__riskMeta.live; mNow = rm ? rm.real_price : NaN; }
+        const rs = [], all = [], since = [];
+        for (let tm = toT('2012-01-01'); tm < t; tm += 7 * DAY) { const pp = at(P, tm), mm = M.f(tm); if (fin(pp) && fin(mm) && mm > 0) { const r = Math.log10(pp / mm); rs.push(r); all.push(Math.abs(r)); if (tm >= toT('2022-01-01')) since.push(Math.abs(r)); } }
+        const rNow = Math.log10(p / mNow), sorted = rs.slice().sort((a, b) => a - b);
+        let below = 0; for (const x of sorted) if (x < rNow) below++;
+        const med = (a) => { const s0 = a.slice().sort((x, y) => x - y); return s0.length ? s0[Math.floor(s0.length / 2)] : NaN; };
+        const missAll = 10 ** med(all) - 1, missNew = 10 ** med(since) - 1;
+        return { M, t, p, mNow, ratio: p / mNow, risk: sorted.length ? below / sorted.length : NaN, missAll, missNew, next: M.f(t + 365 * DAY) };
+      };
+      const stars = (miss) => (miss < 0.35 ? 3 : miss < 0.7 ? 2 : 1);
+      add('projection', 'modelboard', null);
+      {
+        const s = L.find((x) => x.id === 'modelboard');
+        if (s) {
+          delete s.html;
+          const chart = figure(() => { const E = MODELS().map(evalM).filter((e) => fin(e.risk)).sort((a, b) => a.risk - b.risk);
+            return { xNum: true, margin: { l: 190, r: 30, b: 50 }, traces: [{ type: 'bar', orientation: 'h', y: E.map((e) => e.M.n[H() ? 0 : 1] + '  ' + fx(e.risk, 2)), x: E.map((e) => e.risk), marker: { color: E.map((e) => zc(e.risk)) }, hovertemplate: '%{x:.2f}<extra></extra>', name: nm('ציון 0–1', '0–1 score') }],
+              layout: { showlegend: false, xaxis: { type: 'linear', range: [0, 1], dtick: 0.2, title: { text: nm('0 = הכי זול בהיסטוריה של המודל · 1 = הכי יקר', '0 = cheapest in the model\'s history · 1 = most expensive') } }, yaxis: { type: 'category', automargin: true },
+                shapes: [0.2, 0.4, 0.6, 0.8].map((x) => ({ type: 'line', xref: 'x', yref: 'paper', x0: x, x1: x, y0: 0, y1: 1, line: { color: '#cbd5e1', dash: 'dot', width: 1 } })) } }; });
+          s.build = (box) => {
+            const E = MODELS().map(evalM).filter((e) => fin(e.mNow)), he = H();
+            if (state.thumbMode) { box.innerHTML = '<div class="rk-mini">' + E.map((e) => '<span style="background:' + zc(e.risk) + '">' + e.M.k.toUpperCase() + ' ' + fx(e.risk, 2) + '</span>').join('') + '</div>'; return { html: true }; }
+            const rel = E.filter((e) => e.M.k !== 's2f' && !e.M.floor), p = E[0].p;
+            const medV = (a) => { const s0 = a.filter(fin).sort((x, y) => x - y); return s0.length ? (s0.length % 2 ? s0[(s0.length - 1) / 2] : (s0[s0.length / 2 - 1] + s0[s0.length / 2]) / 2) : NaN; };
+            const consNow = medV(rel.map((e) => e.mNow)), consNext = medV(rel.map((e) => e.next)), consRisk = medV(rel.map((e) => e.risk));
+            const rp = E.find((e) => e.M.k === 'rp');
+            let html = '<div class="rk-now" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + zc(consRisk) + '"><b style="color:' + zc(consRisk) + '">' + fx(consRisk, 2) + '</b><span>' + zt(consRisk) + '</span></div><div class="rk-t"><h4>' + (he ? 'לוח מודלים · מה זה אומר עכשיו' : 'Model board · what it says now') + '</h4>' +
+              '<p>' + (he ? 'כל מודלי המחיר במקום אחד. לכל מודל: מחיר המודל היום, כמה המחיר רחוק ממנו, <b>ציון 0–1 אחיד</b> (איפה היחס בין המחיר למודל נמצא היום ביחס לכל ההיסטוריה של אותו מודל: 0 = הכי זול שהיה, 1 = הכי יקר), ו<b>מדד אמינות</b> (בכמה המודל מפספס בדרך כלל).'
+                : 'Every price model in one place. For each: the model price today, how far price is from it, a <b>uniform 0–1 score</b> (where price/model sits today versus that model\'s whole history: 0 = cheapest ever, 1 = most expensive), and a <b>reliability</b> measure (how much the model usually misses).') + '</p>' +
+              '<p><b>' + (he ? 'הקונצנזוס היום: ' : 'Consensus today: ') + '</b>' + (he ? 'השווי ההוגן (חציון המודלים האמינים, בלי S2F) הוא ' + usdS(consNow) + '. המחיר ' + usdS(p) + ' הוא ' + pcS(p / consNow - 1) + ' ממנו, וציון הקונצנזוס ' + fx(consRisk, 2) + ' (' + zt(consRisk) + '). בעוד שנה הקו ההוגן יעמוד על כ-' + usdS(consNext) + '.' + (rp ? ' רצפת האון-צ\'יין (Realized Price, מחיר הקנייה הממוצע של כל המחזיקים): ' + usdS(rp.mNow) + ' (' + pcS(p / rp.mNow - 1) + ').' : '')
+                : 'The fair value (median of the reliable models, without S2F) is ' + usdS(consNow) + '. Price ' + usdS(p) + ' is ' + pcS(p / consNow - 1) + ' from it, consensus score ' + fx(consRisk, 2) + ' (' + zt(consRisk) + '). In a year the fair line will be about ' + usdS(consNext) + '.' + (rp ? ' The on-chain floor (Realized Price, average cost of all holders): ' + usdS(rp.mNow) + ' (' + pcS(p / rp.mNow - 1) + ').' : '')) + '</p>' +
+              '<p><b>' + (he ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (he ? (consRisk < 0.2 ? 'כמעט כל המודלים אומרים שביטקוין זול מאוד ביחס להיסטוריה שלהם. זה מה שהם הראו בכל תחתיות המחזור. זה לא אומר שהמחיר לא ירד עוד, אבל לטווח ארוך הנקודה אטרקטיבית.' : consRisk > 0.8 ? 'המודלים מראים מחיר יקר מאוד ביחס להיסטוריה, כמו בשיאי מחזור.' : 'המודלים מראים מחיר באזור ביניים.') + (consRisk < 0.03 ? ' <b>שימו לב:</b> המחיר נמצא היום ביחס הנמוך ביותר אי פעם לרוב המודלים. זה לא רק "זול": זה גם סימן שהמודלים עצמם, שנבנו על הצמיחה המהירה של השנים הראשונות, כנראה מעריכים יתר על המידה את הקו ההוגן כי התשואות פוחתות. לכן הקונצנזוס הוא תקרה אופטימית, ולא מחיר שהשוק "חייב" לחזור אליו.' : '') + ' לתרחישי השיא והתחתית של המחזור, ראו "תרחישי תשואה למחזור".'
+                : (consRisk < 0.2 ? 'Almost every model says bitcoin is very cheap versus its history. That is what they showed at every cycle low. It does not mean price cannot fall further, but long term the level is attractive.' : consRisk > 0.8 ? 'The models show a very expensive price versus history, as at cycle tops.' : 'The models show a middle zone.') + (consRisk < 0.03 ? ' <b>Note:</b> price is at its lowest ratio ever to most models. That is not only "cheap": it also suggests the models, built on the fast growth of the early years, probably overstate the fair line as returns diminish. So the consensus is an optimistic ceiling, not a price the market "must" return to.' : '') + ' For cycle peak and low scenarios see "Cycle return scenarios".') + ' <a href="#c-cycscen">' + (he ? '← לתרחישי תשואה למחזור' : '→ Cycle return scenarios') + '</a></p>' +
+              '<p class="rk-dis">' + (he ? 'הציון האחיד מחליף את הסולמות השונים של כל גרף (סטיות, צבעים, יחסים) בסולם אחד, כמו ב-Into The Cryptoverse. מחושב מהמחיר החי. לא ייעוץ השקעות.' : 'The uniform score replaces each chart\'s own scale (deviations, colours, ratios) with one scale, as Into The Cryptoverse does. Computed from the live price. Not investment advice.') + '</p></div></div>';
+            html += '<div class="ef-plot mb-plot"></div>';
+            html += '<div class="rk-table" dir="' + (he ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (he ? 'מודל' : 'Model') + '</th><th>' + (he ? 'מחיר המודל היום' : 'Model price today') + '</th><th>' + (he ? 'המחיר ממנו' : 'Price vs model') + '</th><th>' + (he ? 'ציון 0–1' : '0–1 score') + '</th><th>' + (he ? 'החטאה רגילה<br>מאז 2012' : 'Typical miss<br>since 2012') + '</th><th>' + (he ? 'החטאה רגילה<br>מאז 2022' : 'Typical miss<br>since 2022') + '</th><th>' + (he ? 'אמינות' : 'Reliability') + '</th><th>' + (he ? 'בעוד שנה' : 'In a year') + '</th></tr></thead><tbody>';
+            E.forEach((e) => {
+              const st = stars(e.missNew), broke = e.M.k === 's2f' || (e.missNew > 1.5 * e.missAll && e.missNew > 0.5);
+              const tp = '<h5>' + e.M.n[he ? 0 : 1] + '</h5><p>' + (he ? 'מחיר המודל היום ' + usdS(e.mNow) + '; המחיר ' + pcS(e.ratio - 1) + ' ממנו. הציון ' + fx(e.risk, 2) + ' אומר שרק ב-' + Math.round(e.risk * 100) + '% מהשבועות מאז 2012 המחיר היה נמוך יותר ביחס למודל הזה.' : 'Model price today ' + usdS(e.mNow) + '; price is ' + pcS(e.ratio - 1) + ' from it. Score ' + fx(e.risk, 2) + ' means price was lower versus this model in only ' + Math.round(e.risk * 100) + '% of weeks since 2012.') + '</p><p>' +
+                (he ? 'בדרך כלל המחיר היה ' + Math.round(e.missAll * 100) + '% מהמודל (לכל כיוון) מאז 2012, ו-' + Math.round(e.missNew * 100) + '% מאז 2022.' + (broke ? ' <b>המודל סוטה הרבה יותר בשנים האחרונות: הוא מאבד אמינות.</b>' : '') + (e.M.floor ? ' זו רצפה, לא שווי הוגן: בתחתיות המחיר ירד אליה או מתחתיה.' : '')
+                  : 'Price was usually ' + Math.round(e.missAll * 100) + '% from the model (either way) since 2012, and ' + Math.round(e.missNew * 100) + '% since 2022.' + (broke ? ' <b>The model misses much more in recent years: it is losing reliability.</b>' : '') + (e.M.floor ? ' This is a floor, not a fair value: at lows price fell to it or below.' : '')) + '</p>';
+              html += '<tr class="mx-row" data-go="' + e.M.go + '"' + window.__tipAttr(tp) + '><td><b>' + e.M.n[he ? 0 : 1] + '</b>' + (e.M.floor ? '<small class="mx-en">' + (he ? 'רצפה' : 'floor') + '</small>' : '') + '</td><td><bdi dir="ltr">' + usdS(e.mNow) + '</bdi></td><td><bdi dir="ltr">' + pcS(e.ratio - 1) + '</bdi></td><td><span class="rk-pill" style="background:' + zc(e.risk) + '">' + fx(e.risk, 2) + '</span></td><td>±' + Math.round(e.missAll * 100) + '%</td><td>±' + Math.round(e.missNew * 100) + '%</td><td title="' + st + '/3">' + '★'.repeat(st) + '<span class="muted">' + '★'.repeat(3 - st) + '</span>' + (broke ? ' <small style="color:#dc2626">' + (he ? 'נשבר' : 'broken') + '</small>' : '') + '</td><td><bdi dir="ltr">' + (e.M.floor ? '—' : usdS(e.next)) + '</bdi></td></tr>';
+            });
+            html += '<tr class="sc-cons"><td><b>' + (he ? 'קונצנזוס (בלי S2F ורצפה)' : 'Consensus (no S2F, no floor)') + '</b></td><td><b><bdi dir="ltr">' + usdS(consNow) + '</bdi></b></td><td><bdi dir="ltr">' + pcS(p / consNow - 1) + '</bdi></td><td><span class="rk-pill" style="background:' + zc(consRisk) + '">' + fx(consRisk, 2) + '</span></td><td></td><td></td><td></td><td><bdi dir="ltr">' + usdS(consNext) + '</bdi></td></tr>';
+            html += '</tbody></table></div><div class="rk-legend" dir="' + (he ? 'rtl' : 'ltr') + '"><b>' + (he ? 'מקרא: ' : 'Legend: ') + '</b>' + (he
+              ? '<span>"ציון 0–1" = איפה היחס בין המחיר למודל נמצא היום ביחס לכל ההיסטוריה של אותו מודל מאז 2012: <i style="background:#2563eb"></i>זול מאוד <i style="background:#16a34a"></i>זול <i style="background:#ca8a04"></i>הוגן <i style="background:#ea580c"></i>יקר <i style="background:#dc2626"></i>יקר מאוד</span><span>"החטאה רגילה" = כמה רחוק היה המחיר מהמודל בשבוע טיפוסי (חציון). קטן יותר = המודל עוקב טוב יותר אחרי המחיר</span><span>אמינות: ★★★ החטאה עד 35% מאז 2022 · ★★ עד 70% · ★ יותר. "נשבר" = מאז 2022 המודל מחטיא הרבה יותר מבעבר</span><span class="muted">לחיצה על שורה פותחת את הגרף של המודל. העבירו את העכבר להסבר.</span>'
+              : '<span>"0–1 score" = where price/model sits today versus that model\'s whole history since 2012: <i style="background:#2563eb"></i>very cheap <i style="background:#16a34a"></i>cheap <i style="background:#ca8a04"></i>fair <i style="background:#ea580c"></i>expensive <i style="background:#dc2626"></i>very expensive</span><span>"Typical miss" = how far price was from the model in a typical week (median). Smaller = the model tracks price better</span><span>Reliability: ★★★ miss up to 35% since 2022 · ★★ up to 70% · ★ more. "Broken" = since 2022 the model misses much more than before</span><span class="muted">Click a row to open the model\'s chart. Hover for an explanation.</span>') + '</div>';
+            box.innerHTML = html; window.__rowTips(box);
+            box.querySelectorAll('.mx-row').forEach((tr) => tr.addEventListener('click', () => { if (!matchMedia('(hover: none)').matches) location.hash = '#c-' + tr.dataset.go; }));
+            return chart(box.querySelector('.mb-plot'));
+          };
+        }
+        // the board opens the Projections category
+        const i0 = L.findIndex((x) => x.cat === 'projection'), ib = L.findIndex((x) => x.id === 'modelboard');
+        if (i0 >= 0 && ib > i0) L.splice(i0, 0, L.splice(ib, 1)[0]);
+      }
     }
     return L;
   }

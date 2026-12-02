@@ -725,3 +725,4 @@ html[lang="en"] .ef-bar { direction: ltr; }
 /* projection boxes: table charts keep their natural height */
 .cp-chart:has(.pj-plain) { height: auto; min-height: 0; }
 .pj-plain { margin-top: 10px; }
+.mb-plot { height: 300px; margin: 6px 0 10px; }

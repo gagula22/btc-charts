@@ -1020,4 +1020,27 @@ How to read it: on the chart, the coloured boxes on the right are each model's p
 The 20 coins: for each coin you see how many times it rose in the last cycle versus bitcoin, how far it is from its peak, and its beta (how much it moves when bitcoin moves 1%). Each bitcoin scenario is translated into the coin's price from that.
 
 Limits: only 3–4 past cycles for bitcoin, and one for most altcoins. Beta changes, and altcoins sometimes "wake up" late in a cycle. The market can break any pattern.`);
+  E('modelboard', ['לוח מודלים: כל מודלי המחיר במבט אחד', 'Model Board: Every Price Model at a Glance'], ['כל מודלי המחיר בטבלה אחת: מחיר המודל היום, ציון 0–1 אחיד, כמה כל מודל אמין, וקונצנזוס.', 'Every price model in one table: the model price today, a uniform 0–1 score, how reliable each model is, and a consensus.'],
+    [`מה זה: לכל מודל מחיר באתר יש סולם משלו: סטיות, צבעים, יחסים. כאן כולם מתורגמים לסולם אחד, כמו ב-Into The Cryptoverse: ציון 0–1 שאומר איפה היחס בין המחיר למודל נמצא היום ביחס לכל ההיסטוריה של אותו מודל מאז 2012. 0 = הכי זול שהיה, 1 = הכי יקר.
+
+המודלים: חוק החזקה (שתי גרסאות), Rainbow HPR, רגרסיה לוגריתמית, Stock-to-Flow, ו-Realized Price (און-צ'יין, משמש כרצפה).
+
+איך יודעים אם מודל טוב (קריטריונים להצלחה): לכל מודל מחושבת "החטאה רגילה": כמה רחוק היה המחיר מהמודל בשבוע טיפוסי, מאז 2012 ומאז 2022. מודל טוב מחטיא מעט ובאופן יציב. אם ההחטאה מאז 2022 גדולה בהרבה מבעבר, המודל מסומן "נשבר" (כך קרה ל-S2F). הכוכבים: ★★★ החטאה עד 35%, ★★ עד 70%, ★ יותר.
+
+קונצנזוס: החציון של המודלים האמינים (בלי S2F ובלי הרצפה). זה השווי ההוגן המשוקלל של היום ובעוד שנה.
+
+מה זה אומר בזמן אמת: בתיבה למעלה מופיעים הקונצנזוס, הציון והמסקנה, ומתעדכנים עם המחיר.
+
+מגבלות: כל המודלים נבנו בדיעבד על אותה היסטוריה, ולכן הם לא בלתי תלויים לגמרי. ציון נמוך אומר "זול ביחס לעבר", לא "המחיר לא ירד".`,
+     `What it is: every price model on the site has its own scale: deviations, colours, ratios. Here they are all translated to one scale, as Into The Cryptoverse does: a 0–1 score of where price/model sits today versus that model's whole history since 2012. 0 = cheapest ever, 1 = most expensive.
+
+The models: power law (two versions), Rainbow HPR, log regression, Stock-to-Flow, and Realized Price (on-chain, used as a floor).
+
+How to tell a good model (success criteria): each model gets a "typical miss": how far price was from it in a typical week, since 2012 and since 2022. A good model misses little and steadily. If the miss since 2022 is much larger than before, the model is marked "broken" (as happened to S2F). Stars: ★★★ miss up to 35%, ★★ up to 70%, ★ more.
+
+Consensus: the median of the reliable models (no S2F, no floor). That is today's combined fair value and in a year.
+
+What it says live: the box above shows the consensus, the score and a conclusion, updating with the price.
+
+Limits: all models were built in hindsight on the same history, so they are not fully independent. A low score means "cheap versus the past", not "price cannot fall".`]);
 })(window.TX);
