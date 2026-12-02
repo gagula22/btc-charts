@@ -17,6 +17,7 @@ on:
     paths:
       - "scripts/fetch_data.py"
       - "scripts/fetch_bubbles.py"
+      - "scripts/risk_model.py"
       - ".github/workflows/update-data.yml"
 
 permissions:
