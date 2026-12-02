@@ -1779,6 +1779,269 @@
     ov('tetheryoy', macroYoY('usdt_cap', nm('היצע Tether', 'Tether Supply'), nm('שווי Tether (דולר)', 'Tether Cap (USD)'), toT('2016-03-01'), { daily: true, log: true, y2Range: [-60, 400], levelHT: '$%{y:,.3s}', barName: nm('Tether שינוי שנתי %', 'Tether YoY %') }));
     add('macro', 'tethermom', null);
     ov('tethermom', macroYoY('usdt_cap', nm('היצע Tether', 'Tether Supply'), nm('שווי Tether (דולר)', 'Tether Cap (USD)'), toT('2016-03-01'), { daily: true, log: true, lagDays: 30, y2Range: [-25, 50], levelHT: '$%{y:,.3s}', barName: nm('Tether שינוי חודשי %', 'Tether MoM %'), barTitle: nm('שינוי חודשי %', 'MoM %') }));
+
+    // ----- macro indicators from FRED (2026-12-02, inspired by Into The Cryptoverse's macro page) -----
+    // Each chart: the indicator (left axis), BTC price (right, log), US recessions shaded, zone lines, and a live
+    // "what it says now" box: latest value + date, change over 3 / 12 months, zone meaning, signal for risk assets, what to watch.
+    // 'macroboard' gathers every indicator in one table with an overall reading (also used by the dashboard card).
+    {
+      const MF = toT('2007-01-01');
+      const H = () => I.lang === 'he';
+      const rkE = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+      const MC = { g: '#16a34a', lg: '#65a30d', y: '#ca8a04', o: '#ea580c', r: '#dc2626', b: '#2563eb' };
+      const sgn = (v, n = 2) => (fin(v) ? (v >= 0 ? '+' : '') + v.toFixed(n) : '—');
+      const MON_HE = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+      const MON_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+      const dateTxt = (tm, freq) => { const dt = new Date(tm * 1000), m = dt.getUTCMonth(), y = dt.getUTCFullYear();
+        if (freq === 'm') return H() ? MON_HE[m] + ' ' + y : MON_EN[m] + ' ' + y;
+        if (freq === 'q') return 'Q' + (Math.floor(m / 3) + 1) + ' ' + y;
+        return isoD(tm); };
+      const FREQ = { d: ['יומי', 'daily'], w: ['שבועי', 'weekly'], m: ['חודשי', 'monthly'], q: ['רבעוני', 'quarterly'] };
+      // the series as shown: level, YoY %, monthly change, or scaled level
+      const mSeries = (c) => {
+        const r = rawS(c.key, MF - 800 * DAY); if (r.x.length < 3) return null;
+        let s = r;
+        if (c.tr === 'yoy') s = pctChg(r, lagIdx(r, 365));
+        else if (c.tr === 'mchg') { const x = [], y = []; for (let i = 1; i < r.y.length; i++) { x.push(r.x[i]); y.push(r.y[i] - r.y[i - 1]); } s = { x, y }; }
+        if (c.scale) s = { x: s.x, y: s.y.map((v) => v * c.scale) };
+        const keep = s.x.map((tm) => tm >= MF - 400 * DAY);
+        return { x: s.x.filter((_, i) => keep[i]), y: s.y.filter((_, i) => keep[i]) };
+      };
+      const valAt = (s, tm) => { let v = NaN; for (let i = 0; i < s.x.length && s.x[i] <= tm; i++) v = s.y[i]; return v; };
+      const zoneOf = (c, v) => c.zones.find((z) => v < z[0]) || c.zones[c.zones.length - 1];
+      const recShapes = () => {
+        const r = rawS('mx_usrec', MF), out = []; let st = null;
+        r.x.forEach((tm, i) => { if (r.y[i] >= 1 && st === null) st = tm; if (r.y[i] < 1 && st !== null) { out.push([st, tm]); st = null; } });
+        if (st !== null) out.push([st, r.x[r.x.length - 1] + 31 * DAY]);
+        return out.map(([a, b]) => ({ type: 'rect', xref: 'x', yref: 'paper', x0: isoD(a), x1: isoD(b), y0: 0, y1: 1, fillcolor: 'rgba(148,163,184,0.22)', line: { width: 0 }, layer: 'below' }));
+      };
+      // reading = everything the box and the board need
+      const mRead = (c) => {
+        const s = mSeries(c); if (!s || !s.x.length) return null;
+        const i = s.x.length - 1, tm = s.x[i], v = s.y[i];
+        const v3 = valAt(s, tm - 91 * DAY), v12 = valAt(s, tm - 365 * DAY);
+        const avg3 = c.avg3 ? s.y.slice(-3).reduce((a, b) => a + b, 0) / Math.min(3, s.y.length) : v;
+        const z = zoneOf(c, v), sg = c.sig(v, v - v3, v - v12, s, avg3);
+        return { c, s, tm, v, v3, v12, c3: v - v3, c12: v - v12, avg3, z, sig: sg[0], why: sg[1], whyEn: sg[2] };
+      };
+      const fmtV = (c, v) => (!fin(v) ? '—' : c.fmt ? c.fmt(v) : v.toFixed(c.dp == null ? 2 : c.dp) + (c.u || ''));
+      const trendWord = (c, ch) => { const e = c.eps || 0.05; if (!fin(ch)) return ['', ''];
+        return Math.abs(ch) < e ? ['יציב', 'flat'] : ch > 0 ? ['עולה', 'rising'] : ['יורד', 'falling']; };
+      const SIG = { 1: ['רוח גבית לנכסי סיכון', 'tailwind for risk assets', '#16a34a', '▲'], 0: ['ניטרלי', 'neutral', '#64748b', '●'], '-1': ['רוח נגדית לנכסי סיכון', 'headwind for risk assets', '#dc2626', '▼'] };
+      const mBox = (rd) => {
+        const c = rd.c, he = H(), z = rd.z, col = MC[z[1]], sg = SIG[rd.sig], tw3 = trendWord(c, rd.c3), tw12 = trendWord(c, rd.c12);
+        const ch = (x) => (c.fmtCh ? c.fmtCh(x) : sgn(x, c.dp == null ? 2 : c.dp) + (c.u === '%' ? (he ? ' נק\' אחוז' : ' pp') : ''));
+        return '<div class="rk-now" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + col + '"><b style="color:' + col + '">' + fmtV(c, rd.v) + '</b><span>' + z[he ? 2 : 3] + '</span></div>' +
+          '<div class="rk-t"><h4>' + c.t[he ? 0 : 1] + (he ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' +
+          '<p><b>' + (he ? 'הנתון האחרון (' : 'Latest (') + dateTxt(rd.tm, c.freq) + '): ' + fmtV(c, rd.v) + '.</b> ' +
+          (he ? 'לפני 3 חודשים ' + fmtV(c, rd.v3) + ' (' + ch(rd.c3) + ', ' + tw3[0] + '), לפני שנה ' + fmtV(c, rd.v12) + ' (' + ch(rd.c12) + ', ' + tw12[0] + ').'
+            : '3 months ago ' + fmtV(c, rd.v3) + ' (' + ch(rd.c3) + ', ' + tw3[1] + '), a year ago ' + fmtV(c, rd.v12) + ' (' + ch(rd.c12) + ', ' + tw12[1] + ').') +
+          (c.avg3 ? (he ? ' ממוצע 3 החודשים האחרונים: ' : ' Last 3-month average: ') + fmtV(c, rd.avg3) + '.' : '') + '</p>' +
+          '<p>' + z[he ? 4 : 5] + '</p>' +
+          '<p><b style="color:' + sg[2] + '">' + sg[3] + ' ' + (he ? 'מה זה אומר לביטקוין: ' : 'What it means for bitcoin: ') + sg[he ? 0 : 1] + '.</b> ' + (he ? rd.why : rd.whyEn) + '</p>' +
+          '<p class="muted"><b>' + (he ? 'מה לחפש בהמשך: ' : 'What to watch next: ') + '</b>' + c.next[he ? 0 : 1] + '</p>' +
+          '<p class="rk-dis">' + (he ? 'מקור: FRED (הפד של סנט לואיס), סדרה ' : 'Source: FRED (St. Louis Fed), series ') + c.fred + ' · ' + FREQ[c.freq][he ? 0 : 1] +
+          (he ? ' · נשאב אוטומטית כל שעתיים; הנתון מתעדכן כשהממשלה מפרסמת. אזורים מוצללים = מיתון בארה"ב. תיאור, לא ייעוץ השקעות.' : ' · pulled automatically every 2 hours; the value changes when the government publishes. Shaded areas = US recessions. A description, not investment advice.') + '</p></div></div>';
+      };
+      const mChart = (c) => () => {
+        const s = mSeries(c); if (!s || s.x.length < 3) return null;
+        const sx = { x: s.x.filter((tm) => tm >= MF), y: s.y.filter((_, i) => s.x[i] >= MF) };
+        const name = c.t[H() ? 0 : 1], ht = '%{y:,.' + (c.dp == null ? 2 : c.dp) + 'f}' + (c.u || '');
+        const main = c.bars ? { type: 'bar', name, x: sx.x, y: sx.y, marker: { color: sx.y.map((v) => MC[zoneOf(c, v)[1]]) }, hovertemplate: ht + '<extra></extra>' }
+          : ln(name, sx, '#1d4ed8', { w: 2, ht });
+        const lines = c.zones.slice(0, -1).map((z) => hline(z[0], '#94a3b8', 'dot', 'y'));
+        return { traces: [main, ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, MF), '#f2a900', { y2: true, w: 1.2, ht: priceHT })],
+          layout: { legend: legendBelow, bargap: 0.1, yaxis: linAx(c.yt[H() ? 0 : 1], c.yr ? { range: c.yr, autorange: false } : {}),
+            yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
+            shapes: recShapes().concat(lines, c.zero ? [hline(0, '#475569', 'solid', 'y')] : []) } };
+      };
+      // un-inversion of the yield curve: months since it last turned positive after being negative
+      const sinceUninv = (s) => { let last = null; for (let i = 1; i < s.y.length; i++) if (s.y[i - 1] < 0 && s.y[i] >= 0) last = s.x[i]; return last ? (s.x[s.x.length - 1] - last) / DAY / 30.4 : Infinity; };
+      const curveSig = (v, c3, c12, s) => {
+        if (v < 0) return [-1, 'העקום הפוך: ריבית קצרה גבוהה מארוכה. היסטורית זה קדם לכל מיתון מאז שנות ה-70, בדרך כלל בתוך 6–24 חודשים.', 'The curve is inverted: short rates above long rates. Historically this preceded every recession since the 1970s, usually within 6–24 months.'];
+        const m = sinceUninv(s);
+        if (m < 12) return [-1, 'העקום חזר לחיובי לפני ' + Math.round(m) + ' חודשים אחרי היפוך. היסטורית דווקא השלב הזה (התיישרות אחרי היפוך) הוא הזמן שבו מיתונים התחילו, ונכסי סיכון ירדו.', 'The curve turned positive ' + Math.round(m) + ' months ago after an inversion. Historically this re-steepening phase is when recessions began and risk assets fell.'];
+        if (m < 24) return [0, 'העקום חיובי כבר ' + Math.round(m) + ' חודשים אחרי היפוך. הסכנה ההיסטורית פוחתת, אבל עדיין בטווח שבו מיתונים הופיעו.', 'Positive for ' + Math.round(m) + ' months after an inversion. The historical danger is fading but still inside the window where recessions appeared.'];
+        return [1, 'עקום נורמלי (ריבית ארוכה מעל קצרה) בלי היפוך אחרון. מצב של כלכלה בריאה.', 'A normal curve (long above short) with no recent inversion. A healthy-economy setting.'];
+      };
+      const MX = [
+        { id: 'mxunrate', key: 'mx_unrate', fred: 'UNRATE', freq: 'm', t: ['שיעור האבטלה בארה"ב', 'US unemployment rate'], yt: ['אבטלה (%)', 'Unemployment (%)'], u: '%', dp: 1, eps: 0.1, grp: 'jobs',
+          zones: [[4, 'g', 'שוק עבודה חזק', 'strong labour market', 'אבטלה נמוכה מאוד: כמעט כל מי שרוצה לעבוד עובד. הכלכלה חזקה, אבל הפד לא ממהר להוריד ריבית.', 'Very low unemployment: almost everyone who wants a job has one. The economy is strong, but the Fed is in no hurry to cut rates.'],
+            [5, 'lg', 'נורמלי', 'normal', 'אבטלה בטווח הרגיל. מה שחשוב כאן הוא הכיוון: עלייה מהירה היא סימן מיתון.', 'Unemployment in its normal range. What matters here is direction: a fast rise is a recession sign.'],
+            [6.5, 'o', 'נחלש', 'weakening', 'אבטלה גבוהה מהרגיל: שוק העבודה נחלש, הצריכה בסכנה.', 'Above-normal unemployment: the labour market is weakening and spending is at risk.'],
+            [99, 'r', 'מיתוני', 'recessionary', 'אבטלה ברמה של מיתון.', 'Unemployment at recession levels.']],
+          sig: (v, c3, c12) => (c12 >= 0.5 ? [-1, 'האבטלה עלתה בחצי אחוז או יותר בשנה. עלייה כזו הופיעה כמעט רק לפני או בתוך מיתון; בשלב הראשון מניות וקריפטו נוטים לרדת, ורק אחר כך הורדות הריבית עוזרות.', 'Unemployment rose 0.5 pp or more in a year. Rises like this almost only came before or during recessions; risk assets tend to fall first, and only later do rate cuts help.']
+            : c12 <= -0.2 ? [1, 'האבטלה יורדת: הכלכלה מתחזקת, טוב לרווחים ולתיאבון הסיכון.', 'Unemployment is falling: the economy is strengthening, good for earnings and risk appetite.']
+              : [0, 'האבטלה יציבה יחסית. אין כאן כרגע איתות חזק לשום כיוון.', 'Unemployment is fairly stable. No strong signal either way right now.']),
+          next: ['עלייה של 0.5 נק\' אחוז מעל השפל של 12 החודשים (ראו "חוק סאם").', 'A rise of 0.5 pp above the 12-month low (see the Sahm rule).'] },
+        { id: 'mxsahm', key: 'mx_sahm', fred: 'SAHMREALTIME', freq: 'm', t: ['חוק סאם (אזהרת מיתון)', 'Sahm rule recession indicator'], yt: ['נקודות אחוז', 'Percentage points'], dp: 2, eps: 0.05, grp: 'jobs',
+          zones: [[0.3, 'g', 'רגוע', 'calm', 'ממוצע האבטלה של 3 חודשים קרוב לשפל של השנה האחרונה. אין סימן מיתון.', 'The 3-month average unemployment is close to its 12-month low. No recession sign.'],
+            [0.5, 'y', 'אזהרה', 'warning', 'האבטלה מתחילה לטפס. עוד לא טריגר, אבל המגמה מדאיגה.', 'Unemployment is starting to climb. Not a trigger yet, but the trend is worrying.'],
+            [99, 'r', 'טריגר מיתון', 'recession trigger', 'מעל 0.5: לפי חוק סאם, כל פעם שזה קרה מאז 1970 ארה"ב כבר הייתה בתחילת מיתון (חריג אחד: 2024).', 'Above 0.5: by the Sahm rule, every time this happened since 1970 the US was already entering a recession (one miss: 2024).']],
+          sig: (v) => (v >= 0.5 ? [-1, 'טריגר מיתון פעיל. היסטורית מניות ירדו בחודשים הראשונים של מיתון.', 'Recession trigger is on. Historically stocks fell in the first months of a recession.']
+            : v >= 0.3 ? [0, 'אזור אזהרה. כדאי לעקוב כל חודש.', 'Warning zone. Worth watching every month.'] : [1, 'אין סימן מיתון משוק העבודה.', 'No recession sign from the labour market.']),
+          next: ['חציית 0.5 (טריגר) או ירידה חזרה מתחת ל-0.3 (הרגעה).', 'A cross above 0.5 (trigger) or a drop back below 0.3 (all clear).'] },
+        { id: 'mxpayems', key: 'mx_payems', fred: 'PAYEMS', freq: 'm', tr: 'mchg', bars: true, avg3: true, t: ['תוספת משרות חודשית (NFP)', 'Monthly job gains (NFP)'], yt: ['אלפי משרות בחודש', 'Thousands of jobs per month'], dp: 0, eps: 20, grp: 'jobs', yr: [-800, 1200], zero: true,
+          fmt: (v) => (v >= 0 ? '+' : '') + Math.round(v) + (I.lang === 'he' ? ' אלף' : 'K'), fmtCh: (x) => (x >= 0 ? '+' : '') + Math.round(x),
+          zones: [[0, 'r', 'מאבדים משרות', 'losing jobs', 'המשק מאבד משרות: זה סימן מובהק של מיתון.', 'The economy is losing jobs: a clear recession sign.'],
+            [100, 'y', 'האטה', 'slowing', 'תוספת משרות חלשה: המשק מאט.', 'Weak job gains: the economy is slowing.'],
+            [250, 'g', 'צמיחה בריאה', 'healthy growth', 'תוספת משרות בריאה: הכלכלה צומחת בקצב טוב.', 'Healthy job gains: the economy is growing at a good pace.'],
+            [1e9, 'o', 'חם מאוד', 'very hot', 'תוספת משרות חזקה מאוד: יכולה ללחוץ על השכר והאינפלציה ולהשאיר את הריבית גבוהה.', 'Very strong gains: can push wages and inflation up and keep rates high.']],
+          sig: (v, c3, c12, s, a3) => (a3 < 0 ? [-1, 'ממוצע 3 חודשים שלילי: המשק מאבד משרות.', 'The 3-month average is negative: the economy is losing jobs.'] : a3 < 75 ? [0, 'קצב יצירת המשרות נחלש. אם זה ממשיך, זה מגדיל סיכוי למיתון אבל גם להורדות ריבית.', 'Job creation is slowing. If it continues, recession odds rise, but so do rate-cut odds.']
+            : a3 > 300 ? [0, 'שוק עבודה חם מאוד: טוב לכלכלה, אבל הפד עלול להשאיר ריבית גבוהה.', 'Very hot labour market: good for the economy, but the Fed may keep rates high.'] : [1, 'יצירת משרות בריאה: כלכלה צומחת בלי להתחמם יתר על המידה.', 'Healthy job creation: growth without overheating.']),
+          next: ['ממוצע 3 חודשים מתחת ל-0 (מיתון) או מתחת ל-100 אלף (האטה). שימו לב: החודשים האחרונים מתוקנים לעיתים קרובות.', 'A 3-month average below 0 (recession) or below 100K (slowdown). Note: recent months are often revised.'] },
+        { id: 'mxclaims', key: 'mx_claims', fred: 'ICSA', freq: 'w', scale: 0.001, t: ['תביעות אבטלה ראשוניות (שבועי)', 'Initial jobless claims (weekly)'], yt: ['אלפי תביעות בשבוע', 'Thousands per week'], dp: 0, eps: 8, grp: 'jobs', yr: [150, 450],
+          fmt: (v) => Math.round(v) + (I.lang === 'he' ? ' אלף' : 'K'), fmtCh: (x) => (x >= 0 ? '+' : '') + Math.round(x),
+          zones: [[250, 'g', 'נמוך', 'low', 'מעט אנשים מגישים תביעת אבטלה חדשה: פיטורים נדירים.', 'Few new jobless claims: layoffs are rare.'],
+            [300, 'y', 'עולה', 'rising', 'הפיטורים מתרבים. זה הנתון המהיר ביותר על שוק העבודה (מתפרסם כל יום חמישי).', 'Layoffs are picking up. This is the fastest labour-market data (published every Thursday).'],
+            [1e9, 'r', 'גבוה', 'high', 'רמת תביעות של האטה חדה או מיתון.', 'Claims at levels of a sharp slowdown or recession.']],
+          sig: (v, c3, c12) => (v >= 300 || c12 > 50 ? [-1, 'התביעות גבוהות או עלו חד בשנה: גל פיטורים.', 'Claims are high or up sharply over the year: a layoff wave.'] : v < 250 ? [1, 'פיטורים מעטים: שוק עבודה יציב.', 'Few layoffs: a stable labour market.'] : [0, 'עלייה מתונה. עדיין לא מדאיג.', 'A moderate rise. Not alarming yet.']),
+          next: ['עלייה מעל 300 אלף ונשארת שם כמה שבועות.', 'A rise above 300K that holds for several weeks.'] },
+        { id: 'mxcorecpi', key: 'mx_corecpi', fred: 'CPILFESL', freq: 'm', tr: 'yoy', t: ['אינפלציית ליבה (CPI בלי מזון ואנרגיה)', 'Core CPI inflation (ex food & energy)'], yt: ['שינוי שנתי (%)', 'Year-over-year (%)'], u: '%', dp: 2, eps: 0.1, grp: 'infl',
+          zones: [[2.5, 'g', 'קרוב ליעד', 'near target', 'האינפלציה קרובה ליעד של 2%. זה נותן לפד מרחב להוריד ריבית.', 'Inflation is close to the 2% target. That gives the Fed room to cut rates.'],
+            [3.5, 'y', 'מעל היעד', 'above target', 'האינפלציה עדיין מעל היעד. הפד נזהר בהורדות ריבית.', 'Inflation is still above target. The Fed is careful about cuts.'],
+            [99, 'r', 'גבוהה', 'high', 'אינפלציה גבוהה: לחץ על הפד להעלות או להשאיר ריבית גבוהה. כך היה ב-2022, שנה רעה לקריפטו.', 'High inflation: pressure on the Fed to hike or hold. That was 2022, a bad year for crypto.']],
+          sig: (v, c3) => (v < 2.5 ? [1, 'אינפלציה נמוכה מאפשרת לפד להוריד ריבית: כסף זול יותר, טוב לנכסי סיכון.', 'Low inflation lets the Fed cut: cheaper money, good for risk assets.'] : v > 3.5 ? [-1, 'אינפלציה גבוהה מרחיקה הורדות ריבית ושומרת כסף יקר.', 'High inflation pushes rate cuts away and keeps money expensive.']
+            : c3 < -0.15 ? [1, 'מעל היעד, אבל יורדת: הכיוון תומך בהורדות ריבית.', 'Above target but falling: the direction supports rate cuts.'] : c3 > 0.15 ? [-1, 'מעל היעד ועולה שוב: סיכון שהפד יעצור את ההורדות.', 'Above target and rising again: risk that the Fed pauses cuts.'] : [0, 'מעל היעד ויציבה: הפד ימשיך בזהירות.', 'Above target and steady: the Fed stays cautious.']),
+          next: ['ירידה מתחת ל-2.5% (מרחב להורדות) או עלייה חזרה מעל 3.5%.', 'A drop below 2.5% (room for cuts) or a rise back above 3.5%.'] },
+        { id: 'mxcorepce', key: 'mx_corepce', fred: 'PCEPILFE', freq: 'm', tr: 'yoy', t: ['אינפלציית PCE ליבה (המדד של הפד)', 'Core PCE inflation (the Fed\'s gauge)'], yt: ['שינוי שנתי (%)', 'Year-over-year (%)'], u: '%', dp: 2, eps: 0.1, grp: 'infl',
+          zones: [[2.3, 'g', 'ביעד', 'on target', 'המדד שהפד באמת מכוון אליו קרוב ל-2%.', 'The measure the Fed actually targets is close to 2%.'],
+            [3, 'y', 'מעל היעד', 'above target', 'מעט מעל היעד של הפד.', 'Somewhat above the Fed\'s target.'],
+            [99, 'r', 'גבוהה', 'high', 'רחוק מהיעד: הפד לא יוריד ריבית בקלות.', 'Far from target: the Fed will not cut easily.']],
+          sig: (v, c3) => (v < 2.3 ? [1, 'הפד ביעד שלו: מרחב להקלות.', 'The Fed is on target: room to ease.'] : v > 3 ? [-1, 'רחוק מהיעד: מדיניות הדוקה נשארת.', 'Far from target: tight policy stays.'] : c3 < -0.1 ? [1, 'יורדת לכיוון היעד.', 'Falling towards target.'] : [0, 'מעל היעד בלי ירידה ברורה.', 'Above target without a clear decline.']),
+          next: ['ירידה ל-2.3% ומטה.', 'A move to 2.3% or below.'] },
+        { id: 'mxt10y2y', key: 'mx_t10y2y', fred: 'T10Y2Y', freq: 'd', t: ['עקום התשואות: 10 שנים פחות 2 שנים', 'Yield curve: 10-year minus 2-year'], yt: ['פער (נק\' אחוז)', 'Spread (pp)'], dp: 2, eps: 0.1, grp: 'rates', zero: true,
+          zones: [[0, 'r', 'הפוך', 'inverted', 'ריבית לשנתיים גבוהה מריבית ל-10 שנים: השוק מצפה להאטה והורדות ריבית בעתיד.', 'The 2-year rate is above the 10-year: markets expect a slowdown and future cuts.'],
+            [0.5, 'y', 'שטוח', 'flat', 'עקום שטוח: אין פרמיה על הלוואה ארוכה.', 'A flat curve: no premium for lending long.'],
+            [99, 'g', 'נורמלי', 'normal', 'עקום חיובי ותלול: המצב הרגיל של כלכלה בריאה.', 'A positive, steep curve: the normal state of a healthy economy.']],
+          sig: curveSig, next: ['האם העקום נשאר חיובי, ומה קורה לאבטלה בזמן ההתיישרות.', 'Whether the curve stays positive, and what unemployment does during the re-steepening.'] },
+        { id: 'mxt10y3m', key: 'mx_t10y3m', fred: 'T10Y3M', freq: 'd', t: ['עקום התשואות: 10 שנים פחות 3 חודשים', 'Yield curve: 10-year minus 3-month'], yt: ['פער (נק\' אחוז)', 'Spread (pp)'], dp: 2, eps: 0.1, grp: 'rates', zero: true,
+          zones: [[0, 'r', 'הפוך', 'inverted', 'המדד שהפד של ניו יורק משתמש בו לחיזוי מיתון. הפוך = סיכוי מיתון גבוה.', 'The spread the New York Fed uses for recession odds. Inverted = high recession odds.'],
+            [0.75, 'y', 'שטוח', 'flat', 'עקום שטוח.', 'A flat curve.'],
+            [99, 'g', 'נורמלי', 'normal', 'עקום תקין.', 'A healthy curve.']],
+          sig: curveSig, next: ['כמו 10Y-2Y: התיישרות אחרי היפוך היא השלב לעקוב אחריו.', 'As with 10Y-2Y: re-steepening after an inversion is the phase to watch.'] },
+        { id: 'mxreal10', key: 'mx_real10', fred: 'DFII10', freq: 'd', t: ['ריבית ריאלית ל-10 שנים (TIPS)', '10-year real yield (TIPS)'], yt: ['ריבית ריאלית (%)', 'Real yield (%)'], u: '%', dp: 2, eps: 0.1, grp: 'rates', zero: true,
+          zones: [[0, 'g', 'שלילית', 'negative', 'ריבית אחרי אינפלציה שלילית: להחזיק מזומן ואג"ח מפסיד, אז כסף זורם לנכסים כמו ביטקוין וזהב (2020–2021).', 'Rates below inflation: holding cash and bonds loses, so money flows to assets like bitcoin and gold (2020–2021).'],
+            [1.5, 'y', 'מתונה', 'moderate', 'ריבית ריאלית חיובית מתונה.', 'A moderate positive real yield.'],
+            [99, 'o', 'גבוהה', 'high', 'כסף "יקר": אג"ח ממשלתי בטוח נותן תשואה ריאלית טובה, וזה מתחרה בנכסי סיכון.', 'Expensive money: safe government bonds pay a good real return, which competes with risk assets.']],
+          sig: (v, c3) => (c3 <= -0.25 ? [1, 'הריבית הריאלית יורדת: תנאים נוחים יותר לנכסים בלי תשואה כמו ביטקוין.', 'Real yields are falling: friendlier for non-yielding assets like bitcoin.'] : c3 >= 0.25 ? [-1, 'הריבית הריאלית עולה: לחץ על נכסי סיכון.', 'Real yields are rising: pressure on risk assets.'] : v < 0.5 ? [1, 'ריבית ריאלית נמוכה.', 'Low real yields.'] : v > 2 ? [-1, 'ריבית ריאלית גבוהה ויציבה.', 'High, steady real yields.'] : [0, 'יציבה, בלי השפעה מיוחדת.', 'Steady, no special effect.']),
+          next: ['ירידה מתחת ל-1.5% ומגמה יורדת.', 'A drop below 1.5% and a falling trend.'] },
+        { id: 'mxrrp', key: 'mx_rrp', fred: 'RRPONTSYD', freq: 'd', t: ['ריפו הפוך של הפד (ONRRP)', 'Fed overnight reverse repo (ONRRP)'], yt: ['מיליארדי דולר', 'Billions of USD'], dp: 0, eps: 25, grp: 'liq',
+          fmt: (v) => '$' + Math.round(v).toLocaleString('en-US') + 'B', fmtCh: (x) => (x >= 0 ? '+$' : '-$') + Math.abs(Math.round(x)).toLocaleString('en-US') + 'B',
+          zones: [[100, 'o', 'כמעט ריק', 'nearly empty', 'הכרית התרוקנה: הכסף שחנה בפד כבר חזר לשווקים. מקור הנזילות הזה מוצה.', 'The cushion is drained: money parked at the Fed has already returned to markets. This liquidity source is used up.'],
+            [800, 'y', 'בינוני', 'medium', 'יש עדיין כסף שחונה בפד ויכול לזרום לשווקים.', 'Some money is still parked at the Fed and can flow to markets.'],
+            [1e9, 'b', 'גבוה', 'high', 'הרבה כסף חונה בפד במקום בשווקים (שיא 2.5 טריליון ב-2022).', 'Lots of money parked at the Fed instead of markets (peak $2.5T in 2022).']],
+          sig: (v, c3) => (v < 100 ? [0, 'אין יותר "דלק" מהריפו ההפוך. מעכשיו הנזילות תלויה במאזן הפד ובחשבון האוצר.', 'No more "fuel" from reverse repo. Liquidity now depends on the Fed balance sheet and the Treasury account.'] : c3 < -50 ? [1, 'הכסף יוצא מהפד וחוזר לשווקים: תוספת נזילות (כמו 2023–2024).', 'Money is leaving the Fed and returning to markets: added liquidity (like 2023–2024).'] : c3 > 50 ? [-1, 'כסף נשאב חזרה לפד: פחות נזילות לשווקים.', 'Money is being pulled back into the Fed: less market liquidity.'] : [0, 'יציב.', 'Steady.']),
+          next: ['זינוק פתאומי (סימן ללחץ במערכת) או ירידה מתמשכת (נזילות לשווקים).', 'A sudden jump (system stress) or a steady decline (liquidity to markets).'] },
+        { id: 'mxnfci', key: 'mx_nfci', fred: 'NFCI', freq: 'w', t: ['מדד תנאים פיננסיים (NFCI, פד שיקגו)', 'Financial conditions index (NFCI, Chicago Fed)'], yt: ['ערך המדד', 'Index'], dp: 2, eps: 0.05, grp: 'liq', zero: true,
+          zones: [[-0.5, 'g', 'רופפים מאוד', 'very loose', 'קל מאוד ללוות ולגייס כסף: סביבה טובה מאוד לנכסי סיכון.', 'Very easy to borrow and raise money: a very good setting for risk assets.'],
+            [0, 'lg', 'רופפים', 'loose', 'תנאים נוחים מהממוצע ההיסטורי.', 'Conditions easier than the historical average.'],
+            [0.5, 'o', 'מתהדקים', 'tightening', 'תנאים הדוקים מהממוצע: האשראי מתייקר.', 'Tighter than average: credit is getting more expensive.'],
+            [99, 'r', 'לחץ', 'stress', 'לחץ פיננסי (כמו 2008 או מרץ 2020).', 'Financial stress (like 2008 or March 2020).']],
+          sig: (v, c3) => (v > 0 ? [-1, 'תנאים הדוקים מהממוצע: רוח נגדית.', 'Tighter than average: a headwind.'] : c3 > 0.1 ? [0, 'עדיין רופפים, אבל מתהדקים.', 'Still loose, but tightening.'] : [1, 'תנאים פיננסיים רופפים: כסף זמין, תומך בנכסי סיכון.', 'Loose financial conditions: money is available, supportive for risk assets.']),
+          next: ['חציית 0 כלפי מעלה.', 'A cross above 0.'] },
+        { id: 'mxhy', key: 'mx_hy', fred: 'BAMLH0A0HYM2', freq: 'd', t: ['פער אג"ח זבל (High Yield)', 'High-yield credit spread'], yt: ['פער מעל אג"ח ממשלתי (%)', 'Spread over Treasuries (%)'], u: '%', dp: 2, eps: 0.15, grp: 'liq',
+          zones: [[3.5, 'g', 'תיאבון סיכון גבוה', 'high risk appetite', 'משקיעים מוכנים להלוות לחברות חלשות בפרמיה נמוכה: אופטימיות.', 'Investors lend to weak companies for a small premium: optimism.'],
+            [5, 'y', 'רגיל', 'normal', 'פער בטווח הרגיל.', 'A normal spread.'],
+            [7, 'o', 'פחד', 'fear', 'משקיעים דורשים פיצוי גבוה: חשש מפשיטות רגל.', 'Investors demand a high premium: fear of defaults.'],
+            [99, 'r', 'פאניקת אשראי', 'credit panic', 'משבר אשראי (2008, 2020).', 'A credit crisis (2008, 2020).']],
+          sig: (v, c3) => (c3 >= 0.75 || v >= 6 ? [-1, 'הפער התרחב ב-0.75 נק\' אחוז או יותר ב-3 חודשים, או גבוה מ-6%: פחד בשוק האשראי, לרוב יחד עם ירידות במניות ובקריפטו.', 'The spread widened 0.75 pp or more in 3 months, or is above 6%: fear in credit markets, usually alongside falling stocks and crypto.'] : v < 4 ? [1, 'פער צר: שוק האשראי רגוע ומוכן לסיכון.', 'A tight spread: credit markets are calm and risk-on.'] : [0, 'פער רגיל.', 'A normal spread.']),
+          next: ['הרחבה של יותר מנקודת אחוז אחת בזמן קצר.', 'A widening of more than 1 pp in a short time.'] },
+        { id: 'mxgdp', key: 'mx_gdp', fred: 'GDPC1', freq: 'q', tr: 'yoy', bars: true, t: ['צמיחת התמ"ג הריאלי (שנתי)', 'Real GDP growth (year over year)'], yt: ['שינוי שנתי (%)', 'Year-over-year (%)'], u: '%', dp: 1, eps: 0.2, grp: 'growth', zero: true, yr: [-10, 13],
+          zones: [[0, 'r', 'מיתון', 'contraction', 'הכלכלה מתכווצת.', 'The economy is shrinking.'],
+            [1.5, 'y', 'האטה', 'slow', 'צמיחה חלשה.', 'Weak growth.'],
+            [3.5, 'g', 'צמיחה', 'growth', 'צמיחה בריאה.', 'Healthy growth.'],
+            [99, 'lg', 'חזקה', 'strong', 'צמיחה חזקה.', 'Strong growth.']],
+          sig: (v) => (v < 0 ? [-1, 'כלכלה מתכווצת: רווחים יורדים ותיאבון סיכון נמוך.', 'A shrinking economy: falling earnings and low risk appetite.'] : v < 1 ? [0, 'צמיחה חלשה מאוד.', 'Very weak growth.'] : [1, 'הכלכלה צומחת.', 'The economy is growing.']),
+          next: ['שני רבעונים של ירידה (מיתון "טכני").', 'Two quarters of decline (a "technical" recession).'] },
+        { id: 'mxdebt', key: 'mx_debtgdp', fred: 'GFDEGDQ188S', freq: 'q', t: ['חוב ממשלתי ביחס לתמ"ג', 'Federal debt to GDP'], yt: ['% מהתמ"ג', '% of GDP'], u: '%', dp: 1, eps: 0.5, grp: 'growth',
+          zones: [[80, 'g', 'נמוך', 'low', 'חוב ממשלתי מתון.', 'Moderate government debt.'],
+            [100, 'y', 'גבוה', 'high', 'החוב קרוב לגודל הכלכלה כולה.', 'Debt is close to the size of the whole economy.'],
+            [99999, 'o', 'גבוה מאוד', 'very high', 'החוב גדול מהכלכלה כולה. ממשלות במצב כזה נוטות להדפיס כסף ולשחוק את המטבע לאורך זמן.', 'Debt is larger than the whole economy. Governments in this position tend to print and debase the currency over time.']],
+          sig: () => [0, 'זה נתון מבני לטווח ארוך, לא כלי תזמון. חוב גבוה ועולה הוא חלק מתזת ביטקוין כהגנה מפני שחיקת הדולר.', 'This is a structural long-term number, not a timing tool. High and rising debt is part of the bitcoin thesis as a hedge against dollar debasement.'],
+          next: ['מגמה לאורך שנים, לא חודשים.', 'The trend over years, not months.'] },
+        { id: 'mxumich', key: 'mx_umich', fred: 'UMCSENT', freq: 'm', t: ['אמון הצרכנים (אוניברסיטת מישיגן)', 'Consumer sentiment (University of Michigan)'], yt: ['ערך המדד', 'Index'], dp: 1, eps: 2, grp: 'growth',
+          zones: [[60, 'r', 'פסימיות עמוקה', 'deep pessimism', 'הצרכנים פסימיים מאוד. מעניין: היסטורית שפלים כאלה הופיעו קרוב לתחתיות בשוק (2008, 2022).', 'Consumers are very pessimistic. Interestingly, lows like this appeared near market bottoms (2008, 2022).'],
+            [75, 'o', 'חלש', 'weak', 'אמון נמוך מהרגיל.', 'Below-normal confidence.'],
+            [90, 'y', 'בינוני', 'fair', 'אמון בינוני.', 'Middling confidence.'],
+            [999, 'g', 'אופטימיות', 'optimism', 'צרכנים אופטימיים.', 'Optimistic consumers.']],
+          sig: (v, c3) => (c3 >= 4 ? [1, 'האמון משתפר: הצרכנים צפויים להוציא יותר.', 'Confidence is improving: consumers likely to spend more.'] : c3 <= -6 ? [-1, 'האמון צונח מהר.', 'Confidence is falling fast.'] : v < 60 ? [0, 'פסימיות עמוקה. היסטורית זה מדד נגדי: שפלים קרובים לתחתיות.', 'Deep pessimism. Historically a contrarian sign: lows were near bottoms.'] : [0, 'בלי שינוי חד.', 'No sharp change.']),
+          next: ['פנייה כלפי מעלה מאזור שפל.', 'A turn up from a low.'] },
+        { id: 'mxhouse', key: 'mx_house', fred: 'CSUSHPINSA', freq: 'm', tr: 'yoy', t: ['מחירי הדיור (Case-Shiller, שנתי)', 'Home prices (Case-Shiller, YoY)'], yt: ['שינוי שנתי (%)', 'Year-over-year (%)'], u: '%', dp: 1, eps: 0.3, grp: 'house', zero: true,
+          zones: [[0, 'r', 'ירידת מחירים', 'falling', 'מחירי הבתים יורדים: אנשים מרגישים עניים יותר (2007–2011).', 'Home prices are falling: households feel poorer (2007–2011).'],
+            [3, 'y', 'מתון', 'mild', 'עלייה מתונה.', 'A mild rise.'],
+            [8, 'g', 'עולה', 'rising', 'מחירים עולים יפה.', 'Prices are rising nicely.'],
+            [99, 'o', 'חם', 'hot', 'שוק דיור לוהט (2021–2022).', 'A red-hot housing market (2021–2022).']],
+          sig: (v, c3) => (v < 0 ? [-1, 'ירידת מחירי בתים פוגעת בעושר של משקי הבית.', 'Falling home prices hurt household wealth.'] : [0, 'שוק הדיור לא שולח איתות חד.', 'Housing sends no sharp signal.']),
+          next: ['מעבר לשינוי שנתי שלילי.', 'A turn to negative yearly change.'] },
+        { id: 'mxhoust', key: 'mx_houst', fred: 'HOUST', freq: 'm', t: ['התחלות בנייה', 'Housing starts'], yt: ['אלפי יחידות (קצב שנתי)', 'Thousands of units (annual rate)'], dp: 0, eps: 30, grp: 'house',
+          fmt: (v) => Math.round(v).toLocaleString('en-US') + (I.lang === 'he' ? ' אלף' : 'K'), fmtCh: (x) => (x >= 0 ? '+' : '') + Math.round(x),
+          zones: [[1000, 'r', 'נמוך', 'low', 'בנייה מעטה: סימן של האטה (התחלות בנייה מקדימות את הכלכלה).', 'Little building: a slowdown sign (starts lead the economy).'],
+            [1300, 'y', 'בינוני', 'medium', 'קצב בנייה בינוני.', 'A medium pace.'],
+            [1e9, 'g', 'גבוה', 'high', 'בנייה ערה.', 'Busy construction.']],
+          sig: (v, c3, c12) => (c12 / (v - c12) < -0.12 ? [-1, 'התחלות הבנייה ירדו ביותר מ-12% בשנה: אינדיקטור מקדים שמצביע על האטה.', 'Starts fell more than 12% in a year: a leading indicator pointing to a slowdown.'] : c12 / (v - c12) > 0.08 ? [1, 'הבנייה מתרחבת.', 'Construction is expanding.'] : [0, 'יציב.', 'Steady.']),
+          next: ['ירידה מתמשכת מתחת למיליון.', 'A sustained drop below 1 million.'] },
+        { id: 'mxcredit', key: 'mx_credit', fred: 'TOTALSL', freq: 'm', tr: 'yoy', t: ['אשראי צרכני (שנתי)', 'Consumer credit (YoY)'], yt: ['שינוי שנתי (%)', 'Year-over-year (%)'], u: '%', dp: 1, eps: 0.3, grp: 'house', zero: true,
+          zones: [[0, 'r', 'מתכווץ', 'shrinking', 'הלוואות הצרכנים מצטמקות: צריכה נחלשת.', 'Consumer borrowing is shrinking: spending is weakening.'],
+            [4, 'y', 'איטי', 'slow', 'האשראי גדל לאט.', 'Credit is growing slowly.'],
+            [8, 'g', 'בריא', 'healthy', 'צמיחת אשראי בריאה.', 'Healthy credit growth.'],
+            [99, 'o', 'מהיר', 'fast', 'אשראי מתרחב מהר: צריכה חזקה, אבל גם מינוף.', 'Credit is expanding fast: strong spending, but also leverage.']],
+          sig: (v) => (v < 0 ? [-1, 'אשראי מתכווץ.', 'Credit is contracting.'] : v >= 3 && v <= 8 ? [1, 'צריכה ממומנת באשראי ממשיכה.', 'Credit-financed spending continues.'] : [0, 'קצב חלש או חם מדי.', 'Weak or overheated pace.']),
+          next: ['ירידה לשינוי שלילי.', 'A drop into negative change.'] }];
+      window.__MX = MX; window.__mxRead = mRead;
+      MX.forEach((c) => {
+        add('macro', c.id, null);
+        const s = L.find((x) => x.id === c.id); if (!s) return;
+        const fig = figure(mChart(c));
+        s.build = (box) => {
+          if (state.thumbMode) return fig(box);
+          const top = el('div', 'rk-wrap'), plot = el('div', 'ef-plot');
+          const rd = mRead(c);
+          top.innerHTML = rd ? mBox(rd) : '<div class="rk-now"><p class="muted">' + (H() ? 'הנתונים עוד לא נשאבו (העדכון הבא יביא אותם).' : 'Data not pulled yet (the next update will bring it).') + '</p></div>';
+          box.append(top, plot);
+          return fig(plot);
+        };
+        delete s.html;
+      });
+      // the macro board: every indicator in one table + an overall reading
+      const GRP = { jobs: ['שוק העבודה', 'Jobs'], infl: ['אינפלציה', 'Inflation'], rates: ['ריבית ועקום', 'Rates & curve'], liq: ['נזילות ואשראי', 'Liquidity & credit'], growth: ['צמיחה ואמון', 'Growth & confidence'], house: ['דיור וצרכנות', 'Housing & consumer'] };
+      window.__macroScore = () => { const rs = MX.map(mRead).filter(Boolean); if (!rs.length) return null; const up = rs.filter((r) => r.sig > 0).length, dn = rs.filter((r) => r.sig < 0).length; return { rs, up, dn, n: rs.length, score: up - dn }; };
+      add('macro', 'macroboard', null);
+      {
+        const s = L.find((x) => x.id === 'macroboard');
+        if (s) {
+          delete s.html;
+          s.build = (box) => {
+            const sc = window.__macroScore(), he = H();
+            if (!sc) { box.innerHTML = '<p class="muted" style="padding:20px">' + (he ? 'הנתונים עוד לא נשאבו.' : 'Data not pulled yet.') + '</p>'; return { html: true }; }
+            if (state.thumbMode) { box.innerHTML = '<div class="rk-mini">' + sc.rs.slice(0, 12).map((r) => '<span style="background:' + SIG[r.sig][2] + '">' + SIG[r.sig][3] + ' ' + rkE(r.c.t[he ? 0 : 1].split(' (')[0]) + '</span>').join('') + '</div>'; return { html: true }; }
+            const tot = sc.score >= 3 ? ['רוח גבית', 'tailwind', '#16a34a', 'רוב האינדיקטורים תומכים: כסף זמין, אינפלציה מתונה, בלי סימני מיתון חזקים. סביבה כזו היסטורית תמכה בעליות של ביטקוין.', 'Most indicators are supportive: money is available, inflation is moderate, no strong recession signs. Settings like this historically supported bitcoin rallies.']
+              : sc.score <= -3 ? ['רוח נגדית', 'headwind', '#dc2626', 'רוב האינדיקטורים מכבידים: סימני האטה או מיתון, אשראי מתהדק או אינפלציה גבוהה. בסביבה כזו נכסי סיכון נלחצו היסטורית, גם כשהמודלים של ביטקוין זולים.', 'Most indicators weigh down: slowdown or recession signs, tightening credit or high inflation. In such settings risk assets were pressured historically, even when bitcoin models looked cheap.']
+                : ['מעורב', 'mixed', '#ca8a04', 'התמונה מעורבת: חלק מהאינדיקטורים תומכים וחלק מכבידים. במצב כזה המחזור הפנימי של ביטקוין (מודל הסיכון, האלווינג) חשוב יותר מהמאקרו.', 'A mixed picture: some indicators help and some hurt. In such times bitcoin\'s own cycle (risk model, halving) matters more than macro.'];
+            const list = (sg) => sc.rs.filter((r) => r.sig === sg).map((r) => r.c.t[he ? 0 : 1]).join(he ? '; ' : '; ') || '—';
+            let html = '<div class="rk-now" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + tot[2] + '"><b style="color:' + tot[2] + '">' + (sc.score > 0 ? '+' : '') + sc.score + '</b><span>' + tot[he ? 0 : 1] + '</span></div><div class="rk-t"><h4>' + (he ? 'לוח המאקרו · מה זה אומר עכשיו' : 'Macro board · what it says now') + '</h4>' +
+              '<p>' + (he ? 'מתוך ' + sc.n + ' אינדיקטורים: ' + sc.up + ' תומכים, ' + sc.dn + ' מכבידים, ' + (sc.n - sc.up - sc.dn) + ' ניטרליים. ' : 'Of ' + sc.n + ' indicators: ' + sc.up + ' supportive, ' + sc.dn + ' weighing, ' + (sc.n - sc.up - sc.dn) + ' neutral. ') + tot[he ? 3 : 4] + '</p>' +
+              '<p><b style="color:#16a34a">▲ ' + (he ? 'תומכים: ' : 'Supportive: ') + '</b>' + list(1) + '</p><p><b style="color:#dc2626">▼ ' + (he ? 'מכבידים: ' : 'Weighing: ') + '</b>' + list(-1) + '</p>' +
+              '<p class="rk-dis">' + (he ? 'הציון = מספר התומכים פחות המכבידים. כל שורה מבוססת על כללים פשוטים ושקופים (רשומים בגרף של כל אינדיקטור). נתוני FRED, נשאבים כל שעתיים. לא ייעוץ השקעות.' : 'Score = supportive minus weighing. Every row uses simple, transparent rules (shown on each indicator\'s chart). FRED data, pulled every 2 hours. Not investment advice.') + '</p></div></div>';
+            html += '<div class="rk-table"><table><thead><tr><th>' + (he ? 'אינדיקטור' : 'Indicator') + '</th><th>' + (he ? 'עכשיו' : 'Now') + '</th><th>' + (he ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (he ? 'לפני שנה' : '1Y ago') + '</th><th>' + (he ? 'מצב' : 'State') + '</th><th>' + (he ? 'לביטקוין' : 'For bitcoin') + '</th><th>' + (he ? 'תאריך הנתון' : 'As of') + '</th></tr></thead><tbody>';
+            Object.keys(GRP).forEach((g) => {
+              const rows = sc.rs.filter((r) => r.c.grp === g); if (!rows.length) return;
+              html += '<tr class="rk-g"><td colspan="7">' + GRP[g][he ? 0 : 1] + '</td></tr>';
+              rows.forEach((r) => {
+                html += '<tr class="mx-row" data-go="' + r.c.id + '"><td><b>' + rkE(r.c.t[he ? 0 : 1]) + '</b></td><td><b>' + fmtV(r.c, r.v) + '</b></td><td>' + fmtV(r.c, r.v3) + '</td><td>' + fmtV(r.c, r.v12) + '</td><td><span class="rk-pill" style="background:' + MC[r.z[1]] + '">' + r.z[he ? 2 : 3] + '</span></td><td style="color:' + SIG[r.sig][2] + '">' + SIG[r.sig][3] + ' ' + (he ? (r.sig > 0 ? 'תומך' : r.sig < 0 ? 'מכביד' : 'ניטרלי') : (r.sig > 0 ? 'supportive' : r.sig < 0 ? 'weighing' : 'neutral')) + '</td><td class="muted">' + dateTxt(r.tm, r.c.freq) + '</td></tr>';
+              });
+            });
+            html += '</tbody></table></div>';
+            box.innerHTML = html;
+            box.querySelectorAll('.mx-row').forEach((tr) => tr.addEventListener('click', () => { location.hash = '#c-' + tr.dataset.go; }));
+            return { html: true };
+          };
+        }
+      }
+      // the board opens the macro category, then the 18 indicators
+      { const i0 = L.findIndex((x) => x.cat === 'macro'), ib = L.findIndex((x) => x.id === 'macroboard');
+        if (i0 >= 0 && ib > i0) { const mv = L.splice(ib - MX.length, MX.length + 1); L.splice(i0, 0, mv.pop(), ...mv); } }
+    }
     ov('halvingprog', () => {
       const H4 = HALVINGS[3], base4 = at(P, H4); if (!(base4 > 0)) return null;
       const cols = ['#c084fc', '#00F294', '#00BFFF', 'orange'];
@@ -2552,7 +2815,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk', macro: 'macroboard' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
@@ -2635,6 +2898,11 @@
         state.riskNow = v;
         setCard('risk', { value: v.toFixed(2), text: (he ? 'סיכון ' : 'Risk ') + nmB + (fin(d30) ? (he ? ' · לפני חודש ' : ' · 1M ago ') + d30.toFixed(2) : ''),
           zone: b <= 1 ? 'ok' : b >= 3 ? 'bad' : '', gauge: [v, 0, 1, [[0.2, '#2563eb'], [0.4, ZC.g], [0.6, ZC.y], [0.8, ZC.o], [1, ZC.r]]], spark: last365(R, R.v) }); } else setCard('risk', '—'); }
+    // macro board card: supportive minus weighing FRED indicators (window.__macroScore, built with the charts)
+    { const sc = window.__macroScore ? window.__macroScore() : null;
+      if (sc) { const he = I.lang === 'he', w = sc.score >= 3 ? (he ? 'רוח גבית' : 'tailwind') : sc.score <= -3 ? (he ? 'רוח נגדית' : 'headwind') : (he ? 'מעורב' : 'mixed');
+        setCard('macro', { value: (sc.score > 0 ? '+' : '') + sc.score, text: w + ' · ' + sc.up + (he ? ' תומכים, ' : ' supportive, ') + sc.dn + (he ? ' מכבידים' : ' weighing'),
+          zone: sc.score >= 3 ? 'ok' : sc.score <= -3 ? 'bad' : '', gauge: [sc.score, -sc.n, sc.n, [[-3, ZC.r], [-1, ZC.o], [1, ZC.y], [3, ZC.lg], [sc.n, ZC.g]]] }); } else setCard('macro', '—'); }
     updateSentiment(price);
     // cycle alerts (assets/snapshot.js → SiteAlerts.cycle): the values behind the Look Into Bitcoin-style alerts, at most once a minute
     if (window.SiteAlerts && Date.now() - (state.lastCycleAlert || 0) > 60000) {

@@ -625,4 +625,294 @@ How to read it: colour by band (blue very low, green low, yellow medium, orange 
 Sources: coins from Coin Metrics (or Binance), indices, metals and stocks from Yahoo Finance. Updated every 15 minutes.
 
 Limits: an asset with few years gets a less reliable score. The generic model doesn't know each asset's quirks.`]);
+  // ----- macro indicators (2026-12-02): every chart has a live "what it says now" box above it -----
+  const MXL = ['\n\nמה זה אומר בזמן אמת: בתיבה שמעל הגרף מופיעים הנתון האחרון ותאריכו, השינוי ב-3 חודשים ובשנה, המצב, האם זה רוח גבית או נגדית לביטקוין ולמה, ומה לחפש בהמשך. אזורים אפורים בגרף = מיתונים בארה"ב.',
+    '\n\nWhat it says live: the box above the chart shows the latest value and its date, the change over 3 months and a year, the state, whether it is a tailwind or headwind for bitcoin and why, and what to watch next. Grey areas = US recessions.'];
+  const MXE = (id, t, d, he, en) => E(id, t, d, macroX(he + MXL[0], en + MXL[1]));
+  MXE('macroboard', ['לוח מאקרו: כל האינדיקטורים במבט אחד', 'Macro board: all indicators at a glance'],
+    ['18 אינדיקטורים כלכליים של ארה"ב בטבלה אחת: מה המצב, ואם הם תומכים או מכבידים על נכסי סיכון כמו ביטקוין.', '18 US economic indicators in one table: their state, and whether they support or weigh on risk assets like bitcoin.'],
+    `מה זה: מבט על כל הכלכלה בבת אחת, כמו לוח המאקרו של Into The Cryptoverse. שש קבוצות: שוק העבודה, אינפלציה, ריבית ועקום, נזילות ואשראי, צמיחה ואמון, דיור וצרכנות.
+
+איך קוראים: כל שורה מקבלת מצב (צבע) ואיתות לביטקוין: ▲ תומך, ● ניטרלי, ▼ מכביד. הציון = מספר התומכים פחות המכבידים. +3 ומעלה = רוח גבית; ‎-3 ומטה = רוח נגדית; באמצע = מעורב. לחיצה על שורה פותחת את הגרף שלה.
+
+למה זה חשוב: ביטקוין הוא נכס סיכון שרגיש לנזילות ולריבית. מאקרו רע יכול לדחות עליות גם כשהמודלים של ביטקוין זולים (2022), ומאקרו טוב מאיץ אותן (2020–2021).
+
+מגבלות: הכללים פשוטים ושקופים, לא מודל חיזוי. נתונים כלכליים מתפרסמים באיחור ולפעמים מתוקנים.`,
+    `What it is: a view of the whole economy at once, like Into The Cryptoverse's macro board. Six groups: jobs, inflation, rates and curve, liquidity and credit, growth and confidence, housing and consumer.
+
+How to read it: each row gets a state (colour) and a signal for bitcoin: ▲ supportive, ● neutral, ▼ weighing. Score = supportive minus weighing. +3 or more = tailwind; -3 or less = headwind; in between = mixed. Click a row to open its chart.
+
+Why it matters: bitcoin is a risk asset sensitive to liquidity and rates. Bad macro can delay rallies even when bitcoin models look cheap (2022); good macro speeds them up (2020–2021).
+
+Limits: the rules are simple and transparent, not a forecasting model. Economic data is published late and is sometimes revised.`);
+  MXE('mxunrate', ['שיעור האבטלה בארה"ב', 'US Unemployment Rate'], ['אחוז המובטלים מכוח העבודה, מול מחיר הביטקוין.', 'The share of the labour force without a job, against the bitcoin price.'],
+    `מה זה: אחוז האנשים שמחפשים עבודה ולא מוצאים. מתפרסם ביום שישי הראשון של כל חודש.
+
+איך קוראים: הרמה פחות חשובה מהכיוון. עלייה מהירה (חצי אחוז ויותר בשנה) הופיעה כמעט תמיד לפני מיתון או בתוכו.
+
+למה זה חשוב לביטקוין: מיתון מוריד את תיאבון הסיכון, ובשלב הראשון ביטקוין נוטה לרדת יחד עם המניות. רק אחר כך הורדות הריבית מוסיפות נזילות.
+
+מגבלות: נתון מאוחר יחסית. שוק העבודה מגיב אחרון.`,
+    `What it is: the share of people looking for work who can't find it. Published on the first Friday of each month.
+
+How to read it: direction matters more than level. A fast rise (0.5 pp or more in a year) almost always came before or during a recession.
+
+Why it matters for bitcoin: recessions cut risk appetite, and at first bitcoin tends to fall with stocks. Only later do rate cuts add liquidity.
+
+Limits: a lagging number. The labour market reacts last.`);
+  MXE('mxsahm', ['חוק סאם: אזהרת מיתון', 'Sahm Rule Recession Indicator'], ['כמה ממוצע האבטלה של 3 חודשים עלה מעל השפל של השנה. מעל 0.5 = טריגר מיתון.', 'How far the 3-month average unemployment rose above its 12-month low. Above 0.5 = recession trigger.'],
+    `מה זה: כלל שפיתחה הכלכלנית קלאודיה סאם. לוקחים את ממוצע האבטלה של 3 החודשים האחרונים ומשווים לשפל של 12 החודשים הקודמים.
+
+איך קוראים: מתחת ל-0.3 רגוע; 0.3–0.5 אזהרה; מעל 0.5 = הטריגר. מאז 1970 כל חציה כזו הגיעה בתחילת מיתון, עם החטאה אחת ב-2024.
+
+למה זה חשוב לביטקוין: טריגר מיתון הוא אחד הסימנים החזקים ל"רוח נגדית" לנכסי סיכון בחודשים שאחריו.
+
+מגבלות: הכלל מזהה מיתון כשהוא כבר מתחיל, לא חודשים קודם.`,
+    `What it is: a rule by economist Claudia Sahm. Take the last 3 months' average unemployment and compare it with the low of the previous 12 months.
+
+How to read it: below 0.3 calm; 0.3–0.5 warning; above 0.5 = the trigger. Since 1970 every such cross came at the start of a recession, with one miss in 2024.
+
+Why it matters for bitcoin: a recession trigger is one of the strongest "headwind" signs for risk assets in the months after.
+
+Limits: it spots a recession as it starts, not months ahead.`);
+  MXE('mxpayems', ['תוספת משרות חודשית (NFP)', 'Monthly Job Gains (NFP)'], ['כמה משרות נוספו או אבדו בכל חודש (Non-Farm Payrolls).', 'How many jobs were added or lost each month (Non-Farm Payrolls).'],
+    `מה זה: השינוי החודשי במספר המועסקים מחוץ לחקלאות. הדו"ח הכלכלי שהשווקים הכי מחכים לו.
+
+איך קוראים: עמודה ירוקה = צמיחה בריאה (100–250 אלף), צהובה = האטה, אדומה = איבוד משרות, כתומה = שוק חם מאוד. מסתכלים על ממוצע 3 חודשים, לא על חודש בודד. ציר ה-Y חתוך כדי שקריסת 2020 (‎-20 מיליון) לא תסתיר את השאר.
+
+למה זה חשוב לביטקוין: שוק עבודה חזק מדי משאיר ריבית גבוהה; חלש מדי מאותת מיתון. האזור הטוב הוא באמצע.
+
+מגבלות: החודשים האחרונים מתוקנים לעיתים קרובות ובחדות.`,
+    `What it is: the monthly change in non-farm employment. The economic report markets wait for most.
+
+How to read it: green bar = healthy growth (100–250K), yellow = slowing, red = jobs lost, orange = very hot. Look at the 3-month average, not one month. The Y axis is clipped so the 2020 collapse (-20 million) doesn't hide the rest.
+
+Why it matters for bitcoin: too strong keeps rates high; too weak signals recession. The sweet spot is in between.
+
+Limits: recent months are often revised, sometimes sharply.`);
+  MXE('mxclaims', ['תביעות אבטלה ראשוניות', 'Initial Jobless Claims'], ['כמה אנשים הגישו תביעת אבטלה חדשה בכל שבוע.', 'How many people filed a new jobless claim each week.'],
+    `מה זה: מספר התביעות החדשות לדמי אבטלה. מתפרסם כל יום חמישי, ולכן הנתון המהיר ביותר על פיטורים.
+
+איך קוראים: מתחת ל-250 אלף פיטורים מעטים; 250–300 אלף עלייה; מעל 300 אלף לאורך כמה שבועות = האטה חדה.
+
+למה זה חשוב לביטקוין: גל פיטורים מקדים לרוב את עליית האבטלה ואת הירידה בתיאבון הסיכון.
+
+מגבלות: רועש משבוע לשבוע (חגים, סופות). מסתכלים על המגמה.`,
+    `What it is: the number of new unemployment claims. Published every Thursday, so the fastest data on layoffs.
+
+How to read it: below 250K few layoffs; 250–300K rising; above 300K for several weeks = a sharp slowdown.
+
+Why it matters for bitcoin: a layoff wave usually comes before rising unemployment and falling risk appetite.
+
+Limits: noisy week to week (holidays, storms). Watch the trend.`);
+  MXE('mxcorecpi', ['אינפלציית ליבה (CPI)', 'Core CPI Inflation'], ['קצב עליית המחירים השנתי בלי מזון ואנרגיה.', 'The yearly rate of price rises excluding food and energy.'],
+    `מה זה: מדד המחירים לצרכן בלי מזון ואנרגיה, שתנודתיים מאוד. מראה את האינפלציה ה"דביקה".
+
+איך קוראים: מתחת ל-2.5% קרוב ליעד; 2.5–3.5% מעל היעד; מעל 3.5% גבוהה. הכיוון חשוב: ירידה מאפשרת לפד להוריד ריבית.
+
+למה זה חשוב לביטקוין: אינפלציה גבוהה = ריבית גבוהה = כסף יקר. ב-2022 אינפלציה של 6% בליבה הביאה להעלאות ריבית חדות ולשוק דובי בקריפטו.
+
+מגבלות: הפד עצמו מעדיף את PCE (בגרף הבא).`,
+    `What it is: the consumer price index without food and energy, which swing a lot. It shows "sticky" inflation.
+
+How to read it: below 2.5% near target; 2.5–3.5% above target; above 3.5% high. Direction matters: a decline lets the Fed cut.
+
+Why it matters for bitcoin: high inflation = high rates = expensive money. In 2022, 6% core inflation brought sharp hikes and a crypto bear market.
+
+Limits: the Fed itself prefers PCE (next chart).`);
+  MXE('mxcorepce', ['אינפלציית PCE ליבה', 'Core PCE Inflation'], ['מדד האינפלציה שהפד מכוון אליו את יעד ה-2%.', 'The inflation gauge the Fed aims at its 2% target.'],
+    `מה זה: מדד ההוצאות על צריכה פרטית בלי מזון ואנרגיה. זה המדד הרשמי ליעד ה-2% של הפד.
+
+איך קוראים: מתחת ל-2.3% ביעד; 2.3–3% מעט מעל; מעל 3% רחוק מהיעד.
+
+למה זה חשוב לביטקוין: כשה-PCE ביעד, לפד יש מרחב להוריד ריבית ולהוסיף נזילות.
+
+מגבלות: מתפרסם בסוף החודש, אחרי ה-CPI.`,
+    `What it is: personal consumption expenditures prices without food and energy. The official gauge for the Fed's 2% target.
+
+How to read it: below 2.3% on target; 2.3–3% slightly above; above 3% far from target.
+
+Why it matters for bitcoin: when PCE is on target, the Fed has room to cut and add liquidity.
+
+Limits: published at month end, after CPI.`);
+  MXE('mxt10y2y', ['עקום התשואות 10Y-2Y', 'Yield Curve 10Y-2Y'], ['הפער בין ריבית אג"ח ל-10 שנים לריבית לשנתיים. מתחת לאפס = עקום הפוך.', 'The gap between the 10-year and 2-year Treasury yields. Below zero = inverted.'],
+    `מה זה: בדרך כלל הלוואה ארוכה מקבלת ריבית גבוהה יותר. כשהריבית לשנתיים עוברת את זו של 10 שנים, העקום "הפוך": השוק מצפה להאטה.
+
+איך קוראים: מתחת לאפס = הפוך. היפוך קדם לכל מיתון מאז שנות ה-70. אבל שימו לב: המיתון ונפילות השוק הגיעו לרוב דווקא אחרי שהעקום חזר לחיובי ("התיישרות").
+
+למה זה חשוב לביטקוין: השלב של התיישרות אחרי היפוך היה היסטורית תקופה מסוכנת לנכסי סיכון.
+
+מגבלות: הזמן מהיפוך למיתון משתנה מאוד (6–24 חודשים, ולפעמים יותר).`,
+    `What it is: normally lending long pays more. When the 2-year yield passes the 10-year, the curve is "inverted": markets expect a slowdown.
+
+How to read it: below zero = inverted. Inversions preceded every recession since the 1970s. But note: the recession and market drops usually came after the curve turned positive again (re-steepening).
+
+Why it matters for bitcoin: re-steepening after an inversion has historically been a dangerous period for risk assets.
+
+Limits: the lag from inversion to recession varies a lot (6–24 months, sometimes more).`);
+  MXE('mxt10y3m', ['עקום התשואות 10Y-3M', 'Yield Curve 10Y-3M'], ['הפער בין ריבית ל-10 שנים לריבית ל-3 חודשים. המדד של הפד של ניו יורק לסיכוי מיתון.', 'The gap between the 10-year and 3-month yields. The New York Fed\'s recession-odds measure.'],
+    `מה זה: כמו 10Y-2Y, אבל מול ריבית קצרה מאוד שקרובה לריבית הפד. הפד של ניו יורק בונה ממנו את מודל סיכויי המיתון שלו.
+
+איך קוראים: מתחת לאפס = הפוך; חזרה לחיובי אחרי היפוך = שלב ההתיישרות שבו מיתונים התחילו היסטורית.
+
+למה זה חשוב לביטקוין: כמו בעקום 10Y-2Y.
+
+מגבלות: מושפע ישירות מהחלטות הריבית של הפד.`,
+    `What it is: like 10Y-2Y, but against a very short rate close to the Fed's rate. The New York Fed builds its recession-odds model on it.
+
+How to read it: below zero = inverted; turning positive after an inversion = the re-steepening phase when recessions historically began.
+
+Why it matters for bitcoin: same as the 10Y-2Y curve.
+
+Limits: directly moved by the Fed's rate decisions.`);
+  MXE('mxreal10', ['ריבית ריאלית ל-10 שנים', '10-Year Real Yield'], ['תשואת אג"ח ממשלתי צמוד מדד (TIPS): הריבית אחרי אינפלציה.', 'The yield on inflation-protected Treasuries (TIPS): the rate after inflation.'],
+    `מה זה: כמה מרוויחים על אג"ח ממשלתי בטוח אחרי ניכוי אינפלציה. זה "המחיר האמיתי של הכסף".
+
+איך קוראים: מתחת לאפס, להחזיק מזומן ואג"ח מפסיד ולכן כסף זורם לנכסים כמו ביטקוין וזהב (2020–2021). מעל 1.5% כסף יקר, ואג"ח בטוח מתחרה בנכסי סיכון.
+
+למה זה חשוב לביטקוין: ביטקוין לא נותן תשואה. כשהחלופה הבטוחה משלמת הרבה, הוא פחות אטרקטיבי. ירידה בריבית הריאלית היא רוח גבית.
+
+מגבלות: הקשר לא קבוע; לפעמים ביטקוין עלה גם בריבית ריאלית גבוהה.`,
+    `What it is: what a safe government bond earns after inflation. The "real price of money".
+
+How to read it: below zero, holding cash and bonds loses, so money flows to assets like bitcoin and gold (2020–2021). Above 1.5% money is expensive and safe bonds compete with risk assets.
+
+Why it matters for bitcoin: bitcoin pays no yield. When the safe alternative pays a lot, it is less attractive. Falling real yields are a tailwind.
+
+Limits: the link isn't constant; bitcoin has sometimes risen even with high real yields.`);
+  MXE('mxrrp', ['ריפו הפוך של הפד (ONRRP)', 'Fed Overnight Reverse Repo'], ['כמה כסף קרנות כספיות "מחנות" בפד בכל לילה.', 'How much money funds park at the Fed each night.'],
+    `מה זה: מקום שבו קרנות כספיות מפקידות מזומן בפד לילה אחד בריבית. זה כסף שיושב בצד ולא בשווקים.
+
+איך קוראים: הגיע לשיא של כ-2.5 טריליון ב-2022. ב-2023–2024 הכסף יצא משם וחזר לשווקים, וזה הוסיף נזילות וליווה את העליות. כשהיתרה קרובה לאפס, מקור הנזילות הזה מוצה.
+
+למה זה חשוב לביטקוין: ירידה ביתרה = כסף חוזר לשווקים. עלייה = כסף נשאב החוצה. זינוק פתאומי יכול לאותת על לחץ במערכת.
+
+מגבלות: רק חלק אחד מתמונת הנזילות (גם מאזן הפד וחשבון האוצר משפיעים).`,
+    `What it is: where money market funds deposit cash at the Fed overnight for interest. Money sitting on the side, not in markets.
+
+How to read it: it peaked at about $2.5 trillion in 2022. In 2023–2024 the money left and returned to markets, adding liquidity and accompanying the rally. When the balance is near zero, this liquidity source is used up.
+
+Why it matters for bitcoin: a falling balance = money returning to markets. A rising one = money being pulled out. A sudden jump can signal system stress.
+
+Limits: only one part of the liquidity picture (the Fed balance sheet and Treasury account matter too).`);
+  MXE('mxnfci', ['מדד תנאים פיננסיים (NFCI)', 'Financial Conditions Index (NFCI)'], ['כמה קל או קשה לגייס כסף בארה"ב, לפי 105 מדדים של שוקי כסף, אשראי ומניות.', 'How easy or hard it is to raise money in the US, from 105 money, credit and equity measures.'],
+    `מה זה: מדד שבועי של הפד של שיקגו. אפס = ממוצע היסטורי.
+
+איך קוראים: מתחת לאפס תנאים רופפים מהממוצע (קל ללוות); מעל אפס הדוקים; מעל 0.5 לחץ פיננסי (2008, מרץ 2020).
+
+למה זה חשוב לביטקוין: נכסי סיכון משגשגים כשהכסף זמין. מעבר מרופף להדוק היה היסטורית רוח נגדית.
+
+מגבלות: ברוב הזמן משתנה לאט; זינוקים מגיעים בזמן משבר, לא לפניו.`,
+    `What it is: a weekly index from the Chicago Fed. Zero = historical average.
+
+How to read it: below zero conditions are looser than average (easy to borrow); above zero tighter; above 0.5 financial stress (2008, March 2020).
+
+Why it matters for bitcoin: risk assets thrive when money is available. Moving from loose to tight has historically been a headwind.
+
+Limits: it usually moves slowly; spikes come during a crisis, not before it.`);
+  MXE('mxhy', ['פער אג"ח זבל (High Yield)', 'High-Yield Credit Spread'], ['כמה ריבית נוספת דורשים מחברות חלשות מעל אג"ח ממשלתי.', 'How much extra yield weak companies pay over government bonds.'],
+    `מה זה: הפער בין תשואת אג"ח של חברות בדירוג נמוך לתשואת אג"ח ממשלתי. מד הפחד של שוק האשראי.
+
+איך קוראים: מתחת ל-3.5% אופטימיות; 3.5–5% רגיל; 5–7% פחד; מעל 7% פאניקה (2008 הגיע ל-20%, 2020 ל-11%).
+
+למה זה חשוב לביטקוין: התרחבות מהירה של הפער הגיעה כמעט תמיד יחד עם ירידות חדות בנכסי סיכון.
+
+מגבלות: פער צר מאוד יכול גם להעיד על שאננות לפני תיקון.`,
+    `What it is: the gap between low-rated corporate bond yields and government bond yields. Credit markets' fear gauge.
+
+How to read it: below 3.5% optimism; 3.5–5% normal; 5–7% fear; above 7% panic (2008 reached 20%, 2020 11%).
+
+Why it matters for bitcoin: a fast widening almost always came with sharp drops in risk assets.
+
+Limits: a very tight spread can also mean complacency before a pullback.`);
+  MXE('mxgdp', ['צמיחת התמ"ג הריאלי', 'Real GDP Growth'], ['השינוי השנתי בתוצר של ארה"ב אחרי אינפלציה.', 'The yearly change in US output after inflation.'],
+    `מה זה: כמה הכלכלה כולה גדלה לעומת שנה קודם, במחירים קבועים. מתפרסם פעם ברבעון.
+
+איך קוראים: מתחת לאפס מיתון; 0–1.5% האטה; 1.5–3.5% צמיחה בריאה; מעל 3.5% חזקה. ציר ה-Y חתוך בגלל 2020.
+
+למה זה חשוב לביטקוין: צמיחה תומכת ברווחים ובתיאבון סיכון.
+
+מגבלות: נתון מאוחר מאוד (רבעוני) ומתוקן פעמיים. מתאר מה כבר קרה.`,
+    `What it is: how much the whole economy grew versus a year earlier, at constant prices. Published quarterly.
+
+How to read it: below zero contraction; 0–1.5% slow; 1.5–3.5% healthy; above 3.5% strong. The Y axis is clipped because of 2020.
+
+Why it matters for bitcoin: growth supports earnings and risk appetite.
+
+Limits: very late (quarterly) and revised twice. It describes what already happened.`);
+  MXE('mxdebt', ['חוב ממשלתי ביחס לתמ"ג', 'Federal Debt to GDP'], ['גודל החוב של ממשלת ארה"ב ביחס לכלכלה כולה.', 'The size of the US government\'s debt relative to the whole economy.'],
+    `מה זה: החוב הפדרלי כאחוז מהתוצר.
+
+איך קוראים: עבר את 100% ב-2013 וקפץ לכ-130% ב-2020. רמה כזו מגבילה את היכולת להעלות ריבית לאורך זמן ומעודדת הדפסת כסף.
+
+למה זה חשוב לביטקוין: זה לב "תזת ביטקוין": מטבע עם היצע קבוע מול דולר שנשחק בגלל חוב שגדל. זה נתון מבני, לא כלי תזמון.
+
+מגבלות: רבעוני ומאוחר; לא אומר מה יקרה בחודשים הקרובים.`,
+    `What it is: federal debt as a percentage of GDP.
+
+How to read it: it passed 100% in 2013 and jumped to about 130% in 2020. Levels like this limit how long rates can stay high and encourage money printing.
+
+Why it matters for bitcoin: this is the core of the "bitcoin thesis": a fixed-supply currency versus a dollar debased by growing debt. A structural number, not a timing tool.
+
+Limits: quarterly and late; says nothing about the next few months.`);
+  MXE('mxumich', ['אמון הצרכנים (מישיגן)', 'Consumer Sentiment (Michigan)'], ['איך האמריקאים מרגישים לגבי מצבם הכלכלי והעתיד.', 'How Americans feel about their finances and the future.'],
+    `מה זה: סקר חודשי של אוניברסיטת מישיגן.
+
+איך קוראים: מעל 90 אופטימיות; 75–90 בינוני; 60–75 חלש; מתחת ל-60 פסימיות עמוקה. מעניין: השפלים הנמוכים ביותר (2008, יוני 2022) הגיעו קרוב לתחתיות בשוק, כך שזה גם מדד נגדי.
+
+למה זה חשוב לביטקוין: פנייה כלפי מעלה מאזור שפל היא לרוב סימן טוב.
+
+מגבלות: מושפע מאוד ממחירי דלק ומפוליטיקה.`,
+    `What it is: a monthly survey by the University of Michigan.
+
+How to read it: above 90 optimism; 75–90 fair; 60–75 weak; below 60 deep pessimism. Interestingly, the lowest readings (2008, June 2022) came near market bottoms, so it is also a contrarian gauge.
+
+Why it matters for bitcoin: a turn up from a low is usually a good sign.
+
+Limits: strongly moved by fuel prices and politics.`);
+  MXE('mxhouse', ['מחירי הדיור (Case-Shiller)', 'Home Prices (Case-Shiller)'], ['השינוי השנתי במחירי הבתים בארה"ב.', 'The yearly change in US home prices.'],
+    `מה זה: מדד Case-Shiller הלאומי למחירי בתים.
+
+איך קוראים: ירידה (מתחת לאפס) פוגעת בעושר של משקי הבית ובצריכה, כמו ב-2007–2011. עלייה מעל 8% = שוק לוהט (2021–2022).
+
+למה זה חשוב לביטקוין: עושר דיור מרגיש = צריכה ותיאבון סיכון. ירידת מחירים היא רוח נגדית.
+
+מגבלות: מתפרסם באיחור של כחודשיים.`,
+    `What it is: the national Case-Shiller home price index.
+
+How to read it: a decline (below zero) hurts household wealth and spending, as in 2007–2011. Above 8% = a red-hot market (2021–2022).
+
+Why it matters for bitcoin: felt housing wealth = spending and risk appetite. Falling prices are a headwind.
+
+Limits: published about two months late.`);
+  MXE('mxhoust', ['התחלות בנייה', 'Housing Starts'], ['כמה בתים חדשים מתחילים לבנות (קצב שנתי).', 'How many new homes start construction (annual rate).'],
+    `מה זה: מספר הבתים שהבנייה שלהם התחילה בחודש, בקצב שנתי.
+
+איך קוראים: אינדיקטור מקדים. קבלנים מפסיקים להתחיל פרויקטים כשהם רואים האטה. ירידה של יותר מ-12% בשנה קדמה להאטות. מתחת למיליון = נמוך.
+
+למה זה חשוב לביטקוין: התחלות בנייה נמוכות מאותתות על האטה כלכלית חודשים קדימה.
+
+מגבלות: רגיש לריבית המשכנתאות ולמזג אוויר.`,
+    `What it is: the number of homes started in a month, at an annual rate.
+
+How to read it: a leading indicator. Builders stop starting projects when they see a slowdown. Drops of more than 12% in a year preceded slowdowns. Below 1 million = low.
+
+Why it matters for bitcoin: low starts signal an economic slowdown months ahead.
+
+Limits: sensitive to mortgage rates and weather.`);
+  MXE('mxcredit', ['אשראי צרכני', 'Consumer Credit'], ['השינוי השנתי בהלוואות של הצרכנים (כרטיסי אשראי, רכב, סטודנטים).', 'The yearly change in consumer loans (credit cards, cars, student loans).'],
+    `מה זה: סך האשראי הצרכני בארה"ב.
+
+איך קוראים: 3–8% בשנה צמיחה בריאה; מתחת לאפס התכווצות (2009–2010, 2020) שמסמנת צריכה חלשה; מעל 8% מינוף מהיר.
+
+למה זה חשוב לביטקוין: אשראי זמין = צריכה ונזילות. התכווצות היא רוח נגדית.
+
+מגבלות: מתפרסם באיחור של כחודש וחצי.`,
+    `What it is: total US consumer credit.
+
+How to read it: 3–8% a year is healthy growth; below zero is contraction (2009–2010, 2020) signalling weak spending; above 8% fast leverage.
+
+Why it matters for bitcoin: available credit = spending and liquidity. Contraction is a headwind.
+
+Limits: published about six weeks late.`);
 })(window.TX);
