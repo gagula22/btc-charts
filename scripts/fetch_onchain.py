@@ -10,6 +10,10 @@ Stored series (columnar, one row per day):
   sp  % of the supply in profit (profit-loss ratio r -> r / (1 + r))
   cdd coin days destroyed
   hw  HODL waves by supply: 13 age-band shares (sum ~ 1)
+  sopr      spent output profit ratio (all coins)
+  sthsopr   SOPR of short-term holders (coins held < 155 days)
+  sthrp     short-term holder realized price (average cost of coins < 155 days old)
+  lthrp     long-term holder realized price
   (realized-cap-hodl-waves is not fetched: on the free plan it returns the same shares as hodl-waves-supply)
 """
 import json
@@ -22,6 +26,7 @@ from datetime import datetime, timezone, timedelta
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 PATH = os.path.join(DATA, "oc_bg.json")
 BASE = "https://bitcoin-data.com/v1/"
+COLS = ["sp", "cdd", "hw", "sopr", "sthsopr", "sthrp", "lthrp"]
 BANDS = ["age_0d_1d", "age_1d_1w", "age_1w_1m", "age_1m_3m", "age_3m_6m", "age_6m_1y", "age_1y_2y",
          "age_2y_3y", "age_3y_4y", "age_4y_5y", "age_5y_7y", "age_7y_10y", "age_10y"]
 
@@ -57,7 +62,7 @@ def load():
     try:
         with open(PATH, encoding="utf-8") as f:
             j = json.load(f)
-        return {int(t): {"sp": j["sp"][i], "cdd": j["cdd"][i], "hw": j["hw"][i]} for i, t in enumerate(j["t"])}
+        return {int(t): {k: (j.get(k) or [None] * len(j["t"]))[i] for k in COLS} for i, t in enumerate(j["t"])}
     except Exception:  # noqa: BLE001
         return {}
 
@@ -65,14 +70,38 @@ def load():
 def save(rows):
     ts = sorted(rows)
     out = {"source": "BGeometrics (bitcoin-data.com, free plan)", "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "bands": BANDS, "t": ts, "sp": [], "cdd": [], "hw": []}
+           "bands": BANDS, "t": ts}
+    out.update({k: [] for k in COLS})
     for t in ts:
         r = rows[t]
-        for k in ("sp", "cdd", "hw"):
+        for k in COLS:
             out[k].append(r.get(k))
     # one key per line keeps git diffs readable
     with open(PATH, "w", encoding="utf-8") as f:
         f.write("{\n" + ",\n".join(json.dumps(k) + ":" + json.dumps(v, separators=(",", ":")) for k, v in out.items()) + "\n}\n")
+
+
+def _single(r):
+    """The one numeric value of a row (field names differ per endpoint)."""
+    for k, v in r.items():
+        if k in ("d", "unixTs"):
+            continue
+        x = _num(v)
+        if x is not None:
+            return x
+    return None
+
+
+# endpoint -> (column, row parser)
+METRICS = [
+    ("profit-loss", "sp", lambda r: (lambda x: None if x is None else round(100 * x / (1 + x), 3))(_num(r.get("profitLoss")))),
+    ("cdd", "cdd", lambda r: _num(r.get("cdd"))),
+    ("hodl-waves-supply", "hw", "bands"),
+    ("sopr", "sopr", _single),
+    ("sth-sopr", "sthsopr", _single),
+    ("sth-realized-price", "sthrp", _single),
+    ("lth-realized-price", "lthrp", _single),
+]
 
 
 def main(meta):
@@ -80,25 +109,23 @@ def main(meta):
     today = int(now.replace(hour=0, minute=0, second=0, microsecond=0).timestamp())
     st = meta.setdefault("sources", {}).setdefault("oc_bg", {"source": "BGeometrics"})
     rows = load()
-    last = max(rows) if rows else 0
-    # the source publishes yesterday's values; nothing to do when we already have them
-    if rows and last >= today - 86400 and os.path.exists(PATH):
+    # the last stored day per column: each endpoint asks only for what it is missing (a new column gets full history)
+    lastk = {col: max((t for t, r in rows.items() if r.get(col) is not None), default=0) for _, col, _ in METRICS}
+    need = [m for m in METRICS if lastk[m[1]] < today - 86400]
+    if not need:
         return
     day_key = now.strftime("%Y-%m-%d")
-    if st.get("try_day") == day_key and st.get("tries", 0) >= 3:
+    new_col = any(lastk[m[1]] == 0 for m in need)   # a newly added column is fetched right away
+    if st.get("try_day") == day_key and not new_col and (st.get("tries", 0) >= 3 or time.time() - st.get("try_at", 0) < 3 * 3600):
         return
-    if st.get("try_day") == day_key and time.time() - st.get("try_at", 0) < 3 * 3600:
+    if st.get("try_day") == day_key and st.get("tries", 0) >= 5:
         return
     st["tries"] = (st.get("tries", 0) if st.get("try_day") == day_key else 0) + 1
     st["try_day"] = day_key
     st["try_at"] = int(time.time())
-
-    q = "?startday=" + datetime.fromtimestamp(last, timezone.utc).strftime("%Y-%m-%d") if rows else ""
-    got = 0
-    errors = []
-    for path, fn in (("profit-loss", lambda r: {"sp": (lambda x: None if x is None else round(100 * x / (1 + x), 3))(_num(r.get("profitLoss")))}),
-                     ("cdd", lambda r: {"cdd": _num(r.get("cdd"))}),
-                     ("hodl-waves-supply", "hw")):
+    got, errors = 0, []
+    for path, col, fn in need:
+        q = "?startday=" + datetime.fromtimestamp(lastk[col], timezone.utc).strftime("%Y-%m-%d") if lastk[col] else ""
         try:
             data = _rows(_get(path + q))
         except Exception as e:  # noqa: BLE001
@@ -109,23 +136,23 @@ def main(meta):
                 t = _day(r)
             except Exception:  # noqa: BLE001
                 continue
-            row = rows.setdefault(t, {"sp": None, "cdd": None, "hw": None})
-            if isinstance(fn, str):
+            row = rows.setdefault(t, {k: None for k in COLS})
+            if fn == "bands":
                 vals = [_num(r.get(b)) for b in BANDS]
-                if all(v is not None for v in vals):
-                    s = sum(vals)
-                    if s > 0:
-                        row[fn] = [round(v / s, 5) for v in vals]
+                if all(v is not None for v in vals) and sum(vals) > 0:
+                    row[col] = [round(v / sum(vals), 5) for v in vals]
             else:
-                row.update({k: v for k, v in fn(r).items() if v is not None})
+                v = fn(r)
+                if v is not None:
+                    row[col] = round(v, 5) if abs(v) < 100 else round(v, 2)
             got += 1
         time.sleep(2)
     if got:
         save(rows)
-        st.update({"ok": True, "updated": now.isoformat(timespec="seconds"), "points": len(rows), "last": max(rows)})
-        print(f"ok   oc_bg           {len(rows)} days ({got} rows fetched)")
+        st.update({"ok": True, "updated": now.isoformat(timespec="seconds"), "points": len(rows), "last": max(t for t, r in rows.items() if r.get("sp") is not None)})
+        print(f"ok   oc_bg           {len(rows)} days ({got} rows fetched, {len(need)} endpoints)")
+    st["error"] = " | ".join(errors)[:400] if errors else None
     if errors:
-        st.update({"error": " | ".join(errors)[:400], "failed_at": now.isoformat(timespec="seconds")})
         if not got:
             st["ok"] = False
         print("oc_bg errors: " + " | ".join(errors), file=sys.stderr)
