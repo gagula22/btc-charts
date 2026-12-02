@@ -2139,7 +2139,7 @@
       const pcS = (v, n = 0) => (fin(v) ? (v >= 0 ? '+' : '') + (v * 100).toFixed(n) + '%' : '—');
       const usdS = (v) => (fin(v) ? '$' + Math.round(v).toLocaleString('en-US') : '—');
       const bigS = (v) => (!fin(v) ? '—' : v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : '$' + (v / 1e9).toFixed(0) + 'B');
-      const cyBox = (col, val, label, title, parts) => '<div class="rk-now" dir="' + (he() ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + col + '"><b style="color:' + col + '">' + val + '</b><span>' + label + '</span></div><div class="rk-t"><h4>' + title + (he() ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' + parts.filter(Boolean).map((p) => '<p' + (p.startsWith('~') ? ' class="muted"' : '') + '>' + p.replace(/^~/, '') + '</p>').join('') +
+      const cyBox = (col, val, label, title, parts) => '<div class="rk-now" dir="' + (he() ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + col + '"><b style="color:' + col + '">' + val + '</b><span>' + label + '</span></div><div class="rk-t"><h4>' + title + (he() ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' + parts.filter(Boolean).map((p) => (p.startsWith('<div') ? p : '<p' + (p.startsWith('~') ? ' class="muted"' : '') + '>' + p.replace(/^~/, '') + '</p>')).join('') +
         '<p class="rk-dis">' + (he() ? 'בהשראת Into The Cryptoverse. מחושב מהמחיר היומי (היום מתעדכן מהמחיר החי). תיאור של העבר, לא תחזית ולא ייעוץ השקעות.' : 'Inspired by Into The Cryptoverse. Computed from daily prices (today follows the live price). A description of the past, not a forecast or investment advice.') + '</p></div></div>';
       const withBox = (id, build, boxFn) => {
         const s = L.find((x) => x.id === id); if (!s) return;
@@ -2260,22 +2260,40 @@
       };
       add('cycles', 'dayssince', null);
       withBox('dayssince', () => {
-        const S = sinceSer();
-        return { traces: [ln(nm('ימים מאז ירידה של 30% מהשיא השנתי', 'Days since a 30% fall from the 1-year high'), { x: S.x, y: S.dn }, '#dc2626', { w: 1.6, ht: '%{y:,.0f}' }),
-          ln(nm('ימים מאז פריצה של +25% מהשפל השנתי', 'Days since a +25% break above the 1-year low'), { x: S.x, y: S.up }, '#16a34a', { w: 1.4, ht: '%{y:,.0f}', hide: true }),
-          ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, toT('2012-01-01')), '#f2a900', { y2: true, w: 1.1, ht: priceHT })],
-          layout: { legend: legendBelow, yaxis: linAx(nm('ימים', 'Days'), { rangemode: 'tozero' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: ',.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }) } };
+        const S = sinceSer(), dd = S.ddA.map((v) => v * 100);
+        // red background wherever price was 30%+ below its 1-year high (merged into periods)
+        const rects = []; let st = null;
+        S.x.forEach((tm, i) => { const bad = S.ddA[i] <= -0.3; if (bad && st === null) st = tm; if ((!bad || i === S.x.length - 1) && st !== null) { rects.push({ type: 'rect', xref: 'x', yref: 'paper', x0: isoD(st), x1: isoD(tm), y0: 0, y1: 1, fillcolor: 'rgba(220,38,38,0.13)', line: { width: 0 }, layer: 'below' }); st = null; } });
+        return { traces: [
+          ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, toT('2012-01-01')), '#f2a900', { w: 1.4, ht: priceHT }),
+          ln(nm('מרחק מהשיא השנתי (%)', 'Distance from the 1-year high (%)'), { x: S.x, y: dd }, '#dc2626', { w: 1.2, ht: '%{y:.0f}%', extra: { yaxis: 'y2', fill: 'tozeroy', fillcolor: 'rgba(220,38,38,0.15)' } }),
+          ln(nm('ימים מאז ירידה של 30% (מונה)', 'Days since a 30% fall (counter)'), { x: S.x, y: S.dn }, '#16a34a', { w: 1.2, ht: '%{y:,.0f} ' + nm('ימים', 'days'), hide: true, extra: { yaxis: 'y3' } })],
+          layout: { legend: legendBelow, hoversubplots: 'axis',
+            yaxis: { type: 'log', title: { text: PRICE_T }, tickformat: ',.0f', domain: [0.42, 1] },
+            yaxis2: { type: 'linear', title: { text: nm('מתחת לשיא השנתי', 'Below 1-year high') }, ticksuffix: '%', range: [-90, 2], domain: [0, 0.34] },
+            yaxis3: { type: 'linear', overlaying: 'y2', side: 'right', showgrid: false, rangemode: 'tozero', showticklabels: false, zeroline: false },
+            xaxis: xDate({ title: { text: nm('יום', 'Day') }, anchor: 'y2' }),
+            shapes: rects.concat([hline(-30, '#7f1d1d', 'dash', 'y2', 1.5)]),
+            annotations: [{ xref: 'paper', yref: 'y2', x: 0.01, y: -30, text: nm('קו 30%-', '-30% line'), showarrow: false, yanchor: 'bottom', font: { size: 11, color: '#7f1d1d' } },
+              { xref: 'paper', yref: 'paper', x: 0.01, y: 0.99, text: nm('רקע אדום = המחיר 30%+ מתחת לשיא של השנה (תיקון עמוק / שוק דובי)', 'Red background = price 30%+ below its 1-year high (deep correction / bear market)'), showarrow: false, xanchor: 'left', yanchor: 'top', font: { size: 11, color: '#991b1b' }, bgcolor: 'rgba(255,255,255,0.75)' }] } };
       }, () => {
         const S = sinceSer(), H = he(), i = S.x.length - 1, dn = S.dn[i], dd = S.ddA[i], ru = S.ruA[i];
         let best = 0; for (let k = 0; k < S.dn.length; k++) if (fin(S.dn[k]) && S.dn[k] > best) best = S.dn[k];
+        // length of the current run inside the 30% zone
+        let inRun = 0; for (let k = i; k >= 0 && S.ddA[k] <= -0.3; k--) inRun++;
         const inBear = dd <= -0.3, col = inBear ? '#dc2626' : dn > 365 ? '#16a34a' : '#ca8a04';
-        return cyBox(col, fin(dn) ? String(dn) : '—', H ? 'ימים מאז ירידת 30%' : 'days since a 30% fall', nm('ימים מאז ירידה של 30%', 'Days since a 30% fall'), [
-          H ? 'המחיר היום ' + pcS(dd) + ' מהשיא של השנה האחרונה, ו-' + pcS(ru) + ' מעל השפל של השנה האחרונה. ' + (inBear ? 'כלומר אנחנו בתוך ירידה של 30% ומעלה: המונה מתאפס כל יום.' : 'הירידה האחרונה של 30% מהשיא השנתי הייתה לפני ' + dn + ' ימים.')
-            : 'Price is ' + pcS(dd) + ' from the 1-year high and ' + pcS(ru) + ' above the 1-year low. ' + (inBear ? 'So we are inside a 30%+ fall: the counter resets every day.' : 'The last 30% fall from the 1-year high was ' + dn + ' days ago.'),
-          H ? 'איך קוראים: בשווקים שוריים חזקים עברו מאות ימים בלי ירידה של 30% (השיא: ' + best + ' ימים). כשהמונה מתאפס אחרי רצף ארוך, זה היה לרוב סימן לסוף השוק השורי. בשווקים דוביים המונה נשאר קרוב לאפס.'
-            : 'How to read it: strong bull markets went hundreds of days without a 30% fall (record: ' + best + ' days). When the counter resets after a long streak, it usually marked the end of the bull market. In bear markets it stays near zero.',
-          '<b>' + (H ? 'מה לחפש: ' : 'What to watch: ') + '</b>' + (H ? (inBear ? 'יציאה מהירידה: מחיר שחוזר לפחות מ-30% מתחת לשיא השנתי ומתחיל לצבור ימים, יחד עם פריצה של 25% מעל השפל השנתי (הקו הירוק במקרא), סימנה בעבר את תחילת ההתאוששות.' : 'אם המחיר ירד 30% מתחת לשיא השנתי (מתחת ל-' + usdS(P.v[lastI()] / (1 + dd) * 0.7) + '), המונה יתאפס.')
-            : (inBear ? 'An exit: price back within 30% of the yearly high and building days, together with a 25% break above the yearly low (the green line in the legend), marked recoveries in the past.' : 'If price falls 30% below the yearly high (below ' + usdS(P.v[lastI()] / (1 + dd) * 0.7) + '), the counter resets.'))]);
+        const hiP = P.v[lastI()] / (1 + dd), loP = P.v[lastI()] / (1 + ru);
+        // a visual bar: 0% (at the high) ... -30% (red line) ... -80%
+        const pos = Math.min(100, Math.max(0, -dd / 0.8 * 100));
+        const bar = '<div class="ds-bar" dir="ltr"><div class="ds-fill" style="width:' + pos.toFixed(1) + '%;background:' + col + '"></div><div class="ds-mark" style="left:' + (30 / 80 * 100).toFixed(1) + '%"><span>-30%</span></div><div class="ds-now" style="left:' + pos.toFixed(1) + '%"><span>' + pcS(dd) + '</span></div></div><div class="ds-ends" dir="ltr"><span>' + (H ? 'בשיא השנתי ' : 'at the yearly high ') + usdS(hiP) + '</span><span>-80%</span></div>';
+        return cyBox(col, inBear ? pcS(dd) : String(dn), inBear ? (H ? 'מתחת לשיא השנתי' : 'below the yearly high') : (H ? 'ימים בלי ירידה של 30%' : 'days without a 30% fall'), nm('ירידה מהשיא השנתי וימים מאז ירידה של 30%', 'Fall from the 1-year high and days since a 30% fall'), [
+          bar,
+          H ? 'השיא של השנה האחרונה: ' + usdS(hiP) + '. המחיר היום ' + pcS(dd) + ' ממנו, ו-' + pcS(ru) + ' מעל השפל של השנה (' + usdS(loP) + '). ' + (inBear ? 'אנחנו בתוך "אזור ה-30%" (הרקע האדום בגרף) כבר ' + inRun + ' ימים ברצף.' : 'הירידה האחרונה של 30% מהשיא השנתי הייתה לפני ' + dn + ' ימים.')
+            : 'The last year\'s high: ' + usdS(hiP) + '. Price is ' + pcS(dd) + ' from it and ' + pcS(ru) + ' above the year\'s low (' + usdS(loP) + '). ' + (inBear ? 'We have been inside the "30% zone" (red background) for ' + inRun + ' days in a row.' : 'The last 30% fall from the yearly high was ' + dn + ' days ago.'),
+          H ? 'איך קוראים: בגרף העליון, רקע אדום = תקופות שבהן המחיר היה 30% ויותר מתחת לשיא השנתי. אלה כל השווקים הדוביים והתיקונים העמוקים. בגרף התחתון רואים כמה עמוק המחיר מתחת לשיא בכל יום. בשווקים שוריים חזקים עברו עד ' + best + ' ימים בלי לגעת בקו ה-30%.'
+            : 'How to read it: on the top chart, red background = periods when price was 30%+ below its yearly high. Those are all the bear markets and deep corrections. The bottom chart shows how deep below the high price was each day. Strong bull markets went up to ' + best + ' days without touching the 30% line.',
+          '<b>' + (H ? 'מה לחפש: ' : 'What to watch: ') + '</b>' + (H ? (inBear ? 'יציאה מהאזור האדום: עלייה מעל ' + usdS(hiP * 0.7) + ' (פחות מ-30% מתחת לשיא השנתי). בנוסף, השיא השנתי עצמו יורד עם הזמן ככל שימים ישנים יוצאים מהחלון של 365 יום, כך שקו היציאה הזה יכול להתקרב גם בלי עלייה.' : 'אם המחיר ירד מתחת ל-' + usdS(hiP * 0.7) + ', נכנסים לאזור האדום והמונה מתאפס.')
+            : (inBear ? 'Leaving the red zone: a rise above ' + usdS(hiP * 0.7) + ' (less than 30% below the yearly high). The yearly high itself falls over time as old days leave the 365-day window, so this exit line can come closer even without a rally.' : 'If price drops below ' + usdS(hiP * 0.7) + ', we enter the red zone and the counter resets.'))]);
       });
 
       // 4) total crypto market cap vs its log-log trend (fit since 2015-08, bands at ±1 / ±2 standard deviations)
@@ -2306,47 +2324,70 @@
           '~' + (H ? 'השווי הכולל מחושב משווי ביטקוין חלקי הדומיננטיות שלו (CoinMarketCap / TradingView), מאוגוסט 2015.' : 'Total cap = bitcoin\'s cap divided by its dominance (CoinMarketCap / TradingView), since August 2015.')]);
       });
 
-      // 5) correlation table: daily-return correlation of bitcoin with other assets over 30 / 90 / 365 days
-      const CORR = [['spx', 'S&P 500', ['מדד S&P 500', 'S&P 500']], ['ndx', 'Nasdaq 100', ['נאסד"ק 100', 'Nasdaq 100']], ['gold', 'Gold', ['זהב', 'Gold']], ['dxy', 'DXY', ['מדד הדולר', 'US dollar index']],
-        ['tnx', 'US 10Y yield', ['תשואת אג"ח 10 שנים', '10Y Treasury yield']], ['oil', 'WTI Oil', ['נפט', 'Oil']], ['vix', 'VIX', ['מדד הפחד VIX', 'VIX fear index']], ['eth_cap', 'Ethereum', ['את\'ריום', 'Ethereum']]];
+      // 5) correlation with bitcoin: daily-return correlation and beta of bitcoin against other assets over 30 / 90 / 365 days
+      const CORR = [['spx', 'S&P 500', ['מדד S&P 500', 'S&P 500'], ['מדד 500 החברות הגדולות בארה"ב', 'the 500 largest US companies']], ['ndx', 'Nasdaq 100', ['נאסד"ק 100', 'Nasdaq 100'], ['מניות הטכנולוגיה הגדולות', 'the big tech stocks']],
+        ['gold', 'Gold', ['זהב', 'Gold'], ['הנכס המסורתי של "מקלט"', 'the traditional safe haven']], ['dxy', 'DXY', ['מדד הדולר', 'US dollar index'], ['חוזק הדולר מול מטבעות אחרים', 'the dollar\'s strength against other currencies']],
+        ['tnx', 'US 10Y yield', ['תשואת אג"ח 10 שנים', '10Y Treasury yield'], ['הריבית בשוק על הלוואה לממשלת ארה"ב ל-10 שנים', 'the market rate on 10-year US government debt']], ['oil', 'WTI Oil', ['נפט', 'Oil'], ['מחיר חבית נפט', 'the price of a barrel of oil']],
+        ['vix', 'VIX', ['מדד הפחד VIX', 'VIX fear index'], ['הפחד בוול סטריט (תנודתיות צפויה של המניות)', 'fear on Wall Street (expected stock volatility)']], ['eth_cap', 'Ethereum', ['את\'ריום', 'Ethereum'], ['המטבע השני בגודלו', 'the second-largest coin']]];
       const corrNow = (key, W, endT) => {
-        const c = d.c[key]; if (!c) return NaN; const a = [], b = []; let tm = endT, n = 0, guard = 0;
+        const c = d.c[key]; if (!c) return { r: NaN, beta: NaN }; const a = [], b = []; let tm = endT, n = 0, guard = 0;
         while (n < W && guard < W * 2) { guard++; const t1 = tm, t0 = tm - DAY; tm -= DAY; const x1 = at(c, t1), x0 = at(c, t0), p1 = at(P, t1), p0 = at(P, t0);
           if (fin(x1) && fin(x0) && fin(p1) && fin(p0) && x0 > 0 && p0 > 0 && x1 !== x0) { a.push(Math.log(x1 / x0)); b.push(Math.log(p1 / p0)); n++; } }
-        if (n < W * 0.6) return NaN; const ma = a.reduce((s0, v) => s0 + v, 0) / n, mb = b.reduce((s0, v) => s0 + v, 0) / n;
+        if (n < W * 0.6) return { r: NaN, beta: NaN }; const ma = a.reduce((s0, v) => s0 + v, 0) / n, mb = b.reduce((s0, v) => s0 + v, 0) / n;
         let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
-        return sab / Math.sqrt(saa * sbb);
+        return { r: sab / Math.sqrt(saa * sbb), beta: sab / saa };
       };
-      const cWord = (r, H) => (!fin(r) ? '—' : Math.abs(r) < 0.15 ? (H ? 'אין קשר' : 'no link') : Math.abs(r) < 0.35 ? (H ? (r > 0 ? 'קשר חיובי חלש' : 'קשר הפוך חלש') : (r > 0 ? 'weak positive' : 'weak inverse')) : Math.abs(r) < 0.6 ? (H ? (r > 0 ? 'קשר חיובי בינוני' : 'קשר הפוך בינוני') : (r > 0 ? 'moderate positive' : 'moderate inverse')) : (H ? (r > 0 ? 'קשר חיובי חזק' : 'קשר הפוך חזק') : (r > 0 ? 'strong positive' : 'strong inverse')));
+      // wording always says "with bitcoin" / "opposite to bitcoin"
+      const cWord = (r, H) => (!fin(r) ? '—' : Math.abs(r) < 0.15 ? (H ? 'לא קשור לביטקוין' : 'unrelated to bitcoin')
+        : (H ? (r > 0 ? 'זז יחד עם ביטקוין' : 'זז הפוך לביטקוין') : (r > 0 ? 'moves with bitcoin' : 'moves opposite to bitcoin')) + ' (' + (Math.abs(r) < 0.35 ? (H ? 'חלש' : 'weak') : Math.abs(r) < 0.6 ? (H ? 'בינוני' : 'moderate') : (H ? 'חזק' : 'strong')) + ')');
       const cCol = (r) => (!fin(r) ? '#94a3b8' : r >= 0.6 ? '#15803d' : r >= 0.35 ? '#16a34a' : r >= 0.15 ? '#84cc16' : r > -0.15 ? '#94a3b8' : r > -0.35 ? '#f97316' : '#dc2626');
+      const betaTxt = (r, H) => { if (!fin(r.beta) || Math.abs(r.r90) < 0.15) return H ? 'אין דפוס קבוע' : 'no steady pattern';
+        const up = r.beta > 0; return (H ? 'כש' + r.n + ' עולה 1%, ביטקוין ' + (up ? 'עלה' : 'ירד') + ' בממוצע ' + Math.abs(r.beta).toFixed(2) + '%' : 'When ' + r.n + ' rises 1%, bitcoin ' + (up ? 'rose' : 'fell') + ' ' + Math.abs(r.beta).toFixed(2) + '% on average'); };
+      const corrRows = () => { const H = he(), eT = tAt(P, lastI());
+        return CORR.map(([k, en, nmx, what]) => { const a = corrNow(k, 30, eT), b = corrNow(k, 90, eT), c3 = corrNow(k, 365, eT), p = corrNow(k, 90, eT - 90 * DAY);
+          return { k, en, n: nmx[H ? 0 : 1], what: what[H ? 0 : 1], r30: a.r, r90: b.r, r365: c3.r, r90p: p.r, beta: b.beta }; }).filter((r) => fin(r.r90)); };
       add('cycles', 'corrtable', null);
       {
         const s = L.find((x) => x.id === 'corrtable');
         if (s) { delete s.html;
+          const chart = figure(() => { const rows = corrRows().slice().sort((a, b) => a.r90 - b.r90), H = he();
+            return { xNum: true, traces: [
+              { type: 'bar', orientation: 'h', name: nm('קשר לביטקוין, 90 יום', 'Link to bitcoin, 90 days'), y: rows.map((r) => r.n + '  ' + (r.r90 >= 0 ? '+' : '') + r.r90.toFixed(2)), x: rows.map((r) => r.r90), marker: { color: rows.map((r) => cCol(r.r90)) },
+                customdata: rows.map((r) => cWord(r.r90, H)), hovertemplate: '%{y}: %{x:.2f}<br>%{customdata}<extra></extra>' },
+              { type: 'scatter', mode: 'markers', name: nm('30 יום', '30 days'), y: rows.map((r) => r.n + '  ' + (r.r90 >= 0 ? '+' : '') + r.r90.toFixed(2)), x: rows.map((r) => r.r30), marker: { symbol: 'diamond', size: 9, color: '#111827' }, hovertemplate: '30d: %{x:.2f}<extra></extra>' },
+              { type: 'scatter', mode: 'markers', name: nm('365 יום', '365 days'), y: rows.map((r) => r.n + '  ' + (r.r90 >= 0 ? '+' : '') + r.r90.toFixed(2)), x: rows.map((r) => r.r365), marker: { symbol: 'circle-open', size: 10, color: '#475569', line: { width: 2 } }, hovertemplate: '365d: %{x:.2f}<extra></extra>' }],
+              margin: { l: 175, r: 30, b: 90 }, layout: { legend: Object.assign({}, legendBelow, { y: -0.2 }), xaxis: { type: 'linear', range: [-1.05, 1.05], zeroline: true, zerolinewidth: 2, zerolinecolor: '#334155', tickvals: [-1, -0.6, -0.35, 0, 0.35, 0.6, 1] }, yaxis: { type: 'category', automargin: true }, bargap: 0.35,
+                annotations: [{ xref: 'paper', yref: 'paper', x: 0, y: -0.1, xanchor: 'left', showarrow: false, text: '<b>' + nm('← זז הפוך לביטקוין', '← moves opposite to bitcoin') + '</b>', font: { color: '#dc2626', size: 12 } },
+                  { xref: 'paper', yref: 'paper', x: 1, y: -0.1, xanchor: 'right', showarrow: false, text: '<b>' + nm('זז יחד עם ביטקוין →', 'moves with bitcoin →') + '</b>', font: { color: '#15803d', size: 12 } }] } }; });
           s.build = (box) => {
-            const H = he(), eT = tAt(P, lastI());
-            const rows = CORR.map(([k, en, nmx]) => ({ k, en, n: nmx[H ? 0 : 1], r30: corrNow(k, 30, eT), r90: corrNow(k, 90, eT), r365: corrNow(k, 365, eT), r90p: corrNow(k, 90, eT - 90 * DAY) })).filter((r) => fin(r.r90));
+            const H = he(), rows = corrRows();
             if (state.thumbMode) { box.innerHTML = '<div class="rk-mini">' + rows.map((r) => '<span style="background:' + cCol(r.r90) + '">' + cE(r.en) + ' ' + fx(r.r90, 2) + '</span>').join('') + '</div>'; return { html: true }; }
-            const top = rows.filter((r) => r.k !== 'eth_cap').sort((a, b) => Math.abs(b.r90) - Math.abs(a.r90))[0], ethR = rows.find((r) => r.k === 'eth_cap');
-            let html = cyBox(cCol(top ? top.r90 : NaN), top ? fx(top.r90, 2) : '—', top ? top.n : '', nm('טבלת קורלציות', 'Correlation table'), [
-              H ? 'מחוץ לקריפטו, הקשר החזק ביותר של ביטקוין ב-90 הימים האחרונים: ' + (top ? top.n + ' (' + fx(top.r90, 2) + ', ' + cWord(top.r90, true) + ')' : '—') + '.' + (ethR ? ' את\'ריום זז כמעט צמוד לביטקוין (' + fx(ethR.r90, 2) + '), כרגיל.' : '') + ' ' + rows.filter((r) => Math.abs(r.r90 - r.r90p) >= 0.25).map((r) => r.n + ' ' + (r.r90 > r.r90p ? 'התחזק' : 'נחלש') + ' מ-' + fx(r.r90p, 2) + ' ל-' + fx(r.r90, 2)).join('; ')
-                : 'Outside crypto, bitcoin\'s strongest link over the last 90 days: ' + (top ? top.n + ' (' + fx(top.r90, 2) + ', ' + cWord(top.r90, false) + ')' : '—') + '.' + (ethR ? ' Ethereum moves almost in lockstep (' + fx(ethR.r90, 2) + '), as usual.' : '') + ' ' + rows.filter((r) => Math.abs(r.r90 - r.r90p) >= 0.25).map((r) => r.n + (r.r90 > r.r90p ? ' strengthened' : ' weakened') + ' from ' + fx(r.r90p, 2) + ' to ' + fx(r.r90, 2)).join('; '),
-              '<b>' + (H ? 'מה זה אומר: ' : 'What it means: ') + '</b>' + (H ? 'כשהקשר למניות (S&P/נאסד"ק) חזק, ביטקוין מתנהג כמו מניית טכנולוגיה ממונפת: ירידות בוול סטריט ודו"חות מאקרו ישפיעו עליו ישירות. קשר הפוך לדולר אומר שדולר חזק מכביד. קשר לזהב מעיד על התנהגות של "מקלט".'
-                : 'When the link to stocks is strong, bitcoin behaves like a leveraged tech stock: Wall Street sell-offs and macro reports hit it directly. An inverse link to the dollar means a strong dollar weighs. A link to gold points to "safe haven" behaviour.')]);
-            html += '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H ? 'נכס' : 'Asset') + '</th><th>30 ' + (H ? 'יום' : 'days') + '</th><th>90 ' + (H ? 'יום' : 'days') + '</th><th>365 ' + (H ? 'יום' : 'days') + '</th><th>' + (H ? '90 יום, לפני 3 חודשים' : '90 days, 3 months ago') + '</th><th>' + (H ? 'פירוש (90 יום)' : 'Reading (90 days)') + '</th></tr></thead><tbody>';
+            const out = rows.filter((r) => r.k !== 'eth_cap'), top = out.slice().sort((a, b) => Math.abs(b.r90) - Math.abs(a.r90))[0], ethR = rows.find((r) => r.k === 'eth_cap');
+            const withB = out.filter((r) => r.r90 >= 0.35).map((r) => r.n), oppB = out.filter((r) => r.r90 <= -0.35).map((r) => r.n), none = out.filter((r) => Math.abs(r.r90) < 0.15).map((r) => r.n);
+            const chg = out.filter((r) => Math.abs(r.r30 - r.r90) >= 0.2).map((r) => H ? r.n + ': ב-30 הימים האחרונים ' + fx(r.r30, 2) + ' מול ' + fx(r.r90, 2) + ' ב-90 יום (' + (Math.abs(r.r30) > Math.abs(r.r90) ? 'הקשר מתחזק' : 'הקשר נחלש') + ')' : r.n + ': last 30 days ' + fx(r.r30, 2) + ' vs ' + fx(r.r90, 2) + ' over 90 days (' + (Math.abs(r.r30) > Math.abs(r.r90) ? 'strengthening' : 'weakening') + ')');
+            let html = cyBox(cCol(top ? top.r90 : NaN), top ? fx(top.r90, 2) : '—', top ? top.n : '', nm('הקשר של נכסים אחרים לביטקוין', 'How other assets move with bitcoin'), [
+              H ? 'הטבלה והגרף עונים על שאלה אחת: <b>כשנכס X עולה או יורד ביום מסוים, מה ביטקוין נוטה לעשות באותו יום?</b> מספר חיובי = הם זזים באותו כיוון. מספר שלילי = הם זזים בכיוונים הפוכים. קרוב ל-0 = אין קשר.'
+                : 'The table and chart answer one question: <b>when asset X rises or falls on a day, what does bitcoin tend to do that day?</b> Positive = same direction. Negative = opposite directions. Near 0 = no link.',
+              H ? '<b>עכשיו (90 יום):</b> ' + (withB.length ? 'זזים יחד עם ביטקוין: ' + withB.join(', ') + '. ' : '') + (oppB.length ? 'זזים הפוך לביטקוין: ' + oppB.join(', ') + '. ' : '') + (none.length ? 'כמעט לא קשורים: ' + none.join(', ') + '. ' : '') + (top ? 'הקשר החזק ביותר מחוץ לקריפטו: ' + top.n + ' (' + fx(top.r90, 2) + '). ' + betaTxt(top, true) + '.' : '') + (ethR ? ' את\'ריום זז כמעט צמוד לביטקוין (' + fx(ethR.r90, 2) + '), כרגיל.' : '')
+                : '<b>Now (90 days):</b> ' + (withB.length ? 'Moving with bitcoin: ' + withB.join(', ') + '. ' : '') + (oppB.length ? 'Moving opposite to bitcoin: ' + oppB.join(', ') + '. ' : '') + (none.length ? 'Barely related: ' + none.join(', ') + '. ' : '') + (top ? 'Strongest link outside crypto: ' + top.n + ' (' + fx(top.r90, 2) + '). ' + betaTxt(top, false) + '.' : '') + (ethR ? ' Ethereum moves almost in lockstep (' + fx(ethR.r90, 2) + '), as usual.' : ''),
+              chg.length ? (H ? '<b>מה השתנה לאחרונה:</b> ' : '<b>Recent change:</b> ') + chg.join('; ') + '.' : '',
+              '<b>' + (H ? 'מה זה אומר בפועל: ' : 'What it means in practice: ') + '</b>' + (H ? 'אם ביטקוין זז יחד עם המניות, ירידה חדה בוול סטריט או דו"ח מאקרו רע צפויים לגרור גם אותו. אם הוא זז הפוך ל-VIX, יום של פחד בשווקים הוא יום רע לביטקוין. אם הוא זז יחד עם זהב, הוא מתנהג כ"מקלט". קשר שמתחזק בחודש האחרון חשוב יותר מהממוצע השנתי.'
+                : 'If bitcoin moves with stocks, a Wall Street sell-off or a bad macro report is likely to drag it too. If it moves opposite to VIX, a fearful day in markets is a bad day for bitcoin. If it moves with gold, it acts as a "safe haven". A link that strengthened over the last month matters more than the yearly average.')]);
+            html += '<div class="ef-plot cr-plot"></div>';
+            html += '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H ? 'נכס' : 'Asset') + '</th><th>' + (H ? 'קשר לביטקוין<br>30 יום' : 'Link to bitcoin<br>30 days') + '</th><th>' + (H ? 'קשר לביטקוין<br>90 יום' : 'Link to bitcoin<br>90 days') + '</th><th>' + (H ? 'קשר לביטקוין<br>שנה' : 'Link to bitcoin<br>1 year') + '</th><th>' + (H ? '90 יום,<br>לפני 3 חודשים' : '90 days,<br>3 months ago') + '</th><th>' + (H ? 'פירוש' : 'Reading') + '</th><th>' + (H ? 'בפועל (90 יום)' : 'In practice (90 days)') + '</th></tr></thead><tbody>';
             const pill = (r) => '<span class="rk-pill" style="background:' + cCol(r) + '"><bdi dir="ltr">' + fx(r, 2) + '</bdi></span>';
             rows.forEach((r) => {
-              const tp = '<h5>' + cE(r.n) + (H ? ' · <span dir="ltr">' + cE(r.en) + '</span>' : '') + '</h5><p>' + (H ? '30 יום ' + fx(r.r30, 2) + ' · 90 יום ' + fx(r.r90, 2) + ' · שנה ' + fx(r.r365, 2) : '30d ' + fx(r.r30, 2) + ' · 90d ' + fx(r.r90, 2) + ' · 1y ' + fx(r.r365, 2)) + '</p><p><b>' + cWord(r.r90, H) + '.</b> ' +
-                (H ? (r.r90 >= 0.35 ? 'כשהנכס הזה עולה, ביטקוין נוטה לעלות איתו באותו יום, ולהפך.' : r.r90 <= -0.35 ? 'כשהנכס הזה עולה, ביטקוין נוטה לרדת, ולהפך.' : 'התנועות היומיות כמעט לא קשורות כרגע.') + (r.r30 - r.r90 >= 0.2 ? ' בחודש האחרון הקשר התחזק.' : r.r30 - r.r90 <= -0.2 ? ' בחודש האחרון הקשר נחלש.' : '')
-                  : (r.r90 >= 0.35 ? 'When this asset rises, bitcoin tends to rise with it the same day, and vice versa.' : r.r90 <= -0.35 ? 'When this asset rises, bitcoin tends to fall, and vice versa.' : 'Daily moves are barely related right now.') + (r.r30 - r.r90 >= 0.2 ? ' The link strengthened over the last month.' : r.r30 - r.r90 <= -0.2 ? ' The link weakened over the last month.' : '')) + '</p>';
-              html += '<tr' + window.__tipAttr(tp) + '><td><b>' + cE(r.n) + '</b>' + (H ? '<small class="mx-en" dir="ltr">' + cE(r.en) + '</small>' : '') + '</td><td>' + pill(r.r30) + '</td><td>' + pill(r.r90) + '</td><td>' + pill(r.r365) + '</td><td><bdi dir="ltr">' + fx(r.r90p, 2) + '</bdi></td><td>' + cWord(r.r90, H) + '</td></tr>';
+              const tp = '<h5>' + cE(r.n) + (H ? ' · <span dir="ltr">' + cE(r.en) + '</span>' : '') + '</h5><p class="muted">' + cE(r.what) + '</p><p><b>' + cWord(r.r90, H) + '</b> ' + (H ? 'ב-90 הימים האחרונים (' + fx(r.r90, 2) + ').' : 'over the last 90 days (' + fx(r.r90, 2) + ').') + '</p><p>' +
+                (H ? (r.r90 >= 0.15 ? 'בימים ש' + r.n + ' עלה, ביטקוין נטה לעלות גם; בימים שירד, ביטקוין נטה לרדת גם.' : r.r90 <= -0.15 ? 'בימים ש' + r.n + ' עלה, ביטקוין נטה לרדת; בימים שירד, ביטקוין נטה לעלות.' : 'התנועות היומיות של ' + r.n + ' לא אומרות כמעט כלום על ביטקוין כרגע.')
+                  : (r.r90 >= 0.15 ? 'On days ' + r.n + ' rose, bitcoin tended to rise too; on days it fell, bitcoin tended to fall too.' : r.r90 <= -0.15 ? 'On days ' + r.n + ' rose, bitcoin tended to fall; on days it fell, bitcoin tended to rise.' : 'Daily moves of ' + r.n + ' say almost nothing about bitcoin right now.')) + ' ' + betaTxt(r, H) + '.</p><p class="muted">' +
+                (H ? '30 יום ' + fx(r.r30, 2) + ' · שנה ' + fx(r.r365, 2) + ' · לפני 3 חודשים ' + fx(r.r90p, 2) : '30d ' + fx(r.r30, 2) + ' · 1y ' + fx(r.r365, 2) + ' · 3 months ago ' + fx(r.r90p, 2)) + '</p>';
+              html += '<tr' + window.__tipAttr(tp) + '><td><b>' + cE(r.n) + '</b>' + (H ? '<small class="mx-en" dir="ltr">' + cE(r.en) + '</small>' : '') + '</td><td>' + pill(r.r30) + '</td><td>' + pill(r.r90) + '</td><td>' + pill(r.r365) + '</td><td><bdi dir="ltr">' + fx(r.r90p, 2) + '</bdi></td><td>' + cWord(r.r90, H) + '</td><td class="muted">' + betaTxt(r, H) + '</td></tr>';
             });
             html += '</tbody></table></div><div class="rk-legend" dir="' + (H ? 'rtl' : 'ltr') + '"><b>' + (H ? 'מקרא: ' : 'Legend: ') + '</b>' +
-              (H ? '<span>המספר = מתאם בין התשואות היומיות (‎-1 עד ‎+1)</span><span><i style="background:#15803d"></i>0.6+ חזק <i style="background:#16a34a"></i>0.35–0.6 בינוני <i style="background:#84cc16"></i>0.15–0.35 חלש <i style="background:#94a3b8"></i>אין קשר <i style="background:#f97316"></i>הפוך חלש <i style="background:#dc2626"></i>הפוך בינוני-חזק</span><span class="muted">העבירו את העכבר על שורה להסבר.</span>'
-                : '<span>The number = correlation of daily returns (-1 to +1)</span><span><i style="background:#15803d"></i>0.6+ strong <i style="background:#16a34a"></i>0.35–0.6 moderate <i style="background:#84cc16"></i>0.15–0.35 weak <i style="background:#94a3b8"></i>none <i style="background:#f97316"></i>weak inverse <i style="background:#dc2626"></i>moderate/strong inverse</span><span class="muted">Hover a row for an explanation.</span>') + '</div>';
+              (H ? '<span>כל מספר = עד כמה הנכס זז יחד עם ביטקוין, מ-‎-1 (תמיד הפוך) דרך 0 (אין קשר) עד ‎+1 (תמיד יחד). מחושב מהשינויים היומיים.</span><span><i style="background:#15803d"></i>יחד, חזק (0.6+) <i style="background:#16a34a"></i>יחד, בינוני <i style="background:#84cc16"></i>יחד, חלש <i style="background:#94a3b8"></i>לא קשור <i style="background:#f97316"></i>הפוך, חלש <i style="background:#dc2626"></i>הפוך, בינוני-חזק</span><span>"בפועל" = כמה ביטקוין זז בממוצע כשהנכס זז 1% (בטא)</span><span class="muted">בגרף: עמודה = 90 יום, יהלום שחור = 30 יום, עיגול = שנה. העבירו את העכבר על שורה להסבר.</span>'
+                : '<span>Each number = how much the asset moves with bitcoin, from -1 (always opposite) through 0 (no link) to +1 (always together). From daily changes.</span><span><i style="background:#15803d"></i>with, strong (0.6+) <i style="background:#16a34a"></i>with, moderate <i style="background:#84cc16"></i>with, weak <i style="background:#94a3b8"></i>unrelated <i style="background:#f97316"></i>opposite, weak <i style="background:#dc2626"></i>opposite, moderate-strong</span><span>"In practice" = how much bitcoin moved on average when the asset moved 1% (beta)</span><span class="muted">In the chart: bar = 90 days, black diamond = 30 days, ring = 1 year. Hover a row for an explanation.</span>') + '</div>';
             box.innerHTML = html; window.__rowTips(box);
-            box.classList.add('rk-host'); box.__rk = () => s.build(box);
-            return { html: true };
+            return chart(box.querySelector('.cr-plot'));
           }; }
       }
     }
