@@ -543,8 +543,16 @@ def fetch_trending():
     search = [c["item"]["id"] for c in raw.get("coins", [])]
     rows = []
     for page in (1, 2, 3, 4):
-        time.sleep(3)
-        rows += json.loads(http(CG_API + f"/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page={page}&price_change_percentage=24h"))
+        # the free CoinGecko API allows a few calls a minute and fetch_data.py already used some: wait and retry on 429
+        for wait in (8, 25, 45):
+            time.sleep(wait)
+            try:
+                rows += json.loads(http(CG_API + f"/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=250&page={page}&price_change_percentage=24h", tries=1))
+                break
+            except Exception:  # noqa: BLE001
+                continue
+    if len(rows) < 500:
+        raise RuntimeError(f"only {len(rows)} coins from CoinGecko")
     cand = []
     for c in rows:
         sym = str(c.get("symbol") or "").lower()
@@ -574,18 +582,21 @@ def fetch_trending():
 
 def main(meta=None):
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    if meta is not None:  # older runs wrote these into meta["sources"], which shows on the site's status line
+        for k in ("bubbles_stocks", "bubbles_news", "bubbles_trending"):
+            meta["sources"].pop(k, None)
     for key, fn in (("bubbles_stocks", fetch_stocks), ("bubbles_news", fetch_news), ("bubbles_trending", fetch_trending)):
         try:
             n = fn()
             print(f"ok   {key:15s} {n}")
             if meta is not None:
-                meta["sources"][key] = {"source": "bubbles", "ok": True, "updated": now, "points": n}
+                meta.setdefault("bubbles", {})[key] = {"ok": True, "updated": now, "points": n}
         except Exception as e:  # noqa: BLE001
             print(f"FAIL {key:15s} {e}", file=sys.stderr)
             if meta is not None:
-                prev = meta["sources"].get(key, {})
-                prev.update({"source": "bubbles", "ok": False, "error": str(e)[:300], "failed_at": now})
-                meta["sources"][key] = prev
+                prev = meta.setdefault("bubbles", {}).get(key, {})
+                prev.update({"ok": False, "error": str(e)[:300], "failed_at": now})
+                meta["bubbles"][key] = prev
 
 
 if __name__ == "__main__":

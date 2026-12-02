@@ -658,6 +658,7 @@ tr.r-against { background: #fff7f7; }
 html[lang="en"] .ef-bar { direction: ltr; }
 
 /* risk model (2026-12-02): "reading now" box above each risk chart, risk table */
+.cp-chart:has(.rk-table), .cp-chart:has(.rk-mini) { height: auto; min-height: 0; }
 .cp-chart:has(.rk-wrap) { display: flex; flex-direction: column; height: auto; min-height: 640px; }
 .cp-chart:has(.rk-wrap) .ef-plot { flex: none; height: 460px; }
 .rk-now { display: flex; gap: 14px; align-items: flex-start; padding: 10px 12px; margin: 2px 0 8px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 12px; }

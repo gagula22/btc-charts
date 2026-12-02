@@ -1687,13 +1687,16 @@
             shapes: [hline(1, '#6b7280', 'dash', 'y'), hline(1.5, '#f97316', 'dot', 'y'), hline(2, '#dc2626', 'dot', 'y'), hline(0.8, '#16a34a', 'dot', 'y')] } };
       }, (m) => {
         const v = m.current.stbr, H = he();
-        const r = v >= 2 ? 0.95 : v >= 1.5 ? 0.75 : v >= 1.1 ? 0.5 : v >= 0.9 ? 0.3 : 0.1;
-        const txt = v >= 2 ? (H ? 'המחיר יותר מכפול מהממוצע של 20 שבועות: זה קרה רק בשיאי בועות (2011, 2013, 2017, 2021). תיקון חד היה כמעט תמיד בהמשך.' : 'Price is more than double the 20-week average: this only happened at bubble peaks (2011, 2013, 2017, 2021). A sharp correction almost always followed.')
+                const txt = v >= 2 ? (H ? 'המחיר יותר מכפול מהממוצע של 20 שבועות: זה קרה רק בשיאי בועות (2011, 2013, 2017, 2021). תיקון חד היה כמעט תמיד בהמשך.' : 'Price is more than double the 20-week average: this only happened at bubble peaks (2011, 2013, 2017, 2021). A sharp correction almost always followed.')
           : v >= 1.5 ? (H ? 'מתיחה גבוהה מעל הממוצע: עלייה מהירה מדי לטווח הקצר. היסטורית תיקונים של 20–40% הגיעו מאזורים כאלה.' : 'High stretch above the average: too fast for the short term. Historically 20–40% pullbacks started from here.')
             : v >= 1.1 ? (H ? 'מעל הממוצע במידה בריאה: מגמה עולה בלי בועה.' : 'Healthily above the average: an uptrend without a bubble.')
               : v >= 0.9 ? (H ? 'צמוד לממוצע של 20 שבועות: השוק מתלבט. בשוק שורי זו תמיכה, בשוק דובי התנגדות.' : 'Right at the 20-week average: the market is undecided. Support in bull markets, resistance in bear markets.')
                 : (H ? 'מתחת לממוצע של 20 שבועות: מומנטום שלילי לטווח הקצר. היסטורית אזור כזה הופיע בתיקונים ובשווקים דוביים; אין בועה, אבל גם אין עדיין מגמה עולה.' : 'Below the 20-week average: negative short-term momentum. It appeared in corrections and bear markets; no bubble, but no uptrend yet either.');
-        return nowBox(nm('סיכון בועה קצר טווח', 'Short-term bubble risk'), r, null, null, '<p><b>' + (H ? 'היחס היום: ' : 'Ratio today: ') + f2(v) + '</b> · ' + txt + '</p>').replace(/<p>[^<]*<\/p>/, '');
+        const zc = v >= 2 ? '#dc2626' : v >= 1.5 ? '#f97316' : v >= 1.1 ? '#16a34a' : v >= 0.9 ? '#ca8a04' : '#2563eb';
+        const zn = v >= 2 ? (H ? 'בועה' : 'bubble') : v >= 1.5 ? (H ? 'מתוח' : 'stretched') : v >= 1.1 ? (H ? 'מגמה בריאה' : 'healthy trend') : v >= 0.9 ? (H ? 'על הממוצע' : 'at the average') : (H ? 'מתחת לממוצע' : 'below the average');
+        return '<div class="rk-now" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + zc + '"><b style="color:' + zc + '">' + f2(v) + '</b><span>' + zn + '</span></div><div class="rk-t"><h4>' + nm('סיכון בועה קצר טווח', 'Short-term bubble risk') + (H ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4><p>' +
+          (H ? 'המחיר הוא פי ' : 'Price is ') + f2(v) + (H ? ' מהממוצע של 20 השבועות האחרונים. ' : 'x its 20-week average. ') + txt + '</p><p class="muted">' + (H ? 'המשך הדרך: חזרה מעל 1 (ואז תמיכה עליו) תסמן שהמומנטום התהפך לחיובי; כל עוד המחיר מתחת, הממוצע משמש כהתנגדות.' : 'Next: a move back above 1 (then holding it) would mark momentum turning positive; while price stays below, the average acts as resistance.') +
+          '</p><p class="rk-dis">' + (H ? 'בהשראת Into The Cryptoverse. תיאור עבר, לא תחזית ולא ייעוץ השקעות.' : 'Inspired by Into The Cryptoverse. A description of the past, not a forecast or investment advice.') + '</p></div></div>';
       });
 
       // multi-asset risk table (crypto, indices, metals, stocks) with confidence 1-9 like ITC
