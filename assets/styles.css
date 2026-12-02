@@ -693,3 +693,6 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .rk-tip p { margin: 4px 0; }
 .rk-tip .muted { color: #94a3b8; }
 .rk-tip-go { color: #fbbf24; font-weight: 600; }
+.mx-watch { margin: 8px 0 4px; padding: 8px 10px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; }
+.mx-watch ul { margin: 6px 0 0; padding-inline-start: 18px; }
+.mx-watch li { margin: 5px 0; line-height: 1.55; }
