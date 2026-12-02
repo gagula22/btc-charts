@@ -464,12 +464,17 @@
     const top = document.createDocumentFragment();
     const mk = (cls, href, text) => { const a = document.createElement('a'); a.className = cls; a.href = href; a.textContent = text; return a; };
     top.append(mk('cat ext', 'index.html#', P(I.UI.home)));
-    ['projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc']
+    ['risk', 'cycles', 'projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc']
       .forEach((k) => { if (I.CATS[k]) top.append(mk('cat ext', 'index.html#cat-' + k, P(I.CATS[k])[0])); });
-    top.append(mk('cat on alts-head', '#', I.lang === 'he' ? 'אלטקוינים' : 'Altcoins'));
+    const head = mk('cat on alts-head', '#', I.lang === 'he' ? 'אלטקוינים' : 'Altcoins');
+    const fold = document.createElement('span'); fold.className = 'cat-fold'; fold.textContent = '▾'; head.append(fold);
+    top.append(head);
     nav.querySelectorAll('a.cat:not(.ext)').forEach((a) => a.classList.add('cat2'));
+    const subs = Array.from(nav.children); // the Altcoins list (group titles + links), folded / unfolded by the head
     nav.prepend(top);
-    nav.querySelector('.alts-head').addEventListener('click', (e) => { e.preventDefault(); window.scrollTo({ top: 0, behavior: 'smooth' }); });
+    // clicking the open Altcoins category folds / unfolds its list, like the categories on the Bitcoin page
+    head.addEventListener('click', (e) => { e.preventDefault(); const closed = fold.textContent === '▾';
+      subs.forEach((x) => { x.hidden = closed; }); fold.textContent = closed ? '◂' : '▾'; });
     nav.querySelectorAll('a[data-target]').forEach((a) => a.addEventListener('click', (e) => {
       e.preventDefault(); const tg = $(a.dataset.target); if (tg) tg.scrollIntoView({ behavior: 'smooth', block: 'start' });
       document.querySelector('.index').classList.remove('open');
