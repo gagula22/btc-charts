@@ -408,7 +408,13 @@ def fetch_altseason_history(meta):
 # Saved as normal series files so the site loads them like the rest. Refreshed every 2 hours.
 FRED = {"us_m2": "M2SL", "us_m1": "M1SL", "fed_bs": "WALCL", "fed_funds": "DFF", "cpi": "CPIAUCSL", "mortgage30": "MORTGAGE30US",
         # FX for global M2 (Look Into Bitcoin "Global Liquidity"); the M2 series themselves come from fetch_global_m2
-        "fx_usd_eur": "DEXUSEU", "fx_jpy_usd": "DEXJPUS", "fx_cny_usd": "DEXCHUS", "fx_usd_gbp": "DEXUSUK"}
+        "fx_usd_eur": "DEXUSEU", "fx_jpy_usd": "DEXJPUS", "fx_cny_usd": "DEXCHUS", "fx_usd_gbp": "DEXUSUK",
+        # macro indicators (2026-12-02, ITC-style macro page): jobs, inflation, yield curve, liquidity, credit, growth, housing
+        "mx_unrate": "UNRATE", "mx_sahm": "SAHMREALTIME", "mx_payems": "PAYEMS", "mx_claims": "ICSA",
+        "mx_corecpi": "CPILFESL", "mx_corepce": "PCEPILFE", "mx_t10y2y": "T10Y2Y", "mx_t10y3m": "T10Y3M",
+        "mx_rrp": "RRPONTSYD", "mx_nfci": "NFCI", "mx_hy": "BAMLH0A0HYM2", "mx_real10": "DFII10",
+        "mx_debtgdp": "GFDEGDQ188S", "mx_gdp": "GDPC1", "mx_umich": "UMCSENT", "mx_house": "CSUSHPINSA",
+        "mx_houst": "HOUST", "mx_credit": "TOTALSL", "mx_usrec": "USREC"}
 CM_CAPS = {"eth_cap": ("eth", "CapMrktCurUSD"), "usdt_cap": ("usdt", "CapMrktCurUSD"), "usdc_cap": ("usdc", "CapMrktCurUSD"),
            "adr_bal": ("btc", "AdrBalCnt"),   # addresses with a non-zero balance
            "ex_bal": ("btc", "SplyExNtv")}    # BTC held on exchanges (CoinMetrics community)
@@ -434,8 +440,10 @@ def fetch_macro(meta):
     stamp = os.path.join(DATA, "macro_stamp.json")
     try:
         with open(stamp, encoding="utf-8") as f:
-            if time.time() - json.load(f).get("fetched", 0) < 2 * 3600:
-                return
+            fresh = time.time() - json.load(f).get("fetched", 0) < 2 * 3600
+        # a newly added series is fetched right away instead of waiting for the 2-hour stamp
+        if fresh and all(os.path.exists(os.path.join(DATA, k + ".json")) for k in FRED):
+            return
     except Exception:  # noqa: BLE001
         pass
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
