@@ -461,6 +461,7 @@
 | 8 | Economic calendar | The user declined it for now |
 | 9 | Bubbles: on-device check on a phone | Built a fast path (instant snapshot, lighter drawing); not verified on a real phone yet — ask Moshe how it feels |
 | 10 | Bubbles: stock 1H/4H for ranks 201–1000 | Only the top 200 have intraday data (Yahoo call budget). Extend if he asks |
+| 12 | Risk model next phases | Approved order: FRED macro (item 6) → cycles/ROI (4) → on-chain extras (5) → tools (7). See §14 item 22 |
 | 11 | Bubbles: Banter's "Research"/"Alpha" news tabs, wallet swap, Spotlight | Intentionally not built |
 
 ---
@@ -503,3 +504,12 @@
     - Settings: language and hidden tokens are sub-pages like the original (flags; searchable list with ⊕/⊖); a "Disclaimer & sources" row opens help. Only Hebrew + English (the original has 14 languages).
     - News chips: name, symbol, price, change and a 7-day sparkline, like the original's token cards.
     - Intentionally different (no account / no ads / no brand copy): no Account, Spotlight, gift, BTCC/WEEX ads, wallet swap, "Report an issue", Research/Alpha news tabs, "banter bubbles" watermark; our nav links (Bitcoin / Snapshot / Altcoins) stay in the header.
+22. Risk model (2026-12-02), inspired by Into The Cryptoverse (ITC). Our own formula; ITC's is not public and not copied. Every box is labelled "מודל שלנו בהשראת ITC".
+    - **Files:** `scripts/risk_model.py` (called from fetch_data.py before bubbles, in try). Outputs `data/risk_price.json`, `risk_onchain.json`, `risk_sum.json`, `risk_stbr.json` (`{"series":[[t,v]]}`) and `data/risk_meta.json` (current, hist, fit, env, stats_sum/stats_price, components, bands, future, table, table_failed, last_price/last_t).
+    - **Formula:** log regression log10(price) vs log10(days since 2009-01-03). Diminishing-returns envelopes = lines in log-time through each completed halving epoch's max and min residual. Price risk = 0.65·position between envelopes + 0.35·expanding percentile of ln(P/SMA200). On-chain risk = mean of envelope-normalised ln(MVRV) and ln(mcap/thermocap) (CoinMetrics). Summary = mean of the two. STBR = P/SMA140 (20 weeks). Other assets: 0.5·position in rolling 4-year log range + 0.5·percentile of ln(P/SMA200); confidence = min(9, int(years·0.6)+1), BTC = 9. History: crypto CoinMetrics → data-api.binance.vision; indices/metals/stocks from the existing data files.
+    - **Charts (category 'risk', first in CAT_ORDER):** `risk` (summary), `riskprice`, `riskonchain`, `riskbands` (days per 0.1 band + median return after 30/90/365 d, share up, 10th percentile), `logreg` (fair / bands / 52-week projection), `stbr` (custom box: ratio, zone, meaning, what next), `risktable` (28 assets grouped crypto/index/metal/stock; pill, arrow, 1M/3M, sparkline, confidence, years). Each chart has a live "what it says now" box (`nowBox`) built from risk_meta + band meaning (`BAND_MEAN`).
+    - **Dashboard card** `risk` (index.html, before efloor), state.riskNow. **Bell alert** `riskAlert` in snapshot.js: fires when the summary changes 0.1 band, with explanation + link `index.html#c-risk`.
+    - **Texts:** texts-btc-4.js E() entries he/en for all 7 charts (what it is, how to read, what it says live, how to use, limits).
+    - **Values at build (2026-12-02):** summary 0.11, price 0.07, on-chain 0.16, STBR 0.81; band 0.1–0.2 historically: +118% median after a year, up in 100% of cases.
+    - **Also:** trending fetch retries per page (8/25/45 s); bubbles status moved from `meta.sources` to `meta.bubbles` so the site status line no longer shows bubbles_* failures.
+    - **Next approved phases (in order):** item 6 macro from FRED → items 4 (cycles/ROI), 5 (on-chain extras), 7 (tools: DCA by risk, exit planner, portfolio tester). Each needs he/en explanations + live conclusion box.

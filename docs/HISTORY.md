@@ -134,3 +134,6 @@ See HANDOFF.md §14 items 16–17.
 
 ## 2026-12-01 23:15 — Bubbles compared with the original
 Trending rebuilt (data/trending.json); bubble look, fonts and header matched; settings sub-pages; news chips with sparklines. See HANDOFF §14 items 20–21.
+
+## 2026-12-02 — Risk model (ITC-inspired)
+Summary / price / on-chain risk 0–1, time in bands, log regression, STBR, risk table for 28 assets, card + alert. See HANDOFF §14 item 22.
