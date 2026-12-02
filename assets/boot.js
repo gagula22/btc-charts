@@ -12,7 +12,7 @@
     'ibit_vol', 'fbtc_vol', 'gbtc_vol', 'arkb_vol',
     'us_m2', 'us_m1', 'fed_bs', 'fed_funds', 'cpi', 'mortgage30',
     'mx_unrate', 'mx_sahm', 'mx_payems', 'mx_claims', 'mx_corecpi', 'mx_corepce', 'mx_t10y2y', 'mx_t10y3m', 'mx_rrp', 'mx_nfci', 'mx_hy', 'mx_real10', 'mx_debtgdp', 'mx_gdp', 'mx_umich', 'mx_house', 'mx_houst', 'mx_credit', 'mx_usrec', 'eth_cap', 'usdt_cap', 'usdc_cap', 'fng_hist', 'btc_dom_seed', 'dom_daily', 'retarget',
-    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'ex_bal', 'risk_price', 'risk_onchain', 'risk_sum', 'risk_stbr'];
+    'm2_ez', 'm2_jp', 'm2_cn', 'm2_gb', 'fx_usd_eur', 'fx_jpy_usd', 'fx_cny_usd', 'fx_usd_gbp', 'adr_bal', 'ex_bal', 'risk_price', 'risk_onchain', 'risk_sum', 'risk_stbr', 'px_eth', 'px_sol'];
   function bases() {
     const out = [], h = location.hostname;
     if (h.endsWith('.github.io')) {

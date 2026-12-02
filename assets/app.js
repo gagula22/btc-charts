@@ -2134,6 +2134,19 @@
     // 25% rise, total crypto market cap vs its log trend, return-correlation table. Every chart has a live box above it.
     {
       const he = () => I.lang === 'he';
+      // ---- asset switch (BTC / ETH / SOL), shared by every Cycles chart except the total market cap ----
+      const BTCP = P;
+      const mkC = (raw) => { if (!raw || raw.length < 400) return null; const t0 = Math.floor(raw[0][0] / DAY) * DAY, v = []; raw.forEach(([tm, x]) => { const i = Math.round((Math.floor(tm / DAY) * DAY - t0) / DAY); while (v.length < i) v.push(v.length ? v[v.length - 1] : x); v[i] = x; }); return { t0, v }; };
+      const ASSETS = { BTC: { he: 'ביטקוין', en: 'Bitcoin', heL: 'לביטקוין', key: null }, ETH: { he: 'את\'ריום', en: 'Ethereum', heL: 'לאת\'ריום', key: 'px_eth' }, SOL: { he: 'סולנה', en: 'Solana', heL: 'לסולנה', key: 'px_sol' } };
+      const A = () => { let a = state.cyAsset; if (!a) { try { a = localStorage.getItem('btc-charts-cy-asset'); } catch (_) { /* ignore */ } } return ASSETS[a] && (a === 'BTC' || mkC(state.raw && state.raw[ASSETS[a].key])) ? a : 'BTC'; };
+      let PA = P;
+      window.__cyA = A;
+      const useA = () => { const a = A(); PA = a === 'BTC' ? BTCP : (state.__cyC && state.__cyC[a]) || (state.__cyC = Object.assign(state.__cyC || {}, { [a]: mkC(state.raw[ASSETS[a].key]) }))[a]; return a; };
+      const swapN = (h) => { const a = A(); if (a === 'BTC' || !h) return h; const X = ASSETS[a];
+        return String(h).replace(/לביטקוין/g, X.heL).replace(/ביטקוין/g, X.he).replace(/\bbitcoin\b/g, X.en.toLowerCase()).replace(/\bBitcoin\b/g, X.en).replace(/\(BTC\)/g, '(' + a + ')'); };
+      const chips = (id) => '<div class="cy-assets" data-cy="' + id + '">' + Object.keys(ASSETS).map((k) => '<button type="button" class="cy-chip' + (A() === k ? ' on' : '') + '" data-a="' + k + '">' + k + '</button>').join('') + '<span class="muted">' + (he() ? (A() === 'BTC' ? 'מתעדכן עם המחיר החי' : 'נתונים יומיים, מתעדכנים כל 15 דקות') : (A() === 'BTC' ? 'follows the live price' : 'daily data, refreshed every 15 minutes')) + '</span></div>';
+      if (!window.__cyChipsBound) { window.__cyChipsBound = true;
+        document.addEventListener('click', (e) => { const b = e.target.closest && e.target.closest('.cy-chip'); if (!b) return; e.preventDefault(); state.cyAsset = b.dataset.a; try { localStorage.setItem('btc-charts-cy-asset', b.dataset.a); } catch (_) { /* ignore */ } route(); }); }
       const cE = (x) => String(x == null ? '' : x).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       const fx = (v, n = 1) => (fin(v) ? v.toFixed(n) : '—');
       const pcS = (v, n = 0) => (fin(v) ? (v >= 0 ? '+' : '') + (v * 100).toFixed(n) + '%' : '—');
@@ -2141,48 +2154,69 @@
       const bigS = (v) => (!fin(v) ? '—' : v >= 1e12 ? '$' + (v / 1e12).toFixed(2) + 'T' : '$' + (v / 1e9).toFixed(0) + 'B');
       const cyBox = (col, val, label, title, parts) => '<div class="rk-now" dir="' + (he() ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + col + '"><b style="color:' + col + '">' + val + '</b><span>' + label + '</span></div><div class="rk-t"><h4>' + title + (he() ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' + parts.filter(Boolean).map((p) => (p.startsWith('<div') ? p : '<p' + (p.startsWith('~') ? ' class="muted"' : '') + '>' + p.replace(/^~/, '') + '</p>')).join('') +
         '<p class="rk-dis">' + (he() ? 'בהשראת Into The Cryptoverse. מחושב מהמחיר היומי (היום מתעדכן מהמחיר החי). תיאור של העבר, לא תחזית ולא ייעוץ השקעות.' : 'Inspired by Into The Cryptoverse. Computed from daily prices (today follows the live price). A description of the past, not a forecast or investment advice.') + '</p></div></div>';
-      const withBox = (id, build, boxFn) => {
+      const withBox = (id, build, boxFn, o = {}) => {
         const s = L.find((x) => x.id === id); if (!s) return;
-        const fig = build ? figure(build) : null;
+        const fig = build ? figure(() => { if (!o.noAsset) useA(); const f = build(); if (f && f.traces && !o.noAsset) f.traces.forEach((tr) => { tr.name = swapN(tr.name); }); return f; }) : null;
+        const boxH = () => { if (!o.noAsset) useA(); let h = ''; try { h = boxFn(); } catch (e) { h = ''; } return (o.noAsset ? '' : chips(id)) + (o.noAsset ? h : swapN(h)); };
         s.build = (box) => {
           if (state.thumbMode && fig) return fig(box);
           const top = el('div', 'rk-wrap');
-          let html = ''; try { html = boxFn(); } catch (e) { html = ''; }
-          top.innerHTML = html || '<div class="rk-now"><p class="muted">' + (he() ? 'אין מספיק נתונים.' : 'Not enough data.') + '</p></div>';
-          top.__rk = () => { try { top.innerHTML = boxFn() || top.innerHTML; } catch (_) { /* ignore */ } };
+          top.innerHTML = boxH() || '<div class="rk-now"><p class="muted">' + (he() ? 'אין מספיק נתונים.' : 'Not enough data.') + '</p></div>';
+          top.__rk = () => { try { if (A() === 'BTC' || o.noAsset) top.innerHTML = boxH() || top.innerHTML; } catch (_) { /* ignore */ } };
           box.append(top);
           if (!fig) return { html: true };
-          const plot = el('div', 'ef-plot'); box.append(plot); return fig(plot);
+          const plot = el('div', 'ef-plot'); box.append(plot); const r = fig(plot);
+          if (o.after) { const af = el('div', 'cy-after'); try { if (!o.noAsset) useA(); af.innerHTML = o.noAsset ? o.after() : swapN(o.after()); } catch (_) { /* ignore */ } box.append(af); if (window.__rowTips) window.__rowTips(af); }
+          return r;
         };
         delete s.html;
       };
-      const lastI = () => { let i = P.v.length - 1; while (i > 0 && !fin(P.v[i])) i--; return i; };
+      const lastI = () => { let i = PA.v.length - 1; while (i > 0 && !fin(PA.v[i])) i--; return i; };
 
       // 1) ROI from cycle bottoms (the lowest close within ±60 days of each known bear-market low)
-      const BOTTOMS = ['2011-11-18', '2015-01-14', '2018-12-15', '2022-11-21'].map((s0) => {
-        const t0 = toT(s0); let bt = t0, bv = at(P, t0);
-        for (let k = -60; k <= 60; k++) { const v = at(P, t0 + k * DAY); if (fin(v) && v < bv) { bv = v; bt = t0 + k * DAY; } }
+      const BOT_D = { BTC: ['2011-11-18', '2015-01-14', '2018-12-15', '2022-11-21'], ETH: ['2015-10-21', '2018-12-15', '2022-06-18'], SOL: ['2022-12-29'] };
+      const bottoms = () => BOT_D[A()].filter((s0) => toT(s0) - 60 * DAY >= PA.t0 || A() === 'BTC').map((s0) => {
+        const t0 = toT(s0); let bt = t0, bv = at(PA, t0);
+        for (let k = -60; k <= 60; k++) { const v = at(PA, t0 + k * DAY); if (fin(v) && v < bv) { bv = v; bt = t0 + k * DAY; } }
         return { t: bt, p: bv };
       });
-      const cycRuns = () => BOTTOMS.map((b, j) => {
-        const stop = j + 1 < BOTTOMS.length ? BOTTOMS[j + 1].t : tAt(P, lastI());
+      const cycRuns = () => { const BOTTOMS = bottoms(); return BOTTOMS.map((b, j) => {
+        const stop = j + 1 < BOTTOMS.length ? BOTTOMS[j + 1].t : tAt(PA, lastI());
         const x = [], y = []; let pk = 0, pkD = 0;
-        for (let tm = b.t, k = 0; tm <= stop; tm += DAY, k++) { const v = at(P, tm); if (!fin(v)) continue; const m = v / b.p; x.push(k); y.push(m); if (m > pk) { pk = m; pkD = k; } }
+        for (let tm = b.t, k = 0; tm <= stop; tm += DAY, k++) { const v = at(PA, tm); if (!fin(v)) continue; const m = v / b.p; x.push(k); y.push(m); if (m > pk) { pk = m; pkD = k; } }
         return { b, x, y, pk, pkD, yr: new Date(b.t * 1000).getUTCFullYear(), cur: j === BOTTOMS.length - 1 };
-      });
+      }); };
+      // ETH / SOL: no halving of their own, so the box describes the cycle and points to bitcoin's timeline
+      const altRoiBox = (R, c, N, m, past) => {
+        const H = he(), dS = (tm) => { const q = new Date(tm * 1000); return q.getUTCDate() + '.' + (q.getUTCMonth() + 1) + '.' + q.getUTCFullYear(); };
+        const pkP = c.b.p * c.pk, pkT = c.b.t + c.pkD * DAY, ddNow = m / c.pk - 1;
+        let lowI = c.pkD; for (let k = c.pkD; k < c.y.length; k++) if (c.y[k] < c.y[lowI]) lowI = k;
+        const lowP = c.b.p * c.y[lowI], lowT = c.b.t + c.x[lowI] * DAY;
+        const P0 = past.map((r, j) => ({ yr: r.yr, pk: r.pk, pkD: r.pkD, len: r.x[r.x.length - 1], dd: R[j + 1].b.p / (r.b.p * r.pk) - 1 }));
+        const col = ddNow < -0.5 ? '#2563eb' : ddNow < -0.25 ? '#ca8a04' : '#16a34a';
+        return cyBox(col, 'x' + fx(m, 2), H ? 'יום ' + N : 'day ' + N, nm('תשואה מתחתית המחזור', 'ROI from the cycle low'), [
+          H ? 'היום יום ' + N.toLocaleString('en-US') + ' מאז תחתית ' + c.yr + ' (' + usdS(c.b.p) + ', ' + dS(c.b.t) + '). המחיר פי ' + fx(m, 2) + ' מהתחתית. שיא המחזור: ' + usdS(pkP) + ' (פי ' + fx(c.pk, 1) + ') ב-' + dS(pkT) + ', יום ' + c.pkD + '. היום ' + pcS(ddNow) + ' מהשיא; השפל מאז השיא: ' + usdS(lowP) + ' ב-' + dS(lowT) + '.'
+            : 'Today is day ' + N.toLocaleString('en-US') + ' since the ' + c.yr + ' low (' + usdS(c.b.p) + ', ' + dS(c.b.t) + '). Price is ' + fx(m, 2) + 'x the low. Cycle peak: ' + usdS(pkP) + ' (' + fx(c.pk, 1) + 'x) on ' + dS(pkT) + ', day ' + c.pkD + '. Today ' + pcS(ddNow) + ' from the peak; lowest since the peak: ' + usdS(lowP) + ' on ' + dS(lowT) + '.',
+          P0.length ? (H ? 'מחזורים קודמים: ' : 'Past cycles: ') + P0.map((r) => r.yr + (H ? ': שיא ביום ' + r.pkD + ' (פי ' + fx(r.pk, 0) + '), ירידה של ' + pcS(r.dd) + ' עד התחתית הבאה ביום ' + r.len : ': peak on day ' + r.pkD + ' (' + fx(r.pk, 0) + 'x), ' + pcS(r.dd) + ' to the next low on day ' + r.len)).join(' · ') + '.'
+            : (H ? 'יש כאן רק מחזור אחד מלא בנתונים, כך שאין עדיין מחזור קודם להשוואה.' : 'There is only one cycle in the data, so no earlier cycle to compare with.'),
+          '<b>' + (H ? 'לוחות זמנים: ' : 'Timeline: ') + '</b>' + (H ? 'למטבע הזה אין האלווינג משלו. היסטורית השיאים והתחתיות של האלטקוינים הגיעו בערך יחד עם ביטקוין או מעט אחריו, והירידות בשוק הדובי היו עמוקות יותר (לרוב 80%–95%). לכן חלון הזמנים בגרף של BTC (תחתית צפויה, ההאלווינג הבא באפריל 2028 והשיא הבא) רלוונטי גם כאן.'
+            : 'This coin has no halving of its own. Historically altcoin peaks and lows came around the same time as bitcoin\'s or slightly after, and bear-market falls were deeper (usually 80%–95%). So the timeline on the BTC chart (expected low, next halving in April 2028, next peak) applies here too.'),
+          '~' + (H ? 'נתונים יומיים מ-Coin Metrics / Binance, מתעדכנים כל 15 דקות. תיאור עבר, לא תחזית.' : 'Daily data from Coin Metrics / Binance, refreshed every 15 minutes. A description of the past, not a forecast.')]);
+      };
       add('cycles', 'roibottom', null);
       withBox('roibottom', () => {
-        const R = cycRuns(), cols = ['#a855f7', '#0ea5e9', '#16a34a', '#dc2626'];
+        const R = cycRuns(), cols = ['#a855f7', '#0ea5e9', '#16a34a', '#dc2626'].slice(-R.length);
         return { xNum: true, traces: R.map((r, j) => ({ type: 'scatter', mode: 'lines', name: nm('מחזור מתחתית ', 'Cycle from low ') + r.yr + (r.cur ? nm(' (נוכחי)', ' (current)') : ''), x: r.x, y: r.y, line: { color: cols[j], width: r.cur ? 3 : 1.6 },
           hovertemplate: nm('יום ', 'Day ') + '%{x} · x%{y:.2f}<extra>' + r.yr + '</extra>' })),
           layout: { legend: legendBelow, yaxis: { type: 'log', title: { text: nm('פי כמה מהתחתית', 'Multiple of the low') }, tickformat: ',.2~f' }, xaxis: { type: 'linear', title: { text: nm('ימים מתחתית המחזור', 'Days since the cycle low') } },
             shapes: [hline(1, '#94a3b8', 'dot', 'y')] } };
       }, () => {
         const R = cycRuns(), c = R[R.length - 1], H = he(), N = c.x[c.x.length - 1], m = c.y[c.y.length - 1], past = R.slice(0, -1);
+        if (A() !== 'BTC') return altRoiBox(R, c, N, m, past);
         const dS = (tm) => { const q = new Date(tm * 1000); return q.getUTCDate() + '.' + (q.getUTCMonth() + 1) + '.' + q.getUTCFullYear(); };
         const mS = (tm) => { const q = new Date(tm * 1000); return H ? ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'][q.getUTCMonth()] + ' ' + q.getUTCFullYear() : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][q.getUTCMonth()] + ' ' + q.getUTCFullYear(); };
         // past cycles: peak price/day, next low, drawdown, days peak->low and low->peak
-        const P0 = past.map((r, j) => { const nb = BOTTOMS[j + 1]; const pkP = r.b.p * r.pk; return { yr: r.yr, pk: r.pk, pkD: r.pkD, len: r.x[r.x.length - 1], dd: nb.p / pkP - 1, p2l: r.x[r.x.length - 1] - r.pkD, pkT: r.b.t + r.pkD * DAY }; });
+        const P0 = past.map((r, j) => { const nb = R[j + 1].b; const pkP = r.b.p * r.pk; return { yr: r.yr, pk: r.pk, pkD: r.pkD, len: r.x[r.x.length - 1], dd: nb.p / pkP - 1, p2l: r.x[r.x.length - 1] - r.pkD, pkT: r.b.t + r.pkD * DAY }; });
         const ddNow = m / c.pk - 1, pkP = c.b.p * c.pk, pkT = c.b.t + c.pkD * DAY, sincePk = N - c.pkD;
         let lowI = c.pkD; for (let k = c.pkD; k < c.y.length; k++) if (c.y[k] < c.y[lowI]) lowI = k;
         const lowP = c.b.p * c.y[lowI], lowT = c.b.t + c.x[lowI] * DAY, ddLow = lowP / pkP - 1;
@@ -2220,9 +2254,9 @@
       // 2) the 4-year cycle by calendar year (halving years 2012/16/20/24)
       const YT = [['שנת האלווינג', 'Halving year', '#0ea5e9'], ['שנת השיא', 'Peak year', '#16a34a'], ['שנה דובית', 'Bear year', '#dc2626'], ['שנת התאוששות', 'Recovery year', '#ca8a04']];
       const yearRets = () => {
-        const out = [], li = lastI(), lastY = new Date(tAt(P, li) * 1000).getUTCFullYear();
-        for (let y = 2011; y <= lastY; y++) {
-          const p0 = at(P, toT((y - 1) + '-12-31')), p1 = y === lastY ? P.v[li] : at(P, toT(y + '-12-31'));
+        const out = [], li = lastI(), lastY = new Date(tAt(PA, li) * 1000).getUTCFullYear();
+        for (let y = Math.max(2011, new Date(PA.t0 * 1000).getUTCFullYear() + 1); y <= lastY; y++) {
+          const p0 = at(PA, toT((y - 1) + '-12-31')), p1 = y === lastY ? PA.v[li] : at(PA, toT(y + '-12-31'));
           if (fin(p0) && fin(p1)) out.push({ y, r: p1 / p0 - 1, k: ((y - 2012) % 4 + 4) % 4, ytd: y === lastY });
         }
         return out;
@@ -2248,15 +2282,52 @@
 
       // 3) days since a 30% fall from the 1-year high / a 25% rise from the 1-year low
       const sinceSer = () => {
-        const n = P.v.length, from = Math.max(365, Math.round((toT('2012-01-01') - P.t0) / DAY));
+        const n = PA.v.length, from = Math.max(365, Math.round((toT('2012-01-01') - PA.t0) / DAY));
         const x = [], dn = [], up = [], ddA = [], ruA = []; let lastDn = -1, lastUp = -1;
         for (let i = 365; i < n; i++) {
-          const v = P.v[i]; if (!fin(v)) continue; let hi = 0, lo = Infinity;
-          for (let j = i - 365; j <= i; j++) { const w = P.v[j]; if (fin(w)) { if (w > hi) hi = w; if (w < lo) lo = w; } }
-          const dd = v / hi - 1, ru = v / lo - 1; if (dd <= -0.3) lastDn = i; if (ru >= 0.25 && (i === 0 || P.v[i - 1] / lo - 1 < 0.25 || lastUp < 0)) lastUp = i;
-          if (i >= from) { x.push(tAt(P, i)); dn.push(lastDn >= 0 ? i - lastDn : NaN); up.push(lastUp >= 0 ? i - lastUp : NaN); ddA.push(dd); ruA.push(ru); }
+          const v = PA.v[i]; if (!fin(v)) continue; let hi = 0, lo = Infinity;
+          for (let j = i - 365; j <= i; j++) { const w = PA.v[j]; if (fin(w)) { if (w > hi) hi = w; if (w < lo) lo = w; } }
+          const dd = v / hi - 1, ru = v / lo - 1; if (dd <= -0.3) lastDn = i; if (ru >= 0.25 && (i === 0 || PA.v[i - 1] / lo - 1 < 0.25 || lastUp < 0)) lastUp = i;
+          if (i >= from) { x.push(tAt(PA, i)); dn.push(lastDn >= 0 ? i - lastDn : NaN); up.push(lastUp >= 0 ? i - lastUp : NaN); ddA.push(dd); ruA.push(ru); }
         }
         return { x, dn, up, ddA, ruA };
+      };
+      // summary table for the 30% indicator: every stay in the red zone (gaps under 30 days merged) and the streaks between them
+      const sinceTable = () => {
+        const S = sinceSer(), H = he(), n = S.x.length, ep = [];
+        let st = -1;
+        for (let i = 0; i < n; i++) { const bad = S.ddA[i] <= -0.3; if (bad && st < 0) st = i; if (!bad && st >= 0) { ep.push([st, i - 1]); st = -1; } }
+        if (st >= 0) ep.push([st, n - 1]);
+        const mg = []; ep.forEach((e) => { const l = mg[mg.length - 1]; if (l && e[0] - l[1] < 30) l[1] = e[1]; else mg.push(e.slice()); });
+        const dS = (tm) => { const q = new Date(tm * 1000); return q.getUTCDate() + '.' + (q.getUTCMonth() + 1) + '.' + q.getUTCFullYear(); };
+        const pxAt = (tm) => at(PA, tm);
+        const rows = mg.map(([a, b], k) => { let lo = a; for (let i = a; i <= b; i++) if (S.ddA[i] < S.ddA[lo]) lo = i;
+          let mn = a; for (let i = a; i <= b; i++) if (pxAt(S.x[i]) < pxAt(S.x[mn])) mn = i;
+          const open = b === n - 1 && S.ddA[n - 1] <= -0.3, nxt = mg[k + 1], gapEnd = nxt ? nxt[0] - 1 : n - 1;
+          let pk = b + 1; for (let i = b + 1; i <= gapEnd && i < n; i++) if (pxAt(S.x[i]) > pxAt(S.x[pk])) pk = i;
+          return { a, b, open, days: b - a + 1, deep: S.ddA[lo], lowP: pxAt(S.x[mn]), lowT: S.x[mn], inP: pxAt(S.x[a]), outP: open ? NaN : pxAt(S.x[Math.min(b + 1, n - 1)]),
+            streak: !open && b + 1 < n ? gapEnd - b : NaN, gain: !open && b + 1 < n && pk < n ? pxAt(S.x[pk]) / pxAt(S.x[b + 1]) - 1 : NaN, streakOpen: !open && !nxt }; });
+        if (!rows.length) return '';
+        const done = rows.filter((r) => !r.open), avg = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : NaN);
+        const avgDays = avg(done.map((r) => r.days)), avgDeep = avg(rows.map((r) => r.deep)), streaks = rows.filter((r) => fin(r.streak) && !r.streakOpen).map((r) => r.streak), avgStr = avg(streaks);
+        const cur = rows[rows.length - 1], curIn = cur.open;
+        const long = done.filter((r) => r.days >= 120), longAvg = avg(long.map((r) => r.days));
+        let html = '<div class="rk-now cy-sum" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-t"><h4>' + (H ? 'טבלה מסכמת · כל התקופות באזור ה-30%' : 'Summary · every stay in the 30% zone') + '</h4><div class="cy-stats">' +
+          [[String(rows.length), H ? 'כניסות לאזור האדום' : 'entries into the red zone'], [fx(avgDays, 0) + (H ? ' ימים' : ' days'), H ? 'משך ממוצע בתוך האזור' : 'average stay inside'],
+            [fx(longAvg, 0) + (H ? ' ימים' : ' days'), H ? 'משך ממוצע בשווקים דוביים (120+ יום)' : 'average stay in bear markets (120+ days)'], [pcS(avgDeep), H ? 'עומק ממוצע מתחת לשיא השנתי' : 'average depth below the yearly high'],
+            [fx(avgStr, 0) + (H ? ' ימים' : ' days'), H ? 'רצף ממוצע בלי ירידה של 30%' : 'average streak without a 30% fall'],
+            [curIn ? (H ? cur.days + ' ימים' : cur.days + ' days') : (H ? 'בחוץ' : 'outside'), H ? (curIn ? 'אנחנו בתוך האזור כבר' : 'מצב היום') : (curIn ? 'we have been inside for' : 'status today')]]
+            .map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('') + '</div>' +
+          '<p>' + (H ? (curIn ? 'התקופה הנוכחית באזור האדום נמשכת ' + cur.days + ' ימים (מ-' + dS(S.x[cur.a]) + '), והעומק המרבי עד עכשיו ' + pcS(cur.deep) + '. בשווקים דוביים קודמים השהייה באזור נמשכה בממוצע ' + fx(longAvg, 0) + ' ימים' + (cur.days < longAvg ? ', כך שאם זה שוק דובי מלא, לפי הממוצע נשארו בערך ' + fx(longAvg - cur.days, 0) + ' ימים.' : ', והתקופה הנוכחית כבר ארוכה מהממוצע.') : 'כרגע מחוץ לאזור האדום.')
+            : (curIn ? 'The current stay in the red zone has lasted ' + cur.days + ' days (since ' + dS(S.x[cur.a]) + '), deepest so far ' + pcS(cur.deep) + '. In past bear markets the stay averaged ' + fx(longAvg, 0) + ' days' + (cur.days < longAvg ? ', so if this is a full bear market, by the average about ' + fx(longAvg - cur.days, 0) + ' days remain.' : ', and the current one is already longer than average.') : 'Currently outside the red zone.')) + '</p></div></div>';
+        html += '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H ? 'נכנס לאזור' : 'Entered') + '</th><th>' + (H ? 'יצא מהאזור' : 'Left') + '</th><th>' + (H ? 'ימים באזור' : 'Days inside') + '</th><th>' + (H ? 'עומק מרבי' : 'Deepest') + '</th><th>' + (H ? 'השפל' : 'The low') + '</th><th>' + (H ? 'רצף אחרי (ימים בלי 30%)' : 'Streak after (days without 30%)') + '</th><th>' + (H ? 'עלייה ברצף' : 'Gain in the streak') + '</th></tr></thead><tbody>';
+        rows.slice().reverse().forEach((r) => {
+          const tp = '<h5>' + dS(S.x[r.a]) + ' → ' + (r.open ? (H ? 'עכשיו' : 'now') : dS(S.x[r.b])) + '</h5><p>' + (H ? 'המחיר נכנס לאזור ב-' + usdS(r.inP) + ', ירד עד ' + usdS(r.lowP) + ' (' + dS(r.lowT) + ')' + (r.open ? '.' : ' ויצא ב-' + usdS(r.outP) + '.') : 'Price entered at ' + usdS(r.inP) + ', fell to ' + usdS(r.lowP) + ' (' + dS(r.lowT) + ')' + (r.open ? '.' : ' and left at ' + usdS(r.outP) + '.')) + '</p>' +
+            (fin(r.streak) ? '<p>' + (H ? 'אחרי היציאה עברו ' + r.streak + ' ימים ' + (r.streakOpen ? '(עד היום) ' : '') + 'בלי ירידה של 30%, והמחיר עלה בהם עד ' + pcS(r.gain) + '.' : 'After leaving, ' + r.streak + ' days ' + (r.streakOpen ? '(so far) ' : '') + 'passed without a 30% fall, and price rose up to ' + pcS(r.gain) + '.') + '</p>' : '');
+          html += '<tr' + (window.__tipAttr ? window.__tipAttr(tp) : '') + (r.open ? ' class="cy-open"' : '') + '><td>' + dS(S.x[r.a]) + '</td><td>' + (r.open ? '<b>' + (H ? 'עדיין בפנים' : 'still inside') + '</b>' : dS(S.x[r.b])) + '</td><td><b>' + r.days + '</b></td><td><bdi dir="ltr">' + pcS(r.deep) + '</bdi></td><td>' + usdS(r.lowP) + '</td><td>' + (fin(r.streak) ? r.streak + (r.streakOpen ? (H ? ' (עד היום)' : ' (so far)') : '') : '—') + '</td><td><bdi dir="ltr">' + (fin(r.gain) ? pcS(r.gain) : '—') + '</bdi></td></tr>';
+        });
+        html += '</tbody></table></div><div class="rk-legend" dir="' + (H ? 'rtl' : 'ltr') + '"><span>' + (H ? 'אזור אדום = המחיר 30% ויותר מתחת לשיא של 365 הימים האחרונים. כניסות שהפער ביניהן קצר מ-30 יום אוחדו לתקופה אחת. "רצף אחרי" = כמה ימים עברו עד הכניסה הבאה, ו"עלייה ברצף" = העלייה מהיציאה ועד השיא של אותו רצף.' : 'Red zone = price 30%+ below its 365-day high. Entries less than 30 days apart were merged. "Streak after" = days until the next entry; "gain in the streak" = rise from the exit to that streak\'s peak.') + '</span><span class="muted">' + (H ? 'העבירו את העכבר על שורה לפרטים.' : 'Hover a row for details.') + '</span></div>';
+        return html;
       };
       add('cycles', 'dayssince', null);
       withBox('dayssince', () => {
@@ -2265,7 +2336,7 @@
         const rects = []; let st = null;
         S.x.forEach((tm, i) => { const bad = S.ddA[i] <= -0.3; if (bad && st === null) st = tm; if ((!bad || i === S.x.length - 1) && st !== null) { rects.push({ type: 'rect', xref: 'x', yref: 'paper', x0: isoD(st), x1: isoD(tm), y0: 0, y1: 1, fillcolor: 'rgba(220,38,38,0.13)', line: { width: 0 }, layer: 'below' }); st = null; } });
         return { traces: [
-          ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(P, toT('2012-01-01')), '#f2a900', { w: 1.4, ht: priceHT }),
+          ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(PA, toT('2012-01-01')), '#f2a900', { w: 1.4, ht: priceHT }),
           ln(nm('מרחק מהשיא השנתי (%)', 'Distance from the 1-year high (%)'), { x: S.x, y: dd }, '#dc2626', { w: 1.2, ht: '%{y:.0f}%', extra: { yaxis: 'y2', fill: 'tozeroy', fillcolor: 'rgba(220,38,38,0.15)' } }),
           ln(nm('ימים מאז ירידה של 30% (מונה)', 'Days since a 30% fall (counter)'), { x: S.x, y: S.dn }, '#16a34a', { w: 1.2, ht: '%{y:,.0f} ' + nm('ימים', 'days'), hide: true, extra: { yaxis: 'y3' } })],
           layout: { legend: legendBelow, hoversubplots: 'axis',
@@ -2282,7 +2353,7 @@
         // length of the current run inside the 30% zone
         let inRun = 0; for (let k = i; k >= 0 && S.ddA[k] <= -0.3; k--) inRun++;
         const inBear = dd <= -0.3, col = inBear ? '#dc2626' : dn > 365 ? '#16a34a' : '#ca8a04';
-        const hiP = P.v[lastI()] / (1 + dd), loP = P.v[lastI()] / (1 + ru);
+        const hiP = PA.v[lastI()] / (1 + dd), loP = PA.v[lastI()] / (1 + ru);
         // a visual bar: 0% (at the high) ... -30% (red line) ... -80%
         const pos = Math.min(100, Math.max(0, -dd / 0.8 * 100));
         const bar = '<div class="ds-bar" dir="ltr"><div class="ds-fill" style="width:' + pos.toFixed(1) + '%;background:' + col + '"></div><div class="ds-mark" style="left:' + (30 / 80 * 100).toFixed(1) + '%"><span>-30%</span></div><div class="ds-now" style="left:' + pos.toFixed(1) + '%"><span>' + pcS(dd) + '</span></div></div><div class="ds-ends" dir="ltr"><span>' + (H ? 'בשיא השנתי ' : 'at the yearly high ') + usdS(hiP) + '</span><span>-80%</span></div>';
@@ -2294,7 +2365,7 @@
             : 'How to read it: on the top chart, red background = periods when price was 30%+ below its yearly high. Those are all the bear markets and deep corrections. The bottom chart shows how deep below the high price was each day. Strong bull markets went up to ' + best + ' days without touching the 30% line.',
           '<b>' + (H ? 'מה לחפש: ' : 'What to watch: ') + '</b>' + (H ? (inBear ? 'יציאה מהאזור האדום: עלייה מעל ' + usdS(hiP * 0.7) + ' (פחות מ-30% מתחת לשיא השנתי). בנוסף, השיא השנתי עצמו יורד עם הזמן ככל שימים ישנים יוצאים מהחלון של 365 יום, כך שקו היציאה הזה יכול להתקרב גם בלי עלייה.' : 'אם המחיר ירד מתחת ל-' + usdS(hiP * 0.7) + ', נכנסים לאזור האדום והמונה מתאפס.')
             : (inBear ? 'Leaving the red zone: a rise above ' + usdS(hiP * 0.7) + ' (less than 30% below the yearly high). The yearly high itself falls over time as old days leave the 365-day window, so this exit line can come closer even without a rally.' : 'If price drops below ' + usdS(hiP * 0.7) + ', we enter the red zone and the counter resets.'))]);
-      });
+      }, { after: sinceTable });
 
       // 4) total crypto market cap vs its log-log trend (fit since 2015-08, bands at ±1 / ±2 standard deviations)
       const totFit = () => {
@@ -2322,7 +2393,7 @@
           '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (z <= -1 ? 'השוק כולו נמצא באזור שבו היסטורית נבנו תחתיות. מתאים לצבירה הדרגתית.' : z >= 1 ? 'השוק כולו מתוח מעל המגמה; היסטורית זה אזור לזהירות ולמימוש.' : 'השוק קרוב לקו המגמה: לא זול במיוחד ולא יקר. הכיוון של הקו בחודשים הקרובים יקבע.') + ' קו המגמה עצמו מטפס לאט, ובעוד שנה הוא צפוי לעמוד על ' + bigS(F.fit(F.ts[i] + 365 * DAY)) + '.'
             : (z <= -1 ? 'The whole market is in the zone where lows were built historically. Suits gradual accumulation.' : z >= 1 ? 'The whole market is stretched above trend; historically a zone for caution and profit-taking.' : 'The market is near its trend: neither especially cheap nor expensive. Direction over the coming months decides.') + ' The trend itself climbs slowly and should be about ' + bigS(F.fit(F.ts[i] + 365 * DAY)) + ' in a year.'),
           '~' + (H ? 'השווי הכולל מחושב משווי ביטקוין חלקי הדומיננטיות שלו (CoinMarketCap / TradingView), מאוגוסט 2015.' : 'Total cap = bitcoin\'s cap divided by its dominance (CoinMarketCap / TradingView), since August 2015.')]);
-      });
+      }, { noAsset: true });
 
       // 5) correlation with bitcoin: daily-return correlation and beta of bitcoin against other assets over 30 / 90 / 365 days
       const CORR = [['spx', 'S&P 500', ['מדד S&P 500', 'S&P 500'], ['מדד 500 החברות הגדולות בארה"ב', 'the 500 largest US companies']], ['ndx', 'Nasdaq 100', ['נאסד"ק 100', 'Nasdaq 100'], ['מניות הטכנולוגיה הגדולות', 'the big tech stocks']],
@@ -2330,8 +2401,8 @@
         ['tnx', 'US 10Y yield', ['תשואת אג"ח 10 שנים', '10Y Treasury yield'], ['הריבית בשוק על הלוואה לממשלת ארה"ב ל-10 שנים', 'the market rate on 10-year US government debt']], ['oil', 'WTI Oil', ['נפט', 'Oil'], ['מחיר חבית נפט', 'the price of a barrel of oil']],
         ['vix', 'VIX', ['מדד הפחד VIX', 'VIX fear index'], ['הפחד בוול סטריט (תנודתיות צפויה של המניות)', 'fear on Wall Street (expected stock volatility)']], ['eth_cap', 'Ethereum', ['את\'ריום', 'Ethereum'], ['המטבע השני בגודלו', 'the second-largest coin']]];
       const corrNow = (key, W, endT) => {
-        const c = d.c[key]; if (!c) return { r: NaN, beta: NaN }; const a = [], b = []; let tm = endT, n = 0, guard = 0;
-        while (n < W && guard < W * 2) { guard++; const t1 = tm, t0 = tm - DAY; tm -= DAY; const x1 = at(c, t1), x0 = at(c, t0), p1 = at(P, t1), p0 = at(P, t0);
+        const c = key === 'btc' ? BTCP : d.c[key]; if (!c) return { r: NaN, beta: NaN }; const a = [], b = []; let tm = endT, n = 0, guard = 0;
+        while (n < W && guard < W * 2) { guard++; const t1 = tm, t0 = tm - DAY; tm -= DAY; const x1 = at(c, t1), x0 = at(c, t0), p1 = at(PA, t1), p0 = at(PA, t0);
           if (fin(x1) && fin(x0) && fin(p1) && fin(p0) && x0 > 0 && p0 > 0 && x1 !== x0) { a.push(Math.log(x1 / x0)); b.push(Math.log(p1 / p0)); n++; } }
         if (n < W * 0.6) return { r: NaN, beta: NaN }; const ma = a.reduce((s0, v) => s0 + v, 0) / n, mb = b.reduce((s0, v) => s0 + v, 0) / n;
         let sab = 0, saa = 0, sbb = 0; for (let i = 0; i < n; i++) { sab += (a[i] - ma) * (b[i] - mb); saa += (a[i] - ma) ** 2; sbb += (b[i] - mb) ** 2; }
@@ -2343,14 +2414,16 @@
       const cCol = (r) => (!fin(r) ? '#94a3b8' : r >= 0.6 ? '#15803d' : r >= 0.35 ? '#16a34a' : r >= 0.15 ? '#84cc16' : r > -0.15 ? '#94a3b8' : r > -0.35 ? '#f97316' : '#dc2626');
       const betaTxt = (r, H) => { if (!fin(r.beta) || Math.abs(r.r90) < 0.15) return H ? 'אין דפוס קבוע' : 'no steady pattern';
         const up = r.beta > 0; return (H ? 'כש' + r.n + ' עולה 1%, ביטקוין ' + (up ? 'עלה' : 'ירד') + ' בממוצע ' + Math.abs(r.beta).toFixed(2) + '%' : 'When ' + r.n + ' rises 1%, bitcoin ' + (up ? 'rose' : 'fell') + ' ' + Math.abs(r.beta).toFixed(2) + '% on average'); };
-      const corrRows = () => { const H = he(), eT = tAt(P, lastI());
-        return CORR.map(([k, en, nmx, what]) => { const a = corrNow(k, 30, eT), b = corrNow(k, 90, eT), c3 = corrNow(k, 365, eT), p = corrNow(k, 90, eT - 90 * DAY);
+      const corrRows = () => { const H = he(), eT = tAt(PA, lastI());
+        const list = A() === 'BTC' ? CORR : CORR.filter((r) => !(A() === 'ETH' && r[0] === 'eth_cap')).concat([['btc', 'BTC', ['BTC', 'BTC'], ['המטבע הגדול בשוק', 'the largest coin']]]);
+        return list.map(([k, en, nmx, what]) => { const a = corrNow(k, 30, eT), b = corrNow(k, 90, eT), c3 = corrNow(k, 365, eT), p = corrNow(k, 90, eT - 90 * DAY);
           return { k, en, n: nmx[H ? 0 : 1], what: what[H ? 0 : 1], r30: a.r, r90: b.r, r365: c3.r, r90p: p.r, beta: b.beta }; }).filter((r) => fin(r.r90)); };
       add('cycles', 'corrtable', null);
       {
         const s = L.find((x) => x.id === 'corrtable');
         if (s) { delete s.html;
-          const chart = figure(() => { const rows = corrRows().slice().sort((a, b) => a.r90 - b.r90), H = he();
+          const swapFig = (f) => { if (!f) return f; (f.traces || []).forEach((tr) => { tr.name = swapN(tr.name); if (tr.customdata) tr.customdata = tr.customdata.map((x) => (typeof x === 'string' ? swapN(x) : x)); }); ((f.layout || {}).annotations || []).forEach((a) => { a.text = swapN(a.text); }); return f; };
+          const chart = figure(() => swapFig((() => { useA(); const rows = corrRows().slice().sort((a, b) => a.r90 - b.r90), H = he();
             return { xNum: true, traces: [
               { type: 'bar', orientation: 'h', name: nm('קשר לביטקוין, 90 יום', 'Link to bitcoin, 90 days'), y: rows.map((r) => r.n + '  ' + (r.r90 >= 0 ? '+' : '') + r.r90.toFixed(2)), x: rows.map((r) => r.r90), marker: { color: rows.map((r) => cCol(r.r90)) },
                 customdata: rows.map((r) => cWord(r.r90, H)), hovertemplate: '%{y}: %{x:.2f}<br>%{customdata}<extra></extra>' },
@@ -2358,18 +2431,18 @@
               { type: 'scatter', mode: 'markers', name: nm('365 יום', '365 days'), y: rows.map((r) => r.n + '  ' + (r.r90 >= 0 ? '+' : '') + r.r90.toFixed(2)), x: rows.map((r) => r.r365), marker: { symbol: 'circle-open', size: 10, color: '#475569', line: { width: 2 } }, hovertemplate: '365d: %{x:.2f}<extra></extra>' }],
               margin: { l: 175, r: 30, b: 90 }, layout: { legend: Object.assign({}, legendBelow, { y: -0.2 }), xaxis: { type: 'linear', range: [-1.05, 1.05], zeroline: true, zerolinewidth: 2, zerolinecolor: '#334155', tickvals: [-1, -0.6, -0.35, 0, 0.35, 0.6, 1] }, yaxis: { type: 'category', automargin: true }, bargap: 0.35,
                 annotations: [{ xref: 'paper', yref: 'paper', x: 0, y: -0.1, xanchor: 'left', showarrow: false, text: '<b>' + nm('← זז הפוך לביטקוין', '← moves opposite to bitcoin') + '</b>', font: { color: '#dc2626', size: 12 } },
-                  { xref: 'paper', yref: 'paper', x: 1, y: -0.1, xanchor: 'right', showarrow: false, text: '<b>' + nm('זז יחד עם ביטקוין →', 'moves with bitcoin →') + '</b>', font: { color: '#15803d', size: 12 } }] } }; });
+                  { xref: 'paper', yref: 'paper', x: 1, y: -0.1, xanchor: 'right', showarrow: false, text: '<b>' + nm('זז יחד עם ביטקוין →', 'moves with bitcoin →') + '</b>', font: { color: '#15803d', size: 12 } }] } }; })()));
           s.build = (box) => {
-            const H = he(), rows = corrRows();
+            useA(); const H = he(), rows = corrRows();
             if (state.thumbMode) { box.innerHTML = '<div class="rk-mini">' + rows.map((r) => '<span style="background:' + cCol(r.r90) + '">' + cE(r.en) + ' ' + fx(r.r90, 2) + '</span>').join('') + '</div>'; return { html: true }; }
-            const out = rows.filter((r) => r.k !== 'eth_cap'), top = out.slice().sort((a, b) => Math.abs(b.r90) - Math.abs(a.r90))[0], ethR = rows.find((r) => r.k === 'eth_cap');
+            const out = rows.filter((r) => r.k !== 'eth_cap' && r.k !== 'btc'), top = out.slice().sort((a, b) => Math.abs(b.r90) - Math.abs(a.r90))[0], ethR = rows.find((r) => r.k === 'eth_cap' || r.k === 'btc');
             const withB = out.filter((r) => r.r90 >= 0.35).map((r) => r.n), oppB = out.filter((r) => r.r90 <= -0.35).map((r) => r.n), none = out.filter((r) => Math.abs(r.r90) < 0.15).map((r) => r.n);
             const chg = out.filter((r) => Math.abs(r.r30 - r.r90) >= 0.2).map((r) => H ? r.n + ': ב-30 הימים האחרונים ' + fx(r.r30, 2) + ' מול ' + fx(r.r90, 2) + ' ב-90 יום (' + (Math.abs(r.r30) > Math.abs(r.r90) ? 'הקשר מתחזק' : 'הקשר נחלש') + ')' : r.n + ': last 30 days ' + fx(r.r30, 2) + ' vs ' + fx(r.r90, 2) + ' over 90 days (' + (Math.abs(r.r30) > Math.abs(r.r90) ? 'strengthening' : 'weakening') + ')');
             let html = cyBox(cCol(top ? top.r90 : NaN), top ? fx(top.r90, 2) : '—', top ? top.n : '', nm('הקשר של נכסים אחרים לביטקוין', 'How other assets move with bitcoin'), [
               H ? 'הטבלה והגרף עונים על שאלה אחת: <b>כשנכס X עולה או יורד ביום מסוים, מה ביטקוין נוטה לעשות באותו יום?</b> מספר חיובי = הם זזים באותו כיוון. מספר שלילי = הם זזים בכיוונים הפוכים. קרוב ל-0 = אין קשר.'
                 : 'The table and chart answer one question: <b>when asset X rises or falls on a day, what does bitcoin tend to do that day?</b> Positive = same direction. Negative = opposite directions. Near 0 = no link.',
-              H ? '<b>עכשיו (90 יום):</b> ' + (withB.length ? 'זזים יחד עם ביטקוין: ' + withB.join(', ') + '. ' : '') + (oppB.length ? 'זזים הפוך לביטקוין: ' + oppB.join(', ') + '. ' : '') + (none.length ? 'כמעט לא קשורים: ' + none.join(', ') + '. ' : '') + (top ? 'הקשר החזק ביותר מחוץ לקריפטו: ' + top.n + ' (' + fx(top.r90, 2) + '). ' + betaTxt(top, true) + '.' : '') + (ethR ? ' את\'ריום זז כמעט צמוד לביטקוין (' + fx(ethR.r90, 2) + '), כרגיל.' : '')
-                : '<b>Now (90 days):</b> ' + (withB.length ? 'Moving with bitcoin: ' + withB.join(', ') + '. ' : '') + (oppB.length ? 'Moving opposite to bitcoin: ' + oppB.join(', ') + '. ' : '') + (none.length ? 'Barely related: ' + none.join(', ') + '. ' : '') + (top ? 'Strongest link outside crypto: ' + top.n + ' (' + fx(top.r90, 2) + '). ' + betaTxt(top, false) + '.' : '') + (ethR ? ' Ethereum moves almost in lockstep (' + fx(ethR.r90, 2) + '), as usual.' : ''),
+              H ? '<b>עכשיו (90 יום):</b> ' + (withB.length ? 'זזים יחד עם ביטקוין: ' + withB.join(', ') + '. ' : '') + (oppB.length ? 'זזים הפוך לביטקוין: ' + oppB.join(', ') + '. ' : '') + (none.length ? 'כמעט לא קשורים: ' + none.join(', ') + '. ' : '') + (top ? 'הקשר החזק ביותר מחוץ לקריפטו: ' + top.n + ' (' + fx(top.r90, 2) + '). ' + betaTxt(top, true) + '.' : '') + (ethR ? ' ' + (ethR.k === 'btc' ? 'BTC' : 'את\'ריום') + ' זז כמעט צמוד לביטקוין (' + fx(ethR.r90, 2) + '), כרגיל.' : '')
+                : '<b>Now (90 days):</b> ' + (withB.length ? 'Moving with bitcoin: ' + withB.join(', ') + '. ' : '') + (oppB.length ? 'Moving opposite to bitcoin: ' + oppB.join(', ') + '. ' : '') + (none.length ? 'Barely related: ' + none.join(', ') + '. ' : '') + (top ? 'Strongest link outside crypto: ' + top.n + ' (' + fx(top.r90, 2) + '). ' + betaTxt(top, false) + '.' : '') + (ethR ? ' ' + (ethR.k === 'btc' ? 'BTC' : 'Ethereum') + ' moves almost in lockstep (' + fx(ethR.r90, 2) + '), as usual.' : ''),
               chg.length ? (H ? '<b>מה השתנה לאחרונה:</b> ' : '<b>Recent change:</b> ') + chg.join('; ') + '.' : '',
               '<b>' + (H ? 'מה זה אומר בפועל: ' : 'What it means in practice: ') + '</b>' + (H ? 'אם ביטקוין זז יחד עם המניות, ירידה חדה בוול סטריט או דו"ח מאקרו רע צפויים לגרור גם אותו. אם הוא זז הפוך ל-VIX, יום של פחד בשווקים הוא יום רע לביטקוין. אם הוא זז יחד עם זהב, הוא מתנהג כ"מקלט". קשר שמתחזק בחודש האחרון חשוב יותר מהממוצע השנתי.'
                 : 'If bitcoin moves with stocks, a Wall Street sell-off or a bad macro report is likely to drag it too. If it moves opposite to VIX, a fearful day in markets is a bad day for bitcoin. If it moves with gold, it acts as a "safe haven". A link that strengthened over the last month matters more than the yearly average.')]);
@@ -2386,7 +2459,7 @@
             html += '</tbody></table></div><div class="rk-legend" dir="' + (H ? 'rtl' : 'ltr') + '"><b>' + (H ? 'מקרא: ' : 'Legend: ') + '</b>' +
               (H ? '<span>כל מספר = עד כמה הנכס זז יחד עם ביטקוין, מ-‎-1 (תמיד הפוך) דרך 0 (אין קשר) עד ‎+1 (תמיד יחד). מחושב מהשינויים היומיים.</span><span><i style="background:#15803d"></i>יחד, חזק (0.6+) <i style="background:#16a34a"></i>יחד, בינוני <i style="background:#84cc16"></i>יחד, חלש <i style="background:#94a3b8"></i>לא קשור <i style="background:#f97316"></i>הפוך, חלש <i style="background:#dc2626"></i>הפוך, בינוני-חזק</span><span>"בפועל" = כמה ביטקוין זז בממוצע כשהנכס זז 1% (בטא)</span><span class="muted">בגרף: עמודה = 90 יום, יהלום שחור = 30 יום, עיגול = שנה. העבירו את העכבר על שורה להסבר.</span>'
                 : '<span>Each number = how much the asset moves with bitcoin, from -1 (always opposite) through 0 (no link) to +1 (always together). From daily changes.</span><span><i style="background:#15803d"></i>with, strong (0.6+) <i style="background:#16a34a"></i>with, moderate <i style="background:#84cc16"></i>with, weak <i style="background:#94a3b8"></i>unrelated <i style="background:#f97316"></i>opposite, weak <i style="background:#dc2626"></i>opposite, moderate-strong</span><span>"In practice" = how much bitcoin moved on average when the asset moved 1% (beta)</span><span class="muted">In the chart: bar = 90 days, black diamond = 30 days, ring = 1 year. Hover a row for an explanation.</span>') + '</div>';
-            box.innerHTML = html; window.__rowTips(box);
+            box.innerHTML = chips('corrtable') + swapN(html); window.__rowTips(box);
             return chart(box.querySelector('.cr-plot'));
           }; }
       }
@@ -2650,6 +2723,7 @@
   function titleOf(id) {
     const base = pick((TX[id] || {}).t) || id;
     if (id === 'returns' && state.retCoin && state.retCoin !== 'BTC') return base + ' · ' + coinName(state.retCoin);
+    if (['roibottom', 'cycleyears', 'dayssince', 'corrtable'].includes(id) && window.__cyA && window.__cyA() !== 'BTC') return base + ' · ' + coinName(window.__cyA());
     if (/ביטקוין|bitcoin|\bBTC\b|₿/i.test(base)) return base;
     return base + ' · ' + coinName('BTC');
   }
