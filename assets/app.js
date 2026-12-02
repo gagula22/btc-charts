@@ -2251,6 +2251,122 @@
         return cyBox(col, 'x' + fx(m, 2), H ? 'יום ' + N : 'day ' + N, nm('תשואה מתחתית המחזור', 'ROI from the cycle low'), [p1, p2, p3, p4, p5, p6]);
       });
 
+      // ---- cycle return scenarios (2026-12-02): bitcoin by four models (live price + on-chain MVRV / realised price) and the
+      // top-20 coins (data/cycle_alts.json, daily; live prices from Binance). Scenarios, not forecasts.
+      if (!window.__altCycP) window.__altCycP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'cycle_alts.json'); if (j && j.rows) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__altCyc = j; if (j && location.hash === '#c-cycscen') route(); return j; });
+      const altLive = () => { const now = Date.now(); if (window.__altLiveT && now - window.__altLiveT < 60000) return; window.__altLiveT = now;
+        fetch('https://data-api.binance.vision/api/v3/ticker/price').then((r) => r.json()).then((a) => { const m = {}; (a || []).forEach((x) => { if (/USDT$/.test(x.symbol)) m[x.symbol.slice(0, -4)] = +x.price; }); window.__altLiveM = m; if (location.hash === '#c-cycscen' && !window.__altLiveDone) { window.__altLiveDone = true; route(); } }).catch(() => { /* file prices stay */ }); };
+      const btcScen = () => {
+        const prev = state.cyAsset; state.cyAsset = 'BTC'; PA = BTCP;
+        try {
+          const R = cycRuns(), c = R[R.length - 1], N = c.x[c.x.length - 1], m = c.y[c.y.length - 1], now = tAt(PA, lastI()), price = PA.v[lastI()];
+          const P0 = R.slice(0, -1).map((r, j) => ({ r, nb: R[j + 1].b, pkT: r.b.t + r.pkD * DAY, pkP: r.b.p * r.pk, len: r.x[r.x.length - 1] }));
+          const pkT = c.b.t + c.pkD * DAY, pkP = c.b.p * c.pk;
+          let lowI = c.pkD; for (let k = c.pkD; k < c.y.length; k++) if (c.y[k] < c.y[lowI]) lowI = k;
+          const L = c.b.p * c.y[lowI], LT = c.b.t + c.x[lowI] * DAY;
+          // timing
+          const H5 = HALVINGS[HALVINGS.length - 1] + 1458 * DAY;
+          const h2p = P0.map((x, j) => (x.pkT - HALVINGS[j]) / DAY).concat([(pkT - HALVINGS[3]) / DAY]).filter((x) => fin(x) && x > 0);
+          const wA = H5 + Math.min(...h2p) * DAY, wB = H5 + Math.max(...h2p) * DAY, wM = (wA + wB) / 2;
+          const p2l = P0.slice(-3).map((x) => x.len - x.r.pkD), bA = pkT + Math.min(...p2l) * DAY, bB = pkT + Math.max(...p2l) * DAY;
+          const dds = P0.slice(-3).map((x) => x.nb.p / x.pkP - 1), ddN = dds[2] + (dds[2] - dds[1]);
+          // model 1: diminishing peak multiples
+          const ratios = []; for (let j = 1; j < R.length; j++) ratios.push(R[j - 1].pk / R[j].pk);
+          const r2 = ratios.slice(-2), m1 = [L * c.pk / Math.max(...r2), L * c.pk / Math.min(...r2)];
+          // model 2: the price-risk level reached at each cycle peak keeps falling
+          const RP = d.c.risk_price, rk = [];
+          P0.forEach((x) => { const v = at(RP, x.pkT); if (fin(v)) rk.push(v); }); { const v = at(RP, pkT); if (fin(v)) rk.push(v); }
+          const meta = window.__riskMeta, Lv = meta && meta.live;
+          const priceAtBand = (r, tm) => { if (!Lv) return NaN; const x = Math.log10((tm - GENESIS) / DAY), u = Lv.env.top[0] + Lv.env.top[1] * x, l0 = Lv.env.bottom[0] + Lv.env.bottom[1] * x; return 10 ** (Lv.a + Lv.b * x + l0 + r * (u - l0)); };
+          const rkN = rk.length >= 2 ? Math.max(0.05, rk[rk.length - 1] + (rk[rk.length - 1] - rk[rk.length - 2])) : NaN, rkL = rk[rk.length - 1];
+          const m2 = fin(rkN) ? [priceAtBand(Math.min(rkN, rkL), wM), priceAtBand(Math.max(rkN, rkL), wM)] : [NaN, NaN];
+          // model 3: log-regression fair value across the peak window
+          const fair = (tm) => (Lv ? 10 ** (Lv.a + Lv.b * Math.log10((tm - GENESIS) / DAY)) : NaN);
+          const m3 = [fair(wA), fair(wB)];
+          // model 4 (on-chain): MVRV at peaks keeps falling; realised price grows between the cycle low and the peak
+          const MV = d.c.mvrv, rpAt = (tm) => { const v = at(MV, tm), p = at(PA, tm); return fin(v) && v > 0 ? p / v : NaN; };
+          const mvPk = P0.map((x) => at(MV, x.pkT)).concat([at(MV, pkT)]).filter(fin);
+          const grow = P0.map((x) => rpAt(x.pkT) / rpAt(x.r.b.t)).concat([rpAt(pkT) / rpAt(c.b.t)]).filter(fin);
+          const mvN = mvPk.length >= 2 ? Math.max(1.2, mvPk[mvPk.length - 1] + (mvPk[mvPk.length - 1] - mvPk[mvPk.length - 2])) : NaN, mvL = mvPk[mvPk.length - 1];
+          const gL = grow[grow.length - 1], gN = grow.length >= 2 ? Math.max(1, gL * gL / grow[grow.length - 2]) : gL;
+          const rpNow = Lv && Lv.real_price ? Lv.real_price : rpAt(now);
+          const m4 = [rpNow * Math.min(gN, gL) * Math.min(mvN, mvL), rpNow * Math.max(gN, gL) * Math.max(mvN, mvL)];
+          const mvLow = P0.map((x) => at(MV, x.nb.t)).concat([at(MV, c.b.t)]).filter(fin);
+          // bottom scenarios
+          const b1 = [pkP * (1 + Math.min(ddN, dds[2])), pkP * (1 + Math.max(ddN, dds[2]))];
+          const b2 = [rpNow * Math.min(...mvLow), rpNow * Math.max(...mvLow)];
+          const models = [m1, m2, m3, m4].filter((x) => fin(x[0]) && fin(x[1]));
+          const med = (a) => { const s0 = a.slice().sort((x, y) => x - y); return s0.length % 2 ? s0[(s0.length - 1) / 2] : (s0[s0.length / 2 - 1] + s0[s0.length / 2]) / 2; };
+          const cons = [med(models.map((x) => x[0])), med(models.map((x) => x[1]))];
+          return { R, c, N, price, now, pkT, pkP, L, LT, H5, wA, wB, wM, bA, bB, dds, ddN, ratios, m1, rk, rkN, m2, m3, mvPk, mvN, grow, gN, rpNow, m4, mvLow, b1, b2, cons, fair, priceAtBand };
+        } finally { state.cyAsset = prev; }
+      };
+      add('cycles', 'cycscen', null);
+      withBox('cycscen', () => {
+        const S = btcScen(), from = toT('2018-01-01'), end2 = toT('2030-06-30');
+        const fx2 = (a, b) => [isoD(a), isoD(b)];
+        const rect = (t0, t1, lo, hi, col, op) => ({ type: 'rect', xref: 'x', yref: 'y', x0: isoD(t0), x1: isoD(t1), y0: lo, y1: hi, fillcolor: col, opacity: op || 0.22, line: { width: 1, color: col } });
+        const fut = []; for (let tm = toT('2018-01-01'); tm <= end2; tm += 14 * DAY) fut.push(tm);
+        const rp = mapS(sp(BTCP, from), (p, tm) => { const v = at(d.c.mvrv, tm); return fin(v) && v > 0 ? p / v : NaN; });
+        const MC = ['#7c3aed', '#0ea5e9', '#111827', '#16a34a'];
+        const lab = (t, y, txt, col) => ({ x: isoD(t), y: Math.log10(y), xref: 'x', yref: 'y', text: txt, showarrow: false, font: { size: 11, color: col }, bgcolor: 'rgba(255,255,255,0.8)', xanchor: 'left' });
+        return { traces: [ln(nm('מחיר ביטקוין', 'Bitcoin Price'), sp(BTCP, from), '#f2a900', { w: 1.6, ht: priceHT }),
+          ln(nm('שווי הוגן (רגרסיה), כולל המשך', 'Fair value (regression), extended'), { x: fut, y: fut.map(S.fair) }, '#111827', { w: 1, dash: 'dot', ht: priceHT }),
+          ln(nm('Realized Price (און-צ\'יין)', 'Realized Price (on-chain)'), rp, '#16a34a', { w: 1.2, ht: priceHT })],
+          layout: { legend: legendBelow, yaxis: logAx(PRICE_T, { tickformat: '$,.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') }, range: fx2(from, end2) }),
+            shapes: [rect(S.bA, S.bB + 120 * DAY, Math.min(S.b1[0], S.b2[0]), Math.max(S.b1[1], S.b2[1], S.L), '#2563eb', 0.18),
+              rect(S.wA, S.wB, S.m1[0], S.m1[1], MC[0]), rect(S.wA, S.wB, S.m2[0], S.m2[1], MC[1]), rect(S.wA, S.wB, S.m3[0], S.m3[1], MC[2], 0.12), rect(S.wA, S.wB, S.m4[0], S.m4[1], MC[3]),
+              vline(S.H5, '#9aa3b5', 'dot')].filter((x) => fin(x.y0) && fin(x.y1) || x.type === 'line'),
+            annotations: [lab(S.bA, Math.min(S.b1[0], S.b2[0]) * 0.8, nm('אזור התחתית האפשרי', 'Possible low zone'), '#1d4ed8'), lab(S.wB + 20 * DAY, S.cons[1], nm('טווח השיא הבא (4 מודלים)', 'Next-peak range (4 models)'), '#6d28d9'),
+              { x: isoD(S.H5), y: 1, xref: 'x', yref: 'paper', text: nm('האלווינג 2028', 'Halving 2028'), showarrow: false, font: { size: 11 }, yanchor: 'top' }] } };
+      }, () => {
+        const S = btcScen(), H = he(), dS = (tm) => { const q = new Date(tm * 1000); return (H ? ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'] : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'])[q.getUTCMonth()] + ' ' + q.getUTCFullYear(); };
+        const rg = (a) => usdS(a[0]) + ' – ' + usdS(a[1]), up = (a) => pcS(a[0] / S.price - 1) + ' → ' + pcS(a[1] / S.price - 1);
+        const kS = (v) => '$' + Math.round(v / 1000) + 'K';
+        const row = (col, name, a, how) => '<tr><td><i class="sc-dot" style="background:' + col + '"></i><b>' + name + '</b></td><td><b><bdi dir="ltr">' + rg(a) + '</bdi></b></td><td><bdi dir="ltr">' + up(a) + '</bdi></td><td class="muted">' + how + '</td></tr>';
+        const tbl = '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H ? 'מודל' : 'Model') + '</th><th>' + (H ? 'שיא המחזור הבא' : 'Next cycle peak') + '</th><th>' + (H ? 'מהמחיר היום' : 'From today\'s price') + '</th><th>' + (H ? 'על מה זה מבוסס' : 'Based on') + '</th></tr></thead><tbody>' +
+          row('#7c3aed', H ? 'תשואה פוחתת' : 'Diminishing returns', S.m1, H ? 'כל שיא היה קטן פי ' + S.ratios.map((x) => fx(x, 1)).join(', ') + ' מהקודם (במכפיל מהתחתית); מוכפל בשפל הנוכחי ' + usdS(S.L) : 'each peak was ' + S.ratios.map((x) => fx(x, 1)).join(', ') + 'x smaller than the last (multiple of the low); applied to the current low ' + usdS(S.L)) +
+          row('#0ea5e9', H ? 'רמת השיא במודל הסיכון' : 'Peak level in the risk model', S.m2, H ? 'השיאים הגיעו לסיכון מחיר ' + S.rk.map((x) => fx(x, 2)).join(', ') + '; ההמשך ' + fx(Math.min(S.rkN, S.rk[S.rk.length - 1]), 2) + '–' + fx(Math.max(S.rkN, S.rk[S.rk.length - 1]), 2) + ' ב-' + dS(S.wM) : 'peaks reached price risk ' + S.rk.map((x) => fx(x, 2)).join(', ') + '; next ' + fx(Math.min(S.rkN, S.rk[S.rk.length - 1]), 2) + '–' + fx(Math.max(S.rkN, S.rk[S.rk.length - 1]), 2) + ' in ' + dS(S.wM)) +
+          row('#111827', H ? 'שווי הוגן (רגרסיה)' : 'Fair value (regression)', S.m3, H ? 'קו השווי ההוגן בחלון השיא; בשני המחזורים האחרונים השיא היה סביב הקו הזה או מעט מעליו' : 'the fair-value line in the peak window; the last two peaks were around it or a bit above') +
+          row('#16a34a', H ? 'און-צ\'יין (MVRV)' : 'On-chain (MVRV)', S.m4, H ? 'Realized Price היום ' + usdS(S.rpNow) + ' (מחיר הקנייה הממוצע של כל המחזיקים); בשיאים MVRV היה ' + S.mvPk.map((x) => fx(x, 1)).join(', ') + ' והוא יורד, וה-Realized Price גדל פי ' + S.grow.map((x) => fx(x, 1)).join(', ') + ' מתחתית לשיא' : 'Realized Price today ' + usdS(S.rpNow) + ' (average cost of all holders); MVRV at peaks was ' + S.mvPk.map((x) => fx(x, 1)).join(', ') + ' and falling, realised price grew ' + S.grow.map((x) => fx(x, 1)).join(', ') + 'x low to peak') +
+          '<tr class="sc-cons"><td><b>' + (H ? 'קונצנזוס (חציון 4 המודלים)' : 'Consensus (median of 4 models)') + '</b></td><td><b><bdi dir="ltr">' + rg(S.cons) + '</bdi></b></td><td><bdi dir="ltr">' + up(S.cons) + '</bdi></td><td class="muted">' + (H ? 'חלון זמן: ' + dS(S.wA) + ' עד ' + dS(S.wB) : 'Time window: ' + dS(S.wA) + ' to ' + dS(S.wB)) + '</td></tr></tbody></table></div>';
+        const bot = H ? 'השפל הנמוך ביותר מאז השיא עד היום: ' + usdS(S.L) + ' (' + pcS(S.L / S.pkP - 1) + '). אם השוק הדובי עוד לא נגמר, שני תרחישים לתחתית: <b>לפי דפוס הירידות</b> (' + pcS(Math.max(S.ddN, S.dds[2])) + ' עד ' + pcS(Math.min(S.ddN, S.dds[2])) + ' מהשיא) ' + usdS(S.b1[0]) + '–' + usdS(S.b1[1]) + '; <b>לפי און-צ\'יין</b> (בתחתיות MVRV ירד ל-' + S.mvLow.map((x) => fx(x, 2)).join(', ') + ', כלומר המחיר מתחת למחיר הקנייה הממוצע) ' + usdS(S.b2[0]) + '–' + usdS(S.b2[1]) + '. החלון בזמן לתחתית לפי המחזורים הקודמים: ' + dS(S.bA) + '–' + dS(S.bB) + '.'
+          : 'The lowest close since the peak so far: ' + usdS(S.L) + ' (' + pcS(S.L / S.pkP - 1) + '). If the bear market is not over, two low scenarios: <b>by the drawdown pattern</b> (' + pcS(Math.max(S.ddN, S.dds[2])) + ' to ' + pcS(Math.min(S.ddN, S.dds[2])) + ' from the peak) ' + usdS(S.b1[0]) + '–' + usdS(S.b1[1]) + '; <b>on-chain</b> (at lows MVRV fell to ' + S.mvLow.map((x) => fx(x, 2)).join(', ') + ', i.e. price below the average cost) ' + usdS(S.b2[0]) + '–' + usdS(S.b2[1]) + '. Time window for the low from past cycles: ' + dS(S.bA) + '–' + dS(S.bB) + '.';
+        return cyBox('#7c3aed', '<bdi dir="ltr">' + kS(S.cons[0]) + '–' + kS(S.cons[1]) + '</bdi>', H ? 'טווח השיא הבא' : 'next-peak range', nm('תרחישי תשואה למחזור · ביטקוין', 'Cycle return scenarios · bitcoin'), [
+          H ? 'ביטקוין היום ' + usdS(S.price) + '. ארבעה מודלים שונים, כל אחד מבוסס על נתון אחר (מחיר, מודל הסיכון, רגרסיה, ואון-צ\'יין), מחשבים איפה <b>יכול</b> להיות השיא של המחזור הבא אם הדפוסים של העבר ימשיכו. ההאלווינג הבא צפוי ב-' + dS(S.H5) + ', וחלון השיא לפי המחזורים הקודמים: ' + dS(S.wA) + ' עד ' + dS(S.wB) + '.'
+            : 'Bitcoin today ' + usdS(S.price) + '. Four different models, each based on different data (price, the risk model, regression, on-chain), estimate where the next cycle peak <b>could</b> be if past patterns continue. The next halving is expected in ' + dS(S.H5) + ', and the peak window from past cycles is ' + dS(S.wA) + ' to ' + dS(S.wB) + '.',
+          '<div>' + tbl + '</div>',
+          '<b>' + (H ? 'התחתית: ' : 'The low: ') + '</b>' + bot,
+          '<b>' + (H ? 'איך לקרוא את זה: ' : 'How to read it: ') + '</b>' + (H ? 'כשהמודלים קרובים זה לזה, יש יותר הסכמה; כשהם רחוקים, יש אי-ודאות גדולה. כאן הפער בין המודל הזהיר לאופטימי הוא פי ' + fx(Math.max(S.m1[1], S.m2[1], S.m3[1], S.m4[1]) / Math.min(S.m1[0], S.m2[0], S.m3[0], S.m4[0]), 1) + ', כלומר אי-ודאות גבוהה. כל המספרים מתעדכנים לבד: המחיר והשפל בזמן אמת, ה-MVRV וה-Realized Price מנתוני הבלוקצ\'יין של היום הקודם.'
+            : 'When the models are close, there is more agreement; when far apart, uncertainty is large. Here the gap between the cautious and optimistic model is ' + fx(Math.max(S.m1[1], S.m2[1], S.m3[1], S.m4[1]) / Math.min(S.m1[0], S.m2[0], S.m3[0], S.m4[0]), 1) + 'x, i.e. high uncertainty. All numbers update by themselves: price and the low in real time, MVRV and Realized Price from the previous day\'s blockchain data.'),
+          '~' + (H ? 'תרחיש, לא תחזית: המשך מכני של 3–4 מחזורים קודמים. השוק יכול לשבור כל דפוס.' : 'A scenario, not a forecast: a mechanical extension of 3–4 past cycles. The market can break any pattern.')]);
+      }, { noAsset: true, after: () => {
+        const J = window.__altCyc, H = he(); if (!J) return '<p class="muted">' + (H ? 'נתוני המטבעות נטענים…' : 'Loading coin data…') + '</p>';
+        altLive(); const LM = window.__altLiveM || {};
+        const S = btcScen(), bNow = S.price, sc = [['b', S.L], ['lo', S.cons[0]], ['hi', S.cons[1]]];
+        const pf = (v) => (!fin(v) ? '—' : v >= 100 ? usdS(v) : v >= 1 ? '$' + v.toFixed(2) : v >= 0.01 ? '$' + v.toFixed(4) : '$' + v.toPrecision(3));
+        const imp = (r, p, target) => { const b = Math.min(3, Math.max(0.3, r.beta)); return fin(r.beta) ? p * Math.pow(target / bNow, b) : NaN; };
+        let html = '<div class="rk-now cy-sum" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-t"><h4>' + (H ? '20 המטבעות הגדולים · מה קרה במחזור האחרון ומה התרחיש' : 'Top 20 coins · the last cycle and the scenario') + '</h4><p>' +
+          (H ? 'לכל מטבע: פי כמה עלה מהתחתית של 2022–2023 עד השיא שלו, לעומת ביטקוין באותו מחזור (פי ' + fx(J.btc.peak / J.btc.low, 1) + '), כמה הוא רחוק היום מהשיא, ועד כמה הוא "ממונף" מול ביטקוין (בטא). שלוש העמודות האחרונות מתרגמות את תרחישי ביטקוין למחיר המטבע: <b>אם ביטקוין יגיע לשפל / לתחתית טווח השיא / לראש טווח השיא</b>, איפה המטבע יעמוד לפי ההתנהגות שלו מול ביטקוין בשנה האחרונה.'
+            : 'For each coin: how many times it rose from its 2022–2023 low to its peak, versus bitcoin over the same cycle (' + fx(J.btc.peak / J.btc.low, 1) + 'x), how far it is from that peak today, and how "leveraged" it is versus bitcoin (beta). The last three columns translate the bitcoin scenarios into the coin\'s price: <b>if bitcoin reaches the low / the bottom of the peak range / the top of the peak range</b>, where the coin would be by its behaviour versus bitcoin over the last year.') + '</p></div></div>';
+        html += '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>#</th><th>' + (H ? 'מטבע' : 'Coin') + '</th><th>' + (H ? 'מחיר' : 'Price') + '</th><th>' + (H ? 'מחזור אחרון<br>תחתית→שיא' : 'Last cycle<br>low→peak') + '</th><th>' + (H ? 'מול ביטקוין' : 'vs bitcoin') + '</th><th>' + (H ? 'מהשיא' : 'From peak') + '</th><th>' + (H ? 'בטא' : 'Beta') + '</th><th>' + (H ? 'אם BTC ב-<br>' : 'If BTC at<br>') + usdS(S.L) + '</th><th>' + (H ? 'אם BTC ב-<br>' : 'If BTC at<br>') + usdS(S.cons[0]) + '</th><th>' + (H ? 'אם BTC ב-<br>' : 'If BTC at<br>') + usdS(S.cons[1]) + '</th></tr></thead><tbody>';
+        J.rows.forEach((r, i) => {
+          const p = fin(LM[r.s]) ? LM[r.s] : r.price, live = fin(LM[r.s]), rel = r.mult / r.btcMult, dd = p / r.peak - 1;
+          const vals = sc.map(([, t]) => imp(r, p, t));
+          const dt = (tm) => { const q = new Date(tm * 1000); return (q.getUTCMonth() + 1) + '/' + q.getUTCFullYear(); };
+          const tp = '<h5>' + cE(r.n) + ' (' + cE(r.s) + ')</h5><p>' + (H ? 'תחתית ' + pf(r.low) + ' (' + dt(r.lowT) + ') → שיא ' + pf(r.peak) + ' (' + dt(r.peakT) + '): פי ' + fx(r.mult, 1) + '. ביטקוין באותו מחזור: פי ' + fx(r.btcMult, 1) + '. ' + (rel >= 1 ? 'כלומר ' + cE(r.s) + ' <b>היכה</b> את ביטקוין פי ' + fx(rel, 1) + '.' : 'כלומר ' + cE(r.s) + ' <b>פיגר</b> אחרי ביטקוין (רק ' + Math.round(rel * 100) + '% מהתשואה שלו).') + (r.listed ? ' (המטבע נסחר מאז ' + dt(r.lowT) + ', אז התחתית היא תחילת המסחר.)' : '')
+            : 'Low ' + pf(r.low) + ' (' + dt(r.lowT) + ') → peak ' + pf(r.peak) + ' (' + dt(r.peakT) + '): ' + fx(r.mult, 1) + 'x. Bitcoin in the same cycle: ' + fx(r.btcMult, 1) + 'x. ' + (rel >= 1 ? 'So ' + cE(r.s) + ' <b>beat</b> bitcoin ' + fx(rel, 1) + 'x.' : 'So ' + cE(r.s) + ' <b>lagged</b> bitcoin (only ' + Math.round(rel * 100) + '% of its return).') + (r.listed ? ' (Trading since ' + dt(r.lowT) + ', so the low is the start of trading.)' : '')) + '</p><p>' +
+            (H ? 'היום ' + pcS(dd) + ' מהשיא. בטא ' + fx(r.beta, 2) + ': כשביטקוין זז 1%, ' + cE(r.s) + ' זז בממוצע ' + fx(r.beta, 2) + '% (מתאם ' + fx(r.corr, 2) + ').' : 'Today ' + pcS(dd) + ' from the peak. Beta ' + fx(r.beta, 2) + ': when bitcoin moves 1%, ' + cE(r.s) + ' moves ' + fx(r.beta, 2) + '% on average (correlation ' + fx(r.corr, 2) + ').') + '</p><p>' +
+            (H ? 'בתרחיש: אם ביטקוין יגיע ל-' + usdS(S.cons[0]) + '–' + usdS(S.cons[1]) + ', ' + cE(r.s) + ' יעמוד סביב ' + pf(vals[1]) + '–' + pf(vals[2]) + ' (' + pcS(vals[1] / p - 1) + ' עד ' + pcS(vals[2] / p - 1) + '). אם ביטקוין ירד לשפל ' + usdS(S.L) + ': סביב ' + pf(vals[0]) + '.' : 'Scenario: if bitcoin reaches ' + usdS(S.cons[0]) + '–' + usdS(S.cons[1]) + ', ' + cE(r.s) + ' would be around ' + pf(vals[1]) + '–' + pf(vals[2]) + ' (' + pcS(vals[1] / p - 1) + ' to ' + pcS(vals[2] / p - 1) + '). If bitcoin falls to ' + usdS(S.L) + ': around ' + pf(vals[0]) + '.') + '</p><p class="muted">' + (H ? 'תרחיש מכני לפי הבטא של השנה האחרונה, לא תחזית. אלטקוינים נוטים לפגר בתחילת מחזור ולזנק בסופו.' : 'A mechanical scenario from the last year\'s beta, not a forecast. Altcoins tend to lag early in a cycle and jump late.') + '</p>';
+          html += '<tr' + window.__tipAttr(tp) + '><td class="muted">' + (i + 1) + '</td><td><b>' + cE(r.s) + '</b><small class="mx-en" dir="ltr">' + cE(r.n) + '</small></td><td><bdi dir="ltr">' + pf(p) + '</bdi>' + (live ? ' <span class="live-dot on" title="live"></span>' : '') + '</td><td><bdi dir="ltr">x' + fx(r.mult, 1) + '</bdi></td><td><span class="rk-pill" style="background:' + (rel >= 1.5 ? '#15803d' : rel >= 1 ? '#16a34a' : rel >= 0.5 ? '#ca8a04' : '#dc2626') + '"><bdi dir="ltr">' + (rel >= 1 ? 'x' + fx(rel, 1) : Math.round(rel * 100) + '%') + '</bdi></span></td><td><bdi dir="ltr">' + pcS(dd) + '</bdi></td><td><bdi dir="ltr">' + fx(r.beta, 2) + '</bdi></td>' +
+            vals.map((v) => '<td><bdi dir="ltr">' + pf(v) + '</bdi><br><small class="muted"><bdi dir="ltr">' + pcS(v / p - 1) + '</bdi></small></td>').join('') + '</tr>';
+        });
+        html += '</tbody></table></div><div class="rk-legend" dir="' + (H ? 'rtl' : 'ltr') + '"><b>' + (H ? 'מקרא: ' : 'Legend: ') + '</b>' + (H
+          ? '<span>"מחזור אחרון" = פי כמה המטבע עלה מהתחתית של 2022–2023 לשיא שאחריה</span><span>"מול ביטקוין": <i style="background:#15803d"></i>היכה פי 1.5+ <i style="background:#16a34a"></i>היכה <i style="background:#ca8a04"></i>פיגר (50%–100% מהתשואה של BTC) <i style="background:#dc2626"></i>פיגר מאוד</span><span>"בטא" = כמה המטבע זז בממוצע כשביטקוין זז 1% (שנה אחרונה). 1.5 = זז פי 1.5 מביטקוין, לשני הכיוונים</span><span>3 העמודות האחרונות = מחיר המטבע אם ביטקוין יגיע לשפל / לתחתית טווח השיא / לראש טווח השיא</span><span class="muted">מחיר עם נקודה ירוקה = חי מ-Binance. נתוני המחזור מחושבים כל 6 שעות. העבירו את העכבר על שורה להסבר.</span>'
+          : '<span>"Last cycle" = how many times the coin rose from its 2022–2023 low to the peak after it</span><span>"vs bitcoin": <i style="background:#15803d"></i>beat 1.5x+ <i style="background:#16a34a"></i>beat <i style="background:#ca8a04"></i>lagged (50%–100% of BTC\'s return) <i style="background:#dc2626"></i>lagged a lot</span><span>"Beta" = how much the coin moves on average when bitcoin moves 1% (last year). 1.5 = moves 1.5x bitcoin, both ways</span><span>The last 3 columns = the coin\'s price if bitcoin reaches the low / the bottom of the peak range / the top of the peak range</span><span class="muted">Price with a green dot = live from Binance. Cycle data recomputed every 6 hours. Hover a row for an explanation.</span>') + '</div>';
+        return html;
+      } });
+
       // 2) the 4-year cycle by calendar year (halving years 2012/16/20/24)
       const YT = [['שנת האלווינג', 'Halving year', '#0ea5e9'], ['שנת השיא', 'Peak year', '#16a34a'], ['שנה דובית', 'Bear year', '#dc2626'], ['שנת התאוששות', 'Recovery year', '#ca8a04']];
       const yearRets = () => {

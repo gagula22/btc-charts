@@ -997,4 +997,27 @@ How to read it: +1 = move together fully, 0 = no link, -1 = move opposite. Above
 Why it matters: when the stock link is strong, macro reports and Wall Street sell-offs hit bitcoin directly. An inverse dollar link = a strong dollar weighs.
 
 Limits: correlation changes quickly and says nothing about cause. Days without stock trading (weekends, holidays) are not counted.`);
+  CYE('cycscen', ['תרחישי תשואה למחזור', 'Cycle Return Scenarios'], ['איפה יכולים להיות התחתית והשיא של המחזור הבא לפי 4 מודלים (מחיר, מודל סיכון, רגרסיה ואון-צ\'יין), ומה זה אומר על 20 המטבעות הגדולים. תרחיש, לא תחזית.', 'Where the next cycle low and peak could be by 4 models (price, risk model, regression and on-chain), and what that means for the top 20 coins. A scenario, not a forecast.'],
+    `מה זה: אין אינדיקטור שיודע לחזות את העתיד. מה שאפשר לעשות הוא לקחת כמה דפוסים שחזרו בכל המחזורים הקודמים ולהמשיך אותם קדימה, כל אחד מנתון אחר:
+• תשואה פוחתת: כל שיא היה קטן יותר (במכפיל מהתחתית) מהקודם.
+• רמת השיא במודל הסיכון: כל שיא הגיע לרמת סיכון נמוכה יותר (0.98, 0.98, 0.80, 0.48).
+• שווי הוגן: קו הרגרסיה הלוגריתמית בחלון הזמן של השיא הבא.
+• און-צ'יין: ה-MVRV (המחיר חלקי מחיר הקנייה הממוצע של כל המחזיקים) בשיאים יורד, וה-Realized Price גדל בין תחתית לשיא.
+
+איך קוראים: בגרף, המלבנים הצבעוניים מימין הם טווח השיא של כל מודל בחלון הזמן הצפוי (אחרי ההאלווינג של 2028). המלבן הכחול הוא אזור התחתית האפשרי. הקו הירוק הוא ה-Realized Price: בכל התחתיות הגדולות המחיר ירד אליו או מתחתיו.
+
+20 המטבעות: לכל מטבע רואים פי כמה עלה במחזור האחרון לעומת ביטקוין, כמה הוא רחוק מהשיא, ובטא (כמה הוא זז כשביטקוין זז 1%). מזה מתורגם כל תרחיש של ביטקוין למחיר המטבע.
+
+מגבלות: רק 3–4 מחזורים קודמים לביטקוין, ולרוב האלטקוינים מחזור אחד. הבטא משתנה, ואלטקוינים לפעמים "מתעוררים" מאוחר במחזור. השוק יכול לשבור כל דפוס.`,
+    `What it is: no indicator can predict the future. What we can do is take a few patterns that repeated in every past cycle and extend them, each from different data:
+• Diminishing returns: each peak was smaller (as a multiple of the low) than the one before.
+• Peak level in the risk model: each peak reached a lower risk level (0.98, 0.98, 0.80, 0.48).
+• Fair value: the log-regression line in the time window of the next peak.
+• On-chain: MVRV (price divided by the average cost of all holders) at peaks is falling, and the Realized Price grows between low and peak.
+
+How to read it: on the chart, the coloured boxes on the right are each model's peak range in the expected window (after the 2028 halving). The blue box is the possible low zone. The green line is the Realized Price: at every major low price fell to it or below.
+
+The 20 coins: for each coin you see how many times it rose in the last cycle versus bitcoin, how far it is from its peak, and its beta (how much it moves when bitcoin moves 1%). Each bitcoin scenario is translated into the coin's price from that.
+
+Limits: only 3–4 past cycles for bitcoin, and one for most altcoins. Beta changes, and altcoins sometimes "wake up" late in a cycle. The market can break any pattern.`);
 })(window.TX);
