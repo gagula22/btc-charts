@@ -349,6 +349,79 @@ TABLE = [
 ]
 
 
+# ---------------- cycle scenarios for the top altcoins (Cycles page, chart "cycscen") ----------------
+# Top coins by market cap from data/markets.json (CoinGecko), without stablecoins / wrapped / exchange / gold tokens.
+# For each: the 2022-23 cycle low, the peak after it, multiple vs bitcoin over the same cycle, drawdown from that peak,
+# and beta / correlation to bitcoin (365 days of daily log returns). Recomputed at most every 6 hours.
+SKIP = {"usdt", "usdc", "usds", "usde", "dai", "rlusd", "fdusd", "pyusd", "tusd", "usd1", "usdd", "susde", "bsc-usd", "usdtb", "usdf", "usdg",
+        "figr_heloc", "wbt", "leo", "xaut", "paxg", "steth", "wbtc", "weth", "wsteth", "weeth", "cbbtc", "reth", "wbeth", "lbtc", "solvbtc",
+        "bgb", "okb", "gt", "cro", "kcs", "ht", "bnsol", "jitosol", "msol", "buidl", "ustb", "ousg", "syrupusdc", "gho", "frax", "lusd"}
+
+
+def _beta(a_ser, b_map, days=365):
+    pts = sorted(a_ser)[-days - 1:]
+    xs, ys = [], []
+    for (t0, v0), (t1, v1) in zip(pts[:-1], pts[1:]):
+        b0, b1 = b_map.get(t0), b_map.get(t1)
+        if v0 > 0 and v1 > 0 and b0 and b1:
+            ys.append(math.log(v1 / v0))
+            xs.append(math.log(b1 / b0))
+    if len(xs) < days * 0.6:
+        return None, None
+    mx, my = sum(xs) / len(xs), sum(ys) / len(ys)
+    sxy = sum((x - mx) * (y - my) for x, y in zip(xs, ys))
+    sxx = sum((x - mx) ** 2 for x in xs)
+    syy = sum((y - my) ** 2 for y in ys)
+    return sxy / sxx, sxy / math.sqrt(sxx * syy)
+
+
+def cycle_alts(hist, btc_ts, btc_p, now):
+    path = os.path.join(DATA, "cycle_alts.json")
+    try:
+        with open(path, encoding="utf-8") as f:
+            old = json.load(f)
+        if time.time() - datetime.fromisoformat(old["updated"]).timestamp() < 6 * 3600:
+            return
+    except Exception:  # noqa: BLE001
+        pass
+    with open(os.path.join(DATA, "markets.json"), encoding="utf-8") as f:
+        coins = json.load(f)["coins"]
+    btc = dict(zip(btc_ts, btc_p))
+    lo0, lo1 = datetime(2022, 5, 1, tzinfo=timezone.utc).timestamp(), datetime(2023, 6, 30, tzinfo=timezone.utc).timestamp()
+    bl = min((t for t in btc_ts if lo0 <= t <= lo1), key=lambda t: btc[t])
+    bpk = max((t for t in btc_ts if t > bl), key=lambda t: btc[t])
+    rows = []
+    for c in coins:
+        sym = str(c.get("symbol", "")).lower()
+        if sym in SKIP or sym == "btc" or "usd" in sym:
+            continue
+        S = sym.upper()
+        try:
+            ser = hist.get(S) or [(t, v) for t, v in crypto_history(S) if v and v > 0]
+            hist[S] = ser
+            if len(ser) < 300:
+                continue
+            m = dict(ser)
+            ts = sorted(m)
+            win = [t for t in ts if lo0 <= t <= lo1]
+            listed = not win or ts[0] > lo0 + 30 * DAY
+            lt0 = min(win, key=lambda t: m[t]) if win else min(ts[:30], key=lambda t: m[t])
+            pk = max((t for t in ts if t > lt0), key=lambda t: m[t])
+            bmult = btc[bpk] / btc[bl] if not listed else (max(btc[t] for t in btc_ts if t > lt0) / btc.get(lt0, btc[bl]))
+            beta, corr = _beta(ser, btc)
+            last = ts[-1]
+            rows.append({"s": S, "n": c.get("name"), "rank": c.get("rank"), "mcap": c.get("mcap"), "price": round(m[last], 8), "t": last,
+                         "low": round(m[lt0], 8), "lowT": lt0, "peak": round(m[pk], 8), "peakT": pk, "mult": round(m[pk] / m[lt0], 3),
+                         "btcMult": round(bmult, 3), "dd": round(m[last] / m[pk] - 1, 4), "beta": beta and round(beta, 3), "corr": corr and round(corr, 3),
+                         "listed": listed, "years": round(len(ts) / 365, 1)})
+        except Exception:  # noqa: BLE001
+            continue
+        if len(rows) >= 20:
+            break
+    write("cycle_alts.json", {"updated": now, "btc": {"low": btc[bl], "lowT": bl, "peak": btc[bpk], "peakT": bpk}, "rows": rows})
+    print(f"ok   cycle_alts      rows={len(rows)}")
+
+
 def confidence(years):
     return max(1, min(9, int(years * 0.6) + 1))
 
@@ -403,10 +476,13 @@ def main(meta=None):
         rows[0]["price_risk"] = cur["price"]
         rows[0]["onchain_risk"] = cur["onchain"]
         failed = []
+        hist = {}
         for sym, name, kind in TABLE[1:]:
             try:
                 ser = crypto_history(sym) if kind == "crypto" else load(sym)
                 ser = [(t, v) for t, v in ser if v and v > 0]
+                if kind == "crypto":
+                    hist[sym] = ser
                 if sym in ("ETH", "SOL") and len(ser) > 400:  # daily price files for the Cycles page asset switch
                     write(f"px_{sym.lower()}.json", [(t, round(v, 6)) for t, v in ser])
                 if len(ser) < 400:
@@ -418,6 +494,10 @@ def main(meta=None):
         write("risk_meta.json", {"updated": now, "current": cur, "hist": hist, "fit": m["fit"], "env": m["env"],
                                  "stats_sum": stats, "stats_price": stats_p, "components": comp, "bands": bands, "future": fut,
                                  "table": rows, "table_failed": failed, "live": m["live"], "last_price": r4(m["P"][-1]), "last_t": ts[-1]})
+        try:
+            cycle_alts(hist, ts, m["P"], now)
+        except Exception as e:  # noqa: BLE001
+            print(f"FAIL cycle_alts {e}", file=sys.stderr)
         chk = live_calc(m["live"], m["P"][-1], ts[-1])
         print("live check", {k: round(v, 4) for k, v in chk.items()}, "vs", cur)
         print(f"ok   risk            sum={cur['sum']} price={cur['price']} onchain={cur['onchain']} table={len(rows)} failed={len(failed)}")
