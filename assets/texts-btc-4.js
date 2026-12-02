@@ -1434,4 +1434,91 @@ What you see in the table: for each January 1 of the next ten years: support (fl
     PU[id] = [MXP[id][0], id === 'macroboard' ? 'טבלה של 18 אינדיקטורים, מחולקת לקבוצות. לכל אחד: הערך היום, לפני 3 חודשים ולפני שנה, מצב בצבע, והאם הוא תומך (▲) או מכביד (▼) על ביטקוין. למעלה, הציון הכולל ורשימת המעקב.' : 'הקו הכחול (או העמודות) = האינדיקטור, הקו הכתום = מחיר ביטקוין (ציר ימני), אזורים אפורים = מיתונים בארה"ב, קווים מקווקווים = גבולות האזורים (בריא / גבולי / מסוכן). בתיבה למעלה: הערך האחרון, המצב, ההשפעה על ביטקוין ומתי הדוח הבא.',
       MXE_[id][0], id === 'macroboard' ? 'A table of 18 indicators in groups. For each: today\'s value, 3 months and a year ago, a coloured state, and whether it supports (▲) or weighs (▼) on bitcoin. On top, the total score and the watch list.' : 'The blue line (or bars) = the indicator, the orange line = bitcoin\'s price (right axis), grey areas = US recessions, dashed lines = zone limits (healthy / borderline / danger). The box above: the latest value, the state, the effect on bitcoin and the next report date.']; });
   Object.keys(PU).forEach((id) => { const u = PU[id]; PRE(id, 'המטרה: ' + u[0] + '\n\nמה רואים בגרף: ' + u[1], 'Purpose: ' + u[2] + '\n\nWhat you see: ' + u[3]); });
+  // ----- on-chain cohorts (2026-12-02): BGeometrics free data, daily -----
+  const OCL = ['\n\nמקור ומגבלת היסטוריה: BGeometrics (bitcoin-data.com), תוכנית חינמית בלי מפתח, מתעדכן פעם ביום בריצת הנתונים. בחינם יש רק 4 שנים אחרונות (מסוף 2022), ולכן רואים מחזור אחד. האתר שומר כל יום שנאסף, כך שההיסטוריה מתארכת מעצמה. היסטוריה מלאה מ-2010 תדרוש נתוני בלוקצ\'יין גולמיים (BigQuery).', '\n\nSource and history limit: BGeometrics (bitcoin-data.com), free plan with no key, refreshed once a day by the data run. The free plan has only the last 4 years (since late 2022), so one cycle is visible. The site keeps every day it collects, so history grows by itself. Full history since 2010 would need raw blockchain data (BigQuery).'];
+  const OCE = (id, t, d, h, e) => { CYE(id, t, d, h + OCL[0], e + OCL[1]); };
+  OCE('supplyprofit', ['היצע ברווח (%)', 'Supply in Profit (%)'], ['איזה אחוז מכל הביטקוינים נמצא היום ברווח, לפי המחיר שבו כל מטבע זז לאחרונה.', 'What share of all bitcoins is in profit today, based on the price at which each coin last moved.'],
+    `מה זה: לכל ביטקוין יש "מחיר קנייה" משוער: המחיר ביום שבו הוא זז לאחרונה בבלוקצ'יין. אם המחיר היום גבוה ממנו, המטבע ברווח. המדד = אחוז המטבעות ברווח מכל ההיצע.
+
+איך קוראים: מעל 95% = כמעט כולם ברווח, ושם היסטורית נוצרו שיאים (יש הרבה מי שמממש). מתחת ל-50% = רוב ההיצע בהפסד, ושם היסטורית נוצרו תחתיות (2015, 2018, 2022).
+
+קריטריונים להצלחה: המדד "עובד" אם הירידה מתחת ל-50% מופיעה קרוב לתחתית המחזור, ואם העלייה מעל 95% מופיעה בחודשים שלפני שיא. בדיקה: בתחילת הנתונים, דצמבר 2022, ליד התחתית של ‎$15.5K, המדד היה כ-54%. במרץ 2024, בדצמבר 2024 וביולי 2025, ליד שיאים, הוא עבר 95% (שיא של כמעט 100% בדצמבר 2024).
+
+מגבלות: "מחיר הקנייה" הוא המחיר שבו המטבע זז לאחרונה, לא בהכרח המחיר שבו בעליו קנה. מטבעות שעוברים בין ארנקים של אותו אדם משנים את הנתון.`,
+    `What it is: every bitcoin has an estimated "purchase price": the price on the day it last moved on-chain. If today's price is above it, the coin is in profit. The metric = the share of all supply in profit.
+
+How to read it: above 95% = almost everyone in profit, where tops formed historically (many are taking profit). Below 50% = most supply at a loss, where lows formed historically (2015, 2018, 2022).
+
+Success criteria: the metric "works" if the drop below 50% shows up near the cycle low, and the rise above 95% shows up in the months before a top. Check: at the start of the data, December 2022, near the $15.5K low, it was about 54%. In March 2024, December 2024 and July 2025, near tops, it passed 95% (a peak of almost 100% in December 2024).
+
+Limits: the "purchase price" is the price at which the coin last moved, not necessarily what its owner paid. Coins moving between one person's own wallets change the number.`);
+  OCE('cddoc', ['ימי-מטבע שנהרסו (CDD)', 'Coin Days Destroyed (CDD)'], ['כמה "גיל" של מטבעות ותיקים זז בכל יום: מראה מתי מחזיקים ארוכי טווח מוכרים.', 'How much coin "age" moves each day: shows when long-term holders sell.'],
+    `מה זה: כל ביטקוין צובר יום-מטבע אחד על כל יום שהוא לא זז. כשהוא זז, כל הימים שצבר "נהרסים". מטבע ששכב 5 שנים וזז היום מוסיף כ-1,800 ימי-מטבע, מטבע שזז אתמול מוסיף 1. לכן CDD רגיש במיוחד לתנועה של מחזיקים ותיקים.
+
+איך קוראים: הקו הכחול (ממוצע 30 יום) מעל הכתום (90 יום) ובקפיצות חדות = מחזיקים ותיקים מזיזים הרבה מטבעות, לרוב כדי למכור. בתיבה: היחס בין הממוצע של 30 יום לחציון של השנה. מעל פי 2 = חריג.
+
+קריטריונים להצלחה: המדד "עובד" אם קפיצות גדולות מופיעות ליד שיאים (חלוקה של ותיקים לקונים חדשים) או בכניעה אחרי ירידה חדה, ואם בתקופות צבירה הוא נמוך ושקט.
+
+מגבלות: העברות פנימיות של בורסות ושל ארנקים גדולים (למשל ארגון מחדש של ארנק קר) יוצרות קפיצות שאינן מכירה. לכן עדיף להסתכל על הממוצעים ולא על יום בודד.`,
+    `What it is: every bitcoin earns one coin-day for each day it does not move. When it moves, all the days it earned are "destroyed". A coin that sat 5 years and moves today adds about 1,800 coin-days; a coin that moved yesterday adds 1. So CDD is especially sensitive to long-term holders moving.
+
+How to read it: the blue line (30-day average) above the orange (90-day) and sharp spikes = long-term holders moving many coins, usually to sell. In the box: the 30-day average divided by the median of the last year. Above 2x = unusual.
+
+Success criteria: the metric "works" if big spikes appear near tops (holders distributing to new buyers) or in capitulation after a sharp fall, and if it is low and quiet during accumulation.
+
+Limits: internal transfers by exchanges and large wallets (e.g. a cold-wallet reshuffle) create spikes that are not selling. Prefer the averages over a single day.`);
+  OCE('rhodl', ['כסף חם מול מחזיקים (בהשראת RHODL)', 'Hot Money vs Holders (RHODL-inspired)'], ['מטבעות שזזו בשבוע האחרון מול מטבעות שלא זזו שנה עד שנתיים: מדד לחימום השוק.', 'Coins moved in the last week versus coins unmoved for one to two years: a market heat gauge.'],
+    `מה זה: מחלקים את כמות הביטקוינים שזזו בשבוע האחרון (כסף חם: סוחרים וקונים חדשים) בכמות הביטקוינים שלא זזו שנה עד שנתיים (מחזיקים). מודל שלנו בהשראת RHODL Ratio של Philip Swift. המקורי משתמש ב"שווי ממומש" לפי גיל; בנתונים החינמיים הנתון הזה זהה לכמות, ולכן אנחנו עובדים עם כמות.
+
+איך קוראים: יחס גבוה = הרבה כסף חם זז לעומת המחזיקים, השוק מחומם. יחס נמוך = השוק בידי מחזיקים סבלניים. מכיוון שהנתונים מכסים רק 4 שנים, הקווים המקווקווים הם 10% העליונים ו-10% התחתונים של טווח הנתונים, והמספר בתיבה הוא אחוזון (0% = הכי קר בטווח, 100% = הכי חם).
+
+קריטריונים להצלחה: המדד "עובד" אם ערכים ב-10% העליונים מופיעים בשלבים חמים של השוק, וערכים ב-10% התחתונים ליד תחתיות. בדיקה: הערכים הנמוכים ביותר בטווח היו בדצמבר 2022, ליד תחתית המחזור. הגבוהים ביותר היו בנובמבר–דצמבר 2024 (ריצה מעל ‎$100K) ובנובמבר 2025 (מכירה חדה אחרי השיא). כלומר ערך גבוה מסמן שוק חם ותנודתי, בשני הכיוונים.
+
+מגבלות: בלי שווי ממומש, בלי מקדם גיל השוק של המקורי ובלי היסטוריה מלאה, אי אפשר להשוות לרמות של שיאי 2013, 2017 ו-2021. זו השוואה בתוך המחזור הנוכחי בלבד.`,
+    `What it is: divide the bitcoins that moved in the last week (hot money: traders and new buyers) by the bitcoins unmoved for one to two years (holders). Our model inspired by Philip Swift's RHODL Ratio. The original uses "realized value" by age; in the free data that equals the coin counts, so we work with counts.
+
+How to read it: a high ratio = a lot of hot money moving versus holders, the market is heated. A low ratio = the market is in patient hands. Since the data covers only 4 years, the dashed lines are the top 10% and bottom 10% of the data range, and the number in the box is a percentile (0% = coldest in range, 100% = hottest).
+
+Success criteria: the metric "works" if top-10% values appear in hot phases and bottom-10% values near lows. Check: the lowest values in range were in December 2022, near the cycle low. The highest were in November–December 2024 (the run above $100K) and November 2025 (sharp selling after the top). So a high value marks a hot, volatile market in either direction.
+
+Limits: without realized value, the original's market-age factor and full history, it cannot be compared with the levels of the 2013, 2017 and 2021 tops. This compares within the current cycle only.`);
+  OCE('hodlwaves', ['גלי HODL', 'HODL Waves'], ['איזה חלק מההיצע לא זז חודש, שנה, חמש שנים ויותר: מי מחזיק את הביטקוין.', 'What share of supply has not moved for a month, a year, five years or more: who holds the bitcoin.'],
+    `מה זה: מחלקים את כל הביטקוינים לפי הזמן שעבר מאז שזזו לאחרונה: פחות מחודש, 1–6 חודשים, 6–12 חודשים, 1–2 שנים, 2–5 שנים ומעל 5 שנים. כל צבע הוא קבוצה, והגובה הוא החלק שלה מההיצע.
+
+איך קוראים: כשהחלק של מטבעות מעל שנה (ירוק וכחול) גדל, מטבעות עוברים לידיים סבלניות. זה אופייני לשוק דובי ולצבירה. כשהחלק של המטבעות הצעירים (אדום וכתום) מתנפח, ותיקים מוכרים לקונים חדשים. זה אופייני לשלבים מאוחרים של שוק שורי. בתיבה: אחוז ההיצע שלא זז מעל שנה, והשינוי בחודש האחרון.
+
+קריטריונים להצלחה: המדד "עובד" אם החלק של הוותיקים גדל בתקופת צבירה ויורד בזמן העלייה לשיא. בדיקה: החלק של מטבעות מעל שנה הגיע לשיא של כ-71% בדצמבר 2023, לפני העלייה הגדולה, וירד לשפל של כ-58% בנובמבר 2025, אחרי השיא.
+
+מגבלות: מטבעות אבודים (כמו של סאטושי) נספרים כמחזיקים ותיקים לתמיד. העברות פנימיות של בורסות "מצעירות" מטבעות בלי שבאמת נמכרו.`,
+    `What it is: split all bitcoins by how long since they last moved: under a month, 1–6 months, 6–12 months, 1–2 years, 2–5 years and over 5 years. Each colour is a group, and its height is its share of supply.
+
+How to read it: when the share of coins older than a year (green and blue) grows, coins are moving into patient hands. Typical of bear markets and accumulation. When the share of young coins (red and orange) swells, holders are selling to new buyers. Typical of late bull-market phases. In the box: the share of supply unmoved for over a year, and the change over the last month.
+
+Success criteria: the metric "works" if the holder share grows during accumulation and falls during the run to the top. Check: the share of coins older than a year peaked at about 71% in December 2023, before the big rise, and bottomed at about 58% in November 2025, after the top.
+
+Limits: lost coins (like Satoshi's) count as long-term holders forever. Internal exchange transfers make coins "younger" without a real sale.`);
+  PRE('supplyprofit', `המטרה: לדעת אם רוב המחזיקים יושבים על רווח (סכנת מימוש, אזור של שיאים) או על הפסד (המוכרים החלשים כבר יצאו, אזור של תחתיות).
+
+מה רואים בגרף: הקו הירוק = אחוז ההיצע ברווח (ציר שמאלי, 0–100%). הקו המנוקד = ממוצע 30 יום. הקו האפור = מחיר ביטקוין (ציר ימני). הרצועה האדומה למעלה = מעל 95%, הרצועה הירוקה למטה = מתחת ל-50%.`,
+    `Purpose: know whether most holders sit on a profit (profit-taking risk, top zone) or on a loss (weak sellers already out, bottom zone).
+
+What you see: the green line = % of supply in profit (left axis, 0–100%). The dotted line = 30-day average. The grey line = bitcoin's price (right axis). The red band at the top = above 95%, the green band at the bottom = below 50%.`);
+  PRE('cddoc', `המטרה: לזהות מתי מחזיקים ותיקים מתחילים למכור, וזה קורה לרוב ליד שיאים או בכניעה.
+
+מה רואים בגרף: הקו הכחול הבהיר = CDD יומי. הכחול הכהה = ממוצע 30 יום, הכתום = ממוצע 90 יום (ציר שמאלי, לוגריתמי). הקו האפור = מחיר ביטקוין (ציר ימני).`,
+    `Purpose: spot when long-term holders start selling, which usually happens near tops or in capitulation.
+
+What you see: the light blue line = daily CDD. Dark blue = 30-day average, orange = 90-day average (left axis, log). The grey line = bitcoin's price (right axis).`);
+  PRE('rhodl', `המטרה: למדוד כמה השוק מחומם: האם כסף חדש וחם שולט (סכנה), או שהשוק בידי מחזיקים סבלניים (הזדמנות).
+
+מה רואים בגרף: הקו הסגול הבהיר = היחס היומי, הסגול הכהה = ממוצע 30 יום (ציר שמאלי, לוגריתמי). קו מקווקו אדום = 10% העליונים בטווח הנתונים, ירוק = 10% התחתונים. הקו האפור = מחיר (ציר ימני).`,
+    `Purpose: measure how heated the market is: whether hot new money dominates (danger) or patient holders hold it (opportunity).
+
+What you see: the purple line = the daily ratio, dark purple = 30-day average (left axis, log). Red dashed line = top 10% of the data range, green = bottom 10%. The grey line = price (right axis).`);
+  PRE('hodlwaves', `המטרה: לראות מי מחזיק את הביטקוין: מחזיקים ארוכי טווח או סוחרים וקונים חדשים, ולאן ההיצע זורם.
+
+מה רואים בגרף: שכבות צבעוניות שמסתכמות ל-100% מההיצע. אדום = זז בחודש האחרון, כתום = 1–6 חודשים, צהוב = 6–12 חודשים, ירוק בהיר = 1–2 שנים, ירוק = 2–5 שנים, כחול כהה = מעל 5 שנים. הקו האפור = מחיר (ציר ימני).`,
+    `Purpose: see who holds the bitcoin: long-term holders or traders and new buyers, and where supply is flowing.
+
+What you see: coloured layers that add up to 100% of supply. Red = moved in the last month, orange = 1–6 months, yellow = 6–12 months, light green = 1–2 years, green = 2–5 years, dark blue = over 5 years. The grey line = price (right axis).`);
 })(window.TX);

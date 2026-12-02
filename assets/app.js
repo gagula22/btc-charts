@@ -21,7 +21,7 @@
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
   const CAT_ORDER = ['risk', 'cycles', 'projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc'];
-  const UNAVAILABLE = { onchain: ['HODL Waves', 'SOPR', 'Reserve Risk', 'STH Realized Price'], etf: ['ETF Flows'] };
+  const UNAVAILABLE = { onchain: ['SOPR', 'Reserve Risk', 'STH Realized Price'], etf: ['ETF Flows'] };
 
   const COL = {
     price: '#F7931A', gold: '#B8862A', blue: '#2D5D8A', green: '#2F7D4F', red: '#A8322D', purple: '#6B4C9A',
@@ -2632,6 +2632,91 @@
           '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (z <= -1 ? 'השוק כולו נמצא באזור שבו היסטורית נבנו תחתיות. מתאים לצבירה הדרגתית.' : z >= 1 ? 'השוק כולו מתוח מעל המגמה; היסטורית זה אזור לזהירות ולמימוש.' : 'השוק קרוב לקו המגמה: לא זול במיוחד ולא יקר. הכיוון של הקו בחודשים הקרובים יקבע.') + ' קו המגמה עצמו מטפס לאט, ובעוד שנה הוא צפוי לעמוד על ' + bigS(F.fit(F.ts[i] + 365 * DAY)) + '.'
             : (z <= -1 ? 'The whole market is in the zone where lows were built historically. Suits gradual accumulation.' : z >= 1 ? 'The whole market is stretched above trend; historically a zone for caution and profit-taking.' : 'The market is near its trend: neither especially cheap nor expensive. Direction over the coming months decides.') + ' The trend itself climbs slowly and should be about ' + bigS(F.fit(F.ts[i] + 365 * DAY)) + ' in a year.'),
           '~' + (H ? 'השווי הכולל מחושב משווי ביטקוין חלקי הדומיננטיות שלו (CoinMarketCap / TradingView), מאוגוסט 2015.' : 'Total cap = bitcoin\'s cap divided by its dominance (CoinMarketCap / TradingView), since August 2015.')]);
+      }, { noAsset: true });
+
+      // ---- on-chain cohorts (2026-12-02): data/oc_bg.json from the free BGeometrics API, refreshed once a day by the data run.
+      // Free history covers the last 4 years; the file keeps every day it ever stored, so it grows over time.
+      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves)|cat-onchain)/.test(location.hash)) route(); return j; });
+      const OC = () => window.__ocBg;
+      const ocS = (k, f) => { const j = OC(); if (!j) return { x: [], y: [] }; const x = [], y = []; j.t.forEach((tm, i) => { const v = f ? f(j[k][i], i) : j[k][i]; if (fin(v)) { x.push(tm); y.push(v); } }); return { x, y }; };
+      const ocMA = (s, n) => { const y = []; let sum = 0, q = []; s.y.forEach((v) => { q.push(v); sum += v; if (q.length > n) sum -= q.shift(); y.push(q.length >= Math.min(n, 7) ? sum / q.length : NaN); }); return { x: s.x, y }; };
+      const ocPct = (arr, v) => { const a = arr.filter(fin); return a.length ? a.filter((x) => x <= v).length / a.length : NaN; };
+      const ocPx = (s) => ({ x: s.x, y: s.x.map((tm) => at(BTCP, tm)) });
+      const ocSince = () => { const j = OC(); return j && j.t.length ? new Date(j.t[0] * 1000).toISOString().slice(0, 7) : ''; };
+      const ocNote = () => '~' + (he() ? 'מקור: BGeometrics (תוכנית חינמית), מתעדכן פעם ביום. ההיסטוריה החינמית מתחילה ב-' + ocSince() + ' (4 שנים אחרונות) ומתארכת מעצמה כל יום. זה מספיק למחזור אחד, לא לכל ההיסטוריה של ביטקוין.' : 'Source: BGeometrics (free plan), updated daily. Free history starts ' + ocSince() + ' (last 4 years) and grows by itself every day. Enough for one cycle, not bitcoin\'s full history.');
+      const pxTrace = (s) => ln(nm('מחיר ביטקוין (ציר ימני)', 'Bitcoin price (right axis)'), ocPx(s), '#9ca3af', { w: 1.2, y2: true, ht: '$%{y:,.0f}' });
+      const pxAx = () => y2({ type: 'log', title: { text: '' }, tickformat: '$,.0f' });
+
+      // 1) supply in profit
+      add('onchain', 'supplyprofit', null);
+      withBox('supplyprofit', () => {
+        const s = ocS('sp'); if (!s.x.length) return null;
+        return { traces: [ln(nm('% מההיצע ברווח', '% of supply in profit'), s, '#16a34a', { w: 2, ht: '%{y:.1f}%' }), ln(nm('ממוצע 30 יום', '30-day average'), ocMA(s, 30), '#111827', { w: 1.5, dash: 'dot', ht: '%{y:.1f}%' }), pxTrace(s)],
+          layout: { legend: legendBelow, yaxis: linAx('', { range: [0, 100], ticksuffix: '%' }), yaxis2: pxAx(), xaxis: xDate(),
+            shapes: [{ type: 'rect', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 95, y1: 100, fillcolor: 'rgba(220,38,38,0.12)', line: { width: 0 } }, { type: 'rect', xref: 'paper', x0: 0, x1: 1, yref: 'y', y0: 0, y1: 50, fillcolor: 'rgba(22,163,74,0.10)', line: { width: 0 } }],
+            annotations: [{ x: 0.01, xref: 'paper', y: 97.5, yref: 'y', xanchor: 'left', text: nm('מעל 95%: כמעט כולם ברווח, אזור של שיאים', 'Above 95%: almost everyone in profit, top zone'), font: { color: '#b91c1c', size: 12 } }, { x: 0.01, xref: 'paper', y: 45, yref: 'y', xanchor: 'left', text: nm('מתחת ל-50%: רוב ההיצע בהפסד, אזור של תחתיות', 'Below 50%: most supply at a loss, bottom zone'), font: { color: '#15803d', size: 12 } }] } };
+      }, () => {
+        const s = ocS('sp'); if (!s.x.length) return ''; const H = he(), i = s.y.length - 1, v = s.y[i], v30 = s.y[Math.max(0, i - 30)], v365 = s.y[Math.max(0, i - 365)];
+        const mn = Math.min(...s.y), mx = Math.max(...s.y), z = v >= 95 ? ['אופוריה', 'euphoria', '#dc2626'] : v >= 75 ? ['רוב השוק ברווח', 'most in profit', '#f97316'] : v >= 50 ? ['ביניים', 'middle', '#ca8a04'] : ['רוב השוק בהפסד', 'most at a loss', '#16a34a'];
+        return cyBox(z[2], fx(v, 0) + '%', z[H ? 0 : 1], nm('היצע ברווח', 'Supply in profit'), [
+          H ? 'היום ' + fx(v, 1) + '% מכל הביטקוינים נמצאים ברווח: המחיר שבו הם זזו לאחרונה בבלוקצ\'יין נמוך מהמחיר של היום. ' + fx(100 - v, 1) + '% נמצאים בהפסד. לפני חודש: ' + fx(v30, 0) + '%, לפני שנה: ' + fx(v365, 0) + '%.' : 'Today ' + fx(v, 1) + '% of all bitcoins are in profit: the price at which they last moved on-chain is below today\'s price. ' + fx(100 - v, 1) + '% are at a loss. A month ago: ' + fx(v30, 0) + '%, a year ago: ' + fx(v365, 0) + '%.',
+          H ? 'איך קוראים: כשכמעט כולם ברווח (מעל 95%) יש הרבה מוכרים פוטנציאליים שמממשים, ושם נוצרו שיאים. כשרוב ההיצע בהפסד (מתחת ל-50%) המוכרים החלשים כבר יצאו, ושם נוצרו תחתיות (2015, 2018, 2022). בטווח הנתונים שלנו: מינימום ' + fx(mn, 0) + '%, מקסימום ' + fx(mx, 0) + '%.' : 'How to read it: when almost everyone is in profit (above 95%) there are many potential sellers taking profit, and tops formed there. When most supply is at a loss (below 50%) the weak sellers are gone, and lows formed there (2015, 2018, 2022). In our data range: low ' + fx(mn, 0) + '%, high ' + fx(mx, 0) + '%.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (v < 50 ? 'רוב ההיצע בהפסד: זה אזור התחתיות ההיסטורי. מתאים לצבירה הדרגתית, גם אם המחיר יכול לרדת עוד.' : v < 75 ? 'השוק באמצע: לא אופוריה ולא כניעה. הכיוון (עולה או יורד מהממוצע) חשוב יותר מהרמה.' : v < 95 ? 'רוב השוק ברווח: שלב עלייה בריא, אבל כדאי לעקוב אם מתקרבים ל-95%.' : 'כמעט כולם ברווח: אזור שבו היסטורית נוצרו שיאים. זמן לזהירות ולמימוש חלקי.') : (v < 50 ? 'Most supply is at a loss: the historical bottom zone. Suits gradual accumulation, even if price can fall further.' : v < 75 ? 'The market is in the middle: neither euphoria nor capitulation. Direction (rising or falling vs the average) matters more than the level.' : v < 95 ? 'Most of the market is in profit: a healthy up phase, but watch for a move toward 95%.' : 'Almost everyone is in profit: the zone where tops formed historically. Time for caution and partial profit-taking.')),
+          ocNote()]);
+      }, { noAsset: true });
+
+      // 2) coin days destroyed (old coins moving)
+      add('onchain', 'cddoc', null);
+      withBox('cddoc', () => {
+        const s = ocS('cdd', (v) => (v > 0 ? v : NaN)); if (!s.x.length) return null;
+        return { traces: [ln(nm('CDD יומי', 'Daily CDD'), s, 'rgba(37,99,235,0.35)', { w: 1, ht: '%{y:,.3s}' }), ln(nm('ממוצע 30 יום', '30-day average'), ocMA(s, 30), '#1d4ed8', { w: 2, ht: '%{y:,.3s}' }), ln(nm('ממוצע 90 יום', '90-day average'), ocMA(s, 90), '#f97316', { w: 2, ht: '%{y:,.3s}' }), pxTrace(s)],
+          layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '.2s' }), yaxis2: pxAx(), xaxis: xDate() } };
+      }, () => {
+        const s = ocS('cdd', (v) => (v > 0 ? v : NaN)); if (!s.x.length) return ''; const H = he(), m30 = ocMA(s, 30).y, i = m30.length - 1, now = m30[i];
+        const yr = s.y.slice(-365).slice().sort((a, b) => a - b), med = yr[Math.floor(yr.length / 2)], r = now / med;
+        const z = r >= 2 ? ['פעילות חריגה של ותיקים', 'unusual old-coin activity', '#dc2626'] : r >= 1.3 ? ['מעל הרגיל', 'above normal', '#f97316'] : r >= 0.7 ? ['רגיל', 'normal', '#ca8a04'] : ['שקט: ותיקים מחזיקים', 'quiet: holders holding', '#16a34a'];
+        return cyBox(z[2], 'x' + fx(r, 2), z[H ? 0 : 1], nm('ימי-מטבע שנהרסו (CDD)', 'Coin days destroyed (CDD)'), [
+          H ? 'מה המדד מודד: כל ביטקוין צובר "יום-מטבע" על כל יום שהוא לא זז. כשהוא זז, הימים שצבר "נהרסים". לכן מטבע שישב 5 שנים וזז היום מוסיף הרבה יותר מאשר מטבע שזז אתמול. CDD גבוה = מחזיקים ותיקים מזיזים מטבעות (לרוב כדי למכור).' : 'What it measures: every bitcoin earns a "coin day" for each day it does not move. When it moves, those days are "destroyed". So a coin that sat for 5 years and moved today adds far more than one that moved yesterday. High CDD = long-term holders moving coins (usually to sell).',
+          H ? 'היום: הממוצע של 30 הימים האחרונים הוא פי ' + fx(r, 2) + ' מהחציון של השנה האחרונה.' : 'Today: the 30-day average is ' + fx(r, 2) + 'x the median of the last year.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (r >= 2 ? 'מחזיקים ותיקים מוכרים בהיקף חריג. ליד שיאים זה סימן חלוקה (מכירה לקונים חדשים); אחרי ירידה חדה זה יכול להיות כניעה.' : r >= 1.3 ? 'יותר מטבעות ותיקים זזים מהרגיל. שווה לעקוב אם זה הופך לגל מכירות.' : r >= 0.7 ? 'פעילות רגילה של מטבעות ותיקים: אין לחץ מכירה מיוחד מצד הוותיקים.' : 'מטבעות ותיקים כמעט לא זזים: המחזיקים לא מוכרים. זה אופייני לתקופות צבירה ולתחתיות.') : (r >= 2 ? 'Long-term holders are selling in unusual size. Near tops that is distribution; after a sharp fall it can be capitulation.' : r >= 1.3 ? 'More old coins are moving than usual. Watch whether it turns into a selling wave.' : r >= 0.7 ? 'Normal old-coin activity: no special selling pressure from long-term holders.' : 'Old coins are barely moving: holders are not selling. Typical of accumulation periods and lows.')),
+          ocNote()]);
+      }, { noAsset: true });
+
+      // 3) RHODL-style ratio: realized-cap share of coins moved in the last week vs coins held 1-2 years
+      const rhodlS = () => ocS('hw', (w) => (w && w[6] > 0 ? (w[0] + w[1]) / w[6] : NaN));
+      add('onchain', 'rhodl', null);
+      withBox('rhodl', () => {
+        const s = rhodlS(); if (!s.x.length) return null; const srt = s.y.slice().sort((a, b) => a - b), q = (p) => srt[Math.floor(p * (srt.length - 1))];
+        return { traces: [ln(nm('יחס כסף חם למחזיקים', 'Hot money to holders ratio'), s, '#7c3aed', { w: 1, ht: '%{y:.3f}' }), ln(nm('ממוצע 30 יום', '30-day average'), ocMA(s, 30), '#4c1d95', { w: 2.2, ht: '%{y:.3f}' }), pxTrace(s)],
+          layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '.2f' }), yaxis2: pxAx(), xaxis: xDate(), shapes: [hline(q(0.9), '#dc2626', 'dash'), hline(q(0.1), '#16a34a', 'dash')],
+            annotations: [{ x: 0.01, xref: 'paper', y: Math.log10(q(0.9)), yref: 'y', xanchor: 'left', yanchor: 'bottom', text: nm('10% העליונים: כסף חדש וחם', 'Top 10%: hot new money'), font: { color: '#b91c1c', size: 12 } }, { x: 0.01, xref: 'paper', y: Math.log10(q(0.1)), yref: 'y', xanchor: 'left', yanchor: 'top', text: nm('10% התחתונים: השוק בידי מחזיקים', 'Bottom 10%: market held by holders'), font: { color: '#15803d', size: 12 } }] } };
+      }, () => {
+        const s = rhodlS(); if (!s.x.length) return ''; const H = he(), m = ocMA(s, 30).y, v = m[m.length - 1], p = ocPct(m, v);
+        const z = p >= 0.9 ? ['חם מאוד', 'very hot', '#dc2626'] : p >= 0.65 ? ['חם', 'warm', '#f97316'] : p > 0.35 ? ['ביניים', 'middle', '#ca8a04'] : p > 0.1 ? ['קר', 'cool', '#16a34a'] : ['קר מאוד', 'very cold', '#2563eb'];
+        return cyBox(z[2], Math.round(p * 100) + '%', z[H ? 0 : 1], nm('יחס כסף חם למחזיקים (בהשראת RHODL)', 'Hot money vs holders (RHODL-inspired)'), [
+          H ? 'מה המדד מודד: משווה בין כמות הביטקוינים שזזו בשבוע האחרון (כסף חם, סוחרים) לבין כמות הביטקוינים שלא זזו שנה עד שנתיים (מחזיקים). כשהכסף החם גדול מאוד ביחס למחזיקים, השוק מחומם. כשהוא קטן, השוק בידי מחזיקים סבלניים.' : 'What it measures: compares the bitcoins that moved in the last week (hot money, traders) with the bitcoins unmoved for one to two years (holders). When hot money is very large versus holders, the market is heated. When it is small, the market is in patient hands.',
+          H ? 'היום: הממוצע של 30 יום עומד על ' + fx(v, 3) + ', גבוה מ-' + Math.round(p * 100) + '% מהימים בטווח הנתונים (מ-' + ocSince() + ').' : 'Today: the 30-day average is ' + fx(v, 3) + ', higher than ' + Math.round(p * 100) + '% of days in the data range (since ' + ocSince() + ').',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (p >= 0.9 ? 'כסף חדש וחם שולט: אזור של שיאים מקומיים. זהירות.' : p >= 0.65 ? 'השוק מתחמם. לא קיצון, אבל מעל הרגיל.' : p > 0.35 ? 'מצב ביניים, אין איתות קיצון.' : 'השוק בידי מחזיקים ותיקים וכסף חדש כמעט לא נכנס: אופייני לתחתיות ולתקופות צבירה.') : (p >= 0.9 ? 'Hot new money dominates: a zone of local tops. Caution.' : p >= 0.65 ? 'The market is warming. Not extreme, but above normal.' : p > 0.35 ? 'Middle ground, no extreme signal.' : 'The market is held by long-term holders and little new money is coming in: typical of lows and accumulation.')),
+          '~' + (H ? 'מודל שלנו בהשראת RHODL Ratio של Philip Swift (LookIntoBitcoin). המקורי משתמש בשווי ממומש לפי גיל, ואנחנו בכמות המטבעות (הנתון החינמי של שווי ממומש לפי גיל זהה לכמות). לכן משווים לאחוזון בתוך טווח הנתונים ולא לרמות של המודל המקורי.' : 'Our model inspired by Philip Swift\'s RHODL Ratio (LookIntoBitcoin). The original uses realized value by age; we use coin counts (the free realized-value-by-age data equals the counts). So it is compared by percentile within the data range, not with the original model\'s levels.'),
+          ocNote()]);
+      }, { noAsset: true });
+
+      // 4) HODL waves: share of supply by how long ago it last moved
+      const HW_G = [[[0, 1, 2], ['פחות מחודש', 'Under 1 month'], '#dc2626'], [[3, 4], ['1–6 חודשים', '1–6 months'], '#f97316'], [[5], ['6–12 חודשים', '6–12 months'], '#eab308'], [[6], ['1–2 שנים', '1–2 years'], '#84cc16'], [[7, 8, 9], ['2–5 שנים', '2–5 years'], '#16a34a'], [[10, 11, 12], ['מעל 5 שנים', 'Over 5 years'], '#1e3a8a']];
+      const hwOld = (w) => (w ? w.slice(6).reduce((a, b) => a + b, 0) * 100 : NaN);
+      add('onchain', 'hodlwaves', null);
+      withBox('hodlwaves', () => {
+        const j = OC(); if (!j) return null; const idx = j.t.map((_, i) => i).filter((i) => j.hw[i]); if (!idx.length) return null; const x = idx.map((i) => j.t[i]);
+        return { traces: HW_G.map(([b, n, c]) => ({ type: 'scatter', mode: 'lines', stackgroup: 'hw', name: n[he() ? 0 : 1], x, y: idx.map((i) => b.reduce((a, k) => a + j.hw[i][k], 0) * 100), line: { width: 0.5, color: c }, fillcolor: c, hovertemplate: '%{y:.1f}%' })).concat([Object.assign(pxTrace({ x, y: x }), { line: { color: '#ffffff', width: 1.8 } })]),
+          layout: { legend: legendBelow, hovermode: 'x', yaxis: linAx('', { range: [0, 100], ticksuffix: '%' }), yaxis2: pxAx(), xaxis: xDate() } };
+      }, () => {
+        const j = OC(); if (!j) return ''; const H = he(); let i = j.t.length - 1; while (i > 0 && !j.hw[i]) i--; const v = hwOld(j.hw[i]), v30 = hwOld(j.hw[Math.max(0, i - 30)]), v365 = hwOld(j.hw[Math.max(0, i - 365)]), dl = v - v30;
+        const z = dl > 0.5 ? ['ותיקים צוברים', 'holders accumulating', '#16a34a'] : dl < -0.5 ? ['ותיקים מוכרים', 'holders distributing', '#dc2626'] : ['יציב', 'stable', '#ca8a04'];
+        return cyBox(z[2], fx(v, 1) + '%', z[H ? 0 : 1], nm('גלי HODL', 'HODL waves'), [
+          H ? 'מה רואים: כל צבע הוא קבוצת גיל של מטבעות, לפי כמה זמן עבר מאז שהם זזו בפעם האחרונה. אדום וכתום = מטבעות "צעירים" שזזו לאחרונה (סוחרים וקונים חדשים). ירוק וכחול = מטבעות שלא זזו שנה ויותר (מחזיקים ארוכי טווח).' : 'What you see: each colour is an age group of coins, by how long since they last moved. Red and orange = "young" coins that moved recently (traders and new buyers). Green and blue = coins that have not moved for a year or more (long-term holders).',
+          H ? 'היום ' + fx(v, 1) + '% מההיצע לא זז יותר משנה. לפני חודש: ' + fx(v30, 1) + '%, לפני שנה: ' + fx(v365, 1) + '%.' : 'Today ' + fx(v, 1) + '% of supply has not moved for over a year. A month ago: ' + fx(v30, 1) + '%, a year ago: ' + fx(v365, 1) + '%.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (dl > 0.5 ? 'החלק של המחזיקים הוותיקים עולה: מטבעות עוברים לידיים סבלניות. זה אופייני לשוק דובי ולצבירה לפני עלייה.' : dl < -0.5 ? 'החלק של הוותיקים יורד: מחזיקים ארוכי טווח מוכרים לקונים חדשים. זה אופייני לשלבים מאוחרים של שוק שורי.' : 'החלוקה יציבה: אין העברה משמעותית בין ותיקים לחדשים בחודש האחרון.') : (dl > 0.5 ? 'The long-term holder share is rising: coins are moving into patient hands. Typical of bear markets and accumulation before a rise.' : dl < -0.5 ? 'The long-term holder share is falling: holders are selling to new buyers. Typical of late bull-market phases.' : 'The split is stable: no significant transfer between old and new holders over the last month.')),
+          ocNote()]);
       }, { noAsset: true });
 
       // 5) correlation with bitcoin: daily-return correlation and beta of bitcoin against other assets over 30 / 90 / 365 days

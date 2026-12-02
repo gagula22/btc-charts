@@ -10,7 +10,7 @@ Stored series (columnar, one row per day):
   sp  % of the supply in profit (profit-loss ratio r -> r / (1 + r))
   cdd coin days destroyed
   hw  HODL waves by supply: 13 age-band shares (sum ~ 1)
-  rw  HODL waves by realized cap: 13 age-band shares (the base of our RHODL ratio)
+  (realized-cap-hodl-waves is not fetched: on the free plan it returns the same shares as hodl-waves-supply)
 """
 import json
 import os
@@ -57,7 +57,7 @@ def load():
     try:
         with open(PATH, encoding="utf-8") as f:
             j = json.load(f)
-        return {int(t): {"sp": j["sp"][i], "cdd": j["cdd"][i], "hw": j["hw"][i], "rw": j["rw"][i]} for i, t in enumerate(j["t"])}
+        return {int(t): {"sp": j["sp"][i], "cdd": j["cdd"][i], "hw": j["hw"][i]} for i, t in enumerate(j["t"])}
     except Exception:  # noqa: BLE001
         return {}
 
@@ -65,10 +65,10 @@ def load():
 def save(rows):
     ts = sorted(rows)
     out = {"source": "BGeometrics (bitcoin-data.com, free plan)", "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-           "bands": BANDS, "t": ts, "sp": [], "cdd": [], "hw": [], "rw": []}
+           "bands": BANDS, "t": ts, "sp": [], "cdd": [], "hw": []}
     for t in ts:
         r = rows[t]
-        for k in ("sp", "cdd", "hw", "rw"):
+        for k in ("sp", "cdd", "hw"):
             out[k].append(r.get(k))
     # one key per line keeps git diffs readable
     with open(PATH, "w", encoding="utf-8") as f:
@@ -98,8 +98,7 @@ def main(meta):
     errors = []
     for path, fn in (("profit-loss", lambda r: {"sp": (lambda x: None if x is None else round(100 * x / (1 + x), 3))(_num(r.get("profitLoss")))}),
                      ("cdd", lambda r: {"cdd": _num(r.get("cdd"))}),
-                     ("hodl-waves-supply", "hw"),
-                     ("realized-cap-hodl-waves", "rw")):
+                     ("hodl-waves-supply", "hw")):
         try:
             data = _rows(_get(path + q))
         except Exception as e:  # noqa: BLE001
@@ -110,7 +109,7 @@ def main(meta):
                 t = _day(r)
             except Exception:  # noqa: BLE001
                 continue
-            row = rows.setdefault(t, {"sp": None, "cdd": None, "hw": None, "rw": None})
+            row = rows.setdefault(t, {"sp": None, "cdd": None, "hw": None})
             if isinstance(fn, str):
                 vals = [_num(r.get(b)) for b in BANDS]
                 if all(v is not None for v in vals):
