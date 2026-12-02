@@ -679,3 +679,7 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .rk-mini { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px; }
 .rk-mini span { color: #fff; font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 6px; }
 @media (max-width: 760px) { .rk-now { flex-direction: column; } .rk-v { width: auto; display: flex; gap: 10px; align-items: baseline; justify-content: center; } .cp-chart:has(.rk-wrap) .ef-plot { height: 380px; } }
+/* live risk line (2026-12-02) */
+.rk-live { font-size: 12px; color: #15803d; display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.rk-live .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block; flex: none; animation: rkPulse 2s infinite; }
+@keyframes rkPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }

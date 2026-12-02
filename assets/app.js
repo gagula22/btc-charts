@@ -1553,7 +1553,7 @@
         window.__riskMetaP = (async () => {
           for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'risk_meta.json'); if (j && j.current) return j; } catch (_) { /* next */ } }
           return null;
-        })().then((j) => { window.__riskMeta = j; if (j && /^#c-(risk|logreg|stbr)/.test(location.hash)) route(); return j; });
+        })().then((j) => { window.__riskMeta = j; if (j && fin(state.live.price) && window.__riskLive) window.__riskLive(state.live.price, true); if (j && /^#c-(risk|logreg|stbr)/.test(location.hash)) route(); return j; });
       }
       const he = () => I.lang === 'he';
       const f2 = (v) => (fin(v) ? v.toFixed(2) : '—');
@@ -1561,6 +1561,36 @@
       const bandOf = (r) => (r < 0.2 ? 0 : r < 0.4 ? 1 : r < 0.6 ? 2 : r < 0.8 ? 3 : 4);
       const BAND_N = [['נמוך מאוד', 'very low'], ['נמוך', 'low'], ['בינוני', 'medium'], ['גבוה', 'high'], ['גבוה מאוד', 'very high']];
       const BAND_C = ['#2563eb', '#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
+      // ---- live risk (2026-12-02): today's values are recomputed from the live BTC price with the parameters in
+      // risk_meta.live (scripts/risk_model.py live_params; live_calc there is the Python mirror of this code) ----
+      const ltD = (tm) => Math.log10(Math.max((tm - GENESIS) / DAY, 1));
+      const envAt = (e, tm, v) => { let u = e.top[0] + e.top[1] * ltD(tm), l0 = e.bottom[0] + e.bottom[1] * ltD(tm); if (u - l0 < 0.2) { const mid = (u + l0) / 2; u = mid + 0.1; l0 = mid - 0.1; } return Math.min(1, Math.max(0, (v - l0) / (u - l0))); };
+      const riskCalc = (Lv, price, tm) => {
+        const band = envAt(Lv.env, tm, Math.log10(price) - (Lv.a + Lv.b * ltD(tm)));
+        const e = Math.log(price / ((Lv.sum199 + price) / 200)), q = Lv.ext_q;
+        let i = 0; while (i < q.length && q[i] < e) i++;
+        const pct = i === 0 ? 0 : i >= q.length ? 1 : (i - 1 + (e - q[i - 1]) / ((q[i] - q[i - 1]) || 1)) / (q.length - 1);
+        const pr = Math.min(1, Math.max(0, 0.65 * band + 0.35 * pct));
+        const oc = (envAt(Lv.env_mv, tm, Math.log(price / Lv.real_price)) + envAt(Lv.env_mt, tm, Math.log(Lv.thermo_k * price))) / 2;
+        return { price: pr, onchain: oc, sum: (pr + oc) / 2, stbr: price / ((Lv.sum139 + price) / 140) };
+      };
+      window.__riskLive = (price, force) => {
+        const m = window.__riskMeta, dd = state.d; if (!m || !m.live || !fin(price) || !dd) return;
+        const tt = todayT(); if (tt <= m.live.t_base) return; // parameters older than today's day are not used
+        const r = riskCalc(m.live, price, tt), r4 = (x) => Math.round(x * 10000) / 10000;
+        m.current = { price: r4(r.price), onchain: r4(r.onchain), sum: r4(r.sum), stbr: r4(r.stbr) }; m.last_price = price; m.live_at = Date.now();
+        [['risk_sum', 'sum'], ['risk_price', 'price'], ['risk_onchain', 'onchain'], ['risk_stbr', 'stbr']].forEach(([k, f]) => {
+          const S = dd.c[k]; if (!S || !S.v || !S.v.length) return;
+          while (lastT(S) < tt) S.v.push(S.v[S.v.length - 1]);
+          S.v[S.v.length - 1] = m.current[f];
+        });
+        const row = (m.table || []).find((x) => x.s === 'BTC'); if (row) { row.risk = m.current.sum; row.price_risk = m.current.price; row.onchain_risk = m.current.onchain; }
+        if (!force && Date.now() - (window.__rkPaint || 0) < 5000) return;
+        window.__rkPaint = Date.now();
+        document.querySelectorAll('.rk-wrap, .rk-host').forEach((x) => { if (x.__rk) { try { x.__rk(); } catch (_) { /* ignore */ } } });
+      };
+      const liveLine = (m) => (m && m.live_at ? '<p class="rk-live"><span class="live-dot on"></span> ' + (he() ? 'מתעדכן בזמן אמת: מחושב עכשיו מהמחיר $' : 'Live: computed now from the price $') + Math.round(m.last_price).toLocaleString('en-US') +
+        (he() ? ' (רכיבי האון-צ\'יין והממוצעים מעודכנים לסגירת היום הקודם; מתרעננים כל 15 דקות).' : ' (on-chain inputs and averages as of the previous daily close; refreshed every 15 minutes).') + '</p>' : '');
       const BAND_MEAN = [
         ['היסטורית זה אזור הצבירה של המחזור: המחיר קרוב לקו השווי ההוגן או מתחתיו, והאופוריה נמחקה. מי שקנה כאן החזיק לרוב רווח אחרי שנה, אבל המחיר יכול להמשיך לדשדש או לרדת עוד חודשים. מתאים ל-DCA הדרגתי, לא לכניסה במכה.',
           'Historically the accumulation zone of the cycle: price is near or below fair value and the euphoria is gone. Buyers here were usually in profit a year later, but price can keep ranging or falling for months. Suits gradual DCA, not one big entry.'],
@@ -1597,7 +1627,7 @@
           (h ? '<p class="muted">' + trendLine(h) + (fin(h.d30) ? (H ? (v > h.d30 + 0.03 ? ' הסיכון עלה בחודש האחרון: המחיר מתרחק מהקו ההוגן.' : v < h.d30 - 0.03 ? ' הסיכון ירד בחודש האחרון: המחיר מתקרב לאזור זול יותר.' : ' הסיכון יציב בחודש האחרון.')
             : (v > h.d30 + 0.03 ? ' Risk rose over the last month: price is moving away from fair value.' : v < h.d30 - 0.03 ? ' Risk fell over the last month: price is moving towards a cheaper zone.' : ' Risk is stable over the last month.')) : '') + '</p>' : '') +
           (st ? '<p><b>' + (H ? 'מה ההיסטוריה אומרת להמשך: ' : 'What history says next: ') + '</b>' + histLine(st) + '</p>' : '') +
-          (extra || '') +
+          (extra || '') + liveLine(RM()) +
           '<p class="rk-dis">' + (H ? 'מודל שלנו בהשראת Into The Cryptoverse (הנוסחה שלהם לא פורסמה). תיאור עבר, לא תחזית ולא ייעוץ השקעות.' : 'Our model inspired by Into The Cryptoverse (their formula is not public). A description of the past, not a forecast or investment advice.') + '</p></div></div>';
       };
       // wrap a figure with the "reading now" box (charts open full; thumbnails stay plain)
@@ -1609,6 +1639,7 @@
           const top = el('div', 'rk-wrap'), plot = el('div', 'ef-plot');
           const m = RM();
           top.innerHTML = m ? boxHTML(m) : '<div class="rk-now"><p class="muted">' + (he() ? 'טוען את מודל הסיכון…' : 'Loading the risk model…') + '</p></div>';
+          top.__rk = () => { const mm = RM(); if (mm) top.innerHTML = boxHTML(mm); };
           box.append(top, plot);
           return fig(plot);
         };
@@ -1696,7 +1727,7 @@
         const zn = v >= 2 ? (H ? 'בועה' : 'bubble') : v >= 1.5 ? (H ? 'מתוח' : 'stretched') : v >= 1.1 ? (H ? 'מגמה בריאה' : 'healthy trend') : v >= 0.9 ? (H ? 'על הממוצע' : 'at the average') : (H ? 'מתחת לממוצע' : 'below the average');
         return '<div class="rk-now" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + zc + '"><b style="color:' + zc + '">' + f2(v) + '</b><span>' + zn + '</span></div><div class="rk-t"><h4>' + nm('סיכון בועה קצר טווח', 'Short-term bubble risk') + (H ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4><p>' +
           (H ? 'המחיר הוא פי ' : 'Price is ') + f2(v) + (H ? ' מהממוצע של 20 השבועות האחרונים. ' : 'x its 20-week average. ') + txt + '</p><p class="muted">' + (H ? 'המשך הדרך: חזרה מעל 1 (ואז תמיכה עליו) תסמן שהמומנטום התהפך לחיובי; כל עוד המחיר מתחת, הממוצע משמש כהתנגדות.' : 'Next: a move back above 1 (then holding it) would mark momentum turning positive; while price stays below, the average acts as resistance.') +
-          '</p><p class="rk-dis">' + (H ? 'בהשראת Into The Cryptoverse. תיאור עבר, לא תחזית ולא ייעוץ השקעות.' : 'Inspired by Into The Cryptoverse. A description of the past, not a forecast or investment advice.') + '</p></div></div>';
+          '</p>' + liveLine(m) + '<p class="rk-dis">' + (H ? 'בהשראת Into The Cryptoverse. תיאור עבר, לא תחזית ולא ייעוץ השקעות.' : 'Inspired by Into The Cryptoverse. A description of the past, not a forecast or investment advice.') + '</p></div></div>';
       });
 
       // multi-asset risk table (crypto, indices, metals, stocks) with confidence 1-9 like ITC
@@ -1724,6 +1755,7 @@
             });
             html += '</tbody></table>' + (m.table_failed && m.table_failed.length ? '<p class="muted" style="font-size:12px">' + (H ? 'לא נטענו: ' : 'Not loaded: ') + rkEsc(m.table_failed.map((x) => x.split(':')[0]).join(', ')) + '</p>' : '') + '</div>';
             box.innerHTML = html;
+            box.classList.add('rk-host'); box.__rk = () => s.build(box);
             return { html: true };
           };
         }
@@ -2838,6 +2870,7 @@
     const d = state.d; if (!d) return; const tt = todayT();
     while (lastT(d.P) < tt) d.P.v.push(d.P.v[d.P.v.length - 1]);
     d.P.v[d.P.v.length - 1] = price;
+    if (window.__riskLive) window.__riskLive(price);
   }
   function onLive(price, change, src) {
     if (!fin(price)) return;

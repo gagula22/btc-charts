@@ -143,6 +143,45 @@ def align(base_ts, series):
     return out
 
 
+# ---------------- live parameters ----------------
+# The browser recomputes today's risk from the live BTC price with these numbers (assets/app.js riskLive).
+# Everything that does not depend on today's price is frozen at the last complete UTC day.
+def live_params(ts, P, ext, mv, mt, a, b):
+    today = int(time.time()) // DAY * DAY
+    n = len([t for t in ts if t < today]) or len(ts) - 1
+    hp = P[:n]
+    ex = sorted(x for x in ext[:n] if x is not None)
+    q = [ex[min(len(ex) - 1, round(i * (len(ex) - 1) / 200))] for i in range(201)]
+    k = max(i for i in range(n) if mv[i] is not None)
+    j = max(i for i in range(n) if mt[i] is not None)
+    return {"t_base": ts[n - 1], "sum199": sum(hp[-199:]), "sum139": sum(hp[-139:]), "ext_q": [round(x, 5) for x in q],
+            "real_price": P[k] / math.exp(mv[k]), "thermo_k": math.exp(mt[j]) / P[j], "a": a, "b": b}
+
+
+def env_at(e, t, v):
+    ua, ub = e["top"]
+    la, lb = e["bottom"]
+    u, l0 = ua + ub * lt(t), la + lb * lt(t)
+    if u - l0 < 0.2:
+        mid = (u + l0) / 2
+        u, l0 = mid + 0.1, mid - 0.1
+    return min(1.0, max(0.0, (v - l0) / (u - l0)))
+
+
+def live_calc(L, price, t):
+    """mirror of the browser formula (used to check that both give the same numbers)"""
+    res = math.log10(price) - (L["a"] + L["b"] * lt(t))
+    band = env_at(L["env"], t, res)
+    e = math.log(price / ((L["sum199"] + price) / 200))
+    q = L["ext_q"]
+    import bisect
+    i = bisect.bisect_left(q, e)
+    pct = 0.0 if i == 0 else 1.0 if i >= len(q) else (i - 1 + (e - q[i - 1]) / ((q[i] - q[i - 1]) or 1)) / (len(q) - 1)
+    pr = min(1.0, max(0.0, 0.65 * band + 0.35 * pct))
+    oc = (env_at(L["env_mv"], t, math.log(price / L["real_price"])) + env_at(L["env_mt"], t, math.log(L["thermo_k"] * price))) / 2
+    return {"price": pr, "onchain": oc, "sum": (pr + oc) / 2, "stbr": price / ((L["sum139"] + price) / 140)}
+
+
 # ---------------- BTC ----------------
 def btc_model():
     price = [(t, v) for t, v in load("price") if v > 0 and t >= datetime(2010, 9, 1, tzinfo=timezone.utc).timestamp()]
@@ -172,6 +211,7 @@ def btc_model():
     mt = [math.log(m / h) if m and h else None for m, h in zip(mc, th)]
     n_mv, _, _, env_mv = envelope_norm(ts, mv)
     n_mt, _, _, env_mt = envelope_norm(ts, mt)
+    live = live_params(ts, P, ext, mv, mt, a, b)
     onchain = []
     for x1, x2 in zip(n_mv, n_mt):
         vals = [x for x in (x1, x2) if x is not None]
@@ -196,6 +236,7 @@ def btc_model():
 
     return {"ts": ts, "P": P, "price": price_risk, "onchain": onchain, "sum": summary, "stbr": stbr,
             "fair": fair, "bands": band_lines, "fut": fut, "fit": {"a": a, "b": b}, "env": env,
+            "live": dict(live, env=env, env_mv=env_mv, env_mt=env_mt),
             "components": {"band": band, "ext": extp, "mvrv": n_mv, "mcap_thermo": n_mt}}
 
 
@@ -374,7 +415,9 @@ def main(meta=None):
                 failed.append(f"{sym}: {str(e)[:60]}")
         write("risk_meta.json", {"updated": now, "current": cur, "hist": hist, "fit": m["fit"], "env": m["env"],
                                  "stats_sum": stats, "stats_price": stats_p, "components": comp, "bands": bands, "future": fut,
-                                 "table": rows, "table_failed": failed, "last_price": r4(m["P"][-1]), "last_t": ts[-1]})
+                                 "table": rows, "table_failed": failed, "live": m["live"], "last_price": r4(m["P"][-1]), "last_t": ts[-1]})
+        chk = live_calc(m["live"], m["P"][-1], ts[-1])
+        print("live check", {k: round(v, 4) for k, v in chk.items()}, "vs", cur)
         print(f"ok   risk            sum={cur['sum']} price={cur['price']} onchain={cur['onchain']} table={len(rows)} failed={len(failed)}")
         if meta is not None:
             meta["sources"]["risk"] = {"source": "risk model", "ok": True, "updated": now, "points": len(ts)}
