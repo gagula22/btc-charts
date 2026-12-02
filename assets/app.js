@@ -944,13 +944,16 @@
       const sD = ser({ t0: P.t0, v: combD }, combD, end); let botD = Infinity, botDi = 0, topD = -1, topDi = 0;
       sD.x.forEach((tm, i) => { if (tm < end + 800 * DAY && sD.y[i] < botD) { botD = sD.y[i]; botDi = i; } });
       sD.x.forEach((tm, i) => { if (i > botDi && sD.y[i] > topD) { topD = sD.y[i]; topDi = i; } });
-      const annD = (i, label) => ({ x: isoD(sD.x[i]), y: Math.log10(sD.y[i]), xref: 'x', yref: 'y', text: label + '<br>' + usdFull(sD.y[i]), showarrow: true, arrowhead: 2, ax: 40, ay: label.length > 10 ? -30 : 30, font: { color: '#7c3aed' }, arrowcolor: '#7c3aed' });
+      const box = (c) => ({ bgcolor: 'rgba(255,255,255,0.92)', bordercolor: c, borderwidth: 1, borderpad: 4, arrowcolor: c, arrowwidth: 1.5, showarrow: true, arrowhead: 2 });
+      const annD = (i, label, ax, ay) => Object.assign(box('#7c3aed'), { x: isoD(sD.x[i]), y: Math.log10(sD.y[i]), xref: 'x', yref: 'y', text: '<b>' + label + '</b><br>' + usdFull(sD.y[i]), ax, ay, font: { color: '#7c3aed', size: 12 } });
       cycleFig.damp = cycleFig.damp || {}; cycleFig.damp[k] = { f, mRef, mCur };
-      const ann = (i, label) => ({ x: isoD(s.x[i]), y: Math.log10(s.y[i]), xref: 'x', yref: 'y', text: label + '<br>' + usdFull(s.y[i]), showarrow: true, arrowhead: 2, ax: 0, ay: label.length > 4 ? -40 : 40 });
+      const ann = (i, label, ax, ay, c) => Object.assign(box(c || '#15803d'), { x: isoD(s.x[i]), y: Math.log10(s.y[i]), xref: 'x', yref: 'y', text: '<b>' + label + '</b><br>' + usdFull(s.y[i]), ax, ay, font: { color: c || '#15803d', size: 12 } });
       return { traces: [ln('MA1458d', ma1458, DEF[0], { w: 2, ht: priceHT }), ln('MA200d', ma200, DEF[1], { w: 2, ht: priceHT }), ln(nm('מחיר סוף יום (והקרנה מקורית)', 'Price end of day (and original projection)'), s, DEF[2], { w: 2, ht: priceHT }), ln(nm('הקרנה מתוקנת לתשואה פוחתת', 'Projection adjusted for diminishing returns'), sD, '#7c3aed', { w: 2.4, dash: 'dash', ht: priceHT })],
-        layout: { legend: { x: 0.97, y: 0.08 }, yaxis: logAx(USD_T, { tickformat: ',.2f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
+        layout: { legend: { x: 0.97, y: 0.08 }, yaxis: logAx(USD_T, { tickformat: '$,.0f' }), xaxis: xDate({ title: { text: nm('יום', 'Day') } }),
           shapes: [vline(end, 'grey', 'dot', 1.5)],
-          annotations: [{ x: isoD(end), y: 0.95, xref: 'x', yref: 'paper', text: isoD(end) }, ann(topAi, nm('שיא', 'Top')), ann(botI, nm('תחתית', 'Bottom')), ann(topPi, nm('שיא', 'Top')), annD(botDi, nm('תחתית מתוקנת', 'Adjusted low')), annD(topDi, nm('שיא מתוקן', 'Adjusted top'))] },
+          annotations: [{ x: isoD(end), y: 0.98, xref: 'x', yref: 'paper', text: nm('היום ▼', '▼ today'), font: { color: '#475569', size: 12 } }, ann(topAi, nm('שיא המחזור הנוכחי (בפועל)', 'This cycle\'s top (actual)'), 0, -45, '#111827'),
+            ann(botI, nm('תחתית לפי הקרנה מקורית', 'Low, original projection'), -110, 105), ann(topPi, nm('שיא לפי הקרנה מקורית', 'Top, original projection'), -70, -40),
+            annD(botDi, nm('תחתית לפי הקרנה מתוקנת', 'Low, adjusted projection'), 90, 75), annD(topDi, nm('שיא לפי הקרנה מתוקנת', 'Top, adjusted projection'), 0, 75)] },
         end: lastDay };
     };
     ov('cycle', cycleFig(2), { defRange: null });
