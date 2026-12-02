@@ -1589,6 +1589,23 @@
         window.__rkPaint = Date.now();
         document.querySelectorAll('.rk-wrap, .rk-host').forEach((x) => { if (x.__rk) { try { x.__rk(); } catch (_) { /* ignore */ } } });
       };
+      // hover / tap explanations for table rows (risk table + macro board): rows carry data-tip (escaped HTML)
+      window.__rowTips = (box) => {
+        let tip = document.getElementById('rk-tip');
+        if (!tip) { tip = document.createElement('div'); tip.id = 'rk-tip'; tip.className = 'rk-tip'; document.body.appendChild(tip); }
+        const place = (e) => { const w = tip.offsetWidth, h = tip.offsetHeight, x = Math.min(window.innerWidth - w - 8, Math.max(8, e.clientX - w / 2)), y = e.clientY + 18 + h > window.innerHeight ? e.clientY - h - 14 : e.clientY + 18; tip.style.left = x + 'px'; tip.style.top = y + 'px'; };
+        const hide = () => { tip.style.display = 'none'; };
+        box.querySelectorAll('tr[data-tip]').forEach((tr) => {
+          tr.addEventListener('mouseenter', (e) => { tip.innerHTML = tr.dataset.tip; tip.dir = I.lang === 'he' ? 'rtl' : 'ltr'; tip.style.display = 'block'; place(e); });
+          tr.addEventListener('mousemove', place);
+          tr.addEventListener('mouseleave', hide);
+          // touch: first tap shows the explanation, a second tap on the same row opens its chart
+          tr.addEventListener('click', (e) => { if (!tr.dataset.go) return; if (matchMedia('(hover: none)').matches && tip.dataset.row !== tr.dataset.go) { e.stopImmediatePropagation(); tip.dataset.row = tr.dataset.go; tip.innerHTML = tr.dataset.tip + '<p class="rk-tip-go">' + (I.lang === 'he' ? 'הקישו שוב לפתיחת הגרף' : 'Tap again to open the chart') + '</p>'; tip.dir = I.lang === 'he' ? 'rtl' : 'ltr'; tip.style.display = 'block'; place(e); } else hide(); }, true);
+        });
+        window.addEventListener('scroll', hide, { passive: true, once: true });
+      };
+      const tipAttr = (h) => ' data-tip="' + String(h).replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '"';
+      window.__tipAttr = tipAttr;
       const liveLine = (m) => (m && m.live_at ? '<p class="rk-live"><span class="live-dot on"></span> ' + (he() ? 'מתעדכן בזמן אמת: מחושב עכשיו מהמחיר $' : 'Live: computed now from the price $') + Math.round(m.last_price).toLocaleString('en-US') +
         (he() ? ' (רכיבי האון-צ\'יין והממוצעים מעודכנים לסגירת היום הקודם; מתרעננים כל 15 דקות).' : ' (on-chain inputs and averages as of the previous daily close; refreshed every 15 minutes).') + '</p>' : '');
       const BAND_MEAN = [
@@ -1744,17 +1761,27 @@
             const spark = (a) => { const v = (a || []).filter(fin); if (v.length < 2) return ''; return '<svg viewBox="0 0 100 24" width="100" height="24" preserveAspectRatio="none"><polyline fill="none" stroke="#64748b" stroke-width="1.3" points="' + v.map((y, i) => (i / (v.length - 1) * 100).toFixed(1) + ',' + (22 - y * 20).toFixed(1)).join(' ') + '"/></svg>'; };
             const arrow = (a, b) => (fin(a) && fin(b) ? (b - a > 0.03 ? '<span style="color:#dc2626">↑</span>' : b - a < -0.03 ? '<span style="color:#16a34a">↓</span>' : '→') : '');
             let html = nowBox(nm('טבלת סיכון', 'Risk table'), m.current.sum, m.hist.sum, null, '<p class="muted">' + (H ? 'ביטקוין: המודל המלא (מחיר + און-צ\'יין). שאר הנכסים: מודל כללי (מיקום בין השפל לשיא של 4 השנים האחרונות + מתיחה מעל ממוצע 200 יום). ציון הביטחון (1–9) עולה עם שנות ההיסטוריה.' : 'Bitcoin: the full model (price + on-chain). Other assets: a generic model (position between the 4-year low and high + stretch above the 200-day MA). Confidence (1–9) grows with years of history.') + '</p>');
-            html += '<div class="rk-table"><table><thead><tr><th>' + (H ? 'נכס' : 'Asset') + '</th><th>' + (H ? 'סיכון' : 'Risk') + '</th><th>' + (H ? 'לפני חודש' : '1M ago') + '</th><th>' + (H ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (H ? 'שנה אחרונה' : 'Last year') + '</th><th>' + (H ? 'ביטחון' : 'Confidence') + '</th><th>' + (H ? 'שנות נתונים' : 'Years') + '</th></tr></thead><tbody>';
+            html += '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H ? 'נכס' : 'Asset') + '</th><th>' + (H ? 'סיכון' : 'Risk') + '</th><th>' + (H ? 'לפני חודש' : '1M ago') + '</th><th>' + (H ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (H ? 'שנה אחרונה' : 'Last year') + '</th><th>' + (H ? 'ביטחון' : 'Confidence') + '</th><th>' + (H ? 'שנות נתונים' : 'Years') + '</th></tr></thead><tbody>';
             ['crypto', 'index', 'metal', 'stock'].forEach((k) => {
               const rows = m.table.filter((r) => r.k === k); if (!rows.length) return;
               html += '<tr class="rk-g"><td colspan="7">' + KIND[k][H ? 0 : 1] + '</td></tr>';
               rows.forEach((r) => {
-                const b = bandOf(r.risk || 0);
-                html += '<tr><td><b>' + rkEsc(r.s.toUpperCase()) + '</b> <small class="muted">' + rkEsc(r.n) + '</small></td><td><span class="rk-pill" style="background:' + BAND_C[b] + '">' + f2(r.risk) + '</span> ' + arrow(r.r30, r.risk) + '</td><td>' + f2(r.r30) + '</td><td>' + f2(r.r90) + '</td><td>' + spark(r.spark) + '</td><td>' + r.conf + '/9</td><td>' + r.years + '</td></tr>';
+                const b = bandOf(r.risk || 0), ch = fin(r.r30) && fin(r.risk) ? r.risk - r.r30 : NaN;
+                const tp = '<h5>' + rkEsc(r.s.toUpperCase()) + ' · ' + rkEsc(r.n) + '</h5><p><b style="color:' + BAND_C[b] + '">' + (H ? 'סיכון ' : 'Risk ') + f2(r.risk) + ' · ' + BAND_N[b][H ? 0 : 1] + '</b></p><p>' + BAND_MEAN[b][H ? 0 : 1] + '</p>' +
+                  '<p>' + (H ? 'לפני חודש ' + f2(r.r30) + ', לפני 3 חודשים ' + f2(r.r90) + '. ' + (!fin(ch) ? '' : ch > 0.03 ? 'הסיכון עלה בחודש האחרון: המחיר התרחק מהאזור הזול.' : ch < -0.03 ? 'הסיכון ירד בחודש האחרון: המחיר התקרב לאזור זול יותר.' : 'הסיכון כמעט לא השתנה בחודש.')
+                    : '1M ago ' + f2(r.r30) + ', 3M ago ' + f2(r.r90) + '. ' + (!fin(ch) ? '' : ch > 0.03 ? 'Risk rose over the month: price moved away from the cheap zone.' : ch < -0.03 ? 'Risk fell over the month: price moved towards a cheaper zone.' : 'Risk barely changed over the month.')) + '</p>' +
+                  '<p class="muted">' + (H ? 'ביטחון ' + r.conf + '/9 לפי ' + r.years + ' שנות נתונים' + (r.s === 'BTC' ? '; ביטקוין מחושב במודל המלא (מחיר + און-צ\'יין).' : '; מודל כללי (מיקום בטווח של 4 שנים + מתיחה מעל ממוצע 200 יום).') : 'Confidence ' + r.conf + '/9 from ' + r.years + ' years of data' + (r.s === 'BTC' ? '; bitcoin uses the full model (price + on-chain).' : '; generic model (position in the 4-year range + stretch above the 200-day average).')) + '</p>';
+                html += '<tr' + tipAttr(tp) + '><td><b>' + rkEsc(r.s.toUpperCase()) + '</b> <small class="muted">' + rkEsc(r.n) + '</small></td><td><span class="rk-pill" style="background:' + BAND_C[b] + '">' + f2(r.risk) + '</span> ' + arrow(r.r30, r.risk) + '</td><td>' + f2(r.r30) + '</td><td>' + f2(r.r90) + '</td><td>' + spark(r.spark) + '</td><td>' + r.conf + '/9</td><td>' + r.years + '</td></tr>';
               });
             });
             html += '</tbody></table>' + (m.table_failed && m.table_failed.length ? '<p class="muted" style="font-size:12px">' + (H ? 'לא נטענו: ' : 'Not loaded: ') + rkEsc(m.table_failed.map((x) => x.split(':')[0]).join(', ')) + '</p>' : '') + '</div>';
+            html += '<div class="rk-legend" dir="' + (H ? 'rtl' : 'ltr') + '"><b>' + (H ? 'מקרא: ' : 'Legend: ') + '</b>' +
+              BAND_N.map((n, i) => '<span><i style="background:' + BAND_C[i] + '"></i>' + (i * 0.2).toFixed(1) + '–' + (i * 0.2 + 0.2).toFixed(1) + ' ' + n[H ? 0 : 1] + '</span>').join('') +
+              '<span>' + (H ? '<b style="color:#dc2626">↑</b> הסיכון עלה בחודש · <b style="color:#16a34a">↓</b> ירד · → כמעט ללא שינוי' : '<b style="color:#dc2626">↑</b> risk rose over the month · <b style="color:#16a34a">↓</b> fell · → about flat') + '</span>' +
+              '<span>' + (H ? '"שנה אחרונה" = גרף הסיכון ב-12 החודשים האחרונים · "ביטחון" 1–9 = כמה היסטוריה יש למודל' : '"Last year" = risk over the last 12 months · "Confidence" 1–9 = how much history the model has') + '</span>' +
+              '<span class="muted">' + (H ? 'העבירו את העכבר על שורה להסבר (בטלפון: הקשה).' : 'Hover a row for an explanation (on phones: tap).') + '</span></div>';
             box.innerHTML = html;
+            window.__rowTips(box);
             box.classList.add('rk-host'); box.__rk = () => s.build(box);
             return { html: true };
           };
@@ -2023,16 +2050,22 @@
               '<p>' + (he ? 'מתוך ' + sc.n + ' אינדיקטורים: ' + sc.up + ' תומכים, ' + sc.dn + ' מכבידים, ' + (sc.n - sc.up - sc.dn) + ' ניטרליים. ' : 'Of ' + sc.n + ' indicators: ' + sc.up + ' supportive, ' + sc.dn + ' weighing, ' + (sc.n - sc.up - sc.dn) + ' neutral. ') + tot[he ? 3 : 4] + '</p>' +
               '<p><b style="color:#16a34a">▲ ' + (he ? 'תומכים: ' : 'Supportive: ') + '</b>' + list(1) + '</p><p><b style="color:#dc2626">▼ ' + (he ? 'מכבידים: ' : 'Weighing: ') + '</b>' + list(-1) + '</p>' +
               '<p class="rk-dis">' + (he ? 'הציון = מספר התומכים פחות המכבידים. כל שורה מבוססת על כללים פשוטים ושקופים (רשומים בגרף של כל אינדיקטור). נתוני FRED, נשאבים כל שעתיים. לא ייעוץ השקעות.' : 'Score = supportive minus weighing. Every row uses simple, transparent rules (shown on each indicator\'s chart). FRED data, pulled every 2 hours. Not investment advice.') + '</p></div></div>';
-            html += '<div class="rk-table"><table><thead><tr><th>' + (he ? 'אינדיקטור' : 'Indicator') + '</th><th>' + (he ? 'עכשיו' : 'Now') + '</th><th>' + (he ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (he ? 'לפני שנה' : '1Y ago') + '</th><th>' + (he ? 'מצב' : 'State') + '</th><th>' + (he ? 'לביטקוין' : 'For bitcoin') + '</th><th>' + (he ? 'תאריך הנתון' : 'As of') + '</th></tr></thead><tbody>';
+            html += '<div class="rk-table" dir="' + (he ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (he ? 'אינדיקטור' : 'Indicator') + '</th><th>' + (he ? 'עכשיו' : 'Now') + '</th><th>' + (he ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (he ? 'לפני שנה' : '1Y ago') + '</th><th>' + (he ? 'מצב' : 'State') + '</th><th>' + (he ? 'לביטקוין' : 'For bitcoin') + '</th><th>' + (he ? 'תאריך הנתון' : 'As of') + '</th></tr></thead><tbody>';
             Object.keys(GRP).forEach((g) => {
               const rows = sc.rs.filter((r) => r.c.grp === g); if (!rows.length) return;
               html += '<tr class="rk-g"><td colspan="7">' + GRP[g][he ? 0 : 1] + '</td></tr>';
               rows.forEach((r) => {
-                html += '<tr class="mx-row" data-go="' + r.c.id + '"><td><b>' + rkE(r.c.t[he ? 0 : 1]) + '</b></td><td><b>' + fmtV(r.c, r.v) + '</b></td><td>' + fmtV(r.c, r.v3) + '</td><td>' + fmtV(r.c, r.v12) + '</td><td><span class="rk-pill" style="background:' + MC[r.z[1]] + '">' + r.z[he ? 2 : 3] + '</span></td><td style="color:' + SIG[r.sig][2] + '">' + SIG[r.sig][3] + ' ' + (he ? (r.sig > 0 ? 'תומך' : r.sig < 0 ? 'מכביד' : 'ניטרלי') : (r.sig > 0 ? 'supportive' : r.sig < 0 ? 'weighing' : 'neutral')) + '</td><td class="muted">' + dateTxt(r.tm, r.c.freq) + '</td></tr>';
+                const sgT = SIG[r.sig], tp = '<h5>' + rkE(r.c.t[he ? 0 : 1]) + '</h5><p><b>' + fmtV(r.c, r.v) + '</b> (' + dateTxt(r.tm, r.c.freq) + ') · <b style="color:' + MC[r.z[1]] + '">' + r.z[he ? 2 : 3] + '</b></p><p>' + r.z[he ? 4 : 5] + '</p>' +
+                  '<p><b style="color:' + sgT[2] + '">' + sgT[3] + ' ' + sgT[he ? 0 : 1] + ':</b> ' + (he ? r.why : r.whyEn) + '</p><p class="muted"><b>' + (he ? 'מה לחפש: ' : 'Watch: ') + '</b>' + r.c.next[he ? 0 : 1] + '</p>';
+                html += '<tr class="mx-row" data-go="' + r.c.id + '"' + window.__tipAttr(tp) + '><td><b>' + rkE(r.c.t[he ? 0 : 1]) + '</b></td><td><b><bdi dir="ltr">' + fmtV(r.c, r.v) + '</bdi></b></td><td><bdi dir="ltr">' + fmtV(r.c, r.v3) + '</bdi></td><td><bdi dir="ltr">' + fmtV(r.c, r.v12) + '</bdi></td><td><span class="rk-pill" style="background:' + MC[r.z[1]] + '">' + r.z[he ? 2 : 3] + '</span></td><td style="color:' + SIG[r.sig][2] + '">' + SIG[r.sig][3] + ' ' + (he ? (r.sig > 0 ? 'תומך' : r.sig < 0 ? 'מכביד' : 'ניטרלי') : (r.sig > 0 ? 'supportive' : r.sig < 0 ? 'weighing' : 'neutral')) + '</td><td class="muted">' + dateTxt(r.tm, r.c.freq) + '</td></tr>';
               });
             });
             html += '</tbody></table></div>';
+            html += '<div class="rk-legend" dir="' + (he ? 'rtl' : 'ltr') + '"><b>' + (he ? 'מקרא: ' : 'Legend: ') + '</b>' +
+              (he ? '<span>"עכשיו / לפני 3 חודשים / לפני שנה" = ערך האינדיקטור באותו זמן</span><span>מצב: <i style="background:#16a34a"></i>בריא <i style="background:#ca8a04"></i>גבולי <i style="background:#ea580c"></i>מתוח <i style="background:#dc2626"></i>מסוכן <i style="background:#2563eb"></i>גבוה</span><span>לביטקוין: <b style="color:#16a34a">▲</b> תומך (רוח גבית) · <b style="color:#64748b">●</b> ניטרלי · <b style="color:#dc2626">▼</b> מכביד (רוח נגדית)</span><span>"תאריך הנתון" = התקופה של הנתון האחרון שפורסם</span><span class="muted">העבירו את העכבר על שורה להסבר; לחיצה פותחת את הגרף (בטלפון: הקשה להסבר, הקשה נוספת לגרף).</span>'
+                : '<span>"Now / 3M ago / 1Y ago" = the indicator\'s value at that time</span><span>State: <i style="background:#16a34a"></i>healthy <i style="background:#ca8a04"></i>borderline <i style="background:#ea580c"></i>stretched <i style="background:#dc2626"></i>danger <i style="background:#2563eb"></i>high</span><span>For bitcoin: <b style="color:#16a34a">▲</b> supportive (tailwind) · <b style="color:#64748b">●</b> neutral · <b style="color:#dc2626">▼</b> weighing (headwind)</span><span>"As of" = the period of the latest published value</span><span class="muted">Hover a row for an explanation; click opens the chart (phones: tap for the explanation, tap again for the chart).</span>') + '</div>';
             box.innerHTML = html;
+            window.__rowTips(box);
             box.querySelectorAll('.mx-row').forEach((tr) => tr.addEventListener('click', () => { location.hash = '#c-' + tr.dataset.go; }));
             return { html: true };
           };
