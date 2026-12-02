@@ -1521,4 +1521,91 @@ What you see: the purple line = the daily ratio, dark purple = 30-day average (l
     `Purpose: see who holds the bitcoin: long-term holders or traders and new buyers, and where supply is flowing.
 
 What you see: coloured layers that add up to 100% of supply. Red = moved in the last month, orange = 1–6 months, yellow = 6–12 months, light green = 1–2 years, green = 2–5 years, dark blue = over 5 years. The grey line = price (right axis).`);
+  // ----- chain activity for BTC / ETH / SOL / BNB (2026-12-02): DefiLlama -----
+  const CHL = ['\n\nמקור: DefiLlama (חינמי, בלי מפתח), מתעדכן כל 6 שעות. בגרף יש בחירה בין BTC, ETH, SOL ו-BNB.', '\n\nSource: DefiLlama (free, no key), refreshed every 6 hours. The chart lets you pick BTC, ETH, SOL or BNB.'];
+  const CHE = (id, t, d, h, e, ph, pe) => { CYE(id, t, d, h + CHL[0], e + CHL[1]); PRE(id, ph, pe); };
+  CHE('chaintvl', ['כסף נעול ב-DeFi (TVL) לפי רשת', 'DeFi Value Locked (TVL) by Network'], ['כמה דולרים מופקדים באפליקציות DeFi על הרשת: BTC, ETH, SOL או BNB.', 'How many dollars are deposited in DeFi apps on the network: BTC, ETH, SOL or BNB.'],
+    `מה זה: סך הכסף שמשתמשים הפקידו בחוזים חכמים על הרשת: הלוואות, בורסות מבוזרות, סטייקינג נזיל ועוד.
+
+איך קוראים: עלייה מתמשכת = כסף חדש נכנס לאקוסיסטם. שימו לב שה-TVL נמדד בדולרים, ולכן הוא עולה גם כשהמטבע עצמו מתייקר בלי שנכנס כסף חדש.
+
+קריטריונים להצלחה: המדד "עובד" כמדד לבריאות הרשת אם הוא מקדים או מאשר את מגמת המחיר: TVL שממשיך לעלות בזמן שהמחיר יורד מצביע על אמון בסיסי ברשת.
+
+מגבלות: ספירה כפולה אפשרית (אותו כסף בכמה פרוטוקולים). ב-BTC ה-TVL קטן יחסית, כי רוב ה-DeFi לא רץ על רשת ביטקוין עצמה.`,
+    `What it is: the total users have deposited in smart contracts on the network: lending, decentralised exchanges, liquid staking and more.
+
+How to read it: a sustained rise = new money entering the ecosystem. Note that TVL is measured in dollars, so it also rises when the coin itself gets more expensive without new money.
+
+Success criteria: it "works" as a network-health gauge if it leads or confirms the price trend: TVL that keeps rising while price falls points to underlying confidence in the network.
+
+Limits: possible double counting (the same money in several protocols). For BTC TVL is relatively small, since most DeFi does not run on bitcoin's own network.`,
+    `המטרה: למדוד כמה כסף "עובד" ברשת: כמה המשתמשים סומכים עליה מספיק כדי להפקיד בה.
+
+מה רואים בגרף: הקו הצבעוני = TVL בדולרים (ציר שמאלי, לוגריתמי). הקו האפור = מחיר המטבע (ציר ימני).`,
+    `Purpose: measure how much money "works" on the network: how far users trust it enough to deposit.
+
+What you see: the coloured line = TVL in dollars (left axis, log). The grey line = the coin's price (right axis).`);
+  CHE('chainfees', ['עמלות הרשת ביום', 'Network Fees per Day'], ['כמה דולרים המשתמשים שילמו ביום לרשת עצמה: BTC, ETH, SOL או BNB.', 'How many dollars users paid per day to the network itself: BTC, ETH, SOL or BNB.'],
+    `מה זה: סך העמלות שהמשתמשים שילמו לרשת (לכורים או למאמתים) כדי שהטרנזקציות שלהם ייכנסו לבלוק.
+
+איך קוראים: עמלות הן מדד לביקוש אמיתי: אנשים משלמים רק כשהם באמת צריכים את הרשת. קפיצות בעמלות מופיעות בתקופות של עומס וספקולציה. הקו הכהה = ממוצע 30 יום.
+
+קריטריונים להצלחה: המדד "עובד" אם עלייה מתמשכת בממוצע מלווה תקופות של צמיחה ברשת, וירידה מתמשכת מלווה תקופות של חוסר עניין.
+
+מגבלות: בחלק מהרשתות (למשל ETH) חלק מהעמלה נשרף, ולכן זו לא בדיוק הכנסה של המאמתים. רשתות זולות (SOL, BNB) יכולות להיות עמוסות מאוד עם עמלות נמוכות.`,
+    `What it is: the total fees users paid to the network (miners or validators) to get their transactions into a block.
+
+How to read it: fees measure real demand: people pay only when they really need the network. Fee spikes come in busy, speculative periods. The dark line = 30-day average.
+
+Success criteria: it "works" if a sustained rise in the average accompanies network growth, and a sustained decline accompanies loss of interest.
+
+Limits: on some networks (e.g. ETH) part of the fee is burned, so it is not exactly validator income. Cheap networks (SOL, BNB) can be very busy with low fees.`,
+    `המטרה: לראות כמה ביקוש אמיתי יש לרשת: כמה כסף אנשים מוכנים לשלם כדי להשתמש בה.
+
+מה רואים בגרף: הקו הבהיר = עמלות יומיות בדולרים, הקו הכהה = ממוצע 30 יום (ציר שמאלי, לוגריתמי). הקו האפור = מחיר המטבע (ציר ימני).`,
+    `Purpose: see how much real demand the network has: how much money people are willing to pay to use it.
+
+What you see: the light line = daily fees in dollars, the dark line = 30-day average (left axis, log). The grey line = the coin's price (right axis).`);
+  CHE('chaindex', ['נפח מסחר ב-DEX לפי רשת', 'DEX Volume by Network'], ['כמה דולרים נסחרו ביום בבורסות מבוזרות על הרשת: BTC, ETH, SOL או BNB.', 'How many dollars traded per day on decentralised exchanges on the network: BTC, ETH, SOL or BNB.'],
+    `מה זה: סך המסחר היומי בבורסות מבוזרות (Uniswap, Raydium, PancakeSwap ודומיהן) שרצות על הרשת.
+
+איך קוראים: נפח גבוה = הרבה פעילות ספקולטיבית, לרוב בשלבים חמים של השוק ובגלי מטבעות חדשים (מימקוינים). ירידה מתמשכת = השוק נרגע. הקו הכהה = ממוצע 30 יום.
+
+קריטריונים להצלחה: המדד "עובד" אם שיאי נפח מופיעים סמוך לשיאי ספקולציה, ונפח נמוך מופיע בתקופות שקטות שבהן היו תחתיות.
+
+מגבלות: חלק מהנפח הוא מסחר של בוטים וארביטראז'. ב-BTC הנפח זניח, כי אין כמעט DEX על רשת ביטקוין עצמה.`,
+    `What it is: total daily trading on decentralised exchanges (Uniswap, Raydium, PancakeSwap and the like) running on the network.
+
+How to read it: high volume = a lot of speculative activity, usually in hot market phases and new-coin (memecoin) waves. A sustained decline = the market cooling. The dark line = 30-day average.
+
+Success criteria: it "works" if volume peaks appear near speculative peaks, and low volume appears in quiet periods where lows formed.
+
+Limits: part of the volume is bot and arbitrage trading. For BTC volume is negligible, since there are hardly any DEXs on bitcoin's own network.`,
+    `המטרה: למדוד כמה ספקולציה ומסחר יש ברשת: מדחום של "החום" באקוסיסטם.
+
+מה רואים בגרף: הקו הבהיר = נפח יומי בדולרים, הקו הכהה = ממוצע 30 יום (ציר שמאלי, לוגריתמי). הקו האפור = מחיר המטבע (ציר ימני).`,
+    `Purpose: measure how much speculation and trading the network has: a thermometer of the ecosystem's "heat".
+
+What you see: the light line = daily volume in dollars, the dark line = 30-day average (left axis, log). The grey line = the coin's price (right axis).`);
+  CHE('chainstables', ['סטייבלקוינים על הרשת', 'Stablecoins on the Network'], ['כמה דולרים דיגיטליים (USDT, USDC ועוד) יושבים על הרשת: ETH, SOL או BNB.', 'How many digital dollars (USDT, USDC and more) sit on the network: ETH, SOL or BNB.'],
+    `מה זה: השווי הכולל של הסטייבלקוינים שקיימים על הרשת.
+
+איך קוראים: סטייבלקוינים הם "מזומן" בתוך עולם הקריפטו. כשהכמות גדלה, יש יותר כוח קנייה שמוכן להיכנס למטבעות, וזה נחשב רוח גבית למחיר. כשהיא מתכווצת, כסף יוצא מהאקוסיסטם.
+
+קריטריונים להצלחה: המדד "עובד" אם צמיחה בסטייבלקוינים מקדימה או מלווה עליות מחיר, ויציאת סטייבלקוינים מלווה ירידות.
+
+מגבלות: על רשת ביטקוין עצמה כמעט אין סטייבלקוינים, ולכן ל-BTC אין נתון. חלק מהסטייבלקוינים יושבים בבורסות ולא בשימוש פעיל.`,
+    `What it is: the total value of stablecoins existing on the network.
+
+How to read it: stablecoins are "cash" inside crypto. When the amount grows, more buying power is ready to enter coins, seen as a tailwind for price. When it shrinks, money is leaving the ecosystem.
+
+Success criteria: it "works" if stablecoin growth leads or accompanies price rises, and stablecoin outflows accompany declines.
+
+Limits: bitcoin's own network holds almost no stablecoins, so BTC has no data. Some stablecoins sit on exchanges rather than in active use.`,
+    `המטרה: לדעת כמה כוח קנייה זמין יש ברשת: כמה "מזומן" מחכה בצד.
+
+מה רואים בגרף: הקו הירוק = שווי הסטייבלקוינים בדולרים (ציר שמאלי, לוגריתמי). הקו האפור = מחיר המטבע (ציר ימני).`,
+    `Purpose: know how much buying power the network has: how much "cash" is waiting on the side.
+
+What you see: the green line = stablecoin value in dollars (left axis, log). The grey line = the coin's price (right axis).`);
 })(window.TX);

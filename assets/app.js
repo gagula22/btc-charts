@@ -2719,6 +2719,101 @@
           ocNote()]);
       }, { noAsset: true });
 
+      // ---- on-chain asset switch (2026-12-02): BTC / ETH / SOL / BNB on every on-chain chart.
+      // ETH: CoinMetrics community (eth_mvrv, eth_aa, eth_tx, eth_fee, eth_sply; realized price = price / MVRV).
+      // All four: chain activity from DefiLlama (data/oc_chains.json: TVL, chain fees, DEX volume, stablecoins).
+      // SOL and BNB have no free MVRV / realized-price / address data, so those charts show a note instead.
+      if (!window.__ocChP) window.__ocChP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_chains.json'); if (j && j.chains) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocCh = j; if (j && /^#(c-chain|cat-onchain)/.test(location.hash)) route(); return j; });
+      const chS = (a, k) => { const c = window.__ocCh && window.__ocCh.chains && window.__ocCh.chains[a]; const r = c && c[k]; return r && r.length ? { x: r.map((p) => p[0]), y: r.map((p) => p[1]) } : { x: [], y: [] }; };
+      const sE = (c) => (c ? ser(c, c.v, toT('2015-08-01')) : { x: [], y: [] });
+      const ethPx = () => mkC(state.raw && state.raw.px_eth);
+      const ethMV = () => d.c.eth_mvrv;
+      const ethRP = () => { const m = ethMV(), p = ethPx(); if (!m || !p) return { x: [], y: [] }; return mapS(sE(m), (v, tm) => { const px = at(p, tm); return v > 0 && px > 0 ? px / v : NaN; }); };
+      const ma = (s, n) => ({ x: s.x, y: sma(s.y, n) });
+      const pxOf = (a, s) => { const c = a === 'BTC' ? BTCP : mkC(state.raw && state.raw[ASSETS[a].key]); return { x: s.x, y: s.x.map((tm) => at(c, tm)) }; };
+      const pxT = (a, s) => ln(nm('מחיר ', 'Price of ') + a + nm(' (ציר ימני)', ' (right axis)'), pxOf(a, s), '#9ca3af', { w: 1.2, y2: true, ht: '$%{y:,.2f}' });
+      const pxAx2 = () => y2({ type: 'log', title: { text: '' }, tickformat: '$,.0f' });
+      const pctl = (arr, v) => { const a0 = arr.filter(fin); return a0.length ? a0.filter((x) => x <= v).length / a0.length : NaN; };
+      const back = (s, days) => { const i = s.x.length - 1; if (i < 0) return NaN; const tm = s.x[i] - days * DAY; let j = i; while (j > 0 && s.x[j] > tm) j--; return s.y[j]; };
+      const fmtBig = (v, usdP) => (!fin(v) ? '—' : (usdP ? '$' : '') + (Math.abs(v) >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : Math.abs(v) >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : Math.abs(v) >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v.toFixed(v < 10 ? 2 : 0)));
+      // generic live box for an activity / valuation series: value, change, where it sits in its own history
+      const ocBox = (a, title, s, o) => { if (!s.y.length) return ''; const H = he(), v = s.y[s.y.length - 1], v30 = back(s, 30), v365 = back(s, 365), p = pctl(s.y, v), mx = Math.max(...s.y.filter(fin));
+        const z = p >= 0.85 ? ['גבוה מאוד', 'very high', '#dc2626'] : p >= 0.6 ? ['גבוה', 'high', '#f97316'] : p > 0.4 ? ['ביניים', 'middle', '#ca8a04'] : p > 0.15 ? ['נמוך', 'low', '#16a34a'] : ['נמוך מאוד', 'very low', '#2563eb'];
+        const val = o.fmt ? o.fmt(v) : fmtBig(v, o.usd);
+        return cyBox(z[2], val, z[H ? 0 : 1], title, [
+          H ? 'היום: ' + val + '. לפני חודש: ' + (o.fmt ? o.fmt(v30) : fmtBig(v30, o.usd) + ' (' + pcS(v / v30 - 1) + ')') + ', לפני שנה: ' + (o.fmt ? o.fmt(v365) : fmtBig(v365, o.usd) + ' (' + pcS(v / v365 - 1) + ')') + '. הערך של היום גבוה מ-' + Math.round(p * 100) + '% מהימים מאז תחילת הנתונים' + (o.fmt ? ' (השיא: ' + o.fmt(mx) + ').' : ', והוא ' + pcS(v / mx - 1) + ' מהשיא.')
+            : 'Today: ' + val + '. A month ago: ' + (o.fmt ? o.fmt(v30) : fmtBig(v30, o.usd) + ' (' + pcS(v / v30 - 1) + ')') + ', a year ago: ' + (o.fmt ? o.fmt(v365) : fmtBig(v365, o.usd) + ' (' + pcS(v / v365 - 1) + ')') + '. Today is higher than ' + Math.round(p * 100) + '% of days since the data starts' + (o.fmt ? ' (peak: ' + o.fmt(mx) + ').' : ', and ' + pcS(v / mx - 1) + ' from the peak.'),
+          o.read ? (H ? o.read[0] : o.read[1]) : '',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (o.concl ? o.concl(p, v / v365 - 1, H) : ''),
+          '~' + (H ? 'מקור: ' + o.src + '. מתעדכן פעם ביום.' : 'Source: ' + o.src + '. Updated daily.')]); };
+      const growthConcl = (what) => (p, yy, H) => H ? (yy > 0.25 ? what[0] + ' צומח בקצב מהיר (' + pcS(yy) + ' בשנה): יותר שימוש ויותר כסף ברשת, וזה תומך במחיר לאורך זמן.' : yy < -0.25 ? what[0] + ' מתכווץ (' + pcS(yy) + ' בשנה): פחות פעילות ופחות כסף ברשת. זה אופייני לשוק דובי, ולא תומך במחיר.' : what[0] + ' יציב יחסית לשנה שעברה (' + pcS(yy) + '). אין כאן איתות חזק לשום כיוון.')
+        : (yy > 0.25 ? what[1] + ' is growing fast (' + pcS(yy) + ' a year): more use and more money on the network, supportive for price over time.' : yy < -0.25 ? what[1] + ' is shrinking (' + pcS(yy) + ' a year): less activity and less money on the network. Typical of a bear market and not supportive.' : what[1] + ' is roughly flat versus last year (' + pcS(yy) + '). No strong signal either way.');
+      const LL = 'DefiLlama';
+      // new chain-activity charts, for all four assets
+      const CH = [
+        ['chaintvl', 'tvl', ['כסף נעול ב-DeFi (TVL)', 'Value locked in DeFi (TVL)'], '#7c3aed', ['איך קוראים: TVL הוא סך הכסף שמופקד באפליקציות DeFi שרצות על הרשת (הלוואות, בורסות מבוזרות, סטייקינג). הוא עולה כשנכנס כסף חדש וגם כשמחיר המטבע עולה, ולכן הוא זז הרבה יחד עם המחיר.', 'How to read it: TVL is the total deposited in DeFi apps running on the network (lending, decentralised exchanges, staking). It rises with new money and also when the coin\'s price rises, so it moves a lot with price.'], ['הכסף ב-DeFi', 'DeFi money']],
+        ['chainfees', 'fees', ['עמלות שהרשת גובה ביום', 'Fees paid to the network per day'], '#dc2626', ['איך קוראים: כמה דולרים המשתמשים שילמו ביום לרשת עצמה כדי לבצע פעולות. זה מדד ל"ביקוש אמיתי" לשטח בבלוקים: כשהרשת עמוסה ומבוקשת, העמלות קופצות. הקו הכהה הוא ממוצע 30 יום.', 'How to read it: how many dollars users paid per day to the network itself to get transactions done. It measures real demand for block space: when the network is busy and in demand, fees jump. The dark line is the 30-day average.'], ['הביקוש לרשת (עמלות)', 'Network demand (fees)'], 30],
+        ['chaindex', 'dex', ['נפח מסחר בבורסות מבוזרות (DEX)', 'Decentralised exchange (DEX) volume'], '#0891b2', ['איך קוראים: כמה דולרים נסחרו ביום בבורסות מבוזרות שרצות על הרשת. נפח גבוה = פעילות ספקולטיבית ערה (לרוב בשלבים חמים של השוק). הקו הכהה הוא ממוצע 30 יום.', 'How to read it: how many dollars traded per day on decentralised exchanges running on the network. High volume = lively speculative activity (usually in hot market phases). The dark line is the 30-day average.'], ['המסחר ברשת', 'On-chain trading'], 30],
+        ['chainstables', 'stables', ['סטייבלקוינים על הרשת', 'Stablecoins on the network'], '#16a34a', ['איך קוראים: כמה דולרים דיגיטליים (USDT, USDC ודומיהם) יושבים על הרשת. זה "כסף מזומן" שמוכן להיכנס לקריפטו: כשהוא גדל, יש יותר כוח קנייה זמין.', 'How to read it: how many digital dollars (USDT, USDC and the like) sit on the network. It is "cash" ready to enter crypto: when it grows, more buying power is available.'], ['כוח הקנייה הזמין (סטייבלקוינים)', 'Available buying power (stablecoins)']]];
+      CH.forEach(([id, k, t, col, read, what, maN]) => {
+        add('onchain', id, null);
+        withBox(id, () => { const a = A(), s = chS(a, k); if (!s.x.length) return null;
+          const tr = maN ? [ln(t[he() ? 0 : 1] + nm(' (יומי)', ' (daily)'), s, col + '55', { w: 1, ht: '$%{y:,.3s}' }), ln(nm('ממוצע 30 יום', '30-day average'), ma(s, maN), col, { w: 2.2, ht: '$%{y:,.3s}' })] : [ln(t[he() ? 0 : 1], s, col, { w: 2, ht: '$%{y:,.3s}' })];
+          return { traces: tr.concat([pxT(a, s)]), layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$.2s' }), yaxis2: pxAx2(), xaxis: xDate() } };
+        }, () => { const a = A(), s0 = chS(a, k); if (!s0.x.length) return window.__ocCh ? '<div class="rk-now"><p class="muted">' + (he() ? 'ל-' + a + ' אין את הנתון הזה ב-DefiLlama' + (k === 'stables' && a === 'BTC' ? ': על רשת ביטקוין עצמה כמעט אין סטייבלקוינים (הם יושבים בעיקר על את\'ריום, טרון וסולנה).' : '.') : 'DefiLlama has no such data for ' + a + (k === 'stables' && a === 'BTC' ? ': bitcoin\'s own network holds almost no stablecoins (they live mainly on Ethereum, Tron and Solana).' : '.')) + '</p></div>' : ''; const s = maN ? { x: s0.x, y: sma(s0.y, maN) } : s0;
+          return ocBox(a, t[he() ? 0 : 1] + (maN ? nm(' (ממוצע 30 יום)', ' (30-day average)') : ''), s, { usd: true, read, concl: growthConcl(what), src: LL }); });
+      });
+
+      // ETH versions of the existing bitcoin on-chain charts
+      const CMS = 'CoinMetrics (community)';
+      const ethOnly = (f) => (a) => (a === 'ETH' ? f() : null);
+      const OCA = {
+        realized: { fig: ethOnly(() => { const p = sE(ethPx()), rp = ethRP(); return { traces: [ln(nm('מחיר את\'ריום', 'Ethereum price'), p, '#111827', { w: 1.5, ht: '$%{y:,.0f}' }), ln('Realized Price', rp, '#0d9488', { w: 2.2, ht: '$%{y:,.0f}' })], layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$,.0f' }), xaxis: xDate() } }; }),
+          box: () => { const rp = ethRP(); if (!rp.y.length) return ''; const H = he(), p = at(ethPx(), rp.x[rp.x.length - 1]), r = rp.y[rp.y.length - 1], q = p / r; const z = q < 1 ? ['מתחת לעלות', 'below cost', '#16a34a'] : q < 1.5 ? ['קרוב לעלות', 'near cost', '#ca8a04'] : q < 2.5 ? ['מעל העלות', 'above cost', '#f97316'] : ['רחוק מעל העלות', 'far above cost', '#dc2626'];
+            return cyBox(z[2], '$' + Math.round(r).toLocaleString('en-US'), z[H ? 0 : 1], 'Realized Price (ETH)', [H ? 'ה-Realized Price הוא מחיר העלות הממוצע של כל האת\'ריום: המחיר שבו כל מטבע זז לאחרונה. היום הוא $' + Math.round(r).toLocaleString('en-US') + ', והמחיר ($' + Math.round(p).toLocaleString('en-US') + ') פי ' + fx(q, 2) + ' ממנו.' : 'Realized Price is the average cost basis of all ether: the price at which each coin last moved. Today it is $' + Math.round(r).toLocaleString('en-US') + ', and price ($' + Math.round(p).toLocaleString('en-US') + ') is ' + fx(q, 2) + 'x it.',
+              '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (q < 1 ? 'המחיר מתחת לעלות הממוצעת של המחזיקים: רוב השוק בהפסד. היסטורית (2018, 2022) זה היה אזור תחתיות של את\'ריום.' : q < 1.5 ? 'המחיר קרוב לעלות הממוצעת: אזור זול יחסית בהיסטוריה של את\'ריום.' : 'המחיר גבוה משמעותית מהעלות הממוצעת: רוב המחזיקים ברווח, והסיכון למימוש גדל ככל שהפער גדל.') : (q < 1 ? 'Price is below holders\' average cost: most of the market is at a loss. Historically (2018, 2022) that was ether\'s bottom zone.' : q < 1.5 ? 'Price is near the average cost: a relatively cheap zone in ether\'s history.' : 'Price is well above the average cost: most holders are in profit, and profit-taking risk grows with the gap.')),
+              '~' + (H ? 'מקור: ' + CMS + ' (MVRV), Realized Price = מחיר חלקי MVRV. מתעדכן פעם ביום.' : 'Source: ' + CMS + ' (MVRV); Realized Price = price / MVRV. Updated daily.')]); } },
+        rcap: { fig: ethOnly(() => { const mc = sE(d.c.eth_cap), m = ethMV(); const rc = mapS(mc, (v, tm) => { const x = at(m, tm); return x > 0 ? v / x : NaN; }); return { traces: [ln(nm('שווי שוק', 'Market cap'), mc, '#111827', { w: 1.5, ht: '$%{y:,.3s}' }), ln(nm('שווי ממומש', 'Realized cap'), rc, '#0d9488', { w: 2.2, ht: '$%{y:,.3s}' })], layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$.2s' }), xaxis: xDate() } }; }),
+          box: () => { const mc = sE(d.c.eth_cap), m = ethMV(); const rc = mapS(mc, (v, tm) => { const x = at(m, tm); return x > 0 ? v / x : NaN; }); return ocBox('ETH', nm('שווי ממומש של את\'ריום', 'Ethereum realized cap'), rc, { usd: true, read: ['איך קוראים: השווי הממומש הוא סך הכסף ש"נכנס" לאת\'ריום בפועל, לפי המחיר שבו כל מטבע זז לאחרונה. הוא זז לאט יותר משווי השוק. כששווי השוק מתחת לשווי הממומש, השוק כולו בהפסד.', 'How to read it: realized cap is the money that actually "entered" ether, by the price at which each coin last moved. It moves slower than market cap. When market cap is below realized cap, the whole market is at a loss.'], concl: growthConcl(['הכסף שהושקע באת\'ריום', 'Money invested in ether']), src: CMS }); } },
+        mvrv: { fig: ethOnly(() => ({ traces: [ln('MVRV (ETH)', sE(ethMV()), '#7c3aed', { w: 2, ht: '%{y:.2f}' })], layout: { legend: legendBelow, yaxis: linAx(''), xaxis: xDate(), shapes: [hline(1, '#16a34a', 'dash'), hline(3, '#dc2626', 'dash')] } })),
+          box: () => { const s = sE(ethMV()); return ocBox('ETH', 'MVRV (ETH)', s, { fmt: (v) => fx(v, 2), read: ['איך קוראים: MVRV = שווי השוק חלקי השווי הממומש. מתחת ל-1 (קו ירוק) = המחיר מתחת לעלות הממוצעת, שם היו התחתיות של את\'ריום. מעל 3 (קו אדום) = רוב המחזיקים ברווח גדול, שם היו שיאים (2017, 2021).', 'How to read it: MVRV = market cap / realized cap. Below 1 (green line) = price below the average cost, where ether\'s lows were. Above 3 (red line) = most holders in big profit, where tops were (2017, 2021).'], concl: (p, yy, H) => { const v = s.y[s.y.length - 1]; return H ? (v < 1 ? 'מתחת ל-1: אזור התחתיות ההיסטורי של את\'ריום.' : v < 1.5 ? 'קרוב ל-1: זול יחסית להיסטוריה.' : v < 3 ? 'באמצע: לא זול ולא קיצון.' : 'מעל 3: אזור של שיאים. זהירות.') : (v < 1 ? 'Below 1: ether\'s historical bottom zone.' : v < 1.5 ? 'Near 1: relatively cheap versus history.' : v < 3 ? 'Middle: neither cheap nor extreme.' : 'Above 3: top zone. Caution.'); }, src: CMS }); } },
+        mvrvz: { fig: ethOnly(() => { const z = ethZ(); return { traces: [ln('MVRV Z-Score (ETH)', z, '#7c3aed', { w: 2, ht: '%{y:.2f}' })], layout: { legend: legendBelow, yaxis: linAx(''), xaxis: xDate(), shapes: [hline(0, '#16a34a', 'dash'), hline(5, '#dc2626', 'dash')] } }; }),
+          box: () => { const z = ethZ(); return ocBox('ETH', 'MVRV Z-Score (ETH)', z, { fmt: (v) => fx(v, 2), read: ['איך קוראים: כמה סטיות תקן שווי השוק רחוק מהשווי הממומש. מתחת ל-0 (ירוק) = זול מאוד, אזור תחתיות. מעל 5 (אדום) = מחומם מאוד, אזור שיאים. הספים של את\'ריום נמוכים מאלה של ביטקוין (שם 7).', 'How to read it: how many standard deviations market cap is from realized cap. Below 0 (green) = very cheap, bottom zone. Above 5 (red) = very hot, top zone. Ether\'s thresholds are lower than bitcoin\'s (7 there).'], concl: (p, yy, H) => { const v = z.y[z.y.length - 1]; return H ? (v < 0 ? 'מתחת ל-0: אזור התחתיות ההיסטורי.' : v < 2 ? 'נמוך: לא מחומם.' : v < 5 ? 'מתחמם.' : 'מחומם מאוד: אזור של שיאים.') : (v < 0 ? 'Below 0: the historical bottom zone.' : v < 2 ? 'Low: not heated.' : v < 5 ? 'Warming.' : 'Very hot: top zone.'); }, src: CMS }); } },
+        nupl: { fig: ethOnly(() => { const s = mapS(sE(ethMV()), (v) => (v > 0 ? 1 - 1 / v : NaN)); return { traces: [ln('NUPL (ETH)', s, '#111827', { w: 2, ht: '%{y:.2f}' })], layout: { legend: legendBelow, yaxis: linAx(''), xaxis: xDate(), shapes: [0, 0.25, 0.5, 0.75].map((y) => hline(y, '#94a3b8', 'dot')) } }; }),
+          box: () => { const s = mapS(sE(ethMV()), (v) => (v > 0 ? 1 - 1 / v : NaN)); return ocBox('ETH', 'NUPL (ETH)', s, { fmt: (v) => fx(v, 2), read: ['איך קוראים: NUPL = החלק משווי השוק שהוא רווח לא ממומש. מתחת ל-0 = כניעה (השוק בהפסד), 0–0.25 = תקווה/פחד, 0.25–0.5 = אופטימיות, 0.5–0.75 = אמונה, מעל 0.75 = אופוריה.', 'How to read it: NUPL = the share of market cap that is unrealized profit. Below 0 = capitulation (market at a loss), 0–0.25 = hope/fear, 0.25–0.5 = optimism, 0.5–0.75 = belief, above 0.75 = euphoria.'], concl: (p, yy, H) => { const v = s.y[s.y.length - 1]; return H ? (v < 0 ? 'כניעה: רוב השוק בהפסד. היסטורית אזור קנייה של את\'ריום.' : v < 0.25 ? 'תקווה/פחד: זול יחסית.' : v < 0.5 ? 'אופטימיות.' : v < 0.75 ? 'אמונה: שוק שורי מתקדם.' : 'אופוריה: אזור שיאים.') : (v < 0 ? 'Capitulation: most of the market at a loss. Historically a buying zone for ether.' : v < 0.25 ? 'Hope/fear: relatively cheap.' : v < 0.5 ? 'Optimism.' : v < 0.75 ? 'Belief: a mature bull market.' : 'Euphoria: top zone.'); }, src: CMS }); } },
+        mvrvbands: { fig: ethOnly(() => { const rp = ethRP(); return { traces: [ln(nm('מחיר את\'ריום', 'Ethereum price'), sE(ethPx()), '#111827', { w: 1.5, ht: '$%{y:,.0f}' })].concat([[1, '#16a34a', 'RP ×1'], [2, '#ca8a04', 'RP ×2'], [3, '#dc2626', 'RP ×3']].map(([k, c, n]) => ln(n, { x: rp.x, y: rp.y.map((v) => v * k) }, c, { w: 1.6, dash: k === 1 ? null : 'dash', ht: '$%{y:,.0f}' }))), layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$,.0f' }), xaxis: xDate() } }; }),
+          box: () => OCA.realized.box() },
+        ntx: { fig: ethOnly(() => { const s = sE(d.c.eth_tx); return { traces: [ln(nm('טרנזקציות ביום', 'Transactions / day'), s, '#2563eb55', { w: 1 }), ln(nm('ממוצע 30 יום', '30-day average'), ma(s, 30), '#1d4ed8', { w: 2.2 }), pxT('ETH', s)], layout: { legend: legendBelow, yaxis: linAx('', { tickformat: '.2s' }), yaxis2: pxAx2(), xaxis: xDate() } }; }),
+          box: () => { const s = sE(d.c.eth_tx); return ocBox('ETH', nm('טרנזקציות ביום (ממוצע 30 יום)', 'Transactions per day (30-day average)'), { x: s.x, y: sma(s.y, 30) }, { read: ['איך קוראים: כמה טרנזקציות נרשמות ברשת את\'ריום ביום. יותר טרנזקציות = יותר שימוש. שימו לב: הרבה מהפעילות עברה לרשתות שכבה 2 (Arbitrum, Base ועוד), ולכן המספר ברשת הראשית לא מספר את כל הסיפור.', 'How to read it: how many transactions the Ethereum network records per day. More transactions = more use. Note: much activity moved to layer-2 networks (Arbitrum, Base and others), so the main-chain count does not tell the whole story.'], concl: growthConcl(['השימוש ברשת', 'Network use']), src: CMS }); } },
+        addresses: { fig: ethOnly(() => { const s = sE(d.c.eth_aa); return { traces: [ln(nm('כתובות פעילות', 'Active addresses'), s, '#0d948855', { w: 1 }), ln(nm('ממוצע 30 יום', '30-day average'), ma(s, 30), '#0f766e', { w: 2.2 }), pxT('ETH', s)], layout: { legend: legendBelow, yaxis: linAx('', { tickformat: '.2s' }), yaxis2: pxAx2(), xaxis: xDate() } }; }),
+          box: () => { const s = sE(d.c.eth_aa); return ocBox('ETH', nm('כתובות פעילות (ממוצע 30 יום)', 'Active addresses (30-day average)'), { x: s.x, y: sma(s.y, 30) }, { read: ['איך קוראים: כמה כתובות שונות שלחו או קיבלו את\'ריום ביום. זה קירוב למספר המשתמשים הפעילים. עלייה מתמשכת = הרשת צומחת.', 'How to read it: how many different addresses sent or received ether per day. An approximation of active users. A sustained rise = the network is growing.'], concl: growthConcl(['מספר המשתמשים', 'The user count']), src: CMS }); } },
+        costtx: { fig: ethOnly(() => { const s = ethFeeUsd(); return { traces: [ln(nm('עמלות ביום (דולר)', 'Fees per day (USD)'), s, '#dc262655', { w: 1, ht: '$%{y:,.3s}' }), ln(nm('ממוצע 30 יום', '30-day average'), ma(s, 30), '#b91c1c', { w: 2.2, ht: '$%{y:,.3s}' }), pxT('ETH', s)], layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$.2s' }), yaxis2: pxAx2(), xaxis: xDate() } }; }),
+          box: () => { const s = ethFeeUsd(); return ocBox('ETH', nm('עמלות ביום (ממוצע 30 יום)', 'Fees per day (30-day average)'), { x: s.x, y: sma(s.y, 30) }, { usd: true, read: ['איך קוראים: כמה דולרים שילמו המשתמשים ביום כעמלות לרשת את\'ריום. בגרסת את\'ריום הגרף מציג את סך העמלות ביום (ולא עלות לטרנזקציה). חלק מהעמלות נשרף, ולכן עמלות גבוהות מקטינות את ההיצע.', 'How to read it: how many dollars users paid per day in fees to the Ethereum network. For ether the chart shows total daily fees (not cost per transaction). Part of the fees is burned, so high fees shrink supply.'], concl: growthConcl(['הביקוש לרשת (עמלות)', 'Network demand (fees)']), src: CMS }); } },
+      };
+      const ethZ = () => { const mc = sE(d.c.eth_cap), m = ethMV(); const x = [], y = []; let n = 0, s1 = 0, s2 = 0; mc.x.forEach((tm, i) => { const v = mc.y[i], k = at(m, tm); n++; s1 += v; s2 += v * v; if (k > 0 && n > 30) { const sd = Math.sqrt(Math.max(0, s2 / n - (s1 / n) ** 2)); if (sd > 0) { x.push(tm); y.push((v - v / k) / sd); } } }); return { x, y }; };
+      const ethFeeUsd = () => { const f = d.c.eth_fee, p = ethPx(); if (!f || !p) return { x: [], y: [] }; return mapS(sE(f), (v, tm) => { const px = at(p, tm); return v > 0 && px > 0 ? v * px : NaN; }); };
+      const CH_IDS = CH.map((c) => c[0]);
+      const ocAlt = (id, a) => a === 'BTC' || CH_IDS.includes(id) || (a === 'ETH' && OCA[id]);
+      window.__ocAltTitle = (id) => { if (!L.find((x) => x.id === id && x.cat === 'onchain')) return null; const a = A(); return a !== 'BTC' && ocAlt(id, a) ? a : null; };
+      const availList = (a) => L.filter((x) => x.cat === 'onchain' && ocAlt(x.id, a)).map((x) => '<a href="#c-' + x.id + '">' + rkE(pick((TX[x.id] || {}).t) || x.id) + '</a>').join(' · ');
+      const rkE = (s0) => String(s0).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+      L.filter((x) => x.cat === 'onchain').forEach((s) => {
+        if (s.__ocW) return; s.__ocW = true;
+        if (CH_IDS.includes(s.id)) return; // chain-activity charts already follow the asset switch (withBox)
+        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves'].includes(s.id);
+        const altFig = OCA[s.id] ? figure(() => OCA[s.id].fig(A())) : null;
+        const orig = s.build;
+        s.build = (box) => {
+          if (state.thumbMode) return orig(box);
+          const a = A(), head = el('div', 'oc-head'); head.dir = he() ? 'rtl' : 'ltr'; head.innerHTML = chips(s.id).replace(/<span class="muted">[^<]*<\/span>/, '');
+          if (a === 'BTC') { const r = orig(box); let n = 0; const put = () => { if (box.parentElement) { if (!box.parentElement.querySelector(':scope > .oc-head')) box.parentElement.insertBefore(head, box); } else if (n++ < 60) requestAnimationFrame(put); }; put(); return r; }
+          if (a === 'ETH' && altFig) { const top = el('div', 'rk-wrap'); let h = ''; try { h = OCA[s.id].box(); } catch (_) { h = ''; } top.innerHTML = head.outerHTML + h; box.append(top); const plot = el('div', 'ef-plot'); box.append(plot); return altFig(plot) || { html: true }; }
+          const H = he(), msg = el('div', 'rk-wrap');
+          msg.innerHTML = head.outerHTML + '<div class="rk-now" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-t"><h4>' + (H ? 'המדד הזה לא זמין ל-' + a : 'This metric is not available for ' + a) + '</h4><p>' + (H ? (a === 'ETH' ? 'זה מדד שנבנה במיוחד לרשת של ביטקוין (למשל לפי גיל המטבעות, הכורים או מבנה ה-UTXO), ואין לו מקבילה חינמית לאת\'ריום.' : 'ל-' + a + ' אין מקור חינמי לנתוני און-צ\'יין כמו MVRV, Realized Price או כתובות פעילות (CoinMetrics החינמי לא מכסה אותו). יש לו כן נתוני פעילות של הרשת מ-DefiLlama.') : (a === 'ETH' ? 'This metric is built specifically for bitcoin\'s network (e.g. coin age, miners or the UTXO model) and has no free equivalent for Ethereum.' : a + ' has no free source for on-chain data such as MVRV, realized price or active addresses (the free CoinMetrics tier does not cover it). It does have network-activity data from DefiLlama.')) + '</p><p><b>' + (H ? 'גרפים שזמינים ל-' + a + ': ' : 'Charts available for ' + a + ': ') + '</b>' + availList(a) + '</p><p class="muted">' + (H ? 'בחרו BTC למעלה כדי לראות את הגרף הזה לביטקוין.' : 'Pick BTC above to see this chart for bitcoin.') + '</p></div></div>';
+          box.append(msg); return { html: true };
+        };
+        if (isBox) { /* withBox charts draw their own box; the head above them carries the chips */ }
+      });
       // 5) correlation with bitcoin: daily-return correlation and beta of bitcoin against other assets over 30 / 90 / 365 days
       const CORR = [['spx', 'S&P 500', ['מדד S&P 500', 'S&P 500'], ['מדד 500 החברות הגדולות בארה"ב', 'the 500 largest US companies']], ['ndx', 'Nasdaq 100', ['נאסד"ק 100', 'Nasdaq 100'], ['מניות הטכנולוגיה הגדולות', 'the big tech stocks']],
         ['gold', 'Gold', ['זהב', 'Gold'], ['הנכס המסורתי של "מקלט"', 'the traditional safe haven']], ['dxy', 'DXY', ['מדד הדולר', 'US dollar index'], ['חוזק הדולר מול מטבעות אחרים', 'the dollar\'s strength against other currencies']],
@@ -3279,6 +3374,7 @@
     const base = pick((TX[id] || {}).t) || id;
     if (id === 'returns' && state.retCoin && state.retCoin !== 'BTC') return base + ' · ' + coinName(state.retCoin);
     if (['roibottom', 'cycleyears', 'dayssince', 'corrtable', 'risk', 'riskprice', 'riskbands', 'stbr'].includes(id) && window.__cyA && window.__cyA() !== 'BTC') return base + ' · ' + coinName(window.__cyA());
+    const ocA = window.__ocAltTitle && window.__ocAltTitle(id); if (ocA) return base.replace(/\s*\((BTC|ביטקוין)\)|\s*·\s*ביטקוין/g, '') + ' · ' + coinName(ocA);
     if (/ביטקוין|bitcoin|\bBTC\b|₿/i.test(base)) return base;
     return base + ' · ' + coinName('BTC');
   }
@@ -3538,6 +3634,7 @@
   }
   function showChart(id) {
     const spec = state.specById[id]; if (!spec) { showHome(); return; }
+    loadHealth();
     purgeView();
     document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
     const tx = TX[id] || {};
@@ -3635,11 +3732,40 @@
       if (m.updated && !m.preview) parts.push(t('dataUpdated', { n: Math.max(0, Math.round((Date.now() - Date.parse(m.updated)) / 60000)) }));
       if (m.preview) parts.push(I.lang === 'he' ? 'נתוני דמה' : 'sample data');
       if (LAGGED[id]) parts.push(I.lang === 'he' ? LAGGED[id][0] : LAGGED[id][1]);
+      const loopMin = m.updated && !m.preview ? (Date.now() - Date.parse(m.updated)) / 60000 : 0;
       status.textContent = parts.join(' · ');
+      if (loopMin > 60) { const w = el('div', 'cp-fresh warn'); w.textContent = I.lang === 'he' ? '⚠ לולאת עדכון הנתונים לא רצה כבר ' + Math.round(loopMin / 60) + ' שעות. הגרף מציג את הנתונים האחרונים שנאספו.' : '⚠ The data update loop has not run for ' + Math.round(loopMin / 60) + ' hours. The chart shows the last data collected.'; status.append(w); }
+      const fr = freshText(id, spec && spec.cat); if (fr) { const w = el('div', 'cp-fresh' + (fr.warn ? ' warn' : '')); w.textContent = fr.text; status.append(w); }
     };
     paintStatus(); state.statusTimer = setInterval(paintStatus, 1000);
   }
 
+  // ---------- data freshness per chart (2026-12-02): data/health.json is written by scripts/check_health.py after every fetch ----------
+  const HEALTH = { j: null, at: 0 };
+  const loadHealth = async () => { if (Date.now() - HEALTH.at < 5 * 60000) return; HEALTH.at = Date.now(); for (const b of bases()) { try { const r = await fetch(b + 'health.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) { HEALTH.j = await r.json(); return; } } catch (_) { /* next */ } } };
+  const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
+    thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
+    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'],
+    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
+    chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
+  const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };
+  const FRESH_CAT = { mining: ['hash_rate', 'difficulty', 'miners_revenue'], etf: ['ibit', 'fbtc', 'gbtc'], risk: ['risk', 'price'], macro: ['us_m2'], onchain: ['price'] };
+  const LIVE_CATS = ['risk', 'cycles', 'projection', 'ma', 'indicators', 'price', 'halving', 'pricedbtc', 'calc'];
+  const freshKeys = (id, cat) => { const a = window.__cyA ? window.__cyA() : 'BTC';
+    if (a === 'ETH' && FRESH_ETH[id] && window.__ocAltTitle && window.__ocAltTitle(id)) return FRESH_ETH[id];
+    if (FRESH_ID[id]) return FRESH_ID[id];
+    if (/^mx/.test(id)) return ['mx_' + id.slice(2)];
+    return FRESH_CAT[cat] || ['price']; };
+  const freshText = (id, cat) => {
+    const H = I.lang === 'he', h = HEALTH.j; if (!h || !h.keys) return null;
+    const ks = freshKeys(id, cat).map((k) => [k, h.keys[k]]).filter((x) => x[1]); if (!ks.length) return null;
+    const bad = ks.filter((x) => !x[1].ok), k0 = (bad[0] || ks[0])[1];
+    const dt = k0.last ? new Date(k0.last * 1000).toLocaleDateString(H ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+    const live = LIVE_CATS.includes(cat) ? (H ? 'מחיר חי כל כמה שניות · ' : 'live price every few seconds · ') : '';
+    const base = (H ? 'מתעדכן: ' : 'Updates: ') + live + (H ? 'נבדק ' : 'checked ') + k0.fetch[H ? 0 : 1] + ' · ' + (H ? 'נתון ' : 'data ') + k0.data[H ? 0 : 1] + (dt ? (H ? ' · הנתון האחרון: ' : ' · latest point: ') + dt : '');
+    if (bad.length) return { warn: true, text: '⚠ ' + base + (H ? ' · באיחור! (בדרך כלל לא יותר מ-' + Math.round(k0.max_days) + ' ימים). נשלחה התראה.' : ' · LATE! (normally at most ' + Math.round(k0.max_days) + ' days). An alert was raised.') };
+    return { warn: false, text: '✓ ' + base };
+  };
   // charts built on data that is published late: a note next to the "updated" line
   const M2_NOTE = ['נתון M2 חודשי, מתפרסם באיחור של חודש-חודשיים', 'M2 is monthly data, published 1-2 months late'];
   const LAGGED = { usm2: M2_NOTE, usm1: ['נתון M1 חודשי, מתפרסם באיחור של חודש-חודשיים', 'M1 is monthly data, published 1-2 months late'], gliq: M2_NOTE, cpi: ['נתון חודשי, מתפרסם באיחור של כחודש', 'Monthly data, published about a month late'] };

@@ -107,7 +107,7 @@ def main(meta):
         out["source"] = "DefiLlama (api.llama.fi, stablecoins.llama.fi)"
         with open(PATH, "w", encoding="utf-8") as f:
             f.write("{\n" + ",\n".join(json.dumps(k) + ":" + json.dumps(v, separators=(",", ":")) for k, v in out.items()) + "\n}\n")
-        st.update({"ok": True, "updated": now, "fetched": int(time.time()), "pieces": good})
+        st.update({"ok": True, "updated": now, "fetched": int(time.time()), "pieces": good, "last": max((r[-1][0] for c in out["chains"].values() for r in c.values() if r), default=None)})
         print(f"ok   oc_chains       {good}/16 pieces")
     st["error"] = " | ".join(errors)[:600] if errors else None
     if errors:
