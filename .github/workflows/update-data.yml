@@ -18,6 +18,7 @@ on:
       - "scripts/fetch_data.py"
       - "scripts/fetch_bubbles.py"
       - "scripts/risk_model.py"
+      - "scripts/fetch_onchain.py"
       - ".github/workflows/update-data.yml"
 
 permissions:

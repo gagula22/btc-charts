@@ -613,7 +613,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("oc_bg", "fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
 
     ok = 0
     for key, source, fn in jobs:
@@ -653,6 +653,12 @@ def main():
         print(f"cmc  failed: {e}", file=sys.stderr)
     update_dominance(meta)
     update_retarget(meta)
+    try:  # on-chain cohorts from BGeometrics (scripts/fetch_onchain.py): supply in profit, CDD, HODL waves
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import fetch_onchain
+        fetch_onchain.main(meta)
+    except Exception as e:  # noqa: BLE001
+        print(f"onchain failed: {e}", file=sys.stderr)
     try:  # risk model (scripts/risk_model.py): BTC 0-1 risk, log regression, risk table
         sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
         import risk_model
