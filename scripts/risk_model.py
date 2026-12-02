@@ -477,23 +477,34 @@ def main(meta=None):
         rows[0]["onchain_risk"] = cur["onchain"]
         failed = []
         hist = {}
+        alts_meta = {}
         for sym, name, kind in TABLE[1:]:
             try:
                 ser = crypto_history(sym) if kind == "crypto" else load(sym)
                 ser = [(t, v) for t, v in ser if v and v > 0]
                 if kind == "crypto":
                     hist[sym] = ser
-                if sym in ("ETH", "SOL") and len(ser) > 400:  # daily price files for the Cycles page asset switch
+                if sym in ("ETH", "SOL", "BNB") and len(ser) > 400:  # daily price files for the Cycles page asset switch
                     write(f"px_{sym.lower()}.json", [(t, round(v, 6)) for t, v in ser])
                 if len(ser) < 400:
                     raise RuntimeError("short history")
                 a_ts, a_p, a_r = generic_risk(ser)
                 rows.append(table_row(sym, name, kind, a_ts, a_p, a_r))
+                if sym in ("ETH", "SOL", "BNB"):  # full risk history + band stats for the Risk page asset switch
+                    write(f"risk_{sym.lower()}.json", [(t, r4(v)) for t, v in zip(a_ts, a_r) if v is not None])
+                    def ago_a(dd, rr=a_r):
+                        i = max(0, len(rr) - 1 - dd)
+                        return r4(rr[i])
+                    last = [v for v in a_r if v is not None]
+                    alts_meta[sym] = {"current": r4(last[-1]), "years": round(len(a_ts) / 365, 1),
+                                      "hist": {"d7": ago_a(7), "d30": ago_a(30), "d90": ago_a(90), "d365": ago_a(365),
+                                               "max365": r4(max(v for v in a_r[-365:] if v is not None)), "min365": r4(min(v for v in a_r[-365:] if v is not None))},
+                                      "stats": band_stats(a_ts, a_p, a_r)}
             except Exception as e:  # noqa: BLE001
                 failed.append(f"{sym}: {str(e)[:60]}")
         write("risk_meta.json", {"updated": now, "current": cur, "hist": hist, "fit": m["fit"], "env": m["env"],
                                  "stats_sum": stats, "stats_price": stats_p, "components": comp, "bands": bands, "future": fut,
-                                 "table": rows, "table_failed": failed, "live": m["live"], "last_price": r4(m["P"][-1]), "last_t": ts[-1]})
+                                 "table": rows, "table_failed": failed, "live": m["live"], "alts": alts_meta, "last_price": r4(m["P"][-1]), "last_t": ts[-1]})
         try:
             cycle_alts(hist, ts, m["P"], now)
         except Exception as e:  # noqa: BLE001
