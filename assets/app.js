@@ -2819,6 +2819,137 @@
         layout: { legend: { x: 0.99, xanchor: 'right', y: 1.06, orientation: 'h' }, yaxis: logAx(nm('יחס', 'Ratio'), { side: 'left', tickformat: ',.1f' }), yaxis2: y2({ type: 'log', title: { text: PRICE_T }, tickformat: '$,.0f' }), xaxis: xDate() } };
     });
 
+    // ----- live "what it says now" boxes for the projection models (2026-12-02, ITC-style item 1) -----
+    // Wraps each existing chart: a box above it (value today, where price sits in the model, the same reading at past cycle
+    // tops / lows, conclusion). The chart itself is unchanged. Boxes repaint with the live price (.rk-wrap __rk).
+    {
+      const H = () => I.lang === 'he';
+      const fx = (v, n = 2) => (fin(v) ? v.toFixed(n) : '—');
+      const pcS = (v) => (fin(v) ? (v >= 0 ? '+' : '') + Math.round(v * 100) + '%' : '—');
+      const usdS = (v) => (fin(v) ? '$' + Math.round(v).toLocaleString('en-US') : '—');
+      const yr = (s0) => s0.slice(0, 4);
+      const TOPS = ['2013-12-04', '2017-12-17', '2021-11-08', '2025-10-06'], LOWS = ['2015-01-14', '2018-12-15', '2022-11-21'];
+      const pNow = () => { let i = P.v.length - 1; while (i > 0 && !fin(P.v[i])) i--; return { p: P.v[i], t: tAt(P, i) }; };
+      const hist = (f, dp = 2, suf = '') => {
+        const one = (s0) => { const v = f(toT(s0), at(P, toT(s0))); return yr(s0) + ' ' + (fin(v) ? v.toFixed(dp) + suf : '—'); };
+        return (H() ? 'בשיאים: ' : 'At tops: ') + TOPS.map(one).join(', ') + (H() ? '. בתחתיות: ' : '. At lows: ') + LOWS.map(one).join(', ') + '.';
+      };
+      const pBox = (col, val, label, title, parts) => '<div class="rk-now" dir="' + (H() ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + col + '"><b style="color:' + col + '">' + val + '</b><span>' + label + '</span></div><div class="rk-t"><h4>' + title + (H() ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' +
+        parts.filter(Boolean).map((p) => (p.startsWith('<div') ? p : '<p' + (p.startsWith('~') ? ' class="muted"' : '') + '>' + p.replace(/^~/, '') + '</p>')).join('') +
+        '<p class="rk-dis">' + (H() ? 'מחושב מהמחיר החי. תיאור של מודל ושל העבר, לא תחזית ולא ייעוץ השקעות.' : 'Computed from the live price. A description of a model and of the past, not a forecast or investment advice.') + '</p></div></div>';
+      const zoneCol = (r) => (r < 0.2 ? '#2563eb' : r < 0.4 ? '#16a34a' : r < 0.6 ? '#ca8a04' : r < 0.8 ? '#ea580c' : '#dc2626');
+      const zoneTxt = (r) => (H() ? (r < 0.2 ? 'זול מאוד' : r < 0.4 ? 'זול' : r < 0.6 ? 'הוגן' : r < 0.8 ? 'יקר' : 'יקר מאוד') : (r < 0.2 ? 'very cheap' : r < 0.4 ? 'cheap' : r < 0.6 ? 'fair' : r < 0.8 ? 'expensive' : 'very expensive'));
+      const wrapBox = (id, boxFn, plain) => {
+        const s = L.find((x) => x.id === id); if (!s || !s.build) return;
+        const orig = s.build;
+        s.build = (box, lg) => {
+          if (state.thumbMode) return orig(box, lg);
+          const top = el('div', 'rk-wrap'); let h = ''; try { h = boxFn(); } catch (e) { h = ''; }
+          top.innerHTML = h; top.__rk = () => { try { const x = boxFn(); if (x) top.innerHTML = x; } catch (_) { /* ignore */ } };
+          const plot = el('div', plain ? 'pj-plain' : 'ef-plot'); box.append(top, plot);
+          return orig(plot, lg);
+        };
+        delete s.html;
+      };
+      // position of price between two lines in log space (0 = lower line, 1 = upper line)
+      const pos = (p, lo, hi) => Math.log(p / lo) / Math.log(hi / lo);
+
+      // 1) long-term power law (Bitbo LTPL): support / fit / resistance
+      wrapBox('powerlaw', () => {
+        const { p, t } = pNow(), sup = ltpl('sup', t), fit = ltpl('fit', t), res = ltpl('res', t), r = pos(p, sup, res);
+        const ps = (tm, pp) => pos(pp, ltpl('sup', tm), ltpl('res', tm));
+        return pBox(zoneCol(r), fx(r, 2), zoneTxt(r), nm('חוק החזקה לטווח ארוך', 'Long-term power law'), [
+          H() ? 'היום: תמיכה ' + usdS(sup) + ' · קו ההוגן ' + usdS(fit) + ' · התנגדות ' + usdS(res) + '. המחיר ' + usdS(p) + ' הוא ' + pcS(p / fit - 1) + ' מהקו ההוגן, ובמיקום ' + fx(r, 2) + ' בין התמיכה (0) להתנגדות (1).'
+            : 'Today: support ' + usdS(sup) + ' · fair line ' + usdS(fit) + ' · resistance ' + usdS(res) + '. Price ' + usdS(p) + ' is ' + pcS(p / fit - 1) + ' from the fair line, at position ' + fx(r, 2) + ' between support (0) and resistance (1).',
+          (H() ? 'אותו מיקום בעבר. ' : 'The same position in the past. ') + hist(ps),
+          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? (r < 0.25 ? 'המחיר קרוב לתמיכה של חוק החזקה. היסטורית זה אזור של תחתיות מחזור וצבירה; שבירה מתחת לתמיכה קרתה רק לזמן קצר.' : r > 0.75 ? 'המחיר קרוב להתנגדות, אזור של שיאי מחזור. שימו לב שהשיאים מגיעים כל פעם נמוך יותר ברצועה.' : 'המחיר באמצע הרצועה, בלי קיצון.') + ' הקו ההוגן עצמו עולה עם הזמן: בעוד שנה ' + usdS(ltpl('fit', t + 365 * DAY)) + '.'
+            : (r < 0.25 ? 'Price is near the power-law support. Historically the zone of cycle lows and accumulation; breaks below support were brief.' : r > 0.75 ? 'Price is near resistance, the zone of cycle tops. Note that tops reach lower in the band each time.' : 'Price is mid-band, no extreme.') + ' The fair line itself rises over time: in a year ' + usdS(ltpl('fit', t + 365 * DAY)) + '.')]);
+      });
+
+      // 2) power-law oscillator (log10 deviation from a fit of all history to date)
+      const oscNow = () => { const v = P.v; let n = 0, sx = 0, sy = 0, sxx = 0, sxy = 0, last = NaN; const out = new Map();
+        for (let i = 0; i < v.length; i++) { if (!(v[i] > 0)) continue; const x = Math.log10((tAt(P, i) - GENESIS) / DAY), y = Math.log10(v[i]); n++; sx += x; sy += y; sxx += x * x; sxy += x * y;
+          if (n > 30) { const b = (n * sxy - sx * sy) / (n * sxx - sx * sx), a = (sy - b * sx) / n; last = y - (a + b * x); out.set(tAt(P, i), last); } }
+        return { last, at: (tm) => out.get(tm) }; };
+      wrapBox('plosc', () => {
+        const O = oscNow(), v = O.last, col = v > 0.6 ? '#dc2626' : v > 0.3 ? '#ea580c' : v > -0.2 ? '#ca8a04' : v > -0.5 ? '#16a34a' : '#2563eb';
+        return pBox(col, fx(v, 2), H() ? (v > 0.6 ? 'אזור שיא' : v < -0.2 ? 'מתחת לקו' : 'סביב הקו') : (v > 0.6 ? 'top zone' : v < -0.2 ? 'below the line' : 'around the line'), nm('מתנד חוק החזקה', 'Power-law oscillator'), [
+          H() ? 'המתנד = כמה המחיר רחוק מקו חוק החזקה, בסולם לוגריתמי (0 = על הקו, 0.3 = פי 2 מעליו, ‎-0.3 = חצי ממנו). היום ' + fx(v, 2) + ', כלומר המחיר פי ' + fx(10 ** v, 2) + ' מהקו.'
+            : 'The oscillator = how far price is from the power-law line, on a log scale (0 = on the line, 0.3 = 2x above, -0.3 = half). Today ' + fx(v, 2) + ', i.e. price is ' + fx(10 ** v, 2) + 'x the line.',
+          (H() ? 'בעבר: ' : 'In the past: ') + hist((tm) => O.at(Math.floor(tm / DAY) * DAY)),
+          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? (v < -0.2 ? 'המחיר מתחת לקו חוק החזקה, כמו בתחתיות 2015, 2018–2019 ו-2022. היסטורית אזור קנייה ארוך טווח.' : v > 0.6 ? 'המתנד גבוה, כמו בשיאים. אזור של זהירות.' : 'המחיר קרוב לקו. שימו לב שהשיאים במתנד יורדים בכל מחזור (תשואה פוחתת), אז "שיא" הבא כנראה יהיה נמוך מהקודם.')
+            : (v < -0.2 ? 'Price is below the power-law line, as at the 2015, 2018–2019 and 2022 lows. Historically a long-term buying zone.' : v > 0.6 ? 'The oscillator is high, as at tops. A zone for caution.' : 'Price is near the line. Oscillator tops fall each cycle (diminishing returns), so the next "top" will likely be lower than the last.'))]);
+      });
+
+      // 3) rainbow (Bitbo power-law rainbow bands)
+      const RB = [['Low', 'תחתית', -42.7344051, 18.8848209, -1.665895418], ['Purple', 'סגול', -24.55880112, 9.670401613, -0.4892625052], ['Blue', 'כחול', -10.40825994, 2.511421063, 0.4247153653],
+        ['Green', 'ירוק', -1.720462935, -1.731389223, 0.9491455467], ['Yellow', 'צהוב', 3.694966781, -4.242473845, 1.24401693], ['Orange', 'כתום', 7.286244485, -5.806633671, 1.415596372], ['Red', 'אדום', 9.76577013, -6.805647993, 1.515049347]];
+      const RBM = [['מכירת חיסול: כמעט אף פעם לא היה זול יותר', 'Fire sale: almost never cheaper'], ['זול מאוד, אזור צבירה', 'Very cheap, accumulation zone'], ['זול', 'Cheap'], ['הוגן', 'Fair'], ['מתחמם', 'Heating up'], ['יקר, אזור מימוש', 'Expensive, profit-taking zone'], ['בועה', 'Bubble']];
+      const rbBand = (tm, p) => { const x = Math.log10((tm - GENESIS) / DAY), lv = RB.map((b) => 10 ** (b[2] + b[3] * x + b[4] * x * x)); let k = -1; for (let i = 0; i < lv.length; i++) if (p >= lv[i]) k = i; return { k, lv }; };
+      wrapBox('rainbow', () => {
+        const { p, t } = pNow(), B = rbBand(t, p), k = Math.max(0, B.k), name = B.k < 0 ? (H() ? 'מתחת לתחתית' : 'below the lowest band') : (H() ? RB[k][1] : RB[k][0]);
+        const cols = ['#b868f5', '#b868f5', '#2563eb', '#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
+        const nxt = B.k + 1 < RB.length ? B.lv[B.k + 1] : NaN;
+        return pBox(cols[k], name, H() ? 'הפס של היום' : 'today\'s band', nm('Rainbow (קשת)', 'Rainbow chart'), [
+          H() ? 'המחיר ' + usdS(p) + ' נמצא בפס "' + name + '": ' + RBM[k][0] + '. גבול הפס: ' + usdS(B.lv[k]) + (fin(nxt) ? ', הפס הבא מתחיל ב-' + usdS(nxt) : '') + '.'
+            : 'Price ' + usdS(p) + ' is in the "' + name + '" band: ' + RBM[k][1] + '. Band floor: ' + usdS(B.lv[k]) + (fin(nxt) ? ', the next band starts at ' + usdS(nxt) : '') + '.',
+          (H() ? 'הפס בעבר: ' : 'The band in the past: ') + (H() ? 'בשיאים: ' : 'tops: ') + TOPS.map((s0) => yr(s0) + ' ' + ((x) => (x < 0 ? '—' : H() ? RB[x][1] : RB[x][0]))(rbBand(toT(s0), at(P, toT(s0))).k)).join(', ') + (H() ? '. בתחתיות: ' : '. lows: ') + LOWS.map((s0) => yr(s0) + ' ' + ((x) => (x < 0 ? '—' : H() ? RB[x][1] : RB[x][0]))(rbBand(toT(s0), at(P, toT(s0))).k)).join(', ') + '.',
+          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? 'הצבעים של ה-Rainbow נקבעו בדיעבד וכוילו מחדש יותר מפעם אחת, ולכן כדאי לבדוק אותם מול מודל הסיכון (סיכון היום: ' + fx(state.riskNow, 2) + '). כששניהם מסכימים, האות חזק יותר.' : 'Rainbow colours were set in hindsight and recalibrated more than once, so check them against the risk model (risk today: ' + fx(state.riskNow, 2) + '). When both agree, the signal is stronger.')]);
+      });
+
+      // 4) stock-to-flow and its deflection (multiple)
+      const s2fAt = (tm, src) => at({ t0: supX.t0, v: src || s2f463 }, tm);
+      const s2fBox = (title) => () => {
+        if (!s2f463) return '';
+        const { p, t } = pNow(), m = s2fAt(t), mult = p / m, m10 = p / s2fAt(t, s2f10);
+        let below = 0, n = 0; for (let tm = toT('2022-01-01'); tm <= t; tm += DAY) { const pp = at(P, tm), mm = s2fAt(tm); if (fin(pp) && fin(mm)) { n++; if (pp < mm) below++; } }
+        return pBox(mult < 1 ? '#2563eb' : '#dc2626', fx(mult, 2) + 'x', H() ? 'המחיר / המודל' : 'price / model', title, [
+          H() ? 'מחיר המודל (S2F, 463 יום) היום: ' + usdS(m) + '. המחיר ' + usdS(p) + ' הוא פי ' + fx(mult, 2) + ' ממנו (' + pcS(mult - 1) + '). לפי S2F של 10 ימים: פי ' + fx(m10, 2) + '.'
+            : 'The model price (S2F, 463 days) today: ' + usdS(m) + '. Price ' + usdS(p) + ' is ' + fx(mult, 2) + 'x it (' + pcS(mult - 1) + '). By the 10-day S2F: ' + fx(m10, 2) + 'x.',
+          (H() ? 'המכפיל בעבר: ' : 'The multiple in the past: ') + hist((tm, pp) => pp / s2fAt(tm), 2, 'x'),
+          '<b>' + (H() ? 'חשוב לדעת: ' : 'Important: ') + '</b>' + (H() ? 'המודל הזה נשבר. הוא צפה מחיר של ‎$100K+ כבר ב-2021–2022, ומאז 2022 המחיר היה מתחת למודל ב-' + Math.round(below / Math.max(1, n) * 100) + '% מהימים. ITC ורוב האנליסטים כבר לא משתמשים בו לתחזית. אנחנו משאירים אותו להיסטוריה ולהשוואה בלבד.'
+            : 'This model has broken. It called for $100K+ back in 2021–2022, and since 2022 price was below the model on ' + Math.round(below / Math.max(1, n) * 100) + '% of days. ITC and most analysts no longer use it for forecasts. We keep it for history and comparison only.')]);
+      };
+      wrapBox('s2f', s2fBox(nm('מודל Stock-to-Flow', 'Stock-to-Flow model')));
+      wrapBox('s2fratio', s2fBox(nm('מחיר חלקי מודל S2F', 'Price over the S2F model')));
+
+      // 5) cycle repeat (2016/2020 and 2012): read the projection's top / bottom from the figure
+      const cyBoxP = (k, title) => () => {
+        const f = cycleFig(k)(); if (!f) return ''; const a = f.layout.annotations, bt = a[2], tp = a[3], { p } = pNow();
+        const num = (txt) => +String(txt).split('<br>')[1].replace(/[^0-9.]/g, '');
+        const bP = num(bt.text), tP = num(tp.text);
+        return pBox('#7c3aed', '$' + Math.round(tP / 1000) + 'K', H() ? 'השיא בהקרנה' : 'projected top', title, [
+          H() ? 'ההקרנה מעתיקה את האחוזים של מחזור ' + (k === 0 ? '2012' : '2016 ו-2020') + ' מאותה נקודה אחרי ההאלווינג. לפיה: תחתית ' + usdS(bP) + ' ב-' + bt.x + ' (' + pcS(bP / p - 1) + ' מהיום), ואחריה שיא ' + usdS(tP) + ' ב-' + tp.x + ' (' + pcS(tP / p - 1) + ').'
+            : 'The projection copies the percentage moves of the ' + (k === 0 ? '2012' : '2016 and 2020') + ' cycle from the same point after the halving. By it: a low of ' + usdS(bP) + ' on ' + bt.x + ' (' + pcS(bP / p - 1) + ' from today), then a top of ' + usdS(tP) + ' on ' + tp.x + ' (' + pcS(tP / p - 1) + ').',
+          '<b>' + (H() ? 'זהירות: ' : 'Caution: ') + '</b>' + (H() ? 'כל מחזור הניב פחות מהקודם (תשואה פוחתת), ולכן העתקה של האחוזים של מחזור ישן מנפחת את השיא. ' + (k === 0 ? 'מחזור 2012 היה החזק ביותר אי פעם, אז ההקרנה הזו היא הקצה האופטימי ביותר.' : '') + ' לתרחיש מאוזן יותר ראו "תרחישי תשואה למחזור" בקטגוריית מחזורים.'
+            : 'Each cycle returned less than the one before (diminishing returns), so copying an old cycle\'s percentages inflates the top. ' + (k === 0 ? 'The 2012 cycle was the strongest ever, so this projection is the most optimistic edge.' : '') + ' For a more balanced scenario see "Cycle return scenarios" in the Cycles category.')]);
+      };
+      wrapBox('cycle', cyBoxP(2, nm('חזרת מחזור', 'Cycle repeat')));
+      wrapBox('cycle2012', cyBoxP(0, nm('חזרת מחזור 2012', 'Cycle 2012 repeat')));
+
+      // 6) model comparison: every model's price today and the distance from it
+      wrapBox('models', () => {
+        const { p, t } = pNow(), rm = window.__riskMeta && window.__riskMeta.live;
+        const list = [[nm('חוק החזקה (Bitbo LTPL)', 'Power law (Bitbo LTPL)'), ltpl('fit', t)], ['Rainbow HPR', 10 ** (-18.138 + 6.1005 * Math.log10((t - GENESIS) / DAY))],
+          [nm('חוק החזקה (קו הוגן שלנו)', 'Power law (our fair line)'), d.plFit(t)], ['Stock-to-Flow', s2f463 ? s2fAt(t) : NaN],
+          [nm('רגרסיה לוגריתמית (מודל הסיכון)', 'Log regression (risk model)'), rm ? 10 ** (rm.a + rm.b * Math.log10(Math.max((t - GENESIS) / DAY, 1))) : NaN]].filter((x) => fin(x[1]));
+        const rows = list.map(([n, v]) => '<tr><td>' + n + '</td><td><bdi dir="ltr">' + usdS(v) + '</bdi></td><td><bdi dir="ltr">' + pcS(p / v - 1) + '</bdi></td></tr>').join('');
+        const under = list.filter((x) => p < x[1]).length;
+        return pBox(under === list.length ? '#2563eb' : under ? '#ca8a04' : '#dc2626', under + '/' + list.length, H() ? 'מודלים מעל המחיר' : 'models above price', nm('השוואת מודלים', 'Model comparison'), [
+          '<div class="rk-table" dir="' + (H() ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H() ? 'מודל' : 'Model') + '</th><th>' + (H() ? 'מחיר המודל היום' : 'Model price today') + '</th><th>' + (H() ? 'המחיר ממנו' : 'Price vs model') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>',
+          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? 'המחיר ' + usdS(p) + ' נמצא מתחת ל-' + under + ' מתוך ' + list.length + ' מודלים. ' + (under === list.length ? 'כל המודלים מעל המחיר, כלומר לפי כולם ביטקוין זול ביחס לטווח הארוך. זה היה המצב בכל תחתיות המחזור.' : under === 0 ? 'המחיר מעל כל המודלים, מצב של שוק חם.' : 'המודלים חלוקים.') + ' לא כל המודלים אמינים באותה מידה: S2F נשבר, ו-Rainbow כויל מחדש. מודל הסיכון והרגרסיה עקביים יותר.'
+            : 'Price ' + usdS(p) + ' is below ' + under + ' of ' + list.length + ' models. ' + (under === list.length ? 'All models are above price, i.e. by all of them bitcoin is cheap versus the long term. That was the case at every cycle low.' : under === 0 ? 'Price is above every model, a hot market.' : 'The models disagree.') + ' Not every model is equally reliable: S2F broke and Rainbow was recalibrated. The risk model and the regression are more consistent.')]);
+      });
+
+      // 7) power-law table: today's place and the fair value at the next few New Years
+      wrapBox('pltable', () => {
+        const { p, t } = pNow(), f = d.plFit(t), lo = f * 10 ** d.plMin, hi = f * 10 ** d.plMax, r = pos(p, lo, hi);
+        return pBox(zoneCol(r), fx(r, 2), zoneTxt(r), nm('טבלת תחזית חוק החזקה', 'Power-law projection table'), [
+          H() ? 'היום: תמיכה ' + usdS(lo) + ' · הוגן ' + usdS(f) + ' · התנגדות ' + usdS(hi) + '. המחיר ' + pcS(p / f - 1) + ' מהקו ההוגן, במיקום ' + fx(r, 2) + ' ברצועה.' : 'Today: support ' + usdS(lo) + ' · fair ' + usdS(f) + ' · resistance ' + usdS(hi) + '. Price is ' + pcS(p / f - 1) + ' from the fair line, at ' + fx(r, 2) + ' in the band.',
+          H() ? 'הטבלה מתחת מראה את שלושת הקווים ב-1 בינואר של כל שנה עד 10 שנים קדימה. "הוגן" הוא הקו שהמחיר חוזר אליו לאורך זמן; "תמיכה" ו"התנגדות" הם הקצוות ההיסטוריים.' : 'The table below shows the three lines on January 1 of each year for 10 years ahead. "Fair" is the line price returns to over time; "support" and "resistance" are the historical extremes.',
+          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? 'אם המחיר יחזור לקו ההוגן בעוד שנה, זה ' + usdS(d.plFit(t + 365 * DAY)) + ' (' + pcS(d.plFit(t + 365 * DAY) / p - 1) + ' מהיום). זו לא תחזית לזמן, רק המקום שאליו המחיר נמשך היסטורית.' : 'If price returns to the fair line in a year, that is ' + usdS(d.plFit(t + 365 * DAY)) + ' (' + pcS(d.plFit(t + 365 * DAY) / p - 1) + ' from today). Not a timing forecast, only where price was pulled historically.')]);
+      }, true);
+    }
     return L;
   }
 

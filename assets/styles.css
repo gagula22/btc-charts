@@ -722,3 +722,6 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .rk-table tr.sc-cons td { background: #f5f3ff; }
 .rk-v small { font-size: 14px; display: block; }
 .rk-v b bdi { font-size: 24px; white-space: nowrap; }
+/* projection boxes: table charts keep their natural height */
+.cp-chart:has(.pj-plain) { height: auto; min-height: 0; }
+.pj-plain { margin-top: 10px; }
