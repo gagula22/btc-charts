@@ -1564,7 +1564,7 @@
         window.__riskMetaP = (async () => {
           for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'risk_meta.json'); if (j && j.current) return j; } catch (_) { /* next */ } }
           return null;
-        })().then((j) => { window.__riskMeta = j; if (j && fin(state.live.price) && window.__riskLive) window.__riskLive(state.live.price, true); if (j && /^#c-(risk|logreg|stbr|modelboard|models|cycscen)/.test(location.hash)) route(); return j; });
+        })().then((j) => { window.__riskMeta = j; if (j && fin(state.live.price) && window.__riskLive) window.__riskLive(state.live.price, true); if (j && /^#c-(risk|logreg|stbr|modelboard|models|cycscen|rainbow)/.test(location.hash)) route(); return j; });
       }
       const he = () => I.lang === 'he';
       const f2 = (v) => (fin(v) ? v.toFixed(2) : '—');
@@ -2991,15 +2991,27 @@
         ['Green', 'ירוק', -1.720462935, -1.731389223, 0.9491455467], ['Yellow', 'צהוב', 3.694966781, -4.242473845, 1.24401693], ['Orange', 'כתום', 7.286244485, -5.806633671, 1.415596372], ['Red', 'אדום', 9.76577013, -6.805647993, 1.515049347]];
       const RBM = [['מכירת חיסול: כמעט אף פעם לא היה זול יותר', 'Fire sale: almost never cheaper'], ['זול מאוד, אזור צבירה', 'Very cheap, accumulation zone'], ['זול', 'Cheap'], ['הוגן', 'Fair'], ['מתחמם', 'Heating up'], ['יקר, אזור מימוש', 'Expensive, profit-taking zone'], ['בועה', 'Bubble']];
       const rbBand = (tm, p) => { const x = Math.log10((tm - GENESIS) / DAY), lv = RB.map((b) => 10 ** (b[2] + b[3] * x + b[4] * x * x)); let k = -1; for (let i = 0; i < lv.length; i++) if (p >= lv[i]) k = i; return { k, lv }; };
+      // Rainbow x risk model (2026-12-02, item 6): for every band, the typical summary-risk score on those days and what price did a year later
+      const rbRisk = () => { if (rbRisk.c && rbRisk.c.n === P.v.length) return rbRisk.c; const RS = d.c.risk_sum, out = RB.map(() => ({ days: 0, risk: [], r365: [] }));
+        let n = 0; for (let i = 0; i < P.v.length; i++) { const tm = tAt(P, i), p = P.v[i]; if (!fin(p) || tm < toT('2011-01-01')) continue; const b = rbBand(tm, p).k; if (b < 0) continue; n++; const o = out[b]; o.days++; const r = RS ? at(RS, tm) : NaN; if (fin(r)) o.risk.push(r); const p1 = at(P, tm + 365 * DAY); if (fin(p1) && tm + 365 * DAY <= tAt(P, P.v.length - 1)) o.r365.push(p1 / p - 1); }
+        const med = (a) => { const s0 = a.slice().sort((x, y) => x - y); return s0.length ? s0[Math.floor(s0.length / 2)] : NaN; };
+        rbRisk.c = { n: P.v.length, rows: out.map((o) => ({ days: o.days, share: o.days / Math.max(1, n), risk: med(o.risk), r365: med(o.r365), up: o.r365.length ? o.r365.filter((x) => x > 0).length / o.r365.length : NaN })) }; return rbRisk.c; };
+      const rbRiskTable = (cur) => { const T0 = rbRisk(), he0 = H(); return '<div class="rk-table" dir="' + (he0 ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (he0 ? 'פס' : 'Band') + '</th><th>' + (he0 ? '% מהזמן' : '% of time') + '</th><th>' + (he0 ? 'ציון סיכון טיפוסי<br>באותם ימים' : 'Typical risk score<br>on those days') + '</th><th>' + (he0 ? 'המחיר שנה אחרי<br>(חציון)' : 'Price a year later<br>(median)') + '</th><th>' + (he0 ? 'עלה שנה אחרי' : 'Up a year later') + '</th></tr></thead><tbody>' +
+        T0.rows.map((r, i) => '<tr' + (i === cur ? ' class="cy-open"' : '') + '><td><b>' + (he0 ? RB[i][1] : RB[i][0]) + '</b>' + (i === cur ? '<small class="mb-sub" style="color:#b45309">' + (he0 ? '◀ היום' : '◀ today') + '</small>' : '') + '</td><td>' + Math.round(r.share * 100) + '%</td><td><span class="rk-pill" style="background:' + zoneCol(r.risk) + '">' + fx(r.risk, 2) + '</span></td><td><bdi dir="ltr">' + pcS(r.r365) + '</bdi></td><td>' + (fin(r.up) ? Math.round(r.up * 100) + '%' : '—') + '</td></tr>').join('') + '</tbody></table></div>'; };
+      const rbVerdict = (cur) => { const T0 = rbRisk(), r0 = T0.rows[cur], m0 = window.__riskMeta, rk = fin(state.riskNow) ? state.riskNow : (m0 && m0.current ? m0.current.sum : NaN), he0 = H(); if (!r0 || !fin(rk)) return he0 ? 'מודל הסיכון עוד נטען.' : 'The risk model is still loading.';
+        const agree = Math.abs(r0.risk - rk) < 0.2;
+        return he0 ? 'בימים שבהם המחיר היה בפס הזה, ציון הסיכון המסכם היה בדרך כלל ' + fx(r0.risk, 2) + ', וציון הסיכון היום הוא ' + fx(rk, 2) + '. ' + (agree ? 'שני המודלים <b>מסכימים</b>, ולכן האות חזק יותר.' : 'שני המודלים <b>לא מסכימים</b>: ' + (rk < r0.risk ? 'מודל הסיכון רואה את המחיר זול יותר ממה שהצבע של ה-Rainbow מרמז' : 'מודל הסיכון רואה את המחיר יקר יותר ממה שהצבע של ה-Rainbow מרמז') + '. במצב כזה עדיף לסמוך על מודל הסיכון, כי ה-Rainbow כויל בדיעבד ושונה כמה פעמים.') + ' היסטורית, שנה אחרי ימים בפס הזה המחיר השתנה בחציון ' + pcS(r0.r365) + '.'
+          : 'On days when price was in this band, the summary risk score was usually ' + fx(r0.risk, 2) + ', and today\'s risk score is ' + fx(rk, 2) + '. ' + (agree ? 'The two models <b>agree</b>, so the signal is stronger.' : 'The two models <b>disagree</b>: ' + (rk < r0.risk ? 'the risk model sees price as cheaper than the Rainbow colour suggests' : 'the risk model sees price as dearer than the Rainbow colour suggests') + '. In that case prefer the risk model, since the Rainbow was fitted in hindsight and changed several times.') + ' Historically, a year after days in this band price changed ' + pcS(r0.r365) + ' (median).'; };
       wrapBox('rainbow', () => {
         const { p, t } = pNow(), B = rbBand(t, p), k = Math.max(0, B.k), name = B.k < 0 ? (H() ? 'מתחת לתחתית' : 'below the lowest band') : (H() ? RB[k][1] : RB[k][0]);
         const cols = ['#b868f5', '#b868f5', '#2563eb', '#16a34a', '#ca8a04', '#ea580c', '#dc2626'];
         const nxt = B.k + 1 < RB.length ? B.lv[B.k + 1] : NaN;
-        return pBox(cols[k], name, H() ? 'הפס של היום' : 'today\'s band', nm('Rainbow (קשת)', 'Rainbow chart'), [
+        return pBox(cols[k], '<span style="font-size:19px;line-height:1.2">' + name + '</span>', H() ? 'הפס של היום' : 'today\'s band', nm('Rainbow (קשת)', 'Rainbow chart'), [
           H() ? 'המחיר ' + usdS(p) + ' נמצא בפס "' + name + '": ' + RBM[k][0] + '. גבול הפס: ' + usdS(B.lv[k]) + (fin(nxt) ? ', הפס הבא מתחיל ב-' + usdS(nxt) : '') + '.'
             : 'Price ' + usdS(p) + ' is in the "' + name + '" band: ' + RBM[k][1] + '. Band floor: ' + usdS(B.lv[k]) + (fin(nxt) ? ', the next band starts at ' + usdS(nxt) : '') + '.',
           (H() ? 'הפס בעבר: ' : 'The band in the past: ') + (H() ? 'בשיאים: ' : 'tops: ') + TOPS.map((s0) => yr(s0) + ' ' + ((x) => (x < 0 ? '—' : H() ? RB[x][1] : RB[x][0]))(rbBand(toT(s0), at(P, toT(s0))).k)).join(', ') + (H() ? '. בתחתיות: ' : '. lows: ') + LOWS.map((s0) => yr(s0) + ' ' + ((x) => (x < 0 ? '—' : H() ? RB[x][1] : RB[x][0]))(rbBand(toT(s0), at(P, toT(s0))).k)).join(', ') + '.',
-          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + (H() ? 'הצבעים של ה-Rainbow נקבעו בדיעבד וכוילו מחדש יותר מפעם אחת, ולכן כדאי לבדוק אותם מול מודל הסיכון (סיכון היום: ' + fx(state.riskNow, 2) + '). כששניהם מסכימים, האות חזק יותר.' : 'Rainbow colours were set in hindsight and recalibrated more than once, so check them against the risk model (risk today: ' + fx(state.riskNow, 2) + '). When both agree, the signal is stronger.')]);
+          rbRiskTable(k),
+          '<b>' + (H() ? 'מסקנה: ' : 'Conclusion: ') + '</b>' + rbVerdict(k)]);
       });
 
       // 4) stock-to-flow and its deflection (multiple)

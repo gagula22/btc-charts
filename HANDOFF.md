@@ -544,4 +544,7 @@
     - Risk bands redesigned: chips for horizon (30/90/365, `state.rbH`) and measure (summary/price, `state.rbM`); bars = median return per band with "+X% / up in Y%" labels, today's band framed, grey line = time in band; table under the chart (`afterFns.riskbands`, all horizons + bad case). Works for ETH/SOL/BNB too.
     - **All indicators** (2026-12-02): texts-btc-4.js `PU` map (+ templates for the X/BTC charts, the ETFs and the macro charts) prepends "המטרה" / "מה רואים בגרף" to every remaining chart (173), and texts-alts.js `PA` does the same for the 10 altcoin-page explanations (TXA). A node check confirms no explanation is missing them.
     - texts-btc-4.js `PRE()` prepends "המטרה" (purpose) and "מה רואים בגרף" (what you see) to every Risk, Cycles and Projections explanation; the three risk measures also get "ההבדל בין 3 מדדי הסיכון".
+28. Projections items 5–6 (2026-12-02).
+    - Cycle repeat (`cycleFig`): an adjusted projection (purple dashed) shrinks each old-cycle move in log terms by f = ln(current halving→top multiple) / ln(reference cycle's multiple) (`cycleFig.damp[k]`); annotations [4],[5] = adjusted low/top; the box shows both projections.
+    - Rainbow × risk: `rbRisk()` (cached) gives, per Rainbow band, % of time, the median summary-risk score on those days, the median price change a year later and share up; table in the Rainbow box + verdict whether the band and today's risk agree (|diff| < 0.2), preferring the risk model when they don't.
 
