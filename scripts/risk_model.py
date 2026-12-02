@@ -407,6 +407,8 @@ def main(meta=None):
             try:
                 ser = crypto_history(sym) if kind == "crypto" else load(sym)
                 ser = [(t, v) for t, v in ser if v and v > 0]
+                if sym in ("ETH", "SOL") and len(ser) > 400:  # daily price files for the Cycles page asset switch
+                    write(f"px_{sym.lower()}.json", [(t, round(v, 6)) for t, v in ser])
                 if len(ser) < 400:
                     raise RuntimeError("short history")
                 a_ts, a_p, a_r = generic_risk(ser)
