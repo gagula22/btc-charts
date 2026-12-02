@@ -1117,4 +1117,157 @@ Success criteria:
 • A move back above 1 after a long time below marked the end of past bear markets.
 
 You can pick ETH, SOL or BNB: altcoins swing more, so their extremes are higher and lower.`);
+  // ----- "purpose" + "what you see" at the top of every Risk / Cycles / Projections explanation (2026-12-02) -----
+  const PRE = (id, he, en) => { if (TX[id] && TX[id].x) TX[id].x = [he + '\n\n' + TX[id].x[0], en + '\n\n' + TX[id].x[1]]; };
+  const DIFF = [`ההבדל בין 3 מדדי הסיכון: "סיכון מחיר" מסתכל רק על גרף המחיר (כמה המחיר רחוק מקו הצמיחה שלו ומהממוצע). "סיכון און-צ'יין" מסתכל רק על מה שקורה בבלוקצ'יין (כמה רווח יש למחזיקים, ביחס למחיר שבו קנו). "סיכון מסכם" הוא הממוצע של השניים, והוא המדד הראשי: כששניהם מסכימים, האות חזק יותר. בכל אחד משלושת הגרפים, הצבעים על קו המחיר מגיעים מהמדד של אותו גרף.`,
+    `The difference between the 3 risk measures: "Price risk" looks only at the price chart (how far price is from its growth line and from the average). "On-chain risk" looks only at what happens on the blockchain (how much profit holders have versus what they paid). "Summary risk" is the average of the two and is the main measure: when both agree, the signal is stronger. On each of the three charts, the colours on the price line come from that chart's own measure.`];
+  PRE('risk', `המטרה: לתת מספר אחד, בין 0 ל-1, שאומר עד כמה עכשיו זמן טוב או מסוכן להחזיק ביטקוין ביחס למחזור. 0 = הכי זול שהיה (היסטורית זמן טוב לקנות), 1 = הכי יקר (היסטורית זמן לממש).
+
+מה רואים בגרף: קו המחיר של ביטקוין, צבוע לפי רמת הסיכון בכל יום (כחול וירוק = נמוך, צהוב = בינוני, כתום ואדום = גבוה), ומעליו הקו השחור של הסיכון המסכם עצמו (הציר הימני, 0 עד 1). אפשר לבחור למעלה רמת סיכון, ואז רק הימים ברמה הזאת נצבעים, ובתיבה מופיע מה קרה למחיר 30 יום, 90 יום ושנה אחריהם.
+
+${DIFF[0]}`, `Purpose: one number, 0 to 1, saying how good or risky a time it is to hold bitcoin within its cycle. 0 = cheapest ever (historically a good time to buy), 1 = most expensive (historically a time to take profit).
+
+What you see: bitcoin's price line, coloured by the risk level on each day (blue and green = low, yellow = medium, orange and red = high), and over it the black line of the summary risk itself (right axis, 0 to 1). You can pick a risk level above: only days at that level are coloured, and the box shows what price did 30 days, 90 days and a year after them.
+
+${DIFF[1]}`);
+  PRE('riskprice', `המטרה: לבדוק אם ביטקוין יקר או זול רק לפי המחיר, בלי נתוני בלוקצ'יין. שימושי כדי לראות אם המחיר "ברח" מהמגמה ארוכת הטווח.
+
+מה רואים בגרף: קו המחיר צבוע לפי סיכון המחיר, הקו הסגול הוא סיכון המחיר (ציר ימני), ושני קווים דקים: המיקום בין רצועות הרגרסיה, וכמה המחיר מתוח מעל ממוצע 200 יום. סיכון המחיר הוא שילוב של שניהם (65% / 35%).
+
+${DIFF[0]}`, `Purpose: check whether bitcoin is expensive or cheap from price alone, without blockchain data. Useful to see whether price has "run away" from the long-term trend.
+
+What you see: the price line coloured by price risk, the purple line is price risk (right axis), and two thin lines: the position between the regression bands, and how stretched price is above the 200-day average. Price risk combines them (65% / 35%).
+
+${DIFF[1]}`);
+  PRE('riskonchain', `המטרה: לבדוק אם המחזיקים יושבים על רווח גדול (ויש להם סיבה למכור) או על הפסד (המוכרים כבר יצאו). זו נקודת מבט שונה לגמרי מהמחיר, כי היא מסתכלת על "מחיר הקנייה" של כולם.
+
+מה רואים בגרף: קו המחיר צבוע לפי סיכון האון-צ'יין, הקו הטורקיז הוא סיכון האון-צ'יין (ציר ימני), ושני קווים דקים: MVRV (המחיר חלקי מחיר הקנייה הממוצע של כל המחזיקים) ושווי השוק חלקי סך ההכנסות של הכורים מאז ומעולם.
+
+${DIFF[0]}`, `Purpose: check whether holders sit on a big profit (and have a reason to sell) or on a loss (sellers have already left). A completely different view from price, because it looks at everyone's "purchase price".
+
+What you see: the price line coloured by on-chain risk, the teal line is on-chain risk (right axis), and two thin lines: MVRV (price divided by the average cost of all holders) and market cap divided by all miner revenue ever.
+
+${DIFF[1]}`);
+  PRE('riskbands', `המטרה: לבדוק אם מודל הסיכון באמת עובד, ולענות על השאלה "אם הסיכון היה ברמה הזאת, מה קרה למחיר אחר כך ותוך כמה זמן?".
+
+מה רואים בגרף: כל עמודה היא רמת סיכון (0.0–0.1, 0.1–0.2 וכו'). גובה העמודה = התשואה האמצעית (חציון) של ביטקוין אחרי התקופה שבוחרים למעלה (30 יום, 90 יום או שנה), אם היא התחילה ברמה הזאת. ירוק = עלייה, אדום = ירידה. על כל עמודה כתוב גם באיזה אחוז מהמקרים המחיר עלה. העמודה הכהה עם המסגרת = הרמה של היום. הקו האפור המקווקו = כמה מהזמן ביטקוין בילה בכל רמה. מתחת לגרף יש טבלה עם כל המספרים לכל האופקים. אפשר לבחור למעלה סיכון מסכם או סיכון מחיר, ומטבע אחר.`,
+    `Purpose: check whether the risk model really works, answering "if risk was at this level, what did price do next, and over what time?".
+
+What you see: each bar is a risk level (0.0–0.1, 0.1–0.2 etc.). Bar height = bitcoin's middle (median) return over the period you pick above (30 days, 90 days or a year), starting at that level. Green = up, red = down. Each bar also says in what share of cases price rose. The dark framed bar = today's level. The grey dotted line = how much of the time bitcoin spent at each level. Under the chart is a table with every number for every horizon. You can pick summary or price risk above, and another coin.`);
+  PRE('logreg', `המטרה: להראות את "קו השווי ההוגן" של ביטקוין לפי הצמיחה שלו מאז 2009, ואת הגבולות שבהם המחיר נע. זה הבסיס של סיכון המחיר.
+
+מה רואים בגרף: קו שחור = שווי הוגן; קו אדום = תקרה (סיכון 1); קו כחול = רצפה (סיכון 0); קווים מקווקווים = סיכון 0.8 ו-0.2. הקו הצהוב הוא המחיר. מימין, הקווים ממשיכים שנה קדימה (מנוקד). הרצועה מצטמצמת עם הזמן, כי התנודות של ביטקוין קטנות בכל מחזור.`,
+    `Purpose: show bitcoin's "fair value line" from its growth since 2009, and the limits price moves within. The basis of price risk.
+
+What you see: black line = fair value; red line = ceiling (risk 1); blue line = floor (risk 0); dashed lines = risk 0.8 and 0.2. The yellow line is price. On the right, the lines continue a year ahead (dotted). The band narrows over time because bitcoin's swings shrink every cycle.`);
+  PRE('stbr', `המטרה: מד קצר טווח שמזהה בועה או פאניקה. הוא לא אומר איפה אנחנו במחזור הגדול, אלא אם המחיר קפץ מהר מדי או צנח מהר מדי ביחס לחודשים האחרונים.
+
+מה רואים בגרף: הקו הסגול = המחיר חלקי הממוצע של 20 השבועות האחרונים. 1 = בדיוק על הממוצע. מעל 1.5–2 = מתיחה חריגה (בועה), מתחת ל-0.8 = מכירת יתר. הקו הצהוב הוא המחיר.`,
+    `Purpose: a short-term gauge that spots a bubble or a panic. It does not say where we are in the big cycle, only whether price jumped or dropped too fast versus recent months.
+
+What you see: the purple line = price divided by the average of the last 20 weeks. 1 = exactly on the average. Above 1.5–2 = unusual stretch (bubble), below 0.8 = oversold. The yellow line is price.`);
+  PRE('risktable', `המטרה: להשוות במבט אחד את רמת הסיכון של הרבה נכסים: קריפטו, מדדי מניות, מתכות ומניות, כדי לראות מה זול ומה יקר עכשיו.
+
+מה רואים בטבלה: לכל נכס הציון שלו מ-0 עד 1, החץ (עלה או ירד בחודש), הציון לפני חודש ו-3 חודשים, גרף קטן של השנה האחרונה, וכמה ביטחון יש בציון (לפי כמה שנים של היסטוריה יש).`,
+    `Purpose: compare at a glance the risk level of many assets: crypto, stock indices, metals and stocks, to see what is cheap and what is expensive now.
+
+What you see in the table: each asset's 0 to 1 score, the arrow (up or down over the month), the score a month and 3 months ago, a small chart of the last year, and how much confidence the score has (by years of history).`);
+  // cycles
+  PRE('roibottom', `המטרה: לראות באיזה "יום" של המחזור אנחנו ולהשוות למה שקרה באותו יום במחזורים הקודמים, כדי להבין אם השיא או התחתית כבר מאחורינו.
+
+מה רואים בגרף: כל קו הוא מחזור אחד, מהתחתית של השוק הדובי (יום 0) והלאה. הגובה = פי כמה המחיר עלה מאותה תחתית. הקו האדום העבה הוא המחזור הנוכחי.`,
+    `Purpose: see which "day" of the cycle we are on and compare with that day in past cycles, to understand whether the top or the low is already behind us.
+
+What you see: each line is one cycle, from the bear-market low (day 0) onward. Height = how many times price rose from that low. The thick red line is the current cycle.`);
+  PRE('cycscen', `המטרה: לתת טווח סביר למחיר השיא ולמחיר התחתית של המחזור הבא, מכמה זוויות שונות, במקום ניחוש אחד. וגם לתרגם את זה ל-20 המטבעות הגדולים.
+
+מה רואים בגרף: המחיר מ-2018, קו השווי ההוגן ממשיך עד 2030, הקו הירוק הוא מחיר הקנייה הממוצע של כל המחזיקים (Realized Price). המלבנים הצבעוניים מימין = טווח השיא של כל מודל בחלון הזמן הצפוי; המלבן הכחול = אזור התחתית האפשרי.`,
+    `Purpose: give a reasonable range for the next cycle's peak and low from several angles, instead of one guess, and translate it to the top 20 coins.
+
+What you see: price since 2018, the fair-value line extended to 2030, the green line is the average cost of all holders (Realized Price). The coloured boxes on the right = each model's peak range in the expected window; the blue box = the possible low zone.`);
+  PRE('cycleyears', `המטרה: לבדוק אם ביטקוין מתנהג לפי "שעון" של 4 שנים, ומה השנה הבאה צפויה להיות לפי הדפוס.
+
+מה רואים בגרף: עמודה לכל שנה = התשואה של ביטקוין באותה שנה. הצבע = סוג השנה במחזור (האלווינג, שיא, דובית, התאוששות). כוכבית = השנה הנוכחית עד היום.`,
+    `Purpose: check whether bitcoin follows a 4-year "clock", and what next year should look like by the pattern.
+
+What you see: a bar per year = bitcoin's return that year. Colour = the year's type in the cycle (halving, peak, bear, recovery). Asterisk = the current year to date.`);
+  PRE('dayssince', `המטרה: לזהות מתי השוק נכנס לתיקון עמוק או לשוק דובי (ירידה של 30% ומעלה מהשיא השנתי), כמה זמן זה נמשך בעבר, ומתי יוצאים מזה.
+
+מה רואים בגרף: למעלה, המחיר עם רקע אדום בכל תקופה שבה הוא היה 30% ויותר מתחת לשיא של השנה. למטה, כמה המחיר מתחת לשיא השנתי בכל יום. מתחת לגרף יש טבלה של כל התקופות האלה: מתי התחילו, כמה נמשכו וכמה עמוק ירדו.`,
+    `Purpose: spot when the market entered a deep correction or bear market (a 30%+ fall from the yearly high), how long it lasted before, and when it ends.
+
+What you see: on top, price with a red background whenever it was 30%+ below its yearly high. Below, how far price is under the yearly high each day. Under the chart is a table of every such period: when it started, how long it lasted and how deep it went.`);
+  PRE('totalcap', `המטרה: לבדוק אם כל שוק הקריפטו (לא רק ביטקוין) זול או יקר ביחס למגמה ארוכת הטווח שלו.
+
+מה רואים בגרף: הקו הסגול = שווי כל שוק הקריפטו. הקו השחור = קו המגמה, ומעליו ומתחתיו רצועות: אדום (‎+2) = בועה, כחול (‎-2) = זול מאוד.`,
+    `Purpose: check whether the whole crypto market (not just bitcoin) is cheap or expensive versus its long-term trend.
+
+What you see: the purple line = the value of the whole crypto market. The black line = the trend, with bands above and below: red (+2) = bubble, blue (-2) = very cheap.`);
+  PRE('corrtable', `המטרה: להבין "עם מי" ביטקוין זז עכשיו: האם הוא מתנהג כמו מניות טכנולוגיה, כמו זהב, או בניגוד לדולר. זה עוזר לדעת אילו חדשות מחוץ לקריפטו ישפיעו עליו.
+
+מה רואים בגרף: עמודה לכל נכס. ימינה (ירוק) = זז יחד עם ביטקוין, שמאלה (אדום) = זז הפוך. העמודה = 90 יום, יהלום = 30 יום, עיגול = שנה.`,
+    `Purpose: understand "who" bitcoin moves with right now: like tech stocks, like gold, or against the dollar. It helps to know which non-crypto news will affect it.
+
+What you see: a bar per asset. Right (green) = moves with bitcoin, left (red) = moves opposite. Bar = 90 days, diamond = 30 days, ring = 1 year.`);
+  // projections
+  PRE('modelboard', `המטרה: לרכז את כל מודלי המחיר במקום אחד, לראות מה כל אחד אומר היום, ובאיזה מהם אפשר לסמוך.
+
+מה רואים בגרף: עמודה לכל מודל = הציון שלו מ-0 עד 1 (0 = ביטקוין הכי זול אי פעם ביחס למודל הזה). מתחת, טבלה: השווי ההוגן שכל מודל נותן להיום (איפה קו המגמה שלו עובר היום, לא תחזית ולא שיא), כמה המחיר בפועל רחוק ממנו, ועד כמה המודל אמין.`,
+    `Purpose: bring every price model into one place, see what each says today, and which can be trusted.
+
+What you see: a bar per model = its 0 to 1 score (0 = bitcoin is the cheapest ever versus this model). Below, a table: the fair value each model gives for today (where its trend line passes today, not a forecast and not a peak), how far the actual price is from it, and how reliable the model is.`);
+  PRE('powerlaw', `המטרה: להראות את "חוק החזקה": הרעיון שביטקוין צומח בקצב שמאט עם הזמן, אבל יציב לאורך כל ההיסטוריה, ולתת רצפה, קו הוגן ותקרה לכל תאריך.
+
+מה רואים בגרף: שלושה קווים: תמיכה (התחתון, המחיר כמעט אף פעם לא ירד מתחתיו), קו הוגן (האמצעי) והתנגדות (העליון, אזור השיאים). המחיר נע ביניהם. הקווים ממשיכים לעתיד.`,
+    `Purpose: show the "power law": the idea that bitcoin grows at a pace that slows over time but has been steady through all its history, giving a floor, a fair line and a ceiling for every date.
+
+What you see: three lines: support (bottom, price almost never fell below it), fair line (middle) and resistance (top, the zone of tops). Price moves between them. The lines extend into the future.`);
+  PRE('plosc', `המטרה: להפוך את חוק החזקה למד פשוט: כמה המחיר רחוק מהקו ההוגן, כך שקל לראות שיאים ותחתיות.
+
+מה רואים בגרף: קו אחד שמתנדנד סביב 0. 0 = המחיר על הקו ההוגן. מעל 0 = יקר מהקו (השיאים היו למעלה), מתחת ל-0 = זול (התחתיות היו למטה).`,
+    `Purpose: turn the power law into a simple gauge: how far price is from the fair line, so tops and lows are easy to see.
+
+What you see: one line swinging around 0. 0 = price on the fair line. Above 0 = dearer than the line (tops were up there), below 0 = cheaper (lows were down there).`);
+  PRE('rainbow', `המטרה: דרך ויזואלית ופשוטה לראות אם ביטקוין "זול" או "יקר" ביחס לצמיחה ארוכת הטווח, בצבעים.
+
+מה רואים בגרף: פסים צבעוניים שעולים עם הזמן, מכחול-סגול (זול מאוד, "מכירת חיסול") ועד אדום (בועה). הקו של המחיר עובר דרכם, והפס שבו הוא נמצא היום אומר את המצב.`,
+    `Purpose: a simple visual way to see whether bitcoin is "cheap" or "expensive" versus long-term growth, in colours.
+
+What you see: coloured bands rising over time, from blue-purple (very cheap, "fire sale") to red (bubble). The price line runs through them, and the band it sits in today tells the state.`);
+  PRE('s2f', `המטרה: מודל מפורסם מ-2019 שקשר את מחיר ביטקוין למחסור שלו (כמה ביטקוין קיים לעומת כמה נכרה בשנה), וחזה קפיצה אחרי כל האלווינג.
+
+מה רואים בגרף: קו המודל (שקופץ אחרי כל האלווינג) והמחיר. עד 2021 המחיר עקב אחריו, ומאז הוא רחוק מתחתיו. אנחנו מציגים אותו להיסטוריה, כי הוא נשבר.`,
+    `Purpose: a famous 2019 model that tied bitcoin's price to its scarcity (how much exists versus how much is mined a year) and predicted a jump after every halving.
+
+What you see: the model line (jumping after each halving) and price. Until 2021 price followed it; since then it is far below. We show it for history, because it broke.`);
+  PRE('s2fratio', `המטרה: לראות במספר אחד כמה המחיר רחוק ממודל ה-S2F.
+
+מה רואים בגרף: היחס בין המחיר למודל. 1 = המחיר בדיוק על המודל, 0.5 = חצי ממנו. מאז 2022 היחס נמוך מ-1 כמעט כל הזמן, וזו הסיבה שהמודל נחשב שבור.`,
+    `Purpose: see in one number how far price is from the S2F model.
+
+What you see: the ratio of price to the model. 1 = price exactly on the model, 0.5 = half of it. Since 2022 the ratio has been below 1 almost all the time, which is why the model is considered broken.`);
+  PRE('cycle', `המטרה: לשאול "מה אם המחזור הנוכחי יתנהג כמו הקודמים?" ולצייר את המסלול שיוצא מזה קדימה.
+
+מה רואים בגרף: המחיר בפועל, ומימין הקרנה: אותם אחוזי עלייה וירידה של מחזורי 2016 ו-2020, מאותה נקודה אחרי ההאלווינג. מסומנים התחתית והשיא שיוצאים מההקרנה.`,
+    `Purpose: ask "what if the current cycle behaves like the previous ones?" and draw the path that comes out of it.
+
+What you see: the actual price and, on the right, a projection: the same percentage rises and falls of the 2016 and 2020 cycles, from the same point after the halving. The projected low and top are marked.`);
+  PRE('cycle2012', `המטרה: כמו "חזרת מחזור", אבל לפי מחזור 2012 בלבד, שהיה החזק ביותר. מראה את התרחיש האופטימי ביותר.
+
+מה רואים בגרף: המחיר וההקרנה לפי האחוזים של 2012–2016, עם התחתית והשיא המסומנים.`,
+    `Purpose: like "Cycle repeat", but by the 2012 cycle alone, the strongest ever. It shows the most optimistic scenario.
+
+What you see: price and the projection by the 2012–2016 percentages, with the low and top marked.`);
+  PRE('models', `המטרה: לראות את כל המודלים על אותו גרף, כדי לראות איפה הם מסכימים ואיפה רחוקים זה מזה.
+
+מה רואים בגרף: כמה קווים, כל אחד מודל אחר (חוק החזקה, Rainbow, S2F ועוד), והמחיר. בתיבה למעלה, טבלה עם המחיר שכל מודל נותן להיום.`,
+    `Purpose: see all models on one chart, to see where they agree and where they are far apart.
+
+What you see: several lines, each a different model (power law, Rainbow, S2F and more), and price. The box above has a table with the price each model gives for today.`);
+  PRE('pltable', `המטרה: לתת מספרים מוחשיים: איפה יעברו קווי חוק החזקה בשנים הבאות.
+
+מה רואים בטבלה: לכל 1 בינואר בעשר השנים הבאות: התמיכה (רצפה), הקו ההוגן וההתנגדות (תקרה). זה לא אומר מתי המחיר יגיע לשם, רק איפה הקווים יעברו.`,
+    `Purpose: give concrete numbers: where the power-law lines will pass in the coming years.
+
+What you see in the table: for each January 1 of the next ten years: support (floor), the fair line and resistance (ceiling). It does not say when price will get there, only where the lines will pass.`);
 })(window.TX);
