@@ -726,3 +726,4 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .cp-chart:has(.pj-plain) { height: auto; min-height: 0; }
 .pj-plain { margin-top: 10px; }
 .mb-plot { height: 300px; margin: 6px 0 10px; }
+.rk-only { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 6px 10px; font-size: 13px; margin: 0 0 8px; }

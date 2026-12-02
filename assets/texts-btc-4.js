@@ -1043,4 +1043,78 @@ Consensus: the median of the reliable models (no S2F, no floor). That is today's
 What it says live: the box above shows the consensus, the score and a conclusion, updating with the price.
 
 Limits: all models were built in hindsight on the same history, so they are not fully independent. A low score means "cheap versus the past", not "price cannot fall".`]);
+  // ----- risk: plain "what it says" + success criteria (2026-12-02), appended to the existing explanations -----
+  const ADD = (id, he, en) => { if (TX[id] && TX[id].x) TX[id].x = [TX[id].x[0] + '\n\n' + he, TX[id].x[1] + '\n\n' + en]; };
+  ADD('risk', `מה האינדיקטור אומר, בפשטות: מספר אחד בין 0 ל-1 שעונה על השאלה "כמה ביטקוין יקר עכשיו ביחס למחזור שלו?". 0 = הכי זול שהיה, 1 = הכי יקר. הוא משלב שני דברים: איפה המחיר ביחס למגמה ארוכת הטווח (סיכון מחיר), וכמה רווח לא ממומש יש למחזיקים (סיכון און-צ'יין).
+
+קריטריונים להצלחה (איך בודקים שהוא עובד):
+• כשהציון היה מתחת ל-0.2 (כ-970 ימים מאז 2010): שנה אחרי, המחיר היה גבוה יותר ב-100% מהמקרים, בחציון +118% עד +133%, ואפילו במקרה הרע (10% התחתונים) +37%.
+• כשהציון היה מעל 0.8 (כ-210 ימים): שנה אחרי, המחיר היה נמוך יותר ב-91%–98% מהמקרים, בחציון ‎-32% עד ‎-72%.
+• בכל שיאי המחזור הציון היה גבוה (2013: 0.97, 2017: 0.98, 2021: 0.80) ובכל התחתיות נמוך (2015: 0.06, 2018: 0.06, 2022: 0.02).
+• נקודה לתשומת לב: בשיא של אוקטובר 2025 הציון הגיע רק ל-0.57. כלומר בשיא האחרון המודל לא סימן "יקר מאוד". זה מתאים לתשואה הפוחתת, ומלמד שבמחזורים הבאים לא כדאי לחכות ל-0.8+ כדי להיזהר.
+
+מתי לחשוד שהמודל הפסיק לעבוד: אם קנייה מתחת ל-0.2 תהיה בהפסד שנה אחרי, או אם עוד שיא יגיע בלי שהציון יעבור 0.5.`,
+    `What the indicator says, simply: one number between 0 and 1 answering "how expensive is bitcoin now within its cycle?". 0 = cheapest ever, 1 = most expensive. It combines two things: where price is versus the long-term trend (price risk), and how much unrealised profit holders have (on-chain risk).
+
+Success criteria (how to check it works):
+• When the score was below 0.2 (about 970 days since 2010): a year later price was higher in 100% of cases, median +118% to +133%, and even the bad case (bottom 10%) +37%.
+• When the score was above 0.8 (about 210 days): a year later price was lower in 91%–98% of cases, median -32% to -72%.
+• At every cycle top the score was high (2013: 0.97, 2017: 0.98, 2021: 0.80) and at every low it was low (2015: 0.06, 2018: 0.06, 2022: 0.02).
+• Worth noting: at the October 2025 top the score only reached 0.57. So at the last top the model did not flag "very expensive". That fits diminishing returns, and teaches that in future cycles you should not wait for 0.8+ to be careful.
+
+When to suspect the model stopped working: if buying below 0.2 is at a loss a year later, or if another top arrives without the score passing 0.5.`);
+  ADD('riskprice', `מה האינדיקטור אומר, בפשטות: רק החלק של המחיר: עד כמה ביטקוין רחוק מקו הצמיחה ארוך הטווח שלו (65%), ועד כמה הוא מתוח מעל ממוצע 200 יום (35%). בלי נתוני בלוקצ'יין.
+
+קריטריונים להצלחה:
+• מתחת ל-0.2: שנה אחרי, המחיר עלה ב-99%–100% מהמקרים, בחציון +143% עד +155%.
+• מעל 0.8: שנה אחרי, המחיר ירד ב-96%–100% מהמקרים, בחציון ‎-46% עד ‎-72%.
+• בשיאים: 2013 ו-2017 קרוב ל-1, 2021: 0.80, 2025: 0.48. גם כאן כל שיא נמוך מהקודם.
+
+ל-ETH, SOL ו-BNB: אפשר לבחור למעלה. אצלם המודל הוא "כללי" (מיקום בטווח של 4 שנים + מתיחה מעל ממוצע 200 יום), כי אין להם היסטוריה ארוכה מספיק לרגרסיה. התיבה מראה מה קרה אחרי כל רמת סיכון בהיסטוריה של אותו מטבע.`,
+    `What the indicator says, simply: only the price part: how far bitcoin is from its long-term growth line (65%), and how stretched it is above the 200-day average (35%). No blockchain data.
+
+Success criteria:
+• Below 0.2: a year later price rose in 99%–100% of cases, median +143% to +155%.
+• Above 0.8: a year later price fell in 96%–100% of cases, median -46% to -72%.
+• At tops: 2013 and 2017 near 1, 2021: 0.80, 2025: 0.48. Here too every top is lower than the last.
+
+For ETH, SOL and BNB: choose above. For them the model is "generic" (position in the 4-year range + stretch above the 200-day average), because they lack the long history for a regression. The box shows what happened after each risk level in that coin's own history.`);
+  ADD('riskonchain', `מה האינדיקטור אומר, בפשטות: מה קורה "בתוך" הרשת: האם המחזיקים יושבים על רווח ענק (סיכון גבוה, כי יש להם תמריץ למכור) או על הפסד (סיכון נמוך, המוכרים כבר יצאו). מבוסס על MVRV (המחיר חלקי מחיר הקנייה הממוצע של כל המחזיקים) ועל שווי השוק חלקי סך ההכנסות של הכורים.
+
+קריטריונים להצלחה:
+• בתחתיות: 2015: 0.01, 2018: 0.03, 2022: 0.00. כלומר בכל תחתית גדולה הוא היה קרוב ל-0.
+• בשיאים: 2013: 0.96, 2017: 0.98, 2021: 0.80, 2025: 0.66. כל שיא נמוך מהקודם, אבל תמיד מעל 0.6.
+• האינדיקטור עובד אם הוא ממשיך לרדת קרוב ל-0 בתחתיות ולעלות מעל 0.6 בשיאים.
+
+זמין לביטקוין בלבד (אין נתוני און-צ'יין מקבילים לאלטקוינים).`,
+    `What the indicator says, simply: what happens "inside" the network: are holders sitting on huge profit (high risk, they have a reason to sell) or on a loss (low risk, sellers have already left). Based on MVRV (price divided by the average cost of all holders) and market cap divided by total miner revenue.
+
+Success criteria:
+• At lows: 2015: 0.01, 2018: 0.03, 2022: 0.00. So at every major low it was near 0.
+• At tops: 2013: 0.96, 2017: 0.98, 2021: 0.80, 2025: 0.66. Each top lower than the last, but always above 0.6.
+• The indicator works if it keeps dropping near 0 at lows and rising above 0.6 at tops.
+
+Bitcoin only (no equivalent on-chain data for altcoins).`);
+  ADD('riskbands', `מה האינדיקטור אומר, בפשטות: זה "דו"ח הביצועים" של מודל הסיכון. לכל רמת סיכון רואים כמה זמן ביטקוין בילה בה, ומה קרה למחיר 90 יום ושנה אחר כך. העמודה הכהה היא הרמה של היום.
+
+קריטריון ההצלחה של המודל כולו מופיע כאן: קו התשואה הירוק צריך לרדת משמאל לימין (סיכון נמוך = תשואה גבוהה אחר כך, סיכון גבוה = ירידות). אצל ביטקוין הוא יורד בצורה עקבית: מ-+118% עד +247% בחציון בתחומים הנמוכים, ל-‎-32% עד ‎-72% בתחומים הגבוהים. כל עוד זה נשאר כך, למודל יש ערך. אפשר לבחור ETH, SOL או BNB ולבדוק אם הדפוס מחזיק גם אצלם.`,
+    `What the indicator says, simply: this is the risk model's "performance report". For each risk level you see how long bitcoin spent there and what price did 90 days and a year later. The dark bar is today's level.
+
+The success criterion of the whole model is here: the green return line should fall from left to right (low risk = high returns after, high risk = falls). For bitcoin it falls consistently: from +118% to +247% median in the low bands to -32% to -72% in the high bands. As long as that holds, the model has value. You can pick ETH, SOL or BNB to check whether the pattern holds for them too.`);
+  ADD('stbr', `מה האינדיקטור אומר, בפשטות: כמה המחיר "קפץ" מעל הממוצע של 20 השבועות האחרונים. זה מד קצר טווח: הוא אומר אם יש עכשיו בועה או מומנטום שלילי, לא איפה אנחנו במחזור הגדול.
+
+קריטריונים להצלחה:
+• בשיאים: 2013: 4.7, 2017: 3.0, 2021: 1.46, 2025: 1.11. שוב, כל שיא נמוך מהקודם, ולכן הקו של 2 כבר לא רלוונטי לבדו; היום מתיחה מעל 1.3–1.5 היא כבר חריגה.
+• בתחתיות: 2015: 0.47, 2018: 0.53, 2022: 0.77. מתחת ל-0.8 היה אזור תחתית.
+• חזרה מעל 1 אחרי תקופה ארוכה מתחת סימנה בעבר את סוף השוק הדובי.
+
+אפשר לבחור ETH, SOL או BNB: אצל אלטקוינים התנודות גדולות יותר, ולכן הקיצונים גבוהים ונמוכים יותר.`,
+    `What the indicator says, simply: how far price "jumped" above its 20-week average. A short-term gauge: it says whether there is a bubble or negative momentum now, not where we are in the big cycle.
+
+Success criteria:
+• At tops: 2013: 4.7, 2017: 3.0, 2021: 1.46, 2025: 1.11. Again each top is lower than the last, so the 2 line alone is no longer relevant; today a stretch above 1.3–1.5 is already unusual.
+• At lows: 2015: 0.47, 2018: 0.53, 2022: 0.77. Below 0.8 was the low zone.
+• A move back above 1 after a long time below marked the end of past bear markets.
+
+You can pick ETH, SOL or BNB: altcoins swing more, so their extremes are higher and lower.`);
 })(window.TX);
