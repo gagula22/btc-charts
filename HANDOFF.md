@@ -461,7 +461,7 @@
 | 8 | Economic calendar | The user declined it for now |
 | 9 | Bubbles: on-device check on a phone | Built a fast path (instant snapshot, lighter drawing); not verified on a real phone yet — ask Moshe how it feels |
 | 10 | Bubbles: stock 1H/4H for ranks 201–1000 | Only the top 200 have intraday data (Yahoo call budget). Extend if he asks |
-| 12 | Risk model next phases | Approved order: FRED macro (item 6) → cycles/ROI (4) → on-chain extras (5) → tools (7). See §14 item 22 |
+| 12 | Risk model next phases | FRED macro done (§14 item 23). Next, approved order: cycles/ROI (4) → on-chain extras (5) → tools (7) |
 | 11 | Bubbles: Banter's "Research"/"Alpha" news tabs, wallet swap, Spotlight | Intentionally not built |
 
 ---
@@ -513,3 +513,10 @@
     - **Values at build (2026-12-02):** summary 0.11, price 0.07, on-chain 0.16, STBR 0.81; band 0.1–0.2 historically: +118% median after a year, up in 100% of cases.
     - **Also:** trending fetch retries per page (8/25/45 s); bubbles status moved from `meta.sources` to `meta.bubbles` so the site status line no longer shows bubbles_* failures.
     - **Next approved phases (in order):** item 6 macro from FRED → items 4 (cycles/ROI), 5 (on-chain extras), 7 (tools: DCA by risk, exit planner, portfolio tester). Each needs he/en explanations + live conclusion box.
+    - **Live (2026-12-02 later):** risk values now follow the live BTC price. `risk_model.live_params` writes `risk_meta.live` (t_base, sum199/sum139 of the last complete daily closes, 201 quantiles of ln(P/SMA200), realised price from MVRV, thermocap factor, fit a/b, env/env_mv/env_mt). `app.js` riskCalc/`window.__riskLive(price)` (called from applyLiveToData) recomputes current values, the last point of risk_* series and the BTC table row; boxes repaint every ≥5 s through `.rk-wrap/.rk-host` elements' `__rk`. `live_calc` in Python is the mirror (printed as "live check" each run). Workflow push-paths now include risk_model.py.
+23. Macro from FRED (2026-12-02), ITC-style macro page (approved phase "item 6").
+    - **Data:** 19 series added to `FRED` in fetch_data.py as `data/mx_*.json`: UNRATE, SAHMREALTIME, PAYEMS, ICSA, CPILFESL, PCEPILFE, T10Y2Y, T10Y3M, RRPONTSYD, NFCI, BAMLH0A0HYM2 (FRED gives only ~3 years), DFII10, GFDEGDQ188S, GDPC1, UMCSENT, CSUSHPINSA, HOUST, TOTALSL, USREC (recession shading). Every 2 h; a missing file bypasses the 2-hour stamp. Keys in boot.js KEYS.
+    - **Charts (category macro, board first):** `macroboard` + 18 `mx*` charts (`mxunrate, mxsahm, mxpayems, mxclaims, mxcorecpi, mxcorepce, mxt10y2y, mxt10y3m, mxreal10, mxrrp, mxnfci, mxhy, mxgdp, mxdebt, mxumich, mxhouse, mxhoust, mxcredit`). Config array `MX` in app.js (window.__MX): key, FRED id, freq, transform (yoy / mchg / scale), zones [upper, colour, label he/en, meaning he/en], `sig(v, c3, c12, s, avg3)` → [−1/0/+1, why he, why en], `next` (what to watch). Chart = indicator + BTC (log, right) + recession rects + zone lines. Box (`mBox`) = latest value + date, 3M/1Y change and trend, zone meaning, signal for bitcoin with reason, what to watch, source.
+    - **Board:** score = supportive − weighing; ≥+3 tailwind, ≤−3 headwind, else mixed; rows grouped (jobs/inflation/rates/liquidity/growth/housing), click → chart. Dashboard card `macro` (cMacro) uses `window.__macroScore()`; card link → macroboard.
+    - **Texts:** texts-btc-4.js `MXE()` entries (he/en: what, how to read, why it matters for bitcoin, limits + live-box note).
+    - **At build:** score +4 (8 supportive, 4 weighing): core PCE 3.26%, real yield 2.78%, HY spread widened 2.63→3.60%, sentiment 48 falling.

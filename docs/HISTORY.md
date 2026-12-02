@@ -137,3 +137,6 @@ Trending rebuilt (data/trending.json); bubble look, fonts and header matched; se
 
 ## 2026-12-02 — Risk model (ITC-inspired)
 Summary / price / on-chain risk 0–1, time in bands, log regression, STBR, risk table for 28 assets, card + alert. See HANDOFF §14 item 22.
+
+## 2026-12-02 — Live risk + FRED macro
+Risk values follow the live price; 18 FRED macro indicators with live boxes, macro board and card. See HANDOFF §14 items 22–23.
