@@ -1459,5 +1459,5 @@
     if (location.hash === '#snap') openDash();
   }
 
-  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec, mountCbp, mountLev, levelMap, trackRecord, wyckoff };
+  window.Snap = { analyze, renderPage, renderDash, summary, plainSummary, popSpec, mountCbp, mountLev, levelMap, trackRecord, wyckoff, levData };
 })();

@@ -354,7 +354,10 @@
       let p = null;
       if (cfg.price) { p = priceLine(c, d, cfg.from, cfg.priceScale ? { scale: cfg.priceScale } : {}); items.push({ s: p, name: t('priceName'), color: COL.price, fmt: usd }); }
       let first = null, firstName = '', minT = Infinity;
-      (cfg.lines ? cfg.lines(d) : []).forEach((L) => {
+      const LS = cfg.lines ? cfg.lines(d) : [];
+      // live box input (assets/live.js): the named non-price lines of this chart and its levels
+      if (!state.thumbMode) state.__liveInfo = { lines: LS.filter((L) => L && L.data && L.data.length > 1 && L.n !== null && L.scale !== 'price').map((L) => ({ name: pick(L.n), data: L.data, fmt: L.fmt })), levels: cfg.levels || [], price: !!cfg.price };
+      LS.forEach((L) => {
         if (!L || !L.data || L.data.length < 2) return;
         const scale = L.scale === 'price' ? 'right' : overlay && (!L.scale || L.scale === 'right') ? 'left' : (L.scale || 'right');
         const s = L.base != null
@@ -3660,6 +3663,7 @@
   }
 
   // build one spec into a box; returns the built object (chart rendered)
+  window.__liveCtx = () => ({ d: state.d, at, DAY, fin, lang: I.lang, livePrice: state.live && state.live.price, pick, TX });
   function buildSpec(spec, box, thumb) {
     state.thumbMode = !!thumb;
     let built = null;
@@ -3792,8 +3796,14 @@
     window.scrollTo(0, 0);
     document.title = titleOf(id) + ' · ' + t('siteTitle');
 
+    state.__liveInfo = null;
     const built = buildSpec(spec, box, false);
     if (!built) box.replaceChildren(el('div', 'empty', t('noData')));
+    // live "what it says now" box (assets/live.js) for charts that do not draw their own
+    const liveEl = el('div', 'cp-live'); page.insertBefore(liveEl, frame);
+    const liveInfo = state.__liveInfo;
+    const paintLive = () => { try { if (!window.LiveBox || !built || frame.querySelector('.rk-now, .mx-box, .cy-box')) { liveEl.innerHTML = ''; return; } liveEl.innerHTML = window.LiveBox.html(id, spec.cat, liveInfo, box) || ''; } catch (e) { console.error('live box', id, e); liveEl.innerHTML = ''; } };
+    paintLive(); [1500, 4000, 8000].forEach((ms) => setTimeout(paintLive, ms)); clearInterval(state.liveBoxTimer); state.liveBoxTimer = setInterval(() => { if (state.current && state.current.spec === spec) paintLive(); else clearInterval(state.liveBoxTimer); }, 15000);
     state.current = { spec, built };
     if (built && built.chart) {
       const ch = built.chart;
