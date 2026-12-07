@@ -93,7 +93,7 @@ def frames(vid):
 PROMPT = """You are a senior crypto-market analyst writing for an Israeli trader who reads Hebrew.
 Watch the whole YouTube video and write a faithful, detailed summary IN HEBREW (natural, clear Hebrew; keep
 tickers, indicator names and proper nouns in English, e.g. BTC, MVRV, 200-week SMA).
-Length: about 1,100-1,300 Hebrew words in total, no more (with 4 pictures it must fit on 4 printed A4 pages). Plain text only: no markdown, no ** or #.
+Length: about 950-1,100 Hebrew words in total, no more (with 4 pictures it must fit on 4 printed A4 pages). Plain text only: no markdown, no ** or #.
 Be concrete: price levels, dates, percentages, indicator readings and the exact claims the speaker makes.
 Do not invent anything that is not in the video. Separate clearly what the speaker says from your conclusions.
 
