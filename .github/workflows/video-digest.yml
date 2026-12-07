@@ -1,0 +1,52 @@
+name: Video digest (YouTube summaries)
+
+# Every 2 hours: new long videos from the channels in scripts/video_digest.py → Hebrew 4-page summary with
+# in-video frames and conclusions (Google Gemini watches the video from its YouTube URL), published at
+# https://gagula22.github.io/btc-charts/videos/ and announced by a GitHub issue (GitHub emails the owner).
+# Needs the repository secret GEMINI_API_KEY (Settings > Secrets and variables > Actions).
+on:
+  schedule:
+    - cron: "41 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      video:
+        description: "YouTube video id(s) to summarise now, space separated (optional)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+  issues: write
+
+concurrency:
+  group: video-digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Summarise new videos
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "${{ github.event.inputs.video }}" ]; then
+            python scripts/video_digest.py --video ${{ github.event.inputs.video }} --force
+          else
+            python scripts/video_digest.py
+          fi
+      - name: Publish
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add videos
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "Video digest $(date -u '+%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 10; done
+          exit 1
