@@ -118,6 +118,22 @@ Use 6-9 sections in video order. conclusions: 5-8 bullets, practical, ending wit
 now. Add no financial-advice disclaimer (the page has one)."""
 
 
+def available_models(key):
+    """Models this key can use for generateContent, best video-capable first (flash before pro, newest first)."""
+    try:
+        j = json.loads(get("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200", headers={"x-goog-api-key": key}))
+    except Exception as e:  # noqa: BLE001
+        print(f"list models failed: {e}", file=sys.stderr)
+        return []
+    names = [m["name"].split("/", 1)[1] for m in j.get("models", []) if "generateContent" in (m.get("supportedGenerationMethods") or [])]
+    bad = ("lite", "image", "tts", "live", "embedding", "audio", "thinking", "learnlm", "gemma", "aqa", "robotics", "computer")
+    ok = [n for n in names if n.startswith("gemini") and not any(b in n for b in bad)]
+    ver = lambda n: [float(x) for x in re.findall(r"(\d+(?:\.\d+)?)", n.split("-", 2)[1] if "-" in n else "0")[:1]] or [0]
+    rank = lambda n: (0 if "flash" in n else 1, -ver(n)[0], 1 if ("preview" in n or "exp" in n) else 0, len(n))
+    print("models available: " + ", ".join(sorted(ok, key=rank)[:12]))
+    return sorted(ok, key=rank)
+
+
 def gemini(v, imgs):
     key = os.environ.get("GEMINI_API_KEY")
     if not key:
@@ -129,7 +145,8 @@ def gemini(v, imgs):
     body = json.dumps({"contents": [{"role": "user", "parts": parts}],
                        "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json", "maxOutputTokens": 16384, "mediaResolution": "MEDIA_RESOLUTION_LOW"}}).encode()
     last = None
-    for model in MODELS:
+    models = [m for m in MODELS[:1] if os.environ.get("GEMINI_MODEL")] + [m for m in available_models(key) if m not in MODELS[:1]][:4] or MODELS
+    for model in models:
         for attempt in range(3):
             try:
                 raw = get(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
@@ -142,7 +159,7 @@ def gemini(v, imgs):
                 return out
             except urllib.error.HTTPError as e:
                 msg = e.read().decode(errors="replace")[:300]
-                last = f"{model}: HTTP {e.code} {msg}"
+                last = ((last + " | ") if last else "") + f"{model}: HTTP {e.code} {msg[:160]}"
                 if e.code in (404, 400) and ("not found" in msg.lower() or "not supported" in msg.lower()):
                     break  # try the next model
                 if e.code in (429, 500, 503):
