@@ -1,18 +1,21 @@
-name: Video digest (YouTube summaries)
+name: Video digests (YouTube summaries)
 
-# Every 2 hours: new long videos from the channels in scripts/video_digest.py → Hebrew 4-page summary with
-# in-video frames and conclusions (Google Gemini watches the video from its YouTube URL), published at
-# https://gagula22.github.io/btc-charts/videos/ and announced by a GitHub issue (GitHub emails the owner).
-# Needs the repository secret GEMINI_API_KEY (Settings > Secrets and variables > Actions).
+# Every 2 hours: new videos of the followed channels (Benjamin Cowen, Crypto Crew University) are summarised in
+# Hebrew (~4 pages, real frames from the video, conclusions) by Gemini, published under /videos/ on the site, and
+# announced by a GitHub issue (GitHub emails the owner). Needs the GEMINI_API_KEY repository secret.
+# Manual run: Actions > Video digests > Run workflow, optionally with video ids.
 on:
   schedule:
     - cron: "41 */2 * * *"
   workflow_dispatch:
     inputs:
-      video:
-        description: "YouTube video id(s) to summarise now, space separated (optional)"
+      videos:
+        description: "Video ids to summarise now (space separated). Empty = check the channels."
         required: false
         default: ""
+  push:
+    branches: [main]
+    paths: ["scripts/video_digest.py", ".github/workflows/video-digest.yml"]
 
 permissions:
   contents: write
@@ -25,28 +28,26 @@ concurrency:
 jobs:
   digest:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Summarise new videos
+      - name: Summarise
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GITHUB_TOKEN: ${{ github.token }}
+          VIDEOS: ${{ github.event.inputs.videos }}
         run: |
-          if [ -n "${{ github.event.inputs.video }}" ]; then
-            python scripts/video_digest.py --video ${{ github.event.inputs.video }} --force
-          else
-            python scripts/video_digest.py
-          fi
+          if [ -n "$VIDEOS" ]; then python scripts/video_digest.py $VIDEOS; else python scripts/video_digest.py; fi
       - name: Publish
+        if: always()
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
           git add videos
           if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
-          git commit -m "Video digest $(date -u '+%Y-%m-%d %H:%M') UTC"
-          for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push && exit 0; sleep 10; done
+          git commit -m "Video digests $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0; sleep $((i*7)); done
           exit 1
