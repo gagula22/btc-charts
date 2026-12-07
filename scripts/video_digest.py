@@ -93,7 +93,7 @@ def frames(vid):
 PROMPT = """You are a senior crypto-market analyst writing for an Israeli trader who reads Hebrew.
 Watch the whole YouTube video and write a faithful, detailed summary IN HEBREW (natural, clear Hebrew; keep
 tickers, indicator names and proper nouns in English, e.g. BTC, MVRV, 200-week SMA).
-Length: about 950-1,100 Hebrew words in total, no more (with 4 pictures it must fit on 4 printed A4 pages). Plain text only: no markdown, no ** or #.
+Length: about 2,400-2,800 Hebrew words in total (with the 4 pictures the summary is printed as about 8 A4 pages). Plain text only: no markdown, no ** or #.
 Be concrete: price levels, dates, percentages, indicator readings and the exact claims the speaker makes.
 Do not invent anything that is not in the video. Separate clearly what the speaker says from your conclusions.
 
@@ -114,7 +114,7 @@ Return JSON only, exactly this shape:
  "watch_list": ["Hebrew: what to watch next, levels / dates / signals the speaker named"],
  "risks": ["Hebrew: what would prove the speaker wrong / risks he mentioned"]
 }
-Use 5-7 sections in video order, each 1-2 short paragraphs. key_numbers: at most 6. conclusions: 5-7 bullets, practical, ending with what this means for a trader
+Use 8-11 sections in video order, each 2-4 paragraphs with the speaker's reasoning and numbers. key_numbers: 6-10. conclusions: 6-9 bullets, practical, ending with what this means for a trader
 now. Add no financial-advice disclaimer (the page has one)."""
 
 
@@ -143,7 +143,7 @@ def gemini(v, imgs):
         parts += [{"text": f"Image '{name}':"}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(b).decode()}}]
     parts.append({"text": PROMPT + f"\n\nVideo title: {v['title']}\nChannel: {v['channel']}\nPublished: {v['published']}"})
     body = json.dumps({"contents": [{"role": "user", "parts": parts}],
-                       "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json", "maxOutputTokens": 16384, "mediaResolution": "MEDIA_RESOLUTION_LOW"}}).encode()
+                       "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json", "maxOutputTokens": 32768, "mediaResolution": "MEDIA_RESOLUTION_LOW"}}).encode()
     last = None
     models = [m for m in MODELS[:1] if os.environ.get("GEMINI_MODEL")] + [m for m in available_models(key) if m not in MODELS[:1]][:4] or MODELS
     for model in models:
@@ -210,7 +210,7 @@ li { margin: 4px 0; }
 a { color: #c2410c; }
 .toolbar { max-width: 210mm; margin: 16px auto 0; display: flex; gap: 10px; justify-content: flex-start; }
 .toolbar a, .toolbar button { background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; color: #111827; }
-@media print { body { background: #fff; font-size: 13px; line-height: 1.6; } figure img { max-height: 62mm; } figure { margin: 8px 0; } h2 { margin-top: 12px; font-size: 16.5px; } .doc { box-shadow: none; margin: 0; max-width: none; padding: 0; } .toolbar { display: none; } h2 { break-after: avoid; } }
+@media print { body { background: #fff; font-size: 14px; line-height: 1.7; } figure img { max-height: 95mm; } figure { margin: 10px 0; } h2 { margin-top: 14px; font-size: 17px; } .doc { box-shadow: none; margin: 0; max-width: none; padding: 0; } .toolbar { display: none; } h2 { break-after: avoid; } }
 """
 
 
@@ -273,7 +273,7 @@ def notify(v, s):
     url = SITE + v["id"] + ".html"
     concl = "\n".join(f"- {c}" for c in (s.get("conclusions") or [])[:6])
     body = json.dumps({"title": f"🎬 סיכום חדש: {v['channel']} · {s.get('title_he') or v['title']}",
-                       "body": f"{s.get('one_line', '')}\n\n**לסיכום המלא (4 עמודים, עם צילומים):** {url}\n\n**מסקנות:**\n{concl}\n\nהסרטון: https://www.youtube.com/watch?v={v['id']}\n\n(הקישור עובד אחרי כ-2 דקות, כשהאתר מתעדכן.)"}).encode()
+                       "body": f"{s.get('one_line', '')}\n\n**לסיכום המלא (כ-8 עמודים, עם צילומים):** {url}\n\n**מסקנות:**\n{concl}\n\nהסרטון: https://www.youtube.com/watch?v={v['id']}\n\n(הקישור עובד אחרי כ-2 דקות, כשהאתר מתעדכן.)"}).encode()
     hd = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json"}
     try:
         j = json.loads(get(f"https://api.github.com/repos/{repo}/issues", data=body, headers=hd))
