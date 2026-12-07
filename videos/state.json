@@ -35,5 +35,15 @@
    "wCK5y1kopss"
   ]
  },
- "done": {}
+ "done": {
+  "oGzMA9J2Qr0": {
+   "id": "oGzMA9J2Qr0",
+   "title": "Bitcoin: The Bottoming Process",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-06T19:43:19+00:00",
+   "title_he": "ביטקוין: ניתוח מעמיק של תהליך גיבוש התחתית (The Bottoming Process)",
+   "one_line": "בנג'מין קואן מסביר מדוע ביטקוין נמצא בעיצומו של תהליך גיבוש תחתית היסטורי לפי מדדי On-Chain וסיכון, ומדוע מכירה ברמות הנוכחיות מתוך פאניקה היא טעות אסטרטגית.",
+   "model": "gemini-3.6-flash"
+  }
+ }
 }
