@@ -60,7 +60,7 @@ def feed(cid):
 
 
 def is_short(v):
-    if "#short" in (v["title"] + " " + v.get("description", "")[:300]).lower():
+    if re.search(r"#\s*shorts?\b", (v["title"] + " " + v.get("description", "")[:300]).lower()):
         return True
     try:  # a Short answers on /shorts/<id>; a regular video redirects away from it
         req = urllib.request.Request(f"https://www.youtube.com/shorts/{v['id']}", headers=UA, method="HEAD")
