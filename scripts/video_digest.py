@@ -98,7 +98,10 @@ Be concrete: price levels, dates, percentages, indicator readings and the exact 
 Do not invent anything that is not in the video. Separate clearly what the speaker says from your conclusions.
 
 You also receive 4 images: the video's cover and three frames YouTube took from inside the video (about 25%,
-50% and 75% through). For each image write a Hebrew caption (2-3 sentences): what is on screen (chart, asset,
+50% and 75% through). For each of f1, f2, f3 also return chart_boxes: the bounding box of the main chart only (the plotting area with
+its axes and legend), excluding the speaker's webcam, side menus, watch lists, browser bars and page text, as
+integers 0-1000 in the order [ymin, xmin, ymax, xmax] relative to the image. If a frame has no chart, return [].
+For each image write a Hebrew caption (2-3 sentences): what is on screen (chart, asset,
 timeframe, indicator, levels) and what the speaker is arguing around that point of the video.
 
 Return JSON only, exactly this shape:
@@ -109,6 +112,7 @@ Return JSON only, exactly this shape:
  "sections": [ {"heading": "Hebrew heading", "body": "Hebrew paragraphs separated by \\n\\n", "timestamp": "mm:ss or empty"} ],
  "key_numbers": [ {"label": "Hebrew label", "value": "e.g. $46,500 / 0.25 / June 2026"} ],
  "image_captions": {"cover": "...", "f1": "...", "f2": "...", "f3": "..."},
+ "chart_boxes": {"f1": [ymin, xmin, ymax, xmax], "f2": [...], "f3": [...]},
  "speaker_view": "Hebrew paragraph: the speaker's overall stance and outlook in his own terms",
  "conclusions": ["Hebrew conclusion bullet", "..."],
  "watch_list": ["Hebrew: what to watch next, levels / dates / signals the speaker named"],
@@ -170,6 +174,36 @@ def gemini(v, imgs):
                 last = f"{model}: {e}"
                 time.sleep(10)
     raise RuntimeError("Gemini failed: " + str(last))
+
+
+def crop_charts(vid, imgs, boxes):
+    """Cut each in-video frame down to the chart Gemini located (box 0-1000: ymin, xmin, ymax, xmax)."""
+    try:
+        from PIL import Image
+    except Exception:  # noqa: BLE001
+        return imgs
+    out = []
+    for name, b in imgs:
+        bx = boxes.get(name) if isinstance(boxes, dict) else None
+        path = os.path.join(OUT, "img", vid, name + ".jpg")
+        try:
+            if bx and len(bx) == 4:
+                im = Image.open(path)
+                W, H = im.size
+                y0, x0, y1, x1 = [max(0, min(1000, int(v))) for v in bx]
+                pad = 12
+                L, Tp, Rt, Bt = max(0, x0 * W // 1000 - pad), max(0, y0 * H // 1000 - pad), min(W, x1 * W // 1000 + pad), min(H, y1 * H // 1000 + pad)
+                if Rt - L > W * 0.25 and Bt - Tp > H * 0.25:
+                    c = im.crop((L, Tp, Rt, Bt))
+                    if c.width < 1100:  # enlarge small crops for print
+                        k = 1100 / c.width
+                        c = c.resize((1100, int(c.height * k)), Image.LANCZOS)
+                    c.convert("RGB").save(path, quality=90)
+                    print(f"  cropped {name} to the chart: {c.size}")
+        except Exception as e:  # noqa: BLE001
+            print(f"  crop {name} failed: {e}", file=sys.stderr)
+        out.append((name, b))
+    return out
 
 
 def esc(s):
@@ -303,6 +337,7 @@ def process(v, st):
     print(f"summarising {v['id']} · {v['channel']} · {v['title']}")
     imgs = frames(v["id"])
     s = gemini(v, imgs)
+    imgs = crop_charts(v["id"], imgs, s.get("chart_boxes") or {})
     with open(os.path.join(OUT, v["id"] + ".html"), "w", encoding="utf-8") as f:
         f.write(render(v, s, imgs))
     st["done"][v["id"]] = {"id": v["id"], "title": v["title"], "channel": v["channel"], "published": v.get("published", ""),
