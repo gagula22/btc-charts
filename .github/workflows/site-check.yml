@@ -1,0 +1,35 @@
+name: Site check (every chart shows data)
+
+# Opens every chart of the site in a real browser (BTC, ETH, SOL, BNB) with the current data and opens a
+# GitHub issue (GitHub emails the owner) when a chart shows "no data", draws nothing or throws a JS error.
+# Added 2026-12-07 after a code change left 12 on-chain charts empty for days. See scripts/site_check.py.
+on:
+  push:
+    branches: [main]
+    paths: ["assets/**", "index.html", "scripts/site_check.py", ".github/workflows/site-check.yml"]
+  schedule:
+    - cron: "17 5,17 * * *"   # twice a day, also catches data-shape changes
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: site-check
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Render every chart
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/site_check.py BTC ETH SOL BNB

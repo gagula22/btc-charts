@@ -21,7 +21,7 @@
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
   const CAT_ORDER = ['risk', 'cycles', 'projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc'];
-  const UNAVAILABLE = { onchain: ['SOPR', 'Reserve Risk', 'STH Realized Price'], etf: ['ETF Flows'] };
+  const UNAVAILABLE = { onchain: ['Reserve Risk'], etf: ['ETF Flows'] };
 
   const COL = {
     price: '#F7931A', gold: '#B8862A', blue: '#2D5D8A', green: '#2F7D4F', red: '#A8322D', purple: '#6B4C9A',
@@ -1588,6 +1588,75 @@
         const oc = (envAt(Lv.env_mv, tm, Math.log(price / Lv.real_price)) + envAt(Lv.env_mt, tm, Math.log(Lv.thermo_k * price))) / 2;
         return { price: pr, onchain: oc, sum: (pr + oc) / 2, stbr: price / ((Lv.sum139 + price) / 140) };
       };
+      // ---- tools (2026-12-02, ITC item 7): DCA by risk level, and an exit planner (sell ladder by risk level) ----
+      add('calc', 'riskdca', (box) => riskDca(box), { wide: true, html: true });
+      add('calc', 'exitplan', (box) => exitPlan(box), { wide: true, html: true });
+      const BANDS5 = [[0, 0.2], [0.2, 0.4], [0.4, 0.6], [0.6, 0.8], [0.8, 1.01]];
+      const fx = (v, n) => (fin(v) ? Number(v).toFixed(n) : '—');
+      const riskDca = (box) => {
+        const H = he(), form = el('div', 'calc'); box.dir = H ? 'rtl' : 'ltr';
+        const asset = el('select'); [['BTC', 'ביטקוין (BTC)'], ['ETH', 'את\'ריום (ETH)'], ['SOL', 'סולנה (SOL)'], ['BNB', 'BNB']].forEach(([v, x]) => { if (v === 'BTC' || (d.c['risk_' + v.toLowerCase()] && state.raw['px_' + v.toLowerCase()])) asset.append(new Option(H ? x : v, v)); }); field(form, H ? 'נכס' : 'Asset', asset);
+        const amt = field(form, H ? 'סכום בסיס לכל קנייה ($)' : 'Base amount per buy ($)', Object.assign(el('input'), { type: 'number', min: '1', step: '1', value: '100' }));
+        const freq = el('select'); [['7', H ? 'שבועי' : 'Weekly'], ['30', H ? 'חודשי' : 'Monthly']].forEach(([v, x]) => freq.append(new Option(x, v))); field(form, H ? 'תדירות' : 'Frequency', freq);
+        const start = field(form, H ? 'תאריך התחלה' : 'Start date', Object.assign(el('input'), { type: 'date', value: '2020-01-01', min: '2012-01-01' }));
+        const mult = el('div', 'rdca-mult'); mult.innerHTML = '<b>' + (H ? 'כמה לקנות בכל רמת סיכון (פי כמה מסכום הבסיס):' : 'How much to buy at each risk level (times the base amount):') + '</b>';
+        const DEF = [3, 2, 1, 0.5, 0]; const mIn = BANDS5.map((b, i) => { const l = el('label', null, b[0].toFixed(1) + '–' + Math.min(1, b[1]).toFixed(1)); const inp = Object.assign(el('input'), { type: 'number', min: '0', step: '0.5', value: String(DEF[i]) }); l.append(inp); mult.append(l); return inp; });
+        const sellL = el('label', 'rdca-sell'); const sellOn = Object.assign(el('input'), { type: 'checkbox' }); const sellPct = Object.assign(el('input'), { type: 'number', min: '1', max: '50', step: '1', value: '5' });
+        sellL.append(sellOn, document.createTextNode(H ? ' גם למכור כשהסיכון מעל 0.8: ' : ' Also sell when risk is above 0.8: '), sellPct, document.createTextNode(H ? '% מההחזקה בכל מועד קנייה' : '% of holdings on each buy date')); mult.append(sellL);
+        const [out, cells] = outCells([['inv', H ? 'הושקע (לפי סיכון)' : 'Invested (risk-based)'], ['val', H ? 'שווי היום (לפי סיכון)' : 'Value today (risk-based)'], ['roi', H ? 'תשואה (לפי סיכון)' : 'Return (risk-based)'], ['avg', H ? 'מחיר קנייה ממוצע (לפי סיכון)' : 'Average cost (risk-based)'], ['roi0', H ? 'תשואה ב-DCA רגיל' : 'Return, plain DCA'], ['avg0', H ? 'מחיר ממוצע ב-DCA רגיל' : 'Average cost, plain DCA']]);
+        const now = el('div', 'rk-example'), lg = el('div', 'legend'), chBox = el('div', 'chart short'), note = el('p', 'muted');
+        note.textContent = H ? 'חשוב: הבדיקה משתמשת במודל הסיכון של היום, שכבר "מכיר" את כל ההיסטוריה (גם את השיאים והתחתיות שהיו). לכן התוצאות על העבר טובות יותר ממה שהיה אפשר להשיג באמת בזמן אמת. זה כלי לתכנון משמעת, לא הבטחה ולא ייעוץ השקעות.' : 'Important: the backtest uses today\'s risk model, which already "knows" all of history (including past tops and lows). So past results look better than what was really achievable in real time. It is a discipline-planning tool, not a promise or investment advice.';
+        box.replaceChildren(form, mult, now, out, lg, chBox, note);
+        const c = makeChart(chBox, {}); const sV = line(c, [], COL.gold, { w: 2 }), sI = line(c, [], COL.gold, { w: 1.2, dash: true }), sV0 = line(c, [], COL.blue, { w: 2 }), sI0 = line(c, [], COL.blue, { w: 1.2, dash: true });
+        const render = legend(c, lg, [{ s: sV, name: H ? 'שווי, לפי סיכון' : 'Value, risk-based', color: COL.gold }, { s: sI, name: H ? 'הושקע, לפי סיכון' : 'Invested, risk-based', color: COL.gold }, { s: sV0, name: H ? 'שווי, DCA רגיל' : 'Value, plain DCA', color: COL.blue }, { s: sI0, name: H ? 'הושקע, DCA רגיל' : 'Invested, plain DCA', color: COL.blue }]);
+        const run = () => {
+          const a = asset.value, R = a === 'BTC' ? d.c.risk_sum : d.c['risk_' + a.toLowerCase()], PX = a === 'BTC' ? d.P : mkCurve(state.raw['px_' + a.toLowerCase()]); if (!R || !PX) return;
+          const base = Math.max(0, +amt.value || 0), step = +freq.value || 7, mm = mIn.map((x) => Math.max(0, +x.value || 0)), sp = sellOn.checked ? Math.min(0.5, Math.max(0, (+sellPct.value || 0) / 100)) : 0;
+          let tm0 = Math.max(toT(start.value || '2020-01-01'), PX.t0, R.t0); if (!fin(tm0)) return;
+          const bandI = (r) => { let i = 0; while (i < 4 && r >= BANDS5[i][1]) i++; return i; };
+          let q = 0, inv = 0, cash = 0, q0 = 0, inv0 = 0, next = tm0; const V = [], I0 = [], V0 = [], II = [];
+          const endT = PX.t0 + (PX.v.length - 1) * DAY;
+          for (let tm = tm0; tm <= endT; tm += DAY) { const p = at(PX, tm), r = at(R, tm);
+            if (tm >= next && p > 0) { next = tm + step * DAY; q0 += base / p; inv0 += base;
+              if (fin(r)) { const k = mm[bandI(r)] * base; q += k / p; inv += k; if (sp > 0 && r >= 0.8 && q > 0) { const s = q * sp; q -= s; cash += s * p; } } }
+            if (p > 0) { V.push({ time: tm, value: q * p + cash }); II.push({ time: tm, value: inv }); V0.push({ time: tm, value: q0 * p }); I0.push({ time: tm, value: inv0 }); } }
+          const pN = PX.v[PX.v.length - 1], val = q * pN + cash, val0 = q0 * pN, roi = inv ? val / inv - 1 : NaN, roi0 = inv0 ? val0 / inv0 - 1 : NaN;
+          cells.inv.textContent = usdFull(inv); cells.val.textContent = usdFull(val); cells.roi.textContent = pctFmt(roi, 0); cells.roi.style.color = roi >= 0 ? 'var(--ok)' : 'var(--bad)';
+          cells.avg.textContent = q > 0 ? usdFull((inv - cash) / q > 0 ? (inv - cash) / q : inv / q) : '—'; cells.roi0.textContent = pctFmt(roi0, 0); cells.roi0.style.color = roi0 >= 0 ? 'var(--ok)' : 'var(--bad)'; cells.avg0.textContent = q0 > 0 ? usdFull(inv0 / q0) : '—';
+          const rN = a === 'BTC' && window.__riskMeta ? window.__riskMeta.current.sum : R.v[R.v.length - 1], kN = mm[bandI(rN)];
+          now.innerHTML = H ? '<b>מה לעשות היום לפי האסטרטגיה:</b> הסיכון של ' + a + ' עכשיו הוא <b>' + fx(rN, 2) + '</b>, כלומר תחום ' + BANDS5[bandI(rN)][0].toFixed(1) + '–' + Math.min(1, BANDS5[bandI(rN)][1]).toFixed(1) + '. לפי הטבלה שלך קונים פי ' + kN + ' מסכום הבסיס: <b>' + usdFull(kN * base) + '</b> בקנייה הבאה' + (sp > 0 && rN >= 0.8 ? ', ובנוסף מוכרים ' + Math.round(sp * 100) + '% מההחזקה.' : '.') + ' בהשוואה ל-DCA רגיל: ' + (roi > roi0 ? 'האסטרטגיה לפי סיכון הייתה מניבה תשואה גבוהה יותר (' + pctFmt(roi, 0) + ' מול ' + pctFmt(roi0, 0) + ').' : 'DCA רגיל היה מניב תשואה גבוהה יותר בתקופה הזו (' + pctFmt(roi0, 0) + ' מול ' + pctFmt(roi, 0) + ').')
+            : '<b>What to do today by the strategy:</b> ' + a + '\'s risk now is <b>' + fx(rN, 2) + '</b>, band ' + BANDS5[bandI(rN)][0].toFixed(1) + '–' + Math.min(1, BANDS5[bandI(rN)][1]).toFixed(1) + '. Your table says buy ' + kN + 'x the base: <b>' + usdFull(kN * base) + '</b> on the next buy' + (sp > 0 && rN >= 0.8 ? ', and also sell ' + Math.round(sp * 100) + '% of holdings.' : '.') + ' Versus plain DCA: ' + (roi > roi0 ? 'the risk-based strategy would have returned more (' + pctFmt(roi, 0) + ' vs ' + pctFmt(roi0, 0) + ').' : 'plain DCA would have returned more over this period (' + pctFmt(roi0, 0) + ' vs ' + pctFmt(roi, 0) + ').');
+          sV.setData(V); sI.setData(II); sV0.setData(V0); sI0.setData(I0); c.timeScale().fitContent(); render(null); c.render();
+        };
+        [asset, amt, freq, start, sellOn, sellPct].concat(mIn).forEach((i) => i.addEventListener('input', run)); run();
+        return { html: true };
+      };
+      const mkCurve = (raw) => { if (!raw || !raw.length) return null; const t0 = raw[0][0], v = []; raw.forEach(([tm, x]) => { v[Math.round((tm - t0) / DAY)] = x; }); for (let i = 1; i < v.length; i++) if (v[i] === undefined) v[i] = v[i - 1]; return { t0, v }; };
+      // exit planner: at which price would bitcoin's summary risk reach each level today (bisection on the live risk model)
+      const priceForRisk = (lvl, tm) => { const m = window.__riskMeta; if (!m || !m.live) return NaN; let lo = 100, hi = 1e8; for (let k = 0; k < 60; k++) { const mid = Math.sqrt(lo * hi); if (riskCalc(m.live, mid, tm).sum < lvl) lo = mid; else hi = mid; } return Math.sqrt(lo * hi); };
+      const exitPlan = (box) => {
+        const H = he(), form = el('div', 'calc'); box.dir = H ? 'rtl' : 'ltr';
+        const qty = field(form, H ? 'כמה ביטקוין יש לך' : 'How much bitcoin you hold', Object.assign(el('input'), { type: 'number', min: '0', step: '0.01', value: '1' }));
+        const cost = field(form, H ? 'מחיר קנייה ממוצע ($)' : 'Average purchase price ($)', Object.assign(el('input'), { type: 'number', min: '0', step: '100', value: '40000' }));
+        const LV = [0.6, 0.7, 0.8, 0.9, 0.95], DEFP = [0, 10, 20, 30, 30];
+        const lad = el('div', 'rdca-mult'); lad.innerHTML = '<b>' + (H ? 'כמה אחוז מההחזקה למכור כשהסיכון מגיע לכל רמה:' : 'What % of holdings to sell when risk reaches each level:') + '</b>';
+        const pIn = LV.map((l, i) => { const lb = el('label', null, (H ? 'סיכון ' : 'Risk ') + l.toFixed(2)); const inp = Object.assign(el('input'), { type: 'number', min: '0', max: '100', step: '5', value: String(DEFP[i]) }); lb.append(inp); lad.append(lb); return inp; });
+        const res = el('div', 'rk-host'), note = el('p', 'muted');
+        note.textContent = H ? 'איך זה מחושב: לכל רמת סיכון מוצא המחשבון את המחיר שבו הסיכון המסכם של ביטקוין יגיע לרמה הזו היום, לפי מודל הסיכון החי. ככל שהזמן עובר, קווי המודל עולים, ולכן גם המחירים בטבלה עולים מעצמם. כדאי לחזור לכלי מדי חודש. זה כלי תכנון, לא ייעוץ השקעות.' : 'How it works: for each risk level the calculator finds the price at which bitcoin\'s summary risk would reach that level today, using the live risk model. As time passes the model lines rise, so the prices in the table rise by themselves. Revisit the tool monthly. A planning tool, not investment advice.';
+        box.replaceChildren(form, lad, res, note);
+        const run = () => {
+          const m = window.__riskMeta; if (!m || !m.live) { res.innerHTML = '<p class="muted">' + (H ? 'טוען את מודל הסיכון…' : 'Loading the risk model…') + '</p>'; return; }
+          const Q = Math.max(0, +qty.value || 0), C = Math.max(0, +cost.value || 0), tm = Math.floor(Date.now() / 1000), p0 = fin(state.live && state.live.price) ? state.live.price : d.P.v[d.P.v.length - 1], r0 = m.current.sum;
+          let left = Q, cash = 0, totPct = 0; const u = (v) => usdFull(v);
+          const rows = LV.map((l, i) => { const pc = Math.max(0, +pIn[i].value || 0) / 100; totPct += pc; const pr = priceForRisk(l, tm), sell = Math.min(left, Q * pc); left -= sell; cash += sell * pr; return { l, pr, sell, proceeds: sell * pr, gain: C > 0 ? pr / C - 1 : NaN, done: r0 >= l }; });
+          res.innerHTML = '<div class="rk-example">' + (H ? 'היום: מחיר <b>' + u(p0) + '</b>, סיכון מסכם <b>' + fx(r0, 2) + '</b>. אם תמכור לפי התוכנית בכל הרמות, תקבל בסך הכול <b>' + u(cash) + '</b> ותישאר עם <b>' + left.toFixed(4) + ' BTC</b>' + (totPct > 1.0001 ? ' (שים לב: סך האחוזים מעל 100%, אז המכירה נעצרת כשנגמרים המטבעות).' : '.') : 'Today: price <b>' + u(p0) + '</b>, summary risk <b>' + fx(r0, 2) + '</b>. Selling by the plan at every level gives <b>' + u(cash) + '</b> in total and leaves <b>' + left.toFixed(4) + ' BTC</b>' + (totPct > 1.0001 ? ' (note: the percentages add up to over 100%, so selling stops when the coins run out).' : '.')) + '</div>' +
+            '<div class="rk-table" dir="' + (H ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (H ? 'רמת סיכון' : 'Risk level') + '</th><th>' + (H ? 'המחיר שבו מגיעים לרמה (היום)' : 'Price that reaches it (today)') + '</th><th>' + (H ? 'מרחק מהמחיר עכשיו' : 'Distance from price now') + '</th><th>' + (H ? 'כמה למכור' : 'How much to sell') + '</th><th>' + (H ? 'תמורה' : 'Proceeds') + '</th><th>' + (H ? 'רווח על כל מטבע מול מחיר הקנייה' : 'Gain per coin vs your cost') + '</th></tr></thead><tbody>' +
+            rows.map((r) => '<tr' + (r.done ? ' class="cy-open"' : '') + '><td><b>' + r.l.toFixed(2) + '</b>' + (r.done ? '<small class="mb-sub" style="color:#b45309">' + (H ? 'כבר מעל הרמה' : 'already above') + '</small>' : '') + '</td><td><b>' + u(r.pr) + '</b></td><td><bdi dir="ltr">' + pctFmt(r.pr / p0 - 1, 0) + '</bdi></td><td>' + r.sell.toFixed(4) + ' BTC</td><td>' + u(r.proceeds) + '</td><td><bdi dir="ltr">' + pctFmt(r.gain, 0) + '</bdi></td></tr>').join('') + '</tbody></table></div>';
+        };
+        [qty, cost].concat(pIn).forEach((i) => i.addEventListener('input', run)); run();
+        if (window.__riskMetaP) window.__riskMetaP.then(() => run());
+        return { html: true };
+      };
       window.__riskLive = (price, force) => {
         const m = window.__riskMeta, dd = state.d; if (!m || !m.live || !fin(price) || !dd) return;
         const tt = todayT(); if (tt <= m.live.t_base) return; // parameters older than today's day are not used
@@ -2636,7 +2705,7 @@
 
       // ---- on-chain cohorts (2026-12-02): data/oc_bg.json from the free BGeometrics API, refreshed once a day by the data run.
       // Free history covers the last 4 years; the file keeps every day it ever stored, so it grows over time.
-      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves)|cat-onchain)/.test(location.hash)) route(); return j; });
+      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves|sopr|sthrp)|cat-onchain)/.test(location.hash)) route(); return j; });
       const OC = () => window.__ocBg;
       const ocS = (k, f) => { const j = OC(); if (!j) return { x: [], y: [] }; const x = [], y = []; j.t.forEach((tm, i) => { const v = f ? f(j[k][i], i) : j[k][i]; if (fin(v)) { x.push(tm); y.push(v); } }); return { x, y }; };
       const ocMA = (s, n) => { const y = []; let sum = 0, q = []; s.y.forEach((v) => { q.push(v); sum += v; if (q.length > n) sum -= q.shift(); y.push(q.length >= Math.min(n, 7) ? sum / q.length : NaN); }); return { x: s.x, y }; };
@@ -2719,11 +2788,48 @@
           ocNote()]);
       }, { noAsset: true });
 
+      // 5) SOPR: are coins being sold at a profit (>1) or a loss (<1)? all coins and short-term holders, 7-day averages
+      add('onchain', 'sopr', null);
+      withBox('sopr', () => {
+        const a0 = ocS('sopr'), s0 = ocS('sthsopr'); if (!a0.x.length && !s0.x.length) return null;
+        return { traces: [ln(nm('SOPR כל השוק (ממוצע 7 יום)', 'SOPR all coins (7-day average)'), ocMA(a0, 7), '#2563eb', { w: 2, ht: '%{y:.3f}' }), ln(nm('STH-SOPR מחזיקים קצרי טווח (ממוצע 7 יום)', 'STH-SOPR short-term holders (7-day average)'), ocMA(s0, 7), '#f97316', { w: 2, ht: '%{y:.3f}' }), pxTrace(s0.x.length ? s0 : a0)],
+          layout: { legend: legendBelow, yaxis: linAx(''), yaxis2: pxAx(), xaxis: xDate(), shapes: [hline(1, '#111827', 'dash')],
+            annotations: [{ x: 0.01, xref: 'paper', y: 1, yref: 'paper', xanchor: 'left', yanchor: 'top', bgcolor: 'rgba(255,255,255,0.85)', text: nm('קו מקווקו = 1. מעל 1: מוכרים ברווח · מתחת ל-1: מוכרים בהפסד', 'Above 1: selling at a profit · below 1: selling at a loss'), font: { color: '#111827', size: 12 } }] } };
+      }, () => {
+        const s0 = ocS('sthsopr'), a0 = ocS('sopr'); if (!s0.x.length) return ''; const H = he(), m = ocMA(s0, 7).y, v = m[m.length - 1], v30 = m[Math.max(0, m.length - 31)], ma = ocMA(a0, 7).y, va = ma[ma.length - 1];
+        const below = m.slice(-60).filter((x) => x < 1).length;
+        const z = v < 0.97 ? ['מכירה בהפסד כבד', 'heavy loss-selling', '#2563eb'] : v < 1 ? ['מכירה בהפסד', 'selling at a loss', '#16a34a'] : v < 1.03 ? ['סביב האיזון', 'around break-even', '#ca8a04'] : ['מכירה ברווח', 'profit-taking', '#f97316'];
+        return cyBox(z[2], fx(v, 3), z[H ? 0 : 1], 'SOPR', [
+          H ? 'מה המדד מודד: כל מטבע שזז ברשת נמכר במחיר מסוים, ונקנה קודם במחיר אחר. SOPR = מחיר המכירה חלקי מחיר הקנייה, בממוצע לכל המטבעות שזזו באותו יום. מעל 1 = בממוצע מוכרים ברווח. מתחת ל-1 = מוכרים בהפסד. STH-SOPR (הקו הכתום) מודד רק את המחזיקים קצרי הטווח (פחות מ-155 יום), והוא הרגיש ביותר.' : 'What it measures: every coin that moves was sold at some price and bought earlier at another. SOPR = sale price / purchase price, averaged over all coins that moved that day. Above 1 = selling at a profit on average. Below 1 = selling at a loss. STH-SOPR (the orange line) covers only short-term holders (under 155 days) and is the most sensitive.',
+          H ? 'היום: STH-SOPR (ממוצע 7 יום) = ' + fx(v, 3) + ', לפני חודש ' + fx(v30, 3) + '. SOPR של כל השוק = ' + fx(va, 3) + '. ב-' + below + ' מתוך 60 הימים האחרונים הקונים החדשים מכרו בהפסד.' : 'Today: STH-SOPR (7-day average) = ' + fx(v, 3) + ', a month ago ' + fx(v30, 3) + '. All-coins SOPR = ' + fx(va, 3) + '. On ' + below + ' of the last 60 days new buyers sold at a loss.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (v < 0.97 ? 'קונים חדשים מוכרים בהפסד כבד: זו התנהגות של כניעה. בתחתיות של מחזורים זה הופיע לפני היפוך, אבל בשוק דובי הוא יכול להישאר מתחת ל-1 חודשים.' : v < 1 ? 'קונים חדשים מוכרים בהפסד. בשוק שורי זה סימן ל"תיקון שנגמר" (מי שפחד כבר מכר); בשוק דובי, כל עלייה ל-1 נוטה להיתקל במכירות של מי שרוצה "לצאת באפס".' : v < 1.03 ? 'סביב 1: השוק מאוזן. חזרה ויציבות מעל 1 אחרי תקופה מתחת היא סימן חיובי.' : 'מוכרים ברווח: שוק בריא כל עוד זה לא קיצוני. ערכים גבוהים מאוד לאורך זמן מופיעים ליד שיאים מקומיים.') : (v < 0.97 ? 'New buyers are selling at a heavy loss: capitulation behaviour. At cycle lows it came before a turn, but in a bear market it can stay below 1 for months.' : v < 1 ? 'New buyers are selling at a loss. In a bull market that marks a correction ending (the fearful have sold); in a bear market every rise to 1 tends to meet "get out at break-even" selling.' : v < 1.03 ? 'Around 1: the market is balanced. Reclaiming and holding above 1 after a spell below is a positive sign.' : 'Selling at a profit: a healthy market as long as it is not extreme. Very high values for long appear near local tops.')),
+          ocNote()]);
+      }, { noAsset: true });
+
+      // 6) short- and long-term holder realized price: the average cost of new buyers and of veterans
+      add('onchain', 'sthrp', null);
+      withBox('sthrp', () => {
+        const st = ocS('sthrp'), lt = ocS('lthrp'); if (!st.x.length) return null;
+        return { traces: [ln(nm('מחיר ביטקוין', 'Bitcoin price'), ocPx(st), '#111827', { w: 1.5, ht: '$%{y:,.0f}' }), ln(nm('עלות ממוצעת של מחזיקים קצרי טווח (STH)', 'Short-term holder cost (STH)'), st, '#f97316', { w: 2.2, ht: '$%{y:,.0f}' }), ln(nm('עלות ממוצעת של מחזיקים ארוכי טווח (LTH)', 'Long-term holder cost (LTH)'), lt, '#16a34a', { w: 2.2, ht: '$%{y:,.0f}' })],
+          layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$,.0f' }), xaxis: xDate() } };
+      }, () => {
+        const st = ocS('sthrp'), lt = ocS('lthrp'); if (!st.x.length) return ''; const H = he(), i = st.y.length - 1, sv = st.y[i], lv = lt.y[lt.y.length - 1], p = fin(state.live && state.live.price) ? state.live.price : at(BTCP, st.x[i]), q = p / sv;
+        const days = (() => { let n = 0; for (let k = i; k >= 0; k--) { const pk = at(BTCP, st.x[k]); if (!fin(pk) || (pk < st.y[k]) !== (p < sv)) break; n++; } return n; })();
+        const z = p < lv ? ['מתחת לעלות של הוותיקים', 'below veteran cost', '#2563eb'] : q < 1 ? ['קונים חדשים בהפסד', 'new buyers at a loss', '#16a34a'] : q < 1.3 ? ['מעל עלות הקונים החדשים', 'above new-buyer cost', '#ca8a04'] : ['רחוק מעל העלות', 'far above cost', '#f97316'];
+        const u = (v) => '$' + Math.round(v).toLocaleString('en-US');
+        return cyBox(z[2], u(sv), z[H ? 0 : 1], nm('עלות ממוצעת לפי סוג מחזיק', 'Average cost by holder type'), [
+          H ? 'מה המדד מודד: הקו הכתום הוא מחיר הקנייה הממוצע של מי שמחזיק פחות מ-155 יום (קונים חדשים, STH). הקו הירוק הוא של המחזיקים הוותיקים (LTH). המחיר עכשיו (' + u(p) + ') הוא ' + pcS(q - 1) + ' מהעלות של הקונים החדשים (' + u(sv) + '), וכבר ' + days + ' ימים בצד הזה של הקו. העלות של הוותיקים: ' + u(lv) + '.' : 'What it measures: the orange line is the average purchase price of holders under 155 days (new buyers, STH). The green line is that of veteran holders (LTH). Price now (' + u(p) + ') is ' + pcS(q - 1) + ' from new-buyer cost (' + u(sv) + '), on this side of the line for ' + days + ' days. Veteran cost: ' + u(lv) + '.',
+          H ? 'איך קוראים: בשוק שורי המחיר נשאר מעל הקו הכתום, והקו משמש תמיכה (תיקונים נעצרו עליו). בשוק דובי המחיר מתחתיו, והקו הופך להתנגדות: קונים חדשים שחוזרים לאפס מוכרים. ירידה עד הקו הירוק (עלות הוותיקים) הופיעה בתחתיות העמוקות של מחזורים.' : 'How to read it: in a bull market price stays above the orange line, which acts as support (corrections stopped there). In a bear market price is below it and the line turns into resistance: new buyers getting back to break-even sell. A fall to the green line (veteran cost) appeared at deep cycle lows.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (p < lv ? 'המחיר מתחת לעלות של הוותיקים: אזור נדיר של תחתיות עמוקות. היסטורית אזור קנייה לטווח ארוך.' : q < 1 ? 'המחיר מתחת לעלות של הקונים החדשים: מגמה דובית. הסימן לשינוי יהיה חזרה ויציבות מעל ' + u(sv) + '. התמיכה העמוקה היא עלות הוותיקים ב-' + u(lv) + '.' : q < 1.3 ? 'המחיר מעל עלות הקונים החדשים: מגמה שורית בריאה. כל עוד ' + u(sv) + ' מחזיק, תיקונים נקנים.' : 'המחיר רחוק מעל עלות הקונים החדשים: השוק מתוח, ותיקון חזרה לכיוון הקו הכתום סביר.') : (p < lv ? 'Price is below veteran cost: a rare deep-low zone. Historically a long-term buying zone.' : q < 1 ? 'Price is below new-buyer cost: a bearish trend. The sign of change is reclaiming and holding above ' + u(sv) + '. Deep support is veteran cost at ' + u(lv) + '.' : q < 1.3 ? 'Price is above new-buyer cost: a healthy bull trend. While ' + u(sv) + ' holds, dips get bought.' : 'Price is far above new-buyer cost: the market is stretched, and a pullback toward the orange line is likely.')),
+          ocNote()]);
+      }, { noAsset: true });
+
       // ---- on-chain asset switch (2026-12-02): BTC / ETH / SOL / BNB on every on-chain chart.
       // ETH: CoinMetrics community (eth_mvrv, eth_aa, eth_tx, eth_fee, eth_sply; realized price = price / MVRV).
       // All four: chain activity from DefiLlama (data/oc_chains.json: TVL, chain fees, DEX volume, stablecoins).
       // SOL and BNB have no free MVRV / realized-price / address data, so those charts show a note instead.
       if (!window.__ocChP) window.__ocChP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_chains.json'); if (j && j.chains) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocCh = j; if (j && /^#(c-chain|cat-onchain)/.test(location.hash)) route(); return j; });
+      // (a chart opened before oc_chains.json arrives is redrawn by the route() above)
       const chS = (a, k) => { const c = window.__ocCh && window.__ocCh.chains && window.__ocCh.chains[a]; const r = c && c[k]; return r && r.length ? { x: r.map((p) => p[0]), y: r.map((p) => p[1]) } : { x: [], y: [] }; };
       const sE = (c) => (c ? ser(c, c.v, toT('2015-08-01')) : { x: [], y: [] });
       const ethPx = () => mkC(state.raw && state.raw.px_eth);
@@ -2757,7 +2863,7 @@
         ['chainstables', 'stables', ['סטייבלקוינים על הרשת', 'Stablecoins on the network'], '#16a34a', ['איך קוראים: כמה דולרים דיגיטליים (USDT, USDC ודומיהם) יושבים על הרשת. זה "כסף מזומן" שמוכן להיכנס לקריפטו: כשהוא גדל, יש יותר כוח קנייה זמין.', 'How to read it: how many digital dollars (USDT, USDC and the like) sit on the network. It is "cash" ready to enter crypto: when it grows, more buying power is available.'], ['כוח הקנייה הזמין (סטייבלקוינים)', 'Available buying power (stablecoins)']]];
       CH.forEach(([id, k, t, col, read, what, maN]) => {
         add('onchain', id, null);
-        withBox(id, () => { const a = A(), s = chS(a, k); if (!s.x.length) return null;
+        withBox(id, () => { const a = A(), s = chS(a, k); if (!s.x.length) return k === 'stables' && a === 'BTC' && window.__ocCh ? { traces: [{ type: 'scatter', mode: 'markers', x: [0], y: [0], marker: { opacity: 0 }, hoverinfo: 'skip', showlegend: false }], layout: { xaxis: { visible: false }, yaxis: { visible: false }, annotations: [{ xref: 'paper', yref: 'paper', x: 0.5, y: 0.5, showarrow: false, font: { size: 15, color: '#475569' }, text: nm('על רשת ביטקוין עצמה כמעט אין סטייבלקוינים, ולכן אין גרף ל-BTC.<br>בחרו ETH, SOL או BNB למעלה.', 'Bitcoin\'s own network holds almost no stablecoins, so there is no BTC chart.<br>Pick ETH, SOL or BNB above.') }] } } : null;
           const tr = maN ? [ln(t[he() ? 0 : 1] + nm(' (יומי)', ' (daily)'), s, col + '55', { w: 1, ht: '$%{y:,.3s}' }), ln(nm('ממוצע 30 יום', '30-day average'), ma(s, maN), col, { w: 2.2, ht: '$%{y:,.3s}' })] : [ln(t[he() ? 0 : 1], s, col, { w: 2, ht: '$%{y:,.3s}' })];
           return { traces: tr.concat([pxT(a, s)]), layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$.2s' }), yaxis2: pxAx2(), xaxis: xDate() } };
         }, () => { const a = A(), s0 = chS(a, k); if (!s0.x.length) return window.__ocCh ? '<div class="rk-now"><p class="muted">' + (he() ? 'ל-' + a + ' אין את הנתון הזה ב-DefiLlama' + (k === 'stables' && a === 'BTC' ? ': על רשת ביטקוין עצמה כמעט אין סטייבלקוינים (הם יושבים בעיקר על את\'ריום, טרון וסולנה).' : '.') : 'DefiLlama has no such data for ' + a + (k === 'stables' && a === 'BTC' ? ': bitcoin\'s own network holds almost no stablecoins (they live mainly on Ethereum, Tron and Solana).' : '.')) + '</p></div>' : ''; const s = maN ? { x: s0.x, y: sma(s0.y, maN) } : s0;
@@ -2800,13 +2906,13 @@
       L.filter((x) => x.cat === 'onchain').forEach((s) => {
         if (s.__ocW) return; s.__ocW = true;
         if (CH_IDS.includes(s.id)) return; // chain-activity charts already follow the asset switch (withBox)
-        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves'].includes(s.id);
+        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves', 'sopr', 'sthrp'].includes(s.id);
         const altFig = OCA[s.id] ? figure(() => OCA[s.id].fig(A())) : null;
         const orig = s.build;
-        s.build = (box) => {
-          if (state.thumbMode) return orig(box);
+        s.build = (box, ...rest) => {
+          if (state.thumbMode) return orig(box, ...rest);
           const a = A(), head = el('div', 'oc-head'); head.dir = he() ? 'rtl' : 'ltr'; head.innerHTML = chips(s.id).replace(/<span class="muted">[^<]*<\/span>/, '');
-          if (a === 'BTC') { const r = orig(box); let n = 0; const put = () => { if (box.parentElement) { if (!box.parentElement.querySelector(':scope > .oc-head')) box.parentElement.insertBefore(head, box); } else if (n++ < 60) requestAnimationFrame(put); }; put(); return r; }
+          if (a === 'BTC') { const r = orig(box, ...rest); let n = 0; const put = () => { if (box.parentElement) { if (!box.parentElement.querySelector(':scope > .oc-head')) box.parentElement.insertBefore(head, box); } else if (n++ < 60) requestAnimationFrame(put); }; put(); return r; }
           if (a === 'ETH' && altFig) { const top = el('div', 'rk-wrap'); let h = ''; try { h = OCA[s.id].box(); } catch (_) { h = ''; } top.innerHTML = head.outerHTML + h; box.append(top); const plot = el('div', 'ef-plot'); box.append(plot); return altFig(plot) || { html: true }; }
           const H = he(), msg = el('div', 'rk-wrap');
           msg.innerHTML = head.outerHTML + '<div class="rk-now" dir="' + (H ? 'rtl' : 'ltr') + '"><div class="rk-t"><h4>' + (H ? 'המדד הזה לא זמין ל-' + a : 'This metric is not available for ' + a) + '</h4><p>' + (H ? (a === 'ETH' ? 'זה מדד שנבנה במיוחד לרשת של ביטקוין (למשל לפי גיל המטבעות, הכורים או מבנה ה-UTXO), ואין לו מקבילה חינמית לאת\'ריום.' : 'ל-' + a + ' אין מקור חינמי לנתוני און-צ\'יין כמו MVRV, Realized Price או כתובות פעילות (CoinMetrics החינמי לא מכסה אותו). יש לו כן נתוני פעילות של הרשת מ-DefiLlama.') : (a === 'ETH' ? 'This metric is built specifically for bitcoin\'s network (e.g. coin age, miners or the UTXO model) and has no free equivalent for Ethereum.' : a + ' has no free source for on-chain data such as MVRV, realized price or active addresses (the free CoinMetrics tier does not cover it). It does have network-activity data from DefiLlama.')) + '</p><p><b>' + (H ? 'גרפים שזמינים ל-' + a + ': ' : 'Charts available for ' + a + ': ') + '</b>' + availList(a) + '</p><p class="muted">' + (H ? 'בחרו BTC למעלה כדי לראות את הגרף הזה לביטקוין.' : 'Pick BTC above to see this chart for bitcoin.') + '</p></div></div>';
@@ -3145,12 +3251,12 @@
       const wrapBox = (id, boxFn, plain) => {
         const s = L.find((x) => x.id === id); if (!s || !s.build) return;
         const orig = s.build;
-        s.build = (box, lg) => {
-          if (state.thumbMode) return orig(box, lg);
+        s.build = (box, lg, ...rest) => {
+          if (state.thumbMode) return orig(box, lg, ...rest);
           const top = el('div', 'rk-wrap'); let h = ''; try { h = boxFn(); } catch (e) { h = ''; }
           top.innerHTML = h; top.__rk = () => { try { const x = boxFn(); if (x) top.innerHTML = x; } catch (_) { /* ignore */ } };
           const plot = el('div', plain ? 'pj-plain' : 'ef-plot'); box.append(top, plot);
-          return orig(plot, lg);
+          return orig(plot, lg, ...rest);
         };
         delete s.html;
       };
@@ -3746,7 +3852,7 @@
   const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
     thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
     ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'],
-    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
+    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
     chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
   const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };
   const FRESH_CAT = { mining: ['hash_rate', 'difficulty', 'miners_revenue'], etf: ['ibit', 'fbtc', 'gbtc'], risk: ['risk', 'price'], macro: ['us_m2'], onchain: ['price'] };

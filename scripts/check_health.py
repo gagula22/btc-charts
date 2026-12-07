@@ -70,7 +70,7 @@ def max_data_age(gap, src):
     if src == "Yahoo Finance":
         return 5          # weekends and US holidays
     if gap is None or gap <= 1.5:
-        return 12 if src == "FRED" else 3   # daily; FRED posts some daily series (FX) once a week
+        return 17 if src == "FRED" else 3   # daily; FRED posts some daily series (FX) once a week, later around holidays
 
     if gap <= 8:
         return 16         # weekly

@@ -1521,6 +1521,48 @@ What you see: the purple line = the daily ratio, dark purple = 30-day average (l
     `Purpose: see who holds the bitcoin: long-term holders or traders and new buyers, and where supply is flowing.
 
 What you see: coloured layers that add up to 100% of supply. Red = moved in the last month, orange = 1–6 months, yellow = 6–12 months, light green = 1–2 years, green = 2–5 years, dark blue = over 5 years. The grey line = price (right axis).`);
+  OCE('sopr', ['SOPR ו-STH-SOPR (רווח או הפסד במכירה)', 'SOPR and STH-SOPR (profit or loss on sale)'], ['האם המטבעות שזזים היום נמכרים ברווח או בהפסד, לכל השוק ולמחזיקים קצרי טווח.', 'Whether coins moving today are sold at a profit or a loss, for the whole market and for short-term holders.'],
+    `מה זה: SOPR (Spent Output Profit Ratio) = מחיר המכירה של מטבע חלקי המחיר שבו הוא נקנה, בממוצע לכל המטבעות שזזו ביום. STH-SOPR = אותו חישוב רק למטבעות שהוחזקו פחות מ-155 יום.
+
+איך קוראים: הקו המקווקו הוא 1. מעל 1 = בממוצע מוכרים ברווח. מתחת ל-1 = מוכרים בהפסד. בשוק שורי, ירידה קצרה מתחת ל-1 מסמנת שהפוחדים כבר מכרו, וזה היה זמן טוב לקנות. בשוק דובי, 1 משמש תקרה: מי שחוזר לנקודת האיזון מוכר.
+
+קריטריונים להצלחה: המדד "עובד" אם ירידות של STH-SOPR מתחת ל-1 בשוק שורי מופיעות ליד תחתיות של תיקונים, ואם בשוק דובי המדד נדחה מ-1 שוב ושוב עד ששוק משנה כיוון.
+
+מגבלות: העברות בין ארנקים של אותו אדם נספרות כ"מכירה". המדד רועש מיום ליום, ולכן בגרף מוצג ממוצע 7 ימים.`,
+    `What it is: SOPR (Spent Output Profit Ratio) = a coin's sale price divided by the price it was bought at, averaged over all coins moved that day. STH-SOPR = the same for coins held under 155 days.
+
+How to read it: the dashed line is 1. Above 1 = selling at a profit on average. Below 1 = selling at a loss. In a bull market a brief dip below 1 shows the fearful have sold, which was a good time to buy. In a bear market 1 acts as a ceiling: those back at break-even sell.
+
+Success criteria: it "works" if STH-SOPR dips below 1 in a bull market line up with correction lows, and if in a bear market it is rejected at 1 again and again until the trend turns.
+
+Limits: transfers between one person's own wallets count as "sales". The metric is noisy day to day, so the chart shows a 7-day average.`);
+  PRE('sopr', `המטרה: לדעת אם המוכרים בשוק מממשים רווחים או נכנעים בהפסד, וזה עוזר לזהות סוף של תיקון או התחלה של כניעה.
+
+מה רואים בגרף: הקו הכחול = SOPR של כל השוק, הקו הכתום = STH-SOPR של המחזיקים קצרי הטווח (שניהם ממוצע 7 יום, ציר שמאלי). הקו המקווקו השחור = 1, נקודת האיזון. הקו האפור = מחיר ביטקוין (ציר ימני).`,
+    `Purpose: know whether sellers are taking profit or capitulating at a loss, which helps spot the end of a correction or the start of capitulation.
+
+What you see: the blue line = SOPR of the whole market, the orange line = STH-SOPR of short-term holders (both 7-day averages, left axis). The black dashed line = 1, break-even. The grey line = bitcoin's price (right axis).`);
+  OCE('sthrp', ['עלות ממוצעת של מחזיקים קצרי וארוכי טווח (STH / LTH Realized Price)', 'Short- and Long-Term Holder Realized Price (STH / LTH)'], ['מחיר הקנייה הממוצע של הקונים החדשים ושל המחזיקים הוותיקים, מול מחיר ביטקוין.', 'The average purchase price of new buyers and of veteran holders, against bitcoin\'s price.'],
+    `מה זה: STH Realized Price = המחיר הממוצע שבו נקנו המטבעות שמוחזקים פחות מ-155 יום. LTH Realized Price = אותו דבר למטבעות שמוחזקים יותר מ-155 יום.
+
+איך קוראים: הקו הכתום (קונים חדשים) הוא קו המגמה של השוק. מעליו = שוק שורי, והקו תומך בתיקונים. מתחתיו = שוק דובי, והקו הופך להתנגדות. הקו הירוק (ותיקים) הוא רצפה עמוקה: המחיר ירד עד אליו רק בתחתיות של מחזורים.
+
+קריטריונים להצלחה: המדד "עובד" אם תיקונים בשוק שורי נעצרים סביב הקו הכתום, ואם מעבר חד ומתמשך מתחתיו מסמן תחילת שוק דובי (כך היה באמצע 2022 ובסוף 2025).
+
+מגבלות: ההיסטוריה החינמית מתחילה בסוף 2022, ולכן רואים בעיקר את המחזור הנוכחי. סף 155 הימים הוא מוסכמה של התעשייה, לא חוק טבע.`,
+    `What it is: STH Realized Price = the average price at which coins held under 155 days were bought. LTH Realized Price = the same for coins held over 155 days.
+
+How to read it: the orange line (new buyers) is the market's trend line. Above it = a bull market, with the line supporting corrections. Below it = a bear market, with the line turning into resistance. The green line (veterans) is a deep floor: price fell to it only at cycle lows.
+
+Success criteria: it "works" if bull-market corrections stop around the orange line, and a sharp, lasting break below it marks the start of a bear market (as in mid-2022 and late 2025).
+
+Limits: free history starts in late 2022, so mainly the current cycle is visible. The 155-day threshold is an industry convention, not a law of nature.`);
+  PRE('sthrp', `המטרה: לדעת באיזה צד של העלות של הקונים החדשים המחיר נמצא: זה אחד המדדים הפשוטים והאמינים לזיהוי שוק שורי או דובי.
+
+מה רואים בגרף: הקו השחור = מחיר ביטקוין. הקו הכתום = העלות הממוצעת של מחזיקים קצרי טווח (STH). הקו הירוק = העלות הממוצעת של מחזיקים ארוכי טווח (LTH). ציר לוגריתמי.`,
+    `Purpose: know which side of new buyers' cost price is on: one of the simplest, most reliable gauges of a bull or bear market.
+
+What you see: the black line = bitcoin's price. The orange line = the average cost of short-term holders (STH). The green line = the average cost of long-term holders (LTH). Log axis.`);
   // ----- chain activity for BTC / ETH / SOL / BNB (2026-12-02): DefiLlama -----
   const CHL = ['\n\nמקור: DefiLlama (חינמי, בלי מפתח), מתעדכן כל 6 שעות. בגרף יש בחירה בין BTC, ETH, SOL ו-BNB.', '\n\nSource: DefiLlama (free, no key), refreshed every 6 hours. The chart lets you pick BTC, ETH, SOL or BNB.'];
   const CHE = (id, t, d, h, e, ph, pe) => { CYE(id, t, d, h + CHL[0], e + CHL[1]); PRE(id, ph, pe); };
@@ -1608,4 +1650,47 @@ Limits: bitcoin's own network holds almost no stablecoins, so BTC has no data. S
     `Purpose: know how much buying power the network has: how much "cash" is waiting on the side.
 
 What you see: the green line = stablecoin value in dollars (left axis, log). The grey line = the coin's price (right axis).`);
+  // ----- tools (2026-12-07): DCA by risk level, exit planner -----
+  CYE('riskdca', ['DCA לפי רמת סיכון', 'DCA by Risk Level'], ['קנייה קבועה שמשתנה לפי רמת הסיכון: יותר כשזול, פחות או בכלל לא כשיקר. כולל השוואה ל-DCA רגיל.', 'A regular buy that scales with the risk level: more when cheap, less or nothing when expensive. Compared with plain DCA.'],
+    `מה זה: במקום לקנות את אותו סכום בכל פעם (DCA רגיל), קונים לפי רמת הסיכון של אותו יום. ברירת המחדל: פי 3 מהסכום כשהסיכון 0–0.2, פי 2 ב-0.2–0.4, פי 1 ב-0.4–0.6, חצי ב-0.6–0.8, ולא קונים בכלל מעל 0.8. אפשר לשנות כל מכפיל, ולהוסיף מכירה חלקית כשהסיכון מעל 0.8.
+
+איך משתמשים: בוחרים נכס, סכום בסיס, תדירות ותאריך התחלה. המחשבון מריץ את האסטרטגיה על ההיסטוריה ומשווה אותה ל-DCA רגיל באותם מועדים. בתיבה הצהובה כתוב כמה לקנות בקנייה הבאה לפי הסיכון של היום.
+
+קריטריונים להצלחה: האסטרטגיה "עובדת" אם המחיר הממוצע שלה נמוך מזה של DCA רגיל והתשואה שלה גבוהה יותר, ברוב תקופות ההתחלה, ולא רק בתקופה אחת שנבחרה.
+
+מגבלות: מודל הסיכון של היום "מכיר" את כל ההיסטוריה, ולכן הבדיקה על העבר אופטימית. סכום ההשקעה הכולל משתנה (בתקופות זולות משקיעים יותר), ולכן משווים תשואה באחוזים ומחיר ממוצע, לא רק סכומים. זה לא ייעוץ השקעות.`,
+    `What it is: instead of buying the same amount each time (plain DCA), buy according to that day's risk level. Default: 3x the amount at risk 0–0.2, 2x at 0.2–0.4, 1x at 0.4–0.6, half at 0.6–0.8, and nothing above 0.8. Every multiplier can be changed, and partial selling above 0.8 can be added.
+
+How to use it: pick an asset, base amount, frequency and start date. The calculator runs the strategy over history and compares it with plain DCA on the same dates. The yellow box says how much to buy on the next buy at today's risk.
+
+Success criteria: the strategy "works" if its average cost is lower than plain DCA and its return higher, for most start dates, not just one chosen period.
+
+Limits: today's risk model "knows" all of history, so the backtest is optimistic. Total invested differs (more is invested in cheap periods), so compare percentage return and average cost, not just amounts. Not investment advice.`);
+  PRE('riskdca', `המטרה: להפוך את רמת הסיכון לתוכנית קנייה ממושמעת: לקנות יותר כשזול ופחות כשיקר, בלי לנחש.
+
+מה רואים: טופס הגדרות, טבלת מכפילים לכל רמת סיכון, תיבה צהובה עם "מה לקנות היום", שש תוצאות (שלוש לאסטרטגיה ושלוש ל-DCA רגיל), וגרף: קו זהב = שווי התיק לפי סיכון, קו כחול = שווי ב-DCA רגיל. הקווים המקווקווים = כמה הושקע.`,
+    `Purpose: turn the risk level into a disciplined buying plan: buy more when cheap and less when expensive, without guessing.
+
+What you see: a settings form, a multiplier table per risk level, a yellow "what to buy today" box, six results (three for the strategy, three for plain DCA) and a chart: gold line = portfolio value, risk-based; blue line = value with plain DCA. Dashed lines = amount invested.`);
+  CYE('exitplan', ['מתכנן יציאה לפי רמת סיכון', 'Exit Planner by Risk Level'], ['תוכנית מכירה הדרגתית: כמה ביטקוין למכור בכל רמת סיכון, ובאיזה מחיר היום כל רמה תגיע.', 'A gradual selling plan: how much bitcoin to sell at each risk level, and at what price each level would be reached today.'],
+    `מה זה: מזינים כמה ביטקוין יש לכם, מחיר קנייה ממוצע, וכמה אחוז למכור בכל רמת סיכון (0.6, 0.7, 0.8, 0.9, 0.95). המחשבון מוצא לכל רמה את המחיר שבו הסיכון המסכם של ביטקוין יגיע אליה היום, לפי מודל הסיכון החי, ומחשב כמה תמכרו, כמה תקבלו ומה הרווח מול מחיר הקנייה.
+
+איך משתמשים: קובעים מראש "סולם יציאה", ובכל פעם שהסיכון מגיע לרמה מוכרים את החלק שהוגדר. כך לא צריך לנחש את השיא, והרגש לא מנהל את ההחלטה. המחירים בטבלה עולים מעצמם עם הזמן, כי קווי המודל עולים, ולכן כדאי לחזור לכלי מדי חודש.
+
+קריטריונים להצלחה: התוכנית "עובדת" אם רוב המכירות קורות ברמות סיכון גבוהות (0.8 ומעלה), כלומר באזורים שבהם היסטורית היו שיאים, ולא בפאניקה בזמן ירידות.
+
+מגבלות: המחיר לכל רמה נכון להיום. בפועל הרמה תגיע בעתיד, כשקווי המודל יהיו גבוהים יותר. מודל הסיכון יכול לטעות, ובמחזור עם תשואה פוחתת הסיכון אולי לא יגיע ל-0.95 בכלל. זה לא ייעוץ השקעות.`,
+    `What it is: enter how much bitcoin you hold, your average cost and what % to sell at each risk level (0.6, 0.7, 0.8, 0.9, 0.95). For each level the calculator finds the price at which bitcoin's summary risk would reach it today, using the live risk model, and computes how much you sell, what you receive and the gain versus your cost.
+
+How to use it: set an "exit ladder" in advance, and each time risk reaches a level sell the set part. That way you do not need to guess the top, and emotion does not run the decision. Prices in the table rise by themselves over time, since the model lines rise, so revisit monthly.
+
+Success criteria: the plan "works" if most sales happen at high risk levels (0.8 and up), the zones where tops formed historically, and not in panic during declines.
+
+Limits: the price per level is as of today. In practice the level will come in the future, when the model lines are higher. The risk model can be wrong, and with diminishing returns risk may never reach 0.95. Not investment advice.`);
+  PRE('exitplan', `המטרה: לתכנן מראש מתי ובאיזה קצב לממש רווחים, לפי רמות סיכון ולא לפי תחושות.
+
+מה רואים: טופס (כמות, מחיר קנייה ואחוזי מכירה לכל רמה), תיבה צהובה עם סיכום (סך התמורה וכמה ביטקוין יישארו), וטבלה: לכל רמת סיכון, המחיר שבו מגיעים אליה היום, המרחק מהמחיר הנוכחי, כמה למכור, התמורה והרווח מול מחיר הקנייה.`,
+    `Purpose: plan in advance when and how fast to take profit, by risk levels rather than feelings.
+
+What you see: a form (amount, cost and sell % per level), a yellow summary box (total proceeds and how much bitcoin remains) and a table: for each risk level, the price that reaches it today, the distance from price now, how much to sell, the proceeds and the gain versus your cost.`);
 })(window.TX);
