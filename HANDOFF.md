@@ -1,3 +1,5 @@
+> **כלל ראשון לכל סוכן: לכתוב למשה רק בעברית — כל תשובה, כל עדכון קצר באמצע עבודה, כל הודעה. אנגלית רק אם הוא מבקש במפורש. הוא ביקש את זה פעמים רבות.**
+
 # btc-charts — project handoff (master document)
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
