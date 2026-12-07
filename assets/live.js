@@ -39,9 +39,9 @@
 
   const CFG = {
     // ---- moving averages ----
-    wma200: { a: 'ma', z: MAZ(1, 2.5), f: ['ממוצע 200 שבועות הוא רצפת המחזור ההיסטורית: מעט מאוד ימים נסגרו מתחתיו. שימו לב למרחק ממנו ולשיפוע שלו.', 'The 200-week average is the historical cycle floor: very few days closed below it. Watch the distance from it and its slope.'] },
-    wma100: { a: 'ma', z: MAZ(0.95, 2) }, wma50: { a: 'ma', z: MAZ(0.95, 1.6) }, wma300: { a: 'ma', z: MAZ(1, 3) },
-    ma1y: { a: 'ma', z: MAZ(0.85, 1.8) }, ma2y: { a: 'ma', z: MAZ(1, 2.5), f: ['מכפיל ממוצע שנתיים: מתחת לקו הממוצע = אזור צבירה היסטורי, מעל פי 5 מהממוצע = אזור שיאים.', 'The 2-year MA multiplier: below the average = historical accumulation zone, above 5x = top zone.'] },
+    wma200: { a: 'ma', z: MAZ(0.85, 2.5), f: ['ממוצע 200 שבועות הוא רצפת המחזור ההיסטורית: מעט מאוד ימים נסגרו מתחתיו. שימו לב למרחק ממנו ולשיפוע שלו.', 'The 200-week average is the historical cycle floor: very few days closed below it. Watch the distance from it and its slope.'] },
+    wma100: { a: 'ma', z: MAZ(0.95, 2) }, wma50: { a: 'ma', z: MAZ(0.95, 1.6) }, wma300: { a: 'ma', z: MAZ(0.9, 3) },
+    ma1y: { a: 'ma', z: MAZ(0.85, 1.8) }, ma2y: { a: 'ma', z: MAZ(0.85, 2.5), f: ['מכפיל ממוצע שנתיים: מתחת לקו הממוצע = אזור צבירה היסטורי, מעל פי 5 מהממוצע = אזור שיאים.', 'The 2-year MA multiplier: below the average = historical accumulation zone, above 5x = top zone.'] },
     ma4y: { a: 'val', n: /מכפיל|multiple/i, z: [z(1, G, 'מתחת לממוצע 4 שנים', 'below the 4-year average', 'המחיר מתחת לממוצע 4 השנים: היה קורה רק בתחתיות מחזור.', 'Price below the 4-year average: happened only at cycle lows.'), z(2.5, Y, 'רגיל', 'normal'), z(INF, R, 'מתוח', 'stretched')], hot: 'hi' },
     golden: { a: 'ma', z: MAZ(0.9, 1.6) }, bmsb: { a: 'ma', z: MAZ(0.95, 1.25), f: ['רצועת התמיכה של שוק שורי (ממוצעי 20-21 שבועות): בשוק שורי המחיר נשען עליה; איבוד שלה לכמה שבועות סימן בעבר מעבר לשוק דובי.', 'The bull market support band (20-21 week averages): in bull markets price leans on it; losing it for several weeks marked a turn to a bear market.'] },
     goldencross: { a: 'ma', m: 1, z: MAZ(0.9, 1.3), f: ['כאן הממוצע הנבחר הוא 200 יום. החיתוך של 50 מעל 200 ("צלב הזהב") ומתחת ("צלב המוות") מאשר מגמה, אבל מאחר.', 'The average used here is the 200-day. 50 crossing above 200 ("golden cross") or below ("death cross") confirms a trend, but late.'] },
@@ -50,7 +50,7 @@
     wmagrowth: { a: 'act', f: ['קצב העלייה החודשי של ממוצע 200 שבועות: האצה חדה סימנה בעבר שלב מאוחר של שוק שורי.', 'The monthly growth of the 200-week average: sharp acceleration marked late bull phases in the past.'] },
     mayer: { a: 'val', n: /מאייר|mayer/i, z: [z(0.8, G, 'זול מאוד', 'very cheap', 'המחיר נמוך ב-20% ויותר מממוצע 200 יום: היסטורית אזור קנייה מצוין לטווח ארוך.', 'Price is 20%+ below the 200-day average: historically an excellent long-term buying zone.'), z(1, B, 'מתחת לממוצע', 'below average', 'המחיר מתחת לממוצע 200 יום: שוק חלש, אבל לא קיצוני.', 'Price is below the 200-day average: a weak market, not extreme.'), z(1.5, Y, 'רגיל', 'normal', 'המחיר מעל הממוצע בטווח הרגיל של שוק בריא.', 'Price is above the average within the normal range of a healthy market.'), z(2.4, O, 'מתוח', 'stretched', 'המחיר מתוח מעל הממוצע. לא קיצון, אבל זהירות.', 'Price is stretched above the average. Not extreme, but caution.'), z(INF, R, 'חום יתר', 'overheated', 'מעל 2.4: אזור השיאים ההיסטורי של ביטקוין.', 'Above 2.4: bitcoin\'s historical top zone.')], hot: 'hi' },
     mayerbands: { a: 'ma', z: MAZ(0.8, 2.4) }, mult90: { a: 'val', n: /מכפיל|multiple/i, z: [z(0.85, G, 'זול', 'cheap'), z(1.15, Y, 'רגיל', 'normal'), z(INF, R, 'מתוח', 'stretched')], hot: 'hi' }, heat200: { a: 'act', f: ['צבע המפה הוא קצב השינוי החודשי של ממוצע 200 שבועות. אדום = עלייה מהירה (מחומם).', 'The heatmap colour is the monthly change of the 200-week average. Red = fast rise (hot).'] },
-    pitop: { a: 'ma', z: MAZ(0.8, 0.97) }, pibottom: { a: 'ma', z: MAZ(1, 2) }, pitopbottom: { a: 'ma', z: MAZ(0.8, 1.6) },
+    pitop: { a: 'ma', z: MAZ(0.8, 0.97) }, pibottom: { a: 'ma', z: MAZ(0.9, 2) }, pitopbottom: { a: 'ma', z: MAZ(0.8, 1.6) },
     // ---- indicators ----
     rsid: { a: 'osc', z: RSI, hot: 'hi', f: ['RSI יומי מגיב מהר ומתאים לטווח של ימים עד שבועות. איתות חזק = דיברגנס: מחיר עושה שפל חדש ו-RSI לא.', 'Daily RSI reacts fast and suits a horizon of days to weeks. A strong signal = divergence: price makes a new low and RSI does not.'] },
     rsiw: { a: 'osc', z: RSI, hot: 'hi', f: ['RSI שבועי מתאים למגמה של חודשים. מתחת ל-30 שבועי קרה רק בתחתיות של מחזורים.', 'Weekly RSI suits a trend of months. Below 30 weekly happened only at cycle lows.'] },
@@ -68,27 +68,28 @@
     zprice: { a: 'osc', z: [z(-1, G, 'זול', 'cheap', 'המחיר נמוך מהממוצע השנתי ביותר מסטיית תקן.', 'Price is more than one standard deviation below the yearly average.'), z(1, Y, 'רגיל', 'normal'), z(2, O, 'גבוה', 'high'), z(INF, R, 'קיצוני', 'extreme')], hot: 'hi' },
     beam: { a: 'val', z: [z(0.4, G, 'זול', 'cheap'), z(0.8, Y, 'רגיל', 'normal'), z(INF, R, 'יקר', 'expensive')], hot: 'hi' },
     temperature: { a: 'val', z: [z(1, G, 'קר', 'cold'), z(4, Y, 'פושר', 'mild'), z(6, O, 'חם', 'warm'), z(INF, R, 'רותח', 'hot')], hot: 'hi' },
-    fng: { a: 'osc', z: [z(25, G, 'פחד קיצוני', 'extreme fear', 'השוק בפחד קיצוני: היסטורית קנייה בפחד קיצוני הניבה תשואות טובות לטווח של חודשים.', 'Extreme fear: historically, buying in extreme fear paid well over months.'), z(45, B, 'פחד', 'fear'), z(55, Y, 'ניטרלי', 'neutral'), z(75, O, 'חמדנות', 'greed'), z(INF, R, 'חמדנות קיצונית', 'extreme greed', 'חמדנות קיצונית: היסטורית זמן לזהירות ולמימוש חלקי.', 'Extreme greed: historically a time for caution and partial profit-taking.')], hot: 'hi' },
+    fng: { a: 'osc', n: /מדד F&G|F&G Index|Fear & Greed Index/i, z: [z(25, G, 'פחד קיצוני', 'extreme fear', 'השוק בפחד קיצוני: היסטורית קנייה בפחד קיצוני הניבה תשואות טובות לטווח של חודשים.', 'Extreme fear: historically, buying in extreme fear paid well over months.'), z(45, B, 'פחד', 'fear'), z(55, Y, 'ניטרלי', 'neutral'), z(75, O, 'חמדנות', 'greed'), z(INF, R, 'חמדנות קיצונית', 'extreme greed', 'חמדנות קיצונית: היסטורית זמן לזהירות ולמימוש חלקי.', 'Extreme greed: historically a time for caution and partial profit-taking.')], hot: 'hi' },
     fng100: { a: 'osc', z: [z(25, G, 'פחד קיצוני', 'extreme fear'), z(45, B, 'פחד', 'fear'), z(55, Y, 'ניטרלי', 'neutral'), z(75, O, 'חמדנות', 'greed'), z(INF, R, 'חמדנות קיצונית', 'extreme greed')], hot: 'hi' },
     funding: { a: 'osc', z: [z(-0.005, G, 'שלילי', 'negative', 'השורטים משלמים ללונגים: השוק ממונף לירידה. סחיטת שורטים (קפיצה חדה) אפשרית.', 'Shorts pay longs: the market is leveraged short. A short squeeze (sharp jump) is possible.'), z(0.012, Y, 'רגיל', 'normal', 'מימון רגיל: אין עודף מינוף לאחד הצדדים.', 'Normal funding: no excess leverage on either side.'), z(0.03, O, 'גבוה', 'high', 'הלונגים משלמים הרבה: יש עודף מינוף ללונג.', 'Longs pay a lot: excess long leverage.'), z(INF, R, 'קיצוני', 'extreme', 'מימון קיצוני: עודף לונגים ממונפים. בעבר הקדים "ניקוי" חד של לונגים.', 'Extreme funding: crowded leveraged longs. In the past it preceded a sharp long flush.')], hot: 'hi', u: '%' },
     // ---- on-chain (BTC) ----
-    realized: { a: 'ma', z: MAZ(1, 2.5), f: ['Realized Price הוא העלות הממוצעת של כל המחזיקים. מתחתיו השוק כולו בהפסד, שם היו תחתיות 2015, 2018, 2022.', 'Realized price is the average cost of all holders. Below it the whole market is at a loss: the 2015, 2018 and 2022 lows.'] },
-    mvrvbands: { a: 'ma', z: MAZ(1, 2.5) }, deltatop: { a: 'ma', m: 0, z: MAZ(0.4, 0.8) },
-    mvrv: { a: 'val', z: [z(1, G, 'מתחת לעלות', 'below cost', 'השוק מתחת לעלות הממוצעת של המחזיקים: אזור התחתיות ההיסטורי.', 'The market is below holders\' average cost: the historical bottom zone.'), z(1.5, B, 'זול', 'cheap'), z(2.4, Y, 'רגיל', 'normal'), z(3.2, O, 'מתוח', 'stretched'), z(INF, R, 'חום יתר', 'overheated', 'מעל 3.2: אזור שיאי המחזור.', 'Above 3.2: the cycle-top zone.')], hot: 'hi' },
+    realized: { a: 'ma', n: /מחיר ממומש|Realized Price|^Realized$/i, z: MAZ(0.85, 2.5), f: ['Realized Price הוא העלות הממוצעת של כל המחזיקים. מתחתיו השוק כולו בהפסד, שם היו תחתיות 2015, 2018, 2022.', 'Realized price is the average cost of all holders. Below it the whole market is at a loss: the 2015, 2018 and 2022 lows.'] },
+    deltatop: { a: 'ma', m: 0, n: /Delta/i, z: MAZ(0.85, 2.5), f: ['Delta Price היה רצפת התחתיות של מחזורים קודמים; Top Price סימן את השיאים.', 'Delta Price was the floor of past cycle lows; Top Price marked the tops.'] },
+    mvrv: { a: 'val', pos: true, n: /^MVRV$/i, z: [z(1, G, 'מתחת לעלות', 'below cost', 'השוק מתחת לעלות הממוצעת של המחזיקים: אזור התחתיות ההיסטורי.', 'The market is below holders\' average cost: the historical bottom zone.'), z(1.5, B, 'זול', 'cheap'), z(2.4, Y, 'רגיל', 'normal'), z(3.2, O, 'מתוח', 'stretched'), z(INF, R, 'חום יתר', 'overheated', 'מעל 3.2: אזור שיאי המחזור.', 'Above 3.2: the cycle-top zone.')], hot: 'hi' },
+    mvrvbands: { a: 'val', pos: true, n: /^MVRV$/i, z: [z(1, G, 'מתחת לעלות', 'below cost'), z(1.5, B, 'זול', 'cheap'), z(2.4, Y, 'רגיל', 'normal'), z(3.2, O, 'מתוח', 'stretched'), z(INF, R, 'חום יתר', 'overheated')], hot: 'hi' },
     mvrvz: { a: 'val', z: [z(0, G, 'זול מאוד', 'very cheap', 'מתחת ל-0: שווי השוק מתחת לשווי הממומש. בכל המחזורים זה היה אזור קנייה.', 'Below 0: market cap below realized cap. In every cycle a buying zone.'), z(2, B, 'זול', 'cheap'), z(5, Y, 'ביניים', 'middle'), z(7, O, 'מתחמם', 'warming'), z(INF, R, 'חום יתר', 'overheated', 'מעל 7: אזור השיאים ההיסטורי.', 'Above 7: the historical top zone.')], hot: 'hi' },
     nupl: { a: 'val', z: [z(0, G, 'כניעה', 'capitulation', 'רוב השוק בהפסד: אזור תחתיות.', 'Most of the market at a loss: bottom zone.'), z(0.25, B, 'תקווה/פחד', 'hope/fear'), z(0.5, Y, 'אופטימיות', 'optimism'), z(0.75, O, 'אמונה', 'belief'), z(INF, R, 'אופוריה', 'euphoria', 'רוב שווי השוק הוא רווח לא ממומש: אזור שיאים.', 'Most of market cap is unrealized profit: top zone.')], hot: 'hi' },
-    rcap: { a: 'act' }, thermocap: { a: 'act' }, mcapthermo: { a: 'val', z: [z(4, G, 'זול', 'cheap'), z(12, Y, 'רגיל', 'normal'), z(25, O, 'מתוח', 'stretched'), z(INF, R, 'חום יתר', 'overheated')], hot: 'hi' },
+    rcap: { a: 'act', n: /שווי ממומש|Realized Cap/i, f: ['השווי הממומש הוא הכסף שהושקע בביטקוין בפועל. כשהוא עולה, כסף חדש נכנס.', 'Realized cap is the money actually invested in bitcoin. When it rises, new money is coming in.'] }, thermocap: { a: 'act', n: /Thermocap/i }, mcapthermo: { a: 'val', z: [z(4, G, 'זול', 'cheap'), z(12, Y, 'רגיל', 'normal'), z(25, O, 'מתוח', 'stretched'), z(INF, R, 'חום יתר', 'overheated')], hot: 'hi' },
     thermomult: { a: 'val', z: [z(4, G, 'זול', 'cheap'), z(12, Y, 'רגיל', 'normal'), z(25, O, 'מתוח', 'stretched'), z(INF, R, 'חום יתר', 'overheated')], hot: 'hi' },
-    nvt: { a: 'val', z: [z(40, G, 'זול ביחס לשימוש', 'cheap vs usage'), z(90, Y, 'רגיל', 'normal'), z(INF, R, 'יקר ביחס לשימוש', 'expensive vs usage')], hot: 'hi' },
+    nvt: { a: 'val', n: /^NVT$/i, z: [z(40, G, 'זול ביחס לשימוש', 'cheap vs usage'), z(90, Y, 'רגיל', 'normal'), z(INF, R, 'יקר ביחס לשימוש', 'expensive vs usage')], hot: 'hi' },
     nvts: { a: 'val', z: [z(45, G, 'זול ביחס לשימוש', 'cheap vs usage'), z(120, Y, 'רגיל', 'normal'), z(INF, R, 'יקר ביחס לשימוש', 'expensive vs usage')], hot: 'hi' },
     ntx: { a: 'act' }, addresses: { a: 'act' }, txvol: { a: 'act' }, avgtx: { a: 'act' }, costtx: { a: 'act' }, utxo: { a: 'act' }, blocksize: { a: 'act' }, tradevol: { a: 'act' },
-    metcalfe: { a: 'ma', m: 0, z: MAZ(0.7, 1.5) }, adrbal: { a: 'act' }, exbal: { a: 'act', inv: true, f: ['ירידה ביתרות בבורסות = מטבעות יוצאים לארנקים פרטיים (פחות היצע זמין למכירה). עלייה = מטבעות נכנסים לבורסות, לרוב כדי למכור.', 'Falling exchange balances = coins leaving to private wallets (less supply for sale). Rising = coins moving to exchanges, usually to sell.'] },
+    metcalfe: { a: 'act', n: /Metcalfe/i, f: ['ערך מטקאלף מחושב ממספר המשתמשים. כששווי השוק רחוק מעליו, המחיר מקדים את השימוש ברשת.', 'Metcalfe value comes from the number of users. When market cap is far above it, price runs ahead of network use.'] }, adrbal: { a: 'act' }, exbal: { a: 'act', inv: true, f: ['ירידה ביתרות בבורסות = מטבעות יוצאים לארנקים פרטיים (פחות היצע זמין למכירה). עלייה = מטבעות נכנסים לבורסות, לרוב כדי למכור.', 'Falling exchange balances = coins leaving to private wallets (less supply for sale). Rising = coins moving to exchanges, usually to sell.'] },
     // ---- mining ----
     hash: { a: 'act' }, revenue: { a: 'act' }, revbtc: { a: 'act' }, difficulty: { a: 'act' }, hashprice: { a: 'act' }, fees: { a: 'act' }, feeshare: { a: 'act' }, feepertx: { a: 'act' }, security: { a: 'act' }, blocksday: { a: 'act' }, hpvol: { a: 'act' },
     puell: { a: 'val', z: [z(0.5, G, 'זול', 'cheap', 'הכנסות הכורים נמוכות מאוד ביחס לשנה: כניעת כורים, אזור תחתיות.', 'Miner revenue very low versus the year: miner capitulation, bottom zone.'), z(1.2, B, 'נמוך', 'low'), z(2.5, Y, 'רגיל', 'normal'), z(4, O, 'גבוה', 'high'), z(INF, R, 'חום יתר', 'overheated')], hot: 'hi' },
-    diffribbon: { a: 'ma', m: 0, z: MAZ(0.97, 1.1), f: ['כשהממוצעים של הקושי מתכווצים ומתהפכים, כורים נכנעים. ההתרחבות מחדש סימנה בעבר תחתיות.', 'When the difficulty averages compress and invert, miners capitulate. Re-expansion marked lows in the past.'] },
+    diffribbon: { a: 'act', f: ['כשהממוצעים של הקושי מתכווצים ומתהפכים, כורים נכנעים. ההתרחבות מחדש סימנה בעבר תחתיות.', 'When the difficulty averages compress and invert, miners capitulate. Re-expansion marked lows in the past.'] },
     retarget: { a: 'act' }, blocktime: { a: 'osc', z: [z(9.5, G, 'מהיר', 'fast'), z(10.5, Y, 'רגיל', 'normal'), z(INF, R, 'איטי', 'slow')], hot: 0 },
-    efloor: { a: 'ma', z: MAZ(1, 2) },
+    efloor: { a: 'ma', z: MAZ(0.9, 2) },
     // ---- price ----
     history: { a: 'px' }, candles: { a: 'px' }, returns: { a: 'px' }, yearly: { a: 'px' }, weekday: { a: 'px' }, perf: { a: 'px' }, nlb: { a: 'px' }, bearmarkets: { a: 'px' }, roipeaks: { a: 'px' }, dayshigher: { a: 'px' }, yearhl: { a: 'px' }, profdays: { a: 'px' },
     drawdown: { a: 'osc', z: [z(-75, G, 'ירידה קיצונית', 'extreme drawdown', 'ירידה של 75% ויותר מהשיא: עומק התחתיות של מחזורים קודמים.', 'A drop of 75% or more from the high: the depth of past cycle lows.'), z(-50, B, 'שוק דובי', 'bear market', 'ירידה של 50%–75%: שוק דובי מובהק.', 'A 50-75% drop: a clear bear market.'), z(-20, Y, 'תיקון', 'correction'), z(INF, O, 'קרוב לשיא', 'near the high')], hot: 0, u: '%' },
@@ -98,8 +99,8 @@
     // ---- markets / macro / etf ----
     dxy: { a: 'rel', inv: true, f: ['דולר חזק (DXY עולה) הוא היסטורית רוח נגדית לביטקוין; דולר נחלש הוא רוח גבית.', 'A strong dollar (DXY rising) has been a headwind for bitcoin; a weakening dollar a tailwind.'] },
     vix: { a: 'rel', inv: true, f: ['VIX = מדד הפחד של וול סטריט. קפיצות חדות לוו לרוב גם בירידות בביטקוין בטווח הקצר.', 'VIX = Wall Street\'s fear gauge. Sharp spikes usually came with short-term bitcoin falls too.'] },
-    tnx: { a: 'rel', inv: true }, oil: { a: 'rel' }, eurusd: { a: 'rel' }, rut: { a: 'rel' }, tlt: { a: 'rel' }, coppergold: { a: 'rel' }, ndx: { a: 'rel' }, assets: { a: 'rel' },
-    corrspx: { a: 'osc', z: [z(0, G, 'הפוך', 'inverse'), z(0.3, Y, 'חלש', 'weak'), z(0.6, O, 'בינוני', 'moderate'), z(INF, R, 'חזק', 'strong', 'ביטקוין זז יחד עם המניות: אירועי מאקרו (ריבית, אינפלציה) משפיעים עליו ישירות.', 'Bitcoin moves with stocks: macro events (rates, inflation) hit it directly.')], hot: 0 },
+    tnx: { a: 'rel', inv: true }, assets: { a: 'px' }, oil: { a: 'rel' }, eurusd: { a: 'rel' }, rut: { a: 'rel' }, tlt: { a: 'rel' }, coppergold: { a: 'rel' }, ndx: { a: 'rel' },
+    corrspx: { a: 'osc', n: /מתאם 50|50.?d(ay)? corr/i, z: [z(0, G, 'הפוך', 'inverse'), z(0.3, Y, 'חלש', 'weak'), z(0.6, O, 'בינוני', 'moderate'), z(INF, R, 'חזק', 'strong', 'ביטקוין זז יחד עם המניות: אירועי מאקרו (ריבית, אינפלציה) משפיעים עליו ישירות.', 'Bitcoin moves with stocks: macro events (rates, inflation) hit it directly.')], hot: 0 },
     corrndx: { a: 'osc', z: [z(0, G, 'הפוך', 'inverse'), z(0.3, Y, 'חלש', 'weak'), z(0.6, O, 'בינוני', 'moderate'), z(INF, R, 'חזק', 'strong')], hot: 0 },
     corrgold: { a: 'osc', z: [z(0, B, 'הפוך', 'inverse'), z(0.3, Y, 'חלש', 'weak'), z(INF, G, 'חזק', 'strong')], hot: 0 },
     usm2: { a: 'act', f: ['צמיחה בכמות הכסף (M2) היא רוח גבית לנכסי סיכון. ביטקוין הגיב בעבר לשינוי במגמת M2 בפיגור של חודשים.', 'Money-supply growth (M2) is a tailwind for risk assets. Bitcoin reacted to M2 trend changes with a lag of months.'] },
@@ -135,9 +136,10 @@
     const P = c.d.P.v[c.d.P.v.length - 1], v = y[y.length - 1];
     return fin(v) && v > 0 && Math.abs(v / P - 1) < 0.25;
   }
-  function fromInfo(info, m) {
+  function fromInfo(info, m, nre) {
     if (!info || !info.lines || !info.lines.length) return null;
-    const L = info.lines[Math.min(m || 0, info.lines.length - 1)];
+    let L = info.lines[Math.min(m || 0, info.lines.length - 1)];
+    if (nre) { const hit = info.lines.find((x) => nre.test(x.name || '')); if (!hit) return null; L = hit; }
     return Object.assign(clean(L.data.map((p) => p.time), L.data.map((p) => p.value)), { name: L.name });
   }
   const PRICE_RE = /price|מחיר|BTC\/USD|ביטקוין \(|bitcoin \(/i;
@@ -145,11 +147,12 @@
     const pl = box && (box.data ? box : box.querySelector && box.querySelector('.js-plotly-plot'));
     const tr = (pl && pl.data) || []; const ok = [];
     // the indicator is on the main axis; the bitcoin price overlay sits on y2
-    const all = tr.filter((t) => t && t.y && t.x && t.y.length >= 8 && t.visible !== 'legendonly');
-    all.forEach((t) => { if (PRICE_RE.test(t.name || '') && priceLike(Array.from(t.y).filter(fin))) return; ok.push(t); });
+    // hidden (legend-only) traces count too: some charts colour the price by the indicator and keep the indicator line hidden
+    const all = tr.filter((t) => t && t.y && t.x && t.y.length >= 8);
+    all.forEach((t) => { if (!(nre && nre.test(t.name || '')) && PRICE_RE.test(t.name || '') && priceLike(Array.from(t.y).filter(fin))) return; ok.push(t); });
     // pick the trace that is the indicator: named like the chart (or the config's regex), not the price or a helper line
     const words = String(title || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((w) => w.length >= 3);
-    const score = (t) => { const n = String(t.name || '').toLowerCase(); let k = 0; if (nre && nre.test(t.name || '')) k += 10; words.forEach((w) => { if (n.includes(w)) k += 2; }); if (priceLike(Array.from(t.y).filter(fin))) k -= 5; return k; };
+    const score = (t) => { const n = String(t.name || '').toLowerCase(); let k = 0; if (nre && nre.test(t.name || '')) k += 10; words.forEach((w) => { if (n.includes(w)) k += 2; }); if (priceLike(Array.from(t.y).filter(fin))) k -= 5; if (t.visible === 'legendonly') k -= 1; return k; };
     let t = null;
     if (m != null && ok[m]) t = ok[m];
     else { let best = -1e9; ok.forEach((x) => { const k = score(x); if (k > best) { best = k; t = x; } }); }
@@ -307,8 +310,11 @@
       if (c.a === 'none') return '';
       const title = (ctx.TX[id] && ctx.pick(ctx.TX[id].t)) || id;
       if (c.a === 'px') return pxArch(ctx, title);
-      let s = fromInfo(info, c.m); if (!s || s.x.length < 30) s = fromPlotly(chartBox, c.m, title + ' ' + ((ctx.TX[id] && ctx.TX[id].t && ctx.TX[id].t[1]) || ''), c.n);
+      // a chart drawn with Plotly (the default view) is read from its traces first; lightweight charts from chart()'s record
+      const isPl = !!(chartBox && (chartBox.data || (chartBox.querySelector && chartBox.querySelector('.js-plotly-plot'))));
+      let s = isPl ? null : fromInfo(info, c.m, c.n); if (!s || s.x.length < 30) s = fromPlotly(chartBox, c.m, title + ' ' + ((ctx.TX[id] && ctx.TX[id].t && ctx.TX[id].t[1]) || ''), c.n);
       if (!s || s.x.length < 8) return c.a === 'rel' || c.a === 'act' ? '' : pxArch(ctx, title);
+      if (c.pos && Math.min(...s.y.slice(-400)) < 0) s = Object.assign({}, s, { y: s.y.map((v) => v + 1) });
       LB_LAST.series = s.name;
       if (c.a === 'ma') return maArch(ctx, c, s, title);
       if (c.a === 'act') return actArch(ctx, c, s, title);
