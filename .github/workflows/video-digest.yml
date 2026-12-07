@@ -36,7 +36,7 @@ jobs:
           python-version: "3.12"
       - name: Summarise
         env:
-          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GEMINI_API_KE }}   # the secret was saved as GEMINI_API_KE
           GITHUB_TOKEN: ${{ github.token }}
           VIDEOS: ${{ github.event.inputs.videos }}
         run: |
