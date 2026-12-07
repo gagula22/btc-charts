@@ -93,7 +93,7 @@ def frames(vid):
 PROMPT = """You are a senior crypto-market analyst writing for an Israeli trader who reads Hebrew.
 Watch the whole YouTube video and write a faithful, detailed summary IN HEBREW (natural, clear Hebrew; keep
 tickers, indicator names and proper nouns in English, e.g. BTC, MVRV, 200-week SMA).
-Length: about 1,600-2,000 Hebrew words in total (the summary will be printed as about 4 A4 pages).
+Length: about 1,100-1,300 Hebrew words in total, no more (with 4 pictures it must fit on 4 printed A4 pages). Plain text only: no markdown, no ** or #.
 Be concrete: price levels, dates, percentages, indicator readings and the exact claims the speaker makes.
 Do not invent anything that is not in the video. Separate clearly what the speaker says from your conclusions.
 
@@ -114,7 +114,7 @@ Return JSON only, exactly this shape:
  "watch_list": ["Hebrew: what to watch next, levels / dates / signals the speaker named"],
  "risks": ["Hebrew: what would prove the speaker wrong / risks he mentioned"]
 }
-Use 6-9 sections in video order. conclusions: 5-8 bullets, practical, ending with what this means for a trader
+Use 5-7 sections in video order, each 1-2 short paragraphs. key_numbers: at most 6. conclusions: 5-7 bullets, practical, ending with what this means for a trader
 now. Add no financial-advice disclaimer (the page has one)."""
 
 
@@ -176,8 +176,13 @@ def esc(s):
     return html.escape(str(s or ""))
 
 
+def md(s):
+    """Escape, then turn the model's **bold** into <b>."""
+    return re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", esc(s)).replace("**", "")
+
+
 def paras(s):
-    return "".join(f"<p>{esc(p)}</p>" for p in str(s or "").split("\n\n") if p.strip())
+    return "".join(f"<p>{md(p)}</p>" for p in str(s or "").split("\n\n") if p.strip())
 
 
 CSS = """
@@ -191,7 +196,7 @@ h1 { font-size: 27px; line-height: 1.3; margin: 0 0 6px; color: #111827; }
 h2 { font-size: 19px; margin: 22px 0 6px; color: #9a3412; border-bottom: 1px solid #fed7aa; padding-bottom: 3px; }
 h2 .ts { font-size: 12.5px; color: #6b7280; font-weight: 400; margin-right: 8px; direction: ltr; unicode-bidi: isolate; }
 figure { margin: 16px 0; break-inside: avoid; }
-figure img { width: 100%; border-radius: 6px; border: 1px solid #e5e7eb; display: block; }
+figure img { width: 100%; max-height: 330px; object-fit: contain; background: #111; border-radius: 6px; border: 1px solid #e5e7eb; display: block; }
 figcaption { font-size: 13.5px; color: #374151; background: #f9fafb; padding: 7px 10px; border-radius: 0 0 6px 6px; }
 .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 10px 0; }
 .nums div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px; }
@@ -205,7 +210,7 @@ li { margin: 4px 0; }
 a { color: #c2410c; }
 .toolbar { max-width: 210mm; margin: 16px auto 0; display: flex; gap: 10px; justify-content: flex-start; }
 .toolbar a, .toolbar button { background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; color: #111827; }
-@media print { body { background: #fff; } .doc { box-shadow: none; margin: 0; max-width: none; padding: 0; } .toolbar { display: none; } h2 { break-after: avoid; } }
+@media print { body { background: #fff; font-size: 13px; line-height: 1.6; } figure img { max-height: 62mm; } figure { margin: 8px 0; } h2 { margin-top: 12px; font-size: 16.5px; } .doc { box-shadow: none; margin: 0; max-width: none; padding: 0; } .toolbar { display: none; } h2 { break-after: avoid; } }
 """
 
 
@@ -224,7 +229,7 @@ def render(v, s, imgs):
             body.append(fig(slots.pop(i)))
     body += [fig(f) for f in slots.values()]
     nums = "".join(f'<div><b>{esc(n.get("value"))}</b><span>{esc(n.get("label"))}</span></div>' for n in s.get("key_numbers") or [])
-    li = lambda xs: "".join(f"<li>{esc(x)}</li>" for x in xs or [])
+    li = lambda xs: "".join(f"<li>{md(x)}</li>" for x in xs or [])
     pub = v.get("published", "")[:10]
     return f"""<!DOCTYPE html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
