@@ -1275,6 +1275,27 @@ Limits: only coins that still exist today, so there is survivorship bias. Low br
     `Purpose: know whether the whole market is in an uptrend or a downtrend, not just bitcoin.
 
 What you see: purple line = share of coins above their 200-day average (left axis). Dotted lines at 20% (green) and 80% (red). Black line = bitcoin's price (right axis, log).`);
+  CYE('etfflow', ['תנועות כסף בקרנות ה-ETF על ביטקוין (Spot ETF Flows)', 'Spot bitcoin ETF flows'], ['הכניסות והיציאות היומיות של כל קרנות ה-ETF הספוט על ביטקוין בארה"ב, וכמה ביטקוין הן מחזיקות יחד.', 'Daily inflows and outflows of all US spot bitcoin ETFs, and how much bitcoin they hold together.'],
+    `מה זה: מאז ינואר 2024 קרנות ETF בארה"ב (BlackRock, Fidelity ועוד) קונות ביטקוין אמיתי עבור המשקיעים שלהן. כשמשקיעים מכניסים כסף, הקרן קונה ביטקוין (כניסה, עמודה ירוקה). כשהם מוציאים, היא מוכרת (יציאה, עמודה אדומה). הקו הכחול = כמה ביטקוין כל הקרנות מחזיקות יחד.
+
+איך קוראים: בנג'מין כהן עוקב אחרי יציאות מהקרנות בזמן ירידות. רצף של יציאות = מוסדיים מקטינים חשיפה, וזה מאריך תיקונים. מעבר עקבי לכניסות = חזרה של הביקוש.
+
+קריטריונים להצלחה: המדד "עובד" אם רצפי כניסות גדולים מלווים עליות, ורצפי יציאות מלווים ירידות.
+
+מגבלות: רק קרנות ספוט בארה"ב. הנתון מתפרסם פעם ביום, אחרי סגירת המסחר בארה"ב, ואין נתון בסופי שבוע ובחגים.`,
+    `What it is: since January 2024 US ETFs (BlackRock, Fidelity and others) buy real bitcoin for their investors. When investors put money in, the fund buys bitcoin (inflow, green bar). When they take money out, it sells (outflow, red bar). The blue line = how much bitcoin all the funds hold together.
+
+How to read it: Benjamin Cowen watches ETF outflows during declines. A streak of outflows = institutions cutting exposure, which extends corrections. A steady switch to inflows = demand returning.
+
+Success criteria: it "works" if big inflow streaks accompany rallies and outflow streaks accompany declines.
+
+Limits: US spot funds only. Published once a day after the US close; no data on weekends and holidays.`);
+  PRE('etfflow', `המטרה: לראות אם המוסדיים קונים או מוכרים ביטקוין דרך הקרנות.
+
+מה רואים בגרף: עמודות = זרימה יומית בביטקוין (ירוק = כניסה, אדום = יציאה, ציר שמאלי). קו כחול = סך הביטקוין בכל הקרנות (ציר ימני).`,
+    `Purpose: see whether institutions are buying or selling bitcoin through the funds.
+
+What you see: bars = daily flow in BTC (green = inflow, red = outflow, left axis). Blue line = total BTC in all funds (right axis).`);
   PRE('dayssince', `המטרה: לזהות מתי השוק נכנס לתיקון עמוק או לשוק דובי (ירידה של 30% ומעלה מהשיא השנתי), כמה זמן זה נמשך בעבר, ומתי יוצאים מזה.
 
 מה רואים בגרף: למעלה, המחיר עם רקע אדום בכל תקופה שבה הוא היה 30% ויותר מתחת לשיא של השנה. למטה, כמה המחיר מתחת לשיא השנתי בכל יום. מתחת לגרף יש טבלה של כל התקופות האלה: מתי התחילו, כמה נמשכו וכמה עמוק ירדו.`,
@@ -1647,6 +1668,27 @@ Limits: free history starts in late 2022, so mainly the current cycle is visible
     `Purpose: know which side of new buyers' cost price is on: one of the simplest, most reliable gauges of a bull or bear market.
 
 What you see: the black line = bitcoin's price. The orange line = the average cost of short-term holders (STH). The green line = the average cost of long-term holders (LTH). Log axis.`);
+  OCE('rloss', ['הפסד ממומש (Realized Loss)', 'Realized loss'], ['כמה דולרים הפסידו ביום מי שמכרו ביטקוין מתחת למחיר שבו קנו, מול מחיר ביטקוין.', 'How many dollars were lost per day by those who sold bitcoin below the price they paid, against bitcoin\'s price.'],
+    `מה זה: כל פעם שמטבע זז ברשת, אפשר לדעת באיזה מחיר הוא זז בפעם הקודמת. אם הוא נמכר עכשיו בפחות, ההפרש הוא "הפסד ממומש". הגרף מסכם את ההפסדים האלה בכל יום, בדולרים.
+
+איך קוראים: בנג'מין כהן מחפש גלים של הפסד ממומש: ימים שבהם הרבה מחזיקים נשברים ומוכרים בהפסד, כלומר כניעה. התיבה למעלה משווה את הממוצע של השבוע האחרון לחציון של השנה: פי 3 ומעלה = כניעה.
+
+קריטריונים להצלחה: המדד "עובד" אם תחתיות מקומיות נוצרות סמוך לגלי הפסד גדולים (כמו ביוני ובנובמבר 2022).
+
+מגבלות: הנתונים החינמיים מכסים רק 4 שנים. מטבעות שעוברים בין ארנקים של אותו בעלים (למשל בבורסות) יכולים לנפח את המספרים.`,
+    `What it is: whenever a coin moves on chain, we know the price at which it last moved. If it is sold now for less, the difference is a "realized loss". The chart sums those losses each day, in dollars.
+
+How to read it: Benjamin Cowen looks for waves of realized loss: days when many holders break and sell at a loss, i.e. capitulation. The box above compares the last week's average with the 1-year median: 3× or more = capitulation.
+
+Success criteria: it "works" if local lows form near big loss waves (as in June and November 2022).
+
+Limits: free data covers only 4 years. Coins moving between wallets of the same owner (e.g. at exchanges) can inflate the numbers.`);
+  PRE('rloss', `המטרה: לזהות כניעה, כשהרבה מחזיקים מוכרים בהפסד.
+
+מה רואים בגרף: עמודות אדומות בהירות = הפסד ממומש בכל יום. קו אדום = ממוצע 7 ימים (ציר שמאלי, לוגריתמי). קו שחור = מחיר ביטקוין (ציר ימני).`,
+    `Purpose: spot capitulation, when many holders sell at a loss.
+
+What you see: light red bars = realized loss each day. Red line = 7-day average (left axis, log). Black line = bitcoin's price (right axis).`);
   OCE('floors', ['רצפות ותקרות מחיר (מאוזן, ממומש, טרמינלי)', 'Price floors and ceilings (balanced, realized, terminal)'], ['חמש רמות מחיר מבוססות-שרשרת שמסמנות היסטורית תחתיות, קו אמצע ושיאים, מול מחיר ביטקוין.', 'Five on-chain price levels that historically marked bottoms, the midline and tops, against bitcoin\'s price.'],
     `מה זה: חמש רמות מחיר שמחושבות מהנתונים על השרשרת. המחיר הממומש (Realized) = המחיר הממוצע שבו כל מטבע זז בפעם האחרונה. המחיר המאוזן (Balanced) = המחיר הממומש פחות "מחיר ההעברה" (Transfer, המחיר הטרמינלי חלקי 21), והוא רצפה עמוקה עוד יותר. המחיר הטרמינלי (Terminal) = תקרה שמחושבת מגיל המטבעות שזזו. המחיר של המשקיעים (Investor) והממוצע האמיתי של השוק (True Market Mean) = העלות הממוצעת של מי שקנה בשוק עצמו, בלי מטבעות של כורים ובלי מטבעות שאבדו.
 

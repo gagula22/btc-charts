@@ -21,7 +21,7 @@
   const LIVE_CHART_THROTTLE_MS = 5000;
   const LIVE_FIG_MS = 30000; // Bitbo-style figures redraw with the live price every 30 s
   const CAT_ORDER = ['risk', 'cycles', 'projection', 'ma', 'indicators', 'onchain', 'mining', 'price', 'halving', 'pricedbtc', 'macro', 'etf', 'calc'];
-  const UNAVAILABLE = { onchain: ['Reserve Risk'], etf: ['ETF Flows'] };
+  const UNAVAILABLE = { onchain: ['Reserve Risk'] };
 
   const COL = {
     price: '#F7931A', gold: '#B8862A', blue: '#2D5D8A', green: '#2F7D4F', red: '#A8322D', purple: '#6B4C9A',
@@ -2830,7 +2830,7 @@
 
       // ---- on-chain cohorts (2026-12-02): data/oc_bg.json from the free BGeometrics API, refreshed once a day by the data run.
       // Free history covers the last 4 years; the file keeps every day it ever stored, so it grows over time.
-      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves|sopr|sthrp|floors)|cat-onchain)/.test(location.hash)) route(); return j; });
+      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves|sopr|sthrp|floors|rloss|etfflow)|cat-onchain|cat-etf)/.test(location.hash)) route(); return j; });
       const OC = () => window.__ocBg;
       const ocS = (k, f) => { const j = OC(); if (!j) return { x: [], y: [] }; const x = [], y = []; j.t.forEach((tm, i) => { const v = f ? f(j[k][i], i) : j[k][i]; if (fin(v)) { x.push(tm); y.push(v); } }); return { x, y }; };
       const ocMA = (s, n) => { const y = []; let sum = 0, q = []; s.y.forEach((v) => { q.push(v); sum += v; if (q.length > n) sum -= q.shift(); y.push(q.length >= Math.min(n, 7) ? sum / q.length : NaN); }); return { x: s.x, y }; };
@@ -2975,6 +2975,50 @@
           '~' + (H ? 'מקור: BGeometrics (מחיר טרמינלי, משקיעים, ממוצע שוק; 4 שנים אחרונות), CoinMetrics (מחיר ממומש). מחיר העברה = טרמינלי ÷ 21; מחיר מאוזן = ממומש − העברה (שיטת David Puell). מתעדכן פעם ביום.' : 'Source: BGeometrics (terminal, investor, market mean; last 4 years), CoinMetrics (realized). Transfer price = terminal ÷ 21; balanced = realized − transfer (David Puell\'s method). Updated daily.')]);
       }, { noAsset: true });
 
+      // 8) realized loss (BGeometrics free): USD lost by coins sold below their cost, per day — capitulation spikes
+      const rlS = () => { const s = ocS('rl'); if (!s.x.length) return null; const m7 = ocMA(s, 7); return { x: s.x, y: s.y, m7: m7.y || m7 }; };
+      add('onchain', 'rloss', null);
+      withBox('rloss', () => {
+        const R = rlS(); if (!R) return null; const X = R.x.map((t) => new Date(t * 1000));
+        return { traces: [
+          { type: 'bar', name: nm('הפסד ממומש ביום', 'Realized loss per day'), x: X, y: R.y, marker: { color: 'rgba(220,38,38,.35)' }, hovertemplate: '$%{y:,.0f}<extra></extra>' },
+          { type: 'scatter', mode: 'lines', name: nm('ממוצע 7 ימים', '7-day average'), x: X, y: R.m7, line: { color: '#dc2626', width: 1.8 }, hovertemplate: '$%{y:,.0f}<extra></extra>' },
+          Object.assign(ln(nm('מחיר ביטקוין', 'Bitcoin price'), { x: R.x, y: R.x.map((t) => at(BTCP, t)) }, '#111827', { w: 1.2, ht: '$%{y:,.0f}' }), { yaxis: 'y2' })],
+          layout: { legend: legendBelow, bargap: 0, xaxis: xDate(), yaxis: { type: 'log', title: { text: nm('דולר ביום', 'USD per day') }, tickformat: '$.2s' }, yaxis2: { type: 'log', overlaying: 'y', side: 'right', tickformat: '$,.0f', showgrid: false } } };
+      }, () => {
+        const R = rlS(); if (!R) return ''; const H = he(), n = R.x.length, v7 = R.m7[n - 1], yr = R.m7.slice(Math.max(0, n - 365), n - 1).filter(fin).sort((a, b) => a - b), med = yr[yr.length >> 1], mult = v7 / med;
+        let s30 = 0; for (let i = Math.max(0, n - 30); i < n; i++) if (fin(R.y[i])) s30 += R.y[i];
+        const pk = R.m7.reduce((b, v, i) => (fin(v) && (b < 0 || v > R.m7[b]) ? i : b), -1), big = (v) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : '$' + Math.round(v / 1e6) + 'M');
+        const z = mult >= 3 ? ['כניעה: הפסדים חריגים', 'capitulation: extreme losses', '#dc2626'] : mult >= 1.5 ? ['הפסדים גבוהים', 'elevated losses', '#f97316'] : mult < 0.7 ? ['הפסדים נמוכים', 'low losses', '#16a34a'] : ['הפסדים רגילים', 'normal losses', '#ca8a04'];
+        return cyBox(z[2], '×' + mult.toFixed(1), z[H ? 0 : 1], nm('הפסד ממומש', 'Realized loss'), [
+          H ? 'בשבוע האחרון מוכרים מימשו בממוצע ' + big(v7) + ' הפסד ביום: פי ' + mult.toFixed(1) + ' מהחציון של השנה. ב-30 הימים האחרונים: ' + big(s30) + '. השיא ב-4 השנים האחרונות: ' + big(R.m7[pk]) + ' ביום (' + new Date(R.x[pk] * 1000).toISOString().slice(0, 10) + ').'
+            : 'Over the last week sellers locked in ' + big(v7) + ' of losses a day on average: ' + mult.toFixed(1) + '× the 1-year median. Last 30 days: ' + big(s30) + '. The 4-year peak: ' + big(R.m7[pk]) + ' a day (' + new Date(R.x[pk] * 1000).toISOString().slice(0, 10) + ').',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (mult >= 3 ? 'גל של מכירות בהפסד: מחזיקים נשברים ומוכרים מתחת למחיר שקנו. לפי כהן, תחתיות נבנות סביב גלי כניעה כאלה, אבל לרוב אחרי כמה גלים ולא אחרי הראשון.' : mult >= 1.5 ? 'ההפסדים גבוהים מהרגיל: לחץ מכירה, אבל עוד לא כניעה מלאה.' : 'אין גל מכירות בהפסד כרגע.')
+            : (mult >= 3 ? 'A wave of selling at a loss: holders are breaking and selling below their cost. Per Cowen, lows form around such capitulation waves, but usually after several, not the first.' : mult >= 1.5 ? 'Losses are above normal: selling pressure, but not full capitulation yet.' : 'No wave of loss-selling right now.')),
+          '~' + (H ? 'מקור: BGeometrics (הפסד ממומש, 4 שנים אחרונות), מתעדכן פעם ביום. השוואה לחציון השנתי של ממוצע 7 ימים.' : 'Source: BGeometrics (realized loss, last 4 years), daily. Compared with the 1-year median of the 7-day average.')]);
+      }, { noAsset: true });
+
+      // 9) spot bitcoin ETF flows (BGeometrics free): daily net flow and total BTC held by all US spot ETFs
+      add('etf', 'etfflow', null);
+      withBox('etfflow', () => {
+        const f = ocS('etff'), tot = ocS('etft'); if (!f.x.length) return null;
+        return { traces: [
+          { type: 'bar', name: nm('זרימה יומית (BTC)', 'Daily flow (BTC)'), x: f.x.map((t) => new Date(t * 1000)), y: f.y, marker: { color: f.y.map((v) => (v >= 0 ? '#16a34a' : '#dc2626')) }, hovertemplate: '%{y:,.0f} BTC<extra></extra>' },
+          Object.assign(ln(nm('סך הביטקוין בקרנות', 'Total BTC held'), tot, '#2563eb', { w: 1.8, ht: '%{y:,.0f} BTC' }), { yaxis: 'y2' })],
+          layout: { legend: legendBelow, bargap: 0, xaxis: xDate(), yaxis: { title: { text: 'BTC' } }, yaxis2: { overlaying: 'y', side: 'right', showgrid: false, tickformat: ',.0f' } } };
+      }, () => {
+        const f = ocS('etff'), tot = ocS('etft'); if (!f.x.length) return ''; const H = he(), n = f.y.length, sum = (k) => f.y.slice(Math.max(0, n - k)).reduce((a, b) => a + b, 0);
+        const d1 = f.y[n - 1], w = sum(5), m = sum(21), p = at(BTCP, f.x[n - 1]), T = tot.y[tot.y.length - 1];
+        let streak = 0; for (let i = n - 1; i >= 0 && Math.sign(f.y[i]) === Math.sign(d1); i--) streak++;
+        const b = (v) => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v)).toLocaleString('en-US') + ' BTC', u = (v) => (fin(p) ? ' (' + (v >= 0 ? '+' : '−') + '$' + (Math.abs(v * p) / 1e6).toFixed(0) + 'M)' : '');
+        const col = m >= 0 ? '#16a34a' : '#dc2626';
+        return cyBox(col, b(m), nm('זרימה בחודש האחרון', 'flow over the last month'), nm('תנועות כסף בקרנות ה-ETF', 'Spot ETF flows'), [
+          H ? 'יום המסחר האחרון (' + new Date(f.x[n - 1] * 1000).toISOString().slice(0, 10) + '): ' + b(d1) + u(d1) + ', ' + streak + ' ימים ברצף של ' + (d1 >= 0 ? 'כניסות' : 'יציאות') + '. שבוע אחרון: ' + b(w) + u(w) + '. חודש אחרון: ' + b(m) + u(m) + '. סך הכל בקרנות: ' + (fin(T) ? Math.round(T).toLocaleString('en-US') + ' BTC' : '—') + '.'
+            : 'Last trading day (' + new Date(f.x[n - 1] * 1000).toISOString().slice(0, 10) + '): ' + b(d1) + u(d1) + ', ' + streak + ' days in a row of ' + (d1 >= 0 ? 'inflows' : 'outflows') + '. Last week: ' + b(w) + u(w) + '. Last month: ' + b(m) + u(m) + '. Total held: ' + (fin(T) ? Math.round(T).toLocaleString('en-US') + ' BTC' : '—') + '.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (m < 0 ? 'המוסדיים מוציאים כסף מהקרנות: לחץ מכירה. כהן מציין שיציאות מהקרנות בזמן ירידות מאריכות את התיקון; סימן לשיפור יהיה מעבר עקבי לכניסות.' : 'המוסדיים מכניסים כסף לקרנות: ביקוש שתומך במחיר.') : (m < 0 ? 'Institutions are taking money out of the funds: selling pressure. Cowen notes ETF outflows during declines extend the correction; a steady switch to inflows would be a sign of improvement.' : 'Institutions are putting money into the funds: demand that supports the price.')),
+          '~' + (H ? 'מקור: BGeometrics (סך כל קרנות ה-ETF הספוט בארה"ב, בביטקוין), מתעדכן פעם ביום. "שבוע" = 5 ימי מסחר, "חודש" = 21.' : 'Source: BGeometrics (all US spot ETFs combined, in BTC), daily. "Week" = 5 trading days, "month" = 21.')]);
+      }, { noAsset: true });
+
       // ---- on-chain asset switch (2026-12-02): BTC / ETH / SOL / BNB on every on-chain chart.
       // ETH: CoinMetrics community (eth_mvrv, eth_aa, eth_tx, eth_fee, eth_sply; realized price = price / MVRV).
       // All four: chain activity from DefiLlama (data/oc_chains.json: TVL, chain fees, DEX volume, stablecoins).
@@ -3057,7 +3101,7 @@
       L.filter((x) => x.cat === 'onchain').forEach((s) => {
         if (s.__ocW) return; s.__ocW = true;
         if (CH_IDS.includes(s.id)) return; // chain-activity charts already follow the asset switch (withBox)
-        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves', 'sopr', 'sthrp', 'floors'].includes(s.id);
+        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves', 'sopr', 'sthrp', 'floors', 'rloss'].includes(s.id);
         const altFig = OCA[s.id] ? figure(() => OCA[s.id].fig(A())) : null;
         const orig = s.build;
         s.build = (box, ...rest) => {
@@ -4010,7 +4054,7 @@
   const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
     thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
     ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'], capvol: ['trade_volume'], feesrisk: ['fees_usd'], breadth: ['breadth'],
-    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], floors: ['oc_bg', 'mvrv'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
+    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], floors: ['oc_bg', 'mvrv'], rloss: ['oc_bg'], etfflow: ['oc_bg'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
     chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
   const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };
   const FRESH_CAT = { mining: ['hash_rate', 'difficulty', 'miners_revenue'], etf: ['ibit', 'fbtc', 'gbtc'], risk: ['risk', 'price'], macro: ['us_m2'], onchain: ['price'] };

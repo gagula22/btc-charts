@@ -27,7 +27,7 @@ from datetime import datetime, timezone, timedelta
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 PATH = os.path.join(DATA, "oc_bg.json")
 BASE = "https://bitcoin-data.com/v1/"
-COLS = ["sp", "cdd", "hw", "sopr", "sthsopr", "sthrp", "lthrp", "term", "inv", "tmm"]
+COLS = ["sp", "cdd", "hw", "sopr", "sthsopr", "sthrp", "lthrp", "term", "inv", "tmm", "rl", "etff", "etft"]
 BANDS = ["age_0d_1d", "age_1d_1w", "age_1w_1m", "age_1m_3m", "age_3m_6m", "age_6m_1y", "age_1y_2y",
          "age_2y_3y", "age_3y_4y", "age_4y_5y", "age_5y_7y", "age_7y_10y", "age_10y"]
 
@@ -107,7 +107,12 @@ METRICS = [
     ("terminal-price", "term", _single),
     ("investor-price", "inv", _single),
     ("true-market-mean", "tmm", _single),
+    # 2026-12-08 (Moshe's list): realized loss (USD per day), spot-ETF daily flow and total holdings (BTC)
+    ("realized-loss", "rl", _single),
+    ("etf-flow-btc", "etff", _single),
+    ("etf-btc-total", "etft", _single),
 ]
+PER_RUN = 9  # the free plan allows ~10 requests an hour: the rest waits for the next try (3 h later)
 
 
 def main(meta):
@@ -130,7 +135,8 @@ def main(meta):
     st["try_day"] = day_key
     st["try_at"] = int(time.time())
     got, errors = 0, []
-    for path, col, fn in need:
+    need.sort(key=lambda m: lastk[m[1]] != 0)  # new columns first
+    for path, col, fn in need[:PER_RUN]:
         q = "?startday=" + datetime.fromtimestamp(lastk[col], timezone.utc).strftime("%Y-%m-%d") if lastk[col] else ""
         try:
             data = _rows(_get(path + q))
