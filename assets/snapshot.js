@@ -548,6 +548,19 @@
       '<p class="sn-sum"><b>' + W('השורה התחתונה: ', 'Bottom line: ') + '</b>' + phase + ' (' + met + '/' + all + '). ' + W('המסקנה משלבת את תמונת המצב הטכנית של האתר עם סדר העדיפויות של בנג\'מין כהן: הטווח הארוך קובע מה עושים, הבינוני מאשר תחתית, המאקרו קובע מתי שוק שורי, והקצר רק לניהול סיכון.', 'It joins the site\'s technical snapshot with Benjamin Cowen\'s order of priorities: long term decides what to do, medium confirms a low, macro decides when a bull market starts, short term is only for risk management.') + '</p>' +
       wk + dy + h4 + '<p class="muted" style="font-size:12.5px">' + W('לא ייעוץ השקעות. המודלים באתר הם שלנו בהשראת Into The Cryptoverse, והערכים יכולים להיות שונים מאלה של כהן.', 'Not investment advice. The site\'s models are ours, inspired by Into The Cryptoverse; values can differ from Cowen\'s.') + '</p></section>';
   }
+  // upcoming macro events (data/macro_calendar.json: official Fed and BLS dates), shown on the snapshot page
+  function macroCalHTML(res) {
+    const E0 = res.D.macroCal && res.D.macroCal.events; if (!E0) return ''; const he = lang() === 'he', W = (a, b) => (he ? a : b), now = Date.now();
+    const NM = { fomc: W('החלטת הריבית של הפד (FOMC)', 'Fed rate decision (FOMC)'), cpi: W('מדד המחירים לצרכן (CPI)', 'US CPI'), jobs: W('דוח התעסוקה בארה"ב', 'US jobs report') };
+    const SR = { fomc: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', cpi: 'https://www.bls.gov/schedule/news_release/cpi.htm', jobs: 'https://www.bls.gov/schedule/news_release/empsit.htm' };
+    const up = E0.filter((e) => Date.parse(e.at) > now - 3 * 3600e3).slice(0, 6); if (!up.length) return '';
+    const fmt = (t) => new Date(t).toLocaleString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    const inD = (t) => { const d0 = Math.round((Date.parse(t) - now) / 86400e3); return d0 <= 0 ? W('היום', 'today') : d0 === 1 ? W('מחר', 'tomorrow') : W('בעוד ' + d0 + ' ימים', 'in ' + d0 + ' days'); };
+    return '<section class="sn-tfbox" id="macro-cal" style="--c:#2563eb"><header><h2>📅 ' + W('אירועי מאקרו קרובים', 'Upcoming macro events') + '</h2></header><p class="sn-sum">' + W('הימים עם התנודות החדות ביותר. יום לפני כל אירוע מגיעה התראה בפעמון (S4), ואחרי הפרסום הערך החדש. השעות בשעון ישראל.', 'The most volatile days. An alert comes in the bell the day before (S4), and the new value after it is published. Times in Israel time.') + '</p>' +
+      '<table class="sn-tab"><thead><tr><th>' + W('אירוע', 'Event') + '</th><th>' + W('מתי (שעון ישראל)', 'When (Israel time)') + '</th><th></th><th>' + W('מקור', 'Source') + '</th></tr></thead><tbody>' +
+      up.map((e) => '<tr><td><b>' + NM[e.type] + '</b>' + (e.ref ? ' <span class="muted">(' + W('עבור ', 'for ') + e.ref + ')</span>' : '') + (e.tentative ? ' <span class="muted">' + W('· זמני', '· tentative') + '</span>' : '') + '</td><td class="num">' + fmt(e.at) + '</td><td>' + inD(e.at) + '</td><td><a href="' + SR[e.type] + '" target="_blank" rel="noopener">' + (e.type === 'fomc' ? 'Federal Reserve' : 'BLS') + ' ↗</a></td></tr>').join('') +
+      '</tbody></table></section>';
+  }
   function cowenHTML(res) {
     const B = res.cowen, he = lang() === 'he', W = (a, b) => (he ? a : b);
     if (!B) return res.A === 'ETH' ? '<section class="sn-tfbox" style="--c:#ea580c"><p class="muted">' + W('המדדים של בנג\'מין כהן והמסקנות לפיהם מוצגים לביטקוין (BTC).', 'Benjamin Cowen\'s indicators and the conclusions from them are shown for bitcoin (BTC).') + '</p></section>' : '';
@@ -559,7 +572,7 @@
       '<p class="sn-sum">' + W('מתוך מחקר של 11 הסרטונים האחרונים שלו: המדדים שהוא חוזר אליהם הכי הרבה, הסף שהוא משתמש בו, והערך שלהם עכשיו לפי הנתונים החיים של האתר. "✔" = התנאי שלו לתחתית מתקיים. <b>הצבעה על שורה (או לחיצה בטלפון) מסבירה למה "כן" או "עוד לא", ומה בדיוק יהפוך את זה.</b>', 'From research of his 11 latest videos: the indicators he returns to most, the threshold he uses, and their value now from the site\'s live data. "✔" = his bottom condition holds. <b>Hover a row (or tap on a phone) to see why it is "yes" or "not yet", and what exactly would flip it.</b>') + '</p>' +
       '<table class="sn-tab cw-tab"><thead><tr><th>' + W('מדד', 'Indicator') + '</th><th>' + W('הסף של כהן', 'Cowen\'s threshold') + '</th><th>' + W('עכשיו', 'Now') + '</th><th>' + W('תנאי תחתית', 'Bottom condition') + '</th><th></th></tr></thead><tbody>' +
       grp('long', W('טווח ארוך: מה עושים (חודשים עד שנים)', 'Long term: what to do (months to years)')) + grp('mid', W('טווח בינוני: האם זו התחתית (שבועות עד חודשים)', 'Medium term: is this the low (weeks to months)')) + grp('short', W('טווח קצר: ניהול סיכון (ימים)', 'Short term: risk management (days)')) +
-      '</tbody></table><p class="muted" style="font-size:12.5px">' + W('מדד הלווייתנים עוד לא זמין ממקור חינמי ולכן לא נספר.', 'The whale index has no free source yet, so it is not counted.') + '</p></section>' + cowenConclusions(res);
+      '</tbody></table><p class="muted" style="font-size:12.5px">' + W('מדד הלווייתנים עוד לא זמין ממקור חינמי ולכן לא נספר.', 'The whale index has no free source yet, so it is not counted.') + '</p></section>' + cowenConclusions(res) + macroCalHTML(res);
   }
 
   // ---------- timeframe evaluation ----------
@@ -869,11 +882,12 @@
       window.Plotly.react(pop.querySelector('.sn-pop-c'), sp.data, lay, { displayModeBar: false, staticPlot: true });
     };
     // the trigger is the small chart (sparkline) at the end of each row; leaving it closes the popup
-    body.querySelectorAll('tr[data-sid] td.sn-s').forEach((cell) => {
-      const tr0 = cell.parentElement; if (!cell.querySelector('svg')) return;
-      cell.classList.add('sn-hov');
-      cell.addEventListener('mouseenter', () => { cur = tr0; clearTimeout(timer); timer = setTimeout(() => { if (cur === tr0) show(tr0); }, 150); });
-      cell.addEventListener('mouseleave', hide);
+    // (2026-12-08, Moshe: hovering anywhere on the row opens it, not only the small chart at its end)
+    body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
+      tr0.classList.add('sn-hov');
+      tr0.addEventListener('mouseenter', () => { cur = tr0; clearTimeout(timer); timer = setTimeout(() => { if (cur === tr0) show(tr0); }, 250); });
+      tr0.addEventListener('mouseleave', hide);
+      tr0.addEventListener('click', (e) => { if (e.target.closest('a,button,input')) return; if (pop.classList.contains('on') && cur === tr0) hide(); else { cur = tr0; show(tr0); } });
     });
     window.addEventListener('scroll', hide, { passive: true });
   }
