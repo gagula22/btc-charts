@@ -461,13 +461,14 @@
       const [seed, dd, mc, ec, ut, uc] = await Promise.all(['btc_dom_seed', 'dom_daily', 'market_cap', 'eth_cap', 'usdt_cap', 'usdc_cap'].map(siteJSON));
       if (!seed || !mc || !ec) return null;
       const S = seed.series, D = new Map((dd && dd.series || []).map((r) => [Math.floor(r[0] / 86400) * 86400, r])), out = [];
-      const t0 = Date.UTC(2017, 0, 1) / 1000, tEnd = mc.series[mc.series.length - 1][0]; let j = 0;
+      const t0 = Date.UTC(2018, 0, 1) / 1000 /* the dominance seed is too coarse before 2018 */, tEnd = mc.series[mc.series.length - 1][0]; let j = 0;
       for (let t1 = t0; t1 <= tEnd; t1 += 86400) {
         const r = D.get(t1); let bd;
         if (r) bd = r[1]; else { while (j + 1 < S.length && S[j + 1][0] <= t1) j++; const a = S[j], b = S[j + 1]; bd = b ? a[1] + (b[1] - a[1]) * (t1 - a[0]) / (b[0] - a[0]) : a[1]; }
         const btc = atS(mc.series, t1), tot = btc / (bd / 100); if (!(tot > 0)) continue;
         const eth = r && r[2] ? tot * r[2] / 100 : atS(ec.series, t1), stab = r && r[3] ? tot * r[3] / 100 : ((ut ? atS(ut.series, t1) : 0) || 0) + ((uc ? atS(uc.series, t1) : 0) || 0);
         const alt = tot - btc - stab, oth = alt - eth;
+        if (!(oth > 0)) continue;
         out.push({ t: t1, d: new Date(t1 * 1000).toISOString().slice(0, 10), bd, btc, tot, eth, stab, sd: stab / tot * 100, altbtc: alt / btc, othbtc: oth / btc, t3: tot - btc - eth, od: oth / tot * 100 });
       }
       return out;

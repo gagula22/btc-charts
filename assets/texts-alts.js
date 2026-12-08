@@ -30,7 +30,7 @@
     xRotboard: ['לוח הרוטציה: תנאים לעונת אלטים', 'Rotation board: altseason conditions'],
     rotboardD: ['שישה תנאים שהופיעו יחד בתחילת עונות אלטים קודמות. כל תנאי מקבל ✅ או ❌.', 'Six conditions that came together at the start of past altseasons. Each gets a ✅ or ❌.'],
     xAltbtc: ['יחס ALT/BTC (בשיטת כהן)', 'ALT/BTC ratio (Cowen\'s method)'],
-    altbtcD: ['שווי כל האלטים (בלי מטבעות יציבים) חלקי שווי ביטקוין, מאז 2017.', 'The value of all alts (ex stablecoins) divided by bitcoin\'s value, since 2017.'],
+    altbtcD: ['שווי כל האלטים (בלי מטבעות יציבים) חלקי שווי ביטקוין, מאז 2018.', 'The value of all alts (ex stablecoins) divided by bitcoin\'s value, since 2018.'],
     xTotal3: ['TOTAL3 ודומיננטיות האלטים', 'TOTAL3 and alt dominance'],
     total3D: ['שווי השוק בלי ביטקוין ו-ETH, ולצדו הדומיננטיות של האלטים ושל המטבעות היציבים.', 'Market cap without bitcoin and ETH, with the dominance of alts and of stablecoins.'],
     sDeriv: ['מינוף ונגזרים באלטים', 'Altcoin leverage and derivatives'],
@@ -231,7 +231,7 @@ How to read it: the base rate is 0.01% per 8 hours. Above 0.03% = many leveraged
   };
   Object.assign(PA, {
     rotboard: ['לדעת אם מתקיימים התנאים שבהם התחילו עונות אלטים בעבר.', 'טבלה של שישה תנאים עם ✅ או ❌, ציון כולל, ומה צפוי.', 'Know whether the conditions under which past altseasons began are in place.', 'A table of six conditions with ✅ or ❌, a total score, and what to expect.'],
-    altbtc: ['לדעת איפה האלטים עומדים מול ביטקוין במחזור: ליד שפל הטווח או ליד השיא.', 'קו של שווי האלטים חלקי שווי ביטקוין מאז 2017, עם שפל 4 השנים.', 'Know where alts stand against bitcoin in the cycle: near the range low or the high.', 'A line of alt value divided by bitcoin\'s value since 2017, with the 4-year low.'],
+    altbtc: ['לדעת איפה האלטים עומדים מול ביטקוין במחזור: ליד שפל הטווח או ליד השיא.', 'קו של שווי האלטים חלקי שווי ביטקוין מאז 2018, עם שפל 4 השנים.', 'Know where alts stand against bitcoin in the cycle: near the range low or the high.', 'A line of alt value divided by bitcoin\'s value since 2018, with the 4-year low.'],
     total3: ['לראות את שווי שוק האלטים ואת הדומיננטיות שלהם מול המטבעות היציבים.', 'TOTAL3 בדולרים (ציר ימני) ושני קווי דומיננטיות באחוזים (ציר שמאלי).', 'See the alt market cap and alt dominance against stablecoins.', 'TOTAL3 in dollars (right axis) and two dominance lines in percent (left axis).'],
     altoi: ['למדוד כמה ספקולציה יש באלטים לעומת ביטקוין.', 'נתוני נפח ו-OI עכשיו, וקו של חלק האלטים ב-OI ב-30 הימים האחרונים. הקו האדום: 41%.', 'Measure how much speculation is in alts compared with bitcoin.', 'Volume and OI figures now, and a line of the alt share of OI over the last 30 days. Red line: 41%.'],
     altfund: ['לראות אם האלטים עמוסים בלונגים או בשורטים ממונפים.', 'המימון הממוצע, ביטקוין ו-ETH להשוואה, ושתי רשימות: המימון הגבוה והנמוך ביותר.', 'See whether alts are crowded with leveraged longs or shorts.', 'The average funding, bitcoin and ETH for comparison, and two lists: the highest and lowest funding.'],
