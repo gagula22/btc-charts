@@ -1233,6 +1233,27 @@ Limits: volume comes from blockchain.com and covers only some exchanges. One cap
     `Purpose: spot high-volume capitulation weeks, where local lows formed historically.
 
 What you see: bars = weekly volume relative to the 1-year median (left axis). Red dotted line = 2×. Black line = bitcoin's price (right axis, log).`);
+  CYE('feesrisk', ['סיכון עמלות (Transaction Fees Risk)', 'Transaction fees risk'], ['כמה גבוהות העמלות ברשת ביטקוין ביחס לקו המגמה ארוך הטווח שלהן, בסקלה של 0 עד 1, ומחיר ביטקוין צבוע לפיו.', 'How high bitcoin network fees are against their long-term trend, on a 0–1 scale, with the price coloured by it.'],
+    `מה זה: כשהרבה אנשים רוצים לשלוח ביטקוין באותו זמן, הם מתחרים על מקום בבלוק והעמלות קופצות. בנג'מין כהן משתמש בעמלות כמדד להתלהבות: עמלות קיצוניות = עומס והתלהבות, עמלות נמוכות = אדישות. אצלנו לוקחים את סך העמלות בדולרים (ממוצע 30 יום), משווים לקו מגמה לוגריתמי ארוך טווח, וממירים לסקלה של 0 עד 1.
+
+איך קוראים: מתחת ל-0.4 = אין התלהבות ברשת (מתאים לשוק דובי ולבסיס). מעל 0.7 = עומס חריג, שהיסטורית הופיע ליד שיאים מקומיים (סוף 2017, אפריל 2021, אפריל 2024).
+
+קריטריונים להצלחה: המדד "עובד" אם קפיצות לסיכון גבוה מופיעות סמוך לשיאים, וסיכון נמוך מאפיין תקופות של בסיס ותחתיות.
+
+מגבלות: בשיא נובמבר 2021 העמלות לא היו גבוהות, כי חלק מהפעילות עבר לרשתות אחרות. לכן זה מדד משלים, לא אות שיא בפני עצמו. המודל שלנו בהשראת כהן, לא הנוסחה שלו.`,
+    `What it is: when many people want to send bitcoin at once, they compete for block space and fees jump. Benjamin Cowen uses fees as an excitement gauge: extreme fees = congestion and euphoria, low fees = apathy. We take total fees in USD (30-day average), compare them with a long-term logarithmic trend, and convert to a 0–1 scale.
+
+How to read it: below 0.4 = no excitement on the network (fits bear markets and bases). Above 0.7 = unusual congestion, which historically came near local tops (late 2017, April 2021, April 2024).
+
+Success criteria: it "works" if jumps to high risk come near tops, and low risk marks bases and bottoms.
+
+Limits: at the November 2021 top fees were not high, as some activity had moved to other networks. So it is a supporting gauge, not a top signal on its own. Our model is inspired by Cowen, not his formula.`);
+  PRE('feesrisk', `המטרה: לראות אם יש התלהבות או אדישות ברשת ביטקוין עצמה, לפי העמלות.
+
+מה רואים בגרף: למעלה, מחיר ביטקוין (לוגריתמי) כשכל נקודה צבועה לפי סיכון העמלות: כחול = נמוך מאוד, ירוק = נמוך, צהוב = רגיל, כתום = גבוה, אדום = קיצוני. למטה, קו סיכון העמלות עצמו (0 עד 1).`,
+    `Purpose: see whether there is excitement or apathy on the bitcoin network itself, from fees.
+
+What you see: top, bitcoin's price (log) with each point coloured by fees risk: blue = very low, green = low, yellow = normal, orange = high, red = extreme. Bottom, the fees-risk line itself (0 to 1).`);
   PRE('dayssince', `המטרה: לזהות מתי השוק נכנס לתיקון עמוק או לשוק דובי (ירידה של 30% ומעלה מהשיא השנתי), כמה זמן זה נמשך בעבר, ומתי יוצאים מזה.
 
 מה רואים בגרף: למעלה, המחיר עם רקע אדום בכל תקופה שבה הוא היה 30% ויותר מתחת לשיא של השנה. למטה, כמה המחיר מתחת לשיא השנתי בכל יום. מתחת לגרף יש טבלה של כל התקופות האלה: מתי התחילו, כמה נמשכו וכמה עמוק ירדו.`,

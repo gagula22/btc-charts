@@ -2659,6 +2659,37 @@
           '~' + (H ? 'מקור: נפח מסחר בבורסות בדולרים (blockchain.com), מעודכן פעם ביום. אדום = פי 2 ומעלה בשבוע יורד, ירוק = פי 2 ומעלה בשבוע עולה, כתום = פי 1.5.' : 'Source: exchange trade volume in USD (blockchain.com), daily. Red = 2× or more in a down week, green = 2× or more in an up week, orange = 1.5×.')]);
       }, { noAsset: true });
 
+      // 2d) fees risk (Cowen's "transaction fees risk"; our model): 30-day fees in USD vs their long-term log trend, scaled 0–1
+      const feeRisk = () => {
+        const c = d.c.fees_usd; if (!c || !c.v) return null; const n = c.v.length, G = toT('2009-01-03'), x = [], lx = [], ly = [];
+        let s = 0, k = 0; const m30 = new Array(n).fill(NaN);
+        for (let i = 0; i < n; i++) { const v = c.v[i]; if (fin(v)) { s += v; k++; } if (i >= 30) { const o = c.v[i - 30]; if (fin(o)) { s -= o; k--; } } m30[i] = k >= 20 ? s / k : NaN; }
+        for (let i = 0; i < n; i++) { const tm = c.t0 + i * DAY; if (tm < toT('2012-01-01') || !(m30[i] > 0)) continue; x.push(tm); lx.push(Math.log10((tm - G) / DAY)); ly.push(Math.log10(m30[i])); }
+        if (x.length < 400) return null; const N = x.length, mx = lx.reduce((a, b) => a + b, 0) / N, my = ly.reduce((a, b) => a + b, 0) / N;
+        let sxy = 0, sxx = 0; for (let i = 0; i < N; i++) { sxy += (lx[i] - mx) * (ly[i] - my); sxx += (lx[i] - mx) ** 2; }
+        const b = sxy / sxx, a = my - b * mx, res = ly.map((v, i) => v - (a + b * lx[i])), so = res.slice().sort((p, q) => p - q);
+        const lo = so[Math.floor(N * 0.02)], hi = so[Math.floor(N * 0.98)];
+        return { x, r: res.map((v) => Math.max(0, Math.min(1, (v - lo) / (hi - lo)))), p: x.map((tm) => at(PA, tm)), fee: x.map((_, i) => 10 ** ly[i]) };
+      };
+      add('risk', 'feesrisk', null);
+      withBox('feesrisk', () => {
+        const F = feeRisk(); if (!F) return null; const X = F.x.map((t) => new Date(t * 1000));
+        return { traces: [
+          { type: 'scatter', mode: 'markers', name: nm('מחיר ביטקוין צבוע לפי סיכון העמלות', 'BTC price coloured by fees risk'), x: X, y: F.p, marker: { size: 3, color: F.r, colorscale: [[0, '#1d4ed8'], [0.35, '#16a34a'], [0.5, '#eab308'], [0.7, '#f97316'], [1, '#dc2626']], cmin: 0, cmax: 1, showscale: true, colorbar: { title: { text: nm('סיכון', 'Risk') }, len: 0.6 } }, customdata: F.r, hovertemplate: '$%{y:,.0f} · %{customdata:.2f}<extra></extra>' },
+          { type: 'scatter', mode: 'lines', name: nm('סיכון העמלות (0–1)', 'Fees risk (0–1)'), x: X, y: F.r, yaxis: 'y2', line: { color: '#6b7280', width: 1 }, hovertemplate: '%{y:.2f}<extra></extra>' }],
+          layout: { legend: legendBelow, xaxis: xDate(), yaxis: logAx('', { tickformat: '$,.0f', domain: [0.32, 1] }), yaxis2: { domain: [0, 0.26], range: [0, 1], title: { text: nm('סיכון', 'Risk') } } } };
+      }, () => {
+        const F = feeRisk(); if (!F) return ''; const H = he(), i = F.x.length - 1, r = F.r[i], f = F.fee[i];
+        const z = r < 0.2 ? ['עמלות נמוכות מאוד (אדישות)', 'very low fees (apathy)', '#1d4ed8'] : r < 0.4 ? ['עמלות נמוכות', 'low fees', '#16a34a'] : r < 0.6 ? ['עמלות רגילות', 'normal fees', '#ca8a04'] : r < 0.8 ? ['עמלות גבוהות', 'high fees', '#f97316'] : ['עמלות קיצוניות (התלהבות)', 'extreme fees (euphoria)', '#dc2626'];
+        const big = (v) => (v >= 1e6 ? '$' + (v / 1e6).toFixed(2) + 'M' : '$' + Math.round(v / 1e3) + 'K');
+        return cyBox(z[2], r.toFixed(2), z[H ? 0 : 1], nm('סיכון עמלות', 'Fees risk'), [
+          H ? 'הכורים מקבלים היום בממוצע ' + big(f) + ' ביום בעמלות (ממוצע 30 יום). זה מתורגם לסיכון ' + r.toFixed(2) + ' בסקלה של 0 עד 1: כמה העמלות גבוהות או נמוכות ביחס לקו המגמה ארוך הטווח שלהן.'
+            : 'Miners now earn on average ' + big(f) + ' a day in fees (30-day average). That is a risk of ' + r.toFixed(2) + ' on a 0–1 scale: how high or low fees are against their long-term trend line.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (r < 0.4 ? 'אף אחד לא נלחם על מקום בבלוק: אין התלהבות ברשת. היסטורית מצב כזה התאים לשווקים דוביים ולבסיסים, לא לשיאים.' : r < 0.7 ? 'פעילות רגילה ברשת, בלי אות חזק לשום כיוון.' : 'עומס חריג ברשת: היסטורית (סוף 2017, אפריל 2021) עמלות קיצוניות הופיעו ליד שיאים מקומיים.')
+            : (r < 0.4 ? 'Nobody is fighting for block space: no excitement on the network. Historically this fits bear markets and bases, not tops.' : r < 0.7 ? 'Normal network activity, no strong signal either way.' : 'Unusual congestion: historically (late 2017, April 2021) extreme fees came near local tops.')),
+          '~' + (H ? 'מודל שלנו בהשראת "Transaction Fees Risk" של בנג\'מין כהן: לוג של עמלות 30 יום מול קו מגמה לוגריתמי לפי הזמן, מנורמל בין האחוזון ה-2 ל-98. מקור: blockchain.com, מתעדכן פעם ביום. בשיא 2021 (נובמבר) העמלות לא היו גבוהות, כך שזה לא אות שיא אמין לבד.' : 'Our model inspired by Benjamin Cowen\'s "Transaction Fees Risk": log of 30-day fees against a logarithmic time trend, scaled between the 2nd and 98th percentiles. Source: blockchain.com, daily. At the November 2021 top fees were not high, so it is not a reliable top signal on its own.')]);
+      }, { noAsset: true });
+
       // 3) days since a 30% fall from the 1-year high / a 25% rise from the 1-year low
       const sinceSer = () => {
         const n = PA.v.length, from = Math.max(365, Math.round((toT('2012-01-01') - PA.t0) / DAY));
@@ -3955,7 +3986,7 @@
   const loadHealth = async () => { if (Date.now() - HEALTH.at < 5 * 60000) return; HEALTH.at = Date.now(); for (const b of bases()) { try { const r = await fetch(b + 'health.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) { HEALTH.j = await r.json(); return; } } catch (_) { /* next */ } } };
   const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
     thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
-    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'], capvol: ['trade_volume'],
+    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'], capvol: ['trade_volume'], feesrisk: ['fees_usd'],
     supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], floors: ['oc_bg', 'mvrv'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
     chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
   const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };
