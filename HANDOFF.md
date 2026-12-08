@@ -605,4 +605,5 @@
    - 1 רוחב 7/30 יום מול BTC (windowStats מסל ה-50 של Altseason, st.altMaps); 2 עולים/יורדים 24ש/7/30 + עמודת "מול BTC"; 3 התנודתיים אוחדו לכרטיס העולים; 5 ETH/BTC + MA50; 6 מימון/OI/לונג-שורט מ-fapi + קישור למפת החיסולים (liq-sym); 7 מיקום בטווח מול BTC; 8 עמודת "מול BTC" במגזרים; 10 5 המתואמים אוחדו למפת הקורלציה.
    - חדש: סקשן "רוטציה ומחזור" (לוח רוטציה 6 תנאים, ALT/BTC של כהן מ-2018 מ-capHist: btc_dom_seed+dom_daily+market_cap+eth/usdt/usdc_cap, TOTAL3+OTHERS.D+דומיננטיות יציבים) וסקשן "מינוף ונגזרים" (חלק האלטים ב-OI/נפח מ-30 החוזים הגדולים + מימון ממוצע משוקלל OI, Binance fapi מהדפדפן, רענון כל 5 דק').
    - fetch_data.py: dom_daily שומר עמודה 5 = CoinMarketCap Altcoin Season Index (קו מקווקו אדום בגרף Altseason, מצטבר מהיום).
+45. ✅ (8.12) מפת חום של הקריפטו בדשבורד דף הבית (בחירת משה): ווידג'ט רשמי וחינמי של TradingView (embed-widget-crypto-coins-heatmap.js) מתחת לשורת תמונת המצב (#crypto-heatmap), גודל = שווי שוק, צבע = שינוי 24 שעות, נטען רק כשנגלל אליו ונטען מחדש בהחלפת שפה (he_IL/en). i18n v103 (cMapH, cMapNote), styles v128.
 

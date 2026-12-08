@@ -790,3 +790,8 @@ table.heat.rot-t { width: 100%; text-align: start; }
 table.heat.rot-t td { text-align: start; padding: 6px 8px; vertical-align: top; }
 table.heat.rot-t td.num { white-space: nowrap; text-align: end; }
 #coin-deriv .cp-btn { align-self: center; }
+/* home dashboard: TradingView crypto heatmap (2026-12-08) */
+.tv-cmap { height: 560px; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; background: #fff; }
+.tv-cmap .tradingview-widget-container__widget { height: 100%; }
+.tv-cmap-note { font-size: 12.5px; margin: 4px 2px 10px; }
+@media (max-width: 760px) { .tv-cmap { height: 460px; } }
