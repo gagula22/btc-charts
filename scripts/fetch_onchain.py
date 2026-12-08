@@ -14,6 +14,7 @@ Stored series (columnar, one row per day):
   sthsopr   SOPR of short-term holders (coins held < 155 days)
   sthrp     short-term holder realized price (average cost of coins < 155 days old)
   lthrp     long-term holder realized price
+  term      terminal price (transfer price x 21);  inv  investor price;  tmm  true market mean
   (realized-cap-hodl-waves is not fetched: on the free plan it returns the same shares as hodl-waves-supply)
 """
 import json
@@ -26,7 +27,7 @@ from datetime import datetime, timezone, timedelta
 DATA = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data")
 PATH = os.path.join(DATA, "oc_bg.json")
 BASE = "https://bitcoin-data.com/v1/"
-COLS = ["sp", "cdd", "hw", "sopr", "sthsopr", "sthrp", "lthrp"]
+COLS = ["sp", "cdd", "hw", "sopr", "sthsopr", "sthrp", "lthrp", "term", "inv", "tmm"]
 BANDS = ["age_0d_1d", "age_1d_1w", "age_1w_1m", "age_1m_3m", "age_3m_6m", "age_6m_1y", "age_1y_2y",
          "age_2y_3y", "age_3y_4y", "age_4y_5y", "age_5y_7y", "age_7y_10y", "age_10y"]
 
@@ -101,6 +102,11 @@ METRICS = [
     ("sth-sopr", "sthsopr", _single),
     ("sth-realized-price", "sthrp", _single),
     ("lth-realized-price", "lthrp", _single),
+    # Cowen's price floors / ceilings (2026-12-08): terminal price (= 21 x transfer price; balanced = realized - transfer),
+    # investor price and true market mean
+    ("terminal-price", "term", _single),
+    ("investor-price", "inv", _single),
+    ("true-market-mean", "tmm", _single),
 ]
 
 
