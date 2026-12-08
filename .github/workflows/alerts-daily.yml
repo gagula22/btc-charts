@@ -4,7 +4,7 @@ name: Alerts (daily e-mail at 20:00 Israel)
 # (a GitHub issue, opened and closed). Sundays add the weekly summary (weekly.html).
 on:
   schedule:
-    - cron: "11 */3 * * *"
+    - cron: "17 * * * *"   # hourly backup: GitHub often delays or skips scheduled runs; the first run after 20:00 that has not mailed today sends
     - cron: "2 17 * * *"   # 20:02 Israel in summer (UTC+3)
     - cron: "2 18 * * *"   # 20:02 Israel in winter (UTC+2)
   workflow_dispatch:
