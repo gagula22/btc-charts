@@ -428,6 +428,59 @@ def notify(v, s):
         print(f"notify failed: {e}", file=sys.stderr)
 
 
+def oembed(vid):
+    """Public oEmbed check: title + channel of a video id (None when it does not exist)."""
+    try:
+        j = json.loads(get(f"https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v={vid}&format=json", timeout=20))
+        return {"id": vid, "title": j.get("title", ""), "channel": j.get("author_name", "")}
+    except Exception:  # noqa: BLE001
+        return None
+
+
+def find_recent(cid, n):
+    """The channel's last n long videos: the RSS feed (15 newest) plus older ones found by Gemini with Google Search,
+    each verified with YouTube's public oEmbed (right channel, real id). Shorts are dropped."""
+    name = CHANNELS.get(cid, cid)
+    got, seen = [], set()
+    for v in feed(cid):
+        if v["id"] not in seen and not is_short(v):
+            seen.add(v["id"]); got.append(v)
+    if len(got) >= n:
+        return got[:n]
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key:
+        return got
+    q = (f"List the most recent {n + 10} long-form videos (not Shorts) published on the YouTube channel \"{name}\" "
+         f"(channel id {cid}), newest first, up to today. Use Google Search. Return JSON only: "
+         "[{\"id\": \"11-character YouTube video id\", \"title\": \"...\", \"date\": \"YYYY-MM-DD\"}]")
+    body = json.dumps({"contents": [{"role": "user", "parts": [{"text": q}]}], "tools": [{"google_search": {}}],
+                       "generationConfig": {"temperature": 0}}).encode()
+    for model in available_models(key)[:3]:
+        try:
+            j = json.loads(get(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
+                               headers={"Content-Type": "application/json", "x-goog-api-key": key}, timeout=300))
+            txt = "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"])
+            rows = json.loads(re.search(r"\[.*\]", txt, re.S).group(0))
+            for r in rows:
+                vid = str(r.get("id", ""))[-11:]
+                if len(vid) != 11 or vid in seen:
+                    continue
+                o = oembed(vid)
+                if not o or name.lower() not in o["channel"].lower():
+                    continue
+                v = {"id": vid, "title": o["title"], "channel": name, "cid": cid, "published": str(r.get("date", "")), "description": ""}
+                if is_short(v):
+                    continue
+                seen.add(vid); got.append(v)
+                if len(got) >= n:
+                    break
+            break
+        except Exception as e:  # noqa: BLE001
+            print(f"find_recent via {model} failed: {e}", file=sys.stderr)
+    print(f"{name}: {len(got)} recent long videos found")
+    return got[:n]
+
+
 def load_state():
     try:
         with open(STATE, encoding="utf-8") as f:
@@ -436,8 +489,28 @@ def load_state():
         return {"seen": {}, "done": {}}
 
 
+KEEP = 30  # only the newest 30 summaries stay on the site (Moshe, 2026-12-07)
+
+
+def prune(st):
+    import shutil
+    done = st.get("done", {})
+    if len(done) <= KEEP:
+        return
+    order = sorted(done.values(), key=lambda x: (x.get("published", ""), x.get("added", "")), reverse=True)
+    for x in order[KEEP:]:
+        vid = x["id"]
+        for path in (os.path.join(OUT, vid + ".html"),):
+            if os.path.exists(path):
+                os.remove(path)
+        shutil.rmtree(os.path.join(OUT, "img", vid), ignore_errors=True)
+        done.pop(vid, None)
+        print(f"removed the oldest summary {vid}")
+
+
 def save_state(st):
     os.makedirs(OUT, exist_ok=True)
+    prune(st)
     with open(STATE, "w", encoding="utf-8") as f:
         json.dump(st, f, ensure_ascii=False, indent=1)
     with open(os.path.join(OUT, "index.html"), "w", encoding="utf-8") as f:
@@ -455,7 +528,8 @@ def process(v, st):
     with open(os.path.join(OUT, v["id"] + ".html"), "w", encoding="utf-8") as f:
         f.write(render(v, s, imgs))
     st["done"][v["id"]] = {"id": v["id"], "title": v["title"], "channel": v["channel"], "published": v.get("published", ""),
-                           "title_he": s.get("title_he", ""), "one_line": s.get("one_line", ""), "model": s.get("_model")}
+                           "title_he": s.get("title_he", ""), "one_line": s.get("one_line", ""), "model": s.get("_model"),
+                           "added": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     save_state(st)
     notify(v, s)
 
@@ -465,6 +539,20 @@ def main(ids):
     st.setdefault("seen", {})
     st.setdefault("done", {})
     errors = []
+    if ids[:1] == ["--latest"]:  # --latest N CHANNEL_ID: summarise the channel's last N long videos (skips ones already done)
+        n, cid = int(ids[1]), ids[2]
+        todo = [v for v in find_recent(cid, n) if v["id"] not in st["done"]]
+        print(f"{len(todo)} to summarise")
+        for v in reversed(todo):  # oldest first, so the newest ends up on top
+            try:
+                process(v, st)
+            except Exception as e:  # noqa: BLE001
+                errors.append(f"{v['id']}: {e}")
+            time.sleep(20)  # stay inside the free Gemini rate limits
+        ids = []
+        if errors:
+            print("ERRORS:\n" + "\n".join(errors), file=sys.stderr)
+        return 1 if errors else 0
     if ids:
         for vid in ids:
             v = next((x for cid in CHANNELS for x in feed(cid) if x["id"] == vid), None) or {"id": vid, "title": vid, "channel": "YouTube", "published": ""}
