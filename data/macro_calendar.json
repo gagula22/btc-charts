@@ -1,0 +1,275 @@
+{
+ "updated": "2026-12-08",
+ "sources": {
+  "fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+  "cpi": "https://www.bls.gov/schedule/news_release/cpi.htm",
+  "jobs": "https://www.bls.gov/schedule/news_release/empsit.htm"
+ },
+ "note": "FOMC decision 2:00 pm ET; CPI and jobs 8:30 am ET; 2027 FOMC dates tentative. Update yearly from the official pages.",
+ "events": [
+  {
+   "id": "fomc-2026-01-28",
+   "type": "fomc",
+   "at": "2026-01-28T19:00Z",
+   "tentative": false
+  },
+  {
+   "id": "fomc-2026-03-18",
+   "type": "fomc",
+   "at": "2026-03-18T18:00Z",
+   "tentative": false
+  },
+  {
+   "id": "fomc-2026-04-29",
+   "type": "fomc",
+   "at": "2026-04-29T18:00Z",
+   "tentative": false
+  },
+  {
+   "id": "fomc-2026-06-17",
+   "type": "fomc",
+   "at": "2026-06-17T18:00Z",
+   "tentative": false
+  },
+  {
+   "id": "fomc-2026-07-29",
+   "type": "fomc",
+   "at": "2026-07-29T18:00Z",
+   "tentative": false
+  },
+  {
+   "id": "fomc-2026-09-16",
+   "type": "fomc",
+   "at": "2026-09-16T18:00Z",
+   "tentative": false
+  },
+  {
+   "id": "fomc-2026-10-28",
+   "type": "fomc",
+   "at": "2026-10-28T18:00Z",
+   "tentative": false
+  },
+  {
+   "id": "jobs-2026-11-06",
+   "type": "jobs",
+   "at": "2026-11-06T13:30Z",
+   "ref": "2026-10"
+  },
+  {
+   "id": "cpi-2026-11-10",
+   "type": "cpi",
+   "at": "2026-11-10T13:30Z",
+   "ref": "2026-10"
+  },
+  {
+   "id": "jobs-2026-12-04",
+   "type": "jobs",
+   "at": "2026-12-04T13:30Z",
+   "ref": "2026-11"
+  },
+  {
+   "id": "fomc-2026-12-09",
+   "type": "fomc",
+   "at": "2026-12-09T19:00Z",
+   "tentative": false
+  },
+  {
+   "id": "cpi-2026-12-10",
+   "type": "cpi",
+   "at": "2026-12-10T13:30Z",
+   "ref": "2026-11"
+  },
+  {
+   "id": "jobs-2027-01-08",
+   "type": "jobs",
+   "at": "2027-01-08T13:30Z",
+   "ref": "2026-12"
+  },
+  {
+   "id": "cpi-2027-01-13",
+   "type": "cpi",
+   "at": "2027-01-13T13:30Z",
+   "ref": "2026-12"
+  },
+  {
+   "id": "fomc-2027-01-27",
+   "type": "fomc",
+   "at": "2027-01-27T19:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-02-05",
+   "type": "jobs",
+   "at": "2027-02-05T13:30Z",
+   "ref": "2027-01"
+  },
+  {
+   "id": "cpi-2027-02-11",
+   "type": "cpi",
+   "at": "2027-02-11T13:30Z",
+   "ref": "2027-01"
+  },
+  {
+   "id": "jobs-2027-03-05",
+   "type": "jobs",
+   "at": "2027-03-05T13:30Z",
+   "ref": "2027-02"
+  },
+  {
+   "id": "cpi-2027-03-10",
+   "type": "cpi",
+   "at": "2027-03-10T13:30Z",
+   "ref": "2027-02"
+  },
+  {
+   "id": "fomc-2027-03-17",
+   "type": "fomc",
+   "at": "2027-03-17T18:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-04-02",
+   "type": "jobs",
+   "at": "2027-04-02T12:30Z",
+   "ref": "2027-03"
+  },
+  {
+   "id": "cpi-2027-04-13",
+   "type": "cpi",
+   "at": "2027-04-13T12:30Z",
+   "ref": "2027-03"
+  },
+  {
+   "id": "fomc-2027-04-28",
+   "type": "fomc",
+   "at": "2027-04-28T18:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-05-07",
+   "type": "jobs",
+   "at": "2027-05-07T12:30Z",
+   "ref": "2027-04"
+  },
+  {
+   "id": "cpi-2027-05-12",
+   "type": "cpi",
+   "at": "2027-05-12T12:30Z",
+   "ref": "2027-04"
+  },
+  {
+   "id": "jobs-2027-06-04",
+   "type": "jobs",
+   "at": "2027-06-04T12:30Z",
+   "ref": "2027-05"
+  },
+  {
+   "id": "fomc-2027-06-09",
+   "type": "fomc",
+   "at": "2027-06-09T18:00Z",
+   "tentative": true
+  },
+  {
+   "id": "cpi-2027-06-10",
+   "type": "cpi",
+   "at": "2027-06-10T12:30Z",
+   "ref": "2027-05"
+  },
+  {
+   "id": "jobs-2027-07-02",
+   "type": "jobs",
+   "at": "2027-07-02T12:30Z",
+   "ref": "2027-06"
+  },
+  {
+   "id": "cpi-2027-07-14",
+   "type": "cpi",
+   "at": "2027-07-14T12:30Z",
+   "ref": "2027-06"
+  },
+  {
+   "id": "fomc-2027-07-28",
+   "type": "fomc",
+   "at": "2027-07-28T18:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-08-06",
+   "type": "jobs",
+   "at": "2027-08-06T12:30Z",
+   "ref": "2027-07"
+  },
+  {
+   "id": "cpi-2027-08-11",
+   "type": "cpi",
+   "at": "2027-08-11T12:30Z",
+   "ref": "2027-07"
+  },
+  {
+   "id": "jobs-2027-09-03",
+   "type": "jobs",
+   "at": "2027-09-03T12:30Z",
+   "ref": "2027-08"
+  },
+  {
+   "id": "cpi-2027-09-14",
+   "type": "cpi",
+   "at": "2027-09-14T12:30Z",
+   "ref": "2027-08"
+  },
+  {
+   "id": "fomc-2027-09-15",
+   "type": "fomc",
+   "at": "2027-09-15T18:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-10-08",
+   "type": "jobs",
+   "at": "2027-10-08T12:30Z",
+   "ref": "2027-09"
+  },
+  {
+   "id": "cpi-2027-10-14",
+   "type": "cpi",
+   "at": "2027-10-14T12:30Z",
+   "ref": "2027-09"
+  },
+  {
+   "id": "fomc-2027-10-27",
+   "type": "fomc",
+   "at": "2027-10-27T18:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-11-05",
+   "type": "jobs",
+   "at": "2027-11-05T12:30Z",
+   "ref": "2027-10"
+  },
+  {
+   "id": "cpi-2027-11-10",
+   "type": "cpi",
+   "at": "2027-11-10T13:30Z",
+   "ref": "2027-10"
+  },
+  {
+   "id": "fomc-2027-11-17",
+   "type": "fomc",
+   "at": "2027-11-17T19:00Z",
+   "tentative": true
+  },
+  {
+   "id": "jobs-2027-12-03",
+   "type": "jobs",
+   "at": "2027-12-03T13:30Z",
+   "ref": "2027-11"
+  },
+  {
+   "id": "cpi-2027-12-10",
+   "type": "cpi",
+   "at": "2027-12-10T13:30Z",
+   "ref": "2027-11"
+  }
+ ]
+}

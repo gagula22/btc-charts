@@ -80,7 +80,7 @@
     const sym = A + 'USDT';
     if (!cmCache[A] || now - cmCache[A].at > 30 * 60 * 1000) cmCache[A] = { at: now, p: safe(cmSeries(A.toLowerCase())) }; // CoinMetrics is daily: refresh every 30 min
     const p = (async () => {
-      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth] = await Promise.all([
+      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate] = await Promise.all([
         klines(sym, '4h', 500), klines(sym, '1d', 1000), klines(sym, '1w', 1000),
         safe(getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + sym)), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + sym + '&limit=100')),
         safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=30')), safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=4h&limit=60')),
@@ -89,9 +89,10 @@
         cmCache[A].p, siteData('fng_hist'), siteData('usdt_cap'), siteData('usdc_cap'), siteData('btc_dom_seed'), siteData('dom_daily'), siteData('dxy'),
         siteData('us_m2'), siteData('m2_ez'), siteData('m2_cn'), siteData('m2_jp'), siteData('m2_gb'), siteData('fx_usd_eur'), siteData('fx_cny_usd'), siteData('fx_jpy_usd'), siteData('fx_usd_gbp'),
         A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null,
-        A === 'BTC' ? siteData('risk_onchain') : null, A === 'BTC' ? siteData('gold') : null, A === 'BTC' ? siteRaw('breadth') : null]);
+        A === 'BTC' ? siteData('risk_onchain') : null, A === 'BTC' ? siteData('gold') : null, A === 'BTC' ? siteRaw('breadth') : null,
+        A === 'BTC' ? siteRaw('macro_calendar') : null, A === 'BTC' ? siteData('cpi') : null, A === 'BTC' ? siteData('fed_funds') : null, A === 'BTC' ? siteData('mx_unrate') : null]);
       if (!cm) delete cmCache[A];
-      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, at: new Date() };
+      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, at: new Date() };
     })();
     cache[A] = { at: now, p };
     p.catch(() => { delete cache[A]; });
@@ -1126,6 +1127,25 @@
     const dom = domSeries(D); if (dom && dom.length > 31) { const d0 = dom[dom.length - 1][1], d30 = dom[dom.length - 31][1];
       alCheck('M5-dom', d0 > 60 && d0 > d30 ? 'avoid' : 'n', 'breadth', (a, b) => A_(b === 'avoid' ? W('⬆ דומיננטיות ביטקוין מעל 60% ועולה', '⬆ Bitcoin dominance above 60% and rising') : W('דומיננטיות ביטקוין הפסיקה לעלות מעל 60%', 'Bitcoin dominance stopped rising above 60%'), d0.toFixed(1) + '%',
         b === 'avoid' ? W('↓ לאלטים: כסף עובר לביטקוין. לפי כהן אין עונת אלטים כשהנזילות הדוקה.', '↓ For alts: money moves to bitcoin. Per Cowen there is no altseason while liquidity is tight.') : W('↑ לאלטים: הלחץ עליהם נחלש.', '↑ For alts: the pressure on them eases.'), W('דומיננטיות', 'Dominance'), 'index.html#c-dominance')); }
+    // S4 macro events (data/macro_calendar.json from the Fed and BLS calendars): a reminder ~1 day before, and the new value once published
+    const MC = D.macroCal && D.macroCal.events ? D.macroCal.events : [], now = Date.now();
+    const EVN = { fomc: W('החלטת הריבית של הפד (FOMC)', 'Fed rate decision (FOMC)'), cpi: W('מדד המחירים לצרכן בארה"ב (CPI)', 'US CPI'), jobs: W('דוח התעסוקה בארה"ב', 'US jobs report') };
+    const ilT = (t) => new Date(t).toLocaleString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+    MC.forEach((e) => {
+      const t = Date.parse(e.at); if (!fin(t) || now > t + 10 * 86400e3 || now < t - 36 * 3600e3) return;
+      const ser = e.type === 'fomc' ? D.fedFunds : e.type === 'cpi' ? D.cpi : D.unrate, last = ser && ser.length ? ser[ser.length - 1] : null;
+      let done = false, val = '';
+      if (e.type === 'fomc' && last && last[0] * 1000 >= t - 6 * 3600e3) { done = true; const prev = ser.filter((r) => r[0] * 1000 < t - 86400e3).pop(); val = W('ריבית הפד עכשיו ', 'Fed funds now ') + last[1].toFixed(2) + '%' + (prev ? (last[1] > prev[1] + 0.05 ? W(' (העלאה)', ' (hike)') : last[1] < prev[1] - 0.05 ? W(' (הורדה)', ' (cut)') : W(' (ללא שינוי)', ' (unchanged)')) : ''); }
+      if (e.type !== 'fomc' && last && e.ref && new Date(last[0] * 1000).toISOString().slice(0, 7) >= e.ref) { done = true;
+        if (e.type === 'cpi') { const yr0 = ser.find((r) => new Date(r[0] * 1000).toISOString().slice(0, 7) === (+e.ref.slice(0, 4) - 1) + e.ref.slice(4)); val = W('אינפלציה שנתית ', 'Annual inflation ') + (yr0 ? pct(last[1] / yr0[1] - 1) : '—'); }
+        else { const pr = ser[ser.length - 2]; val = W('שיעור אבטלה ', 'Unemployment ') + last[1].toFixed(1) + '%' + (pr ? ' (' + W('לפני: ', 'was ') + pr[1].toFixed(1) + '%)' : ''); } }
+      const stS = done ? 'done' : now < t ? 'soon' : 'wait';
+      if (stS === 'soon') { let st0 = {}; try { st0 = JSON.parse(localStorage.getItem(ALS) || '{}'); } catch (_) { /* none */ } if (!(('S4-' + e.id) in st0)) alCheck('S4-' + e.id, 'far', 'macrocal', () => null); } // a reminder must fire even on the first visit
+      alCheck('S4-' + e.id, stS, 'macrocal', (a, b) => (b === 'soon' ? A_('📅 ' + W('מחר: ', 'Tomorrow: ') + EVN[e.type], ilT(t) + W(' (שעון ישראל)', ' (Israel time)') + (e.tentative ? W(' · מועד זמני', ' · tentative date') : ''),
+        W('↔ יום תנודתי צפוי: להקטין סיכון ולא לפתוח פוזיציה ממונפת לפני הפרסום. ', '↔ A volatile day is likely: reduce risk, no new leveraged positions before the release. ') + (e.type === 'fomc' ? W('לפי כהן הפד והנזילות קובעים מתי יתחיל שוק שורי.', 'Per Cowen the Fed and liquidity decide when a bull market starts.') : e.type === 'cpi' ? W('אינפלציה גבוהה מהצפוי מרחיקה הורדות ריבית (↓ לנכסי סיכון); נמוכה מהצפוי מקרבת אותן (↑).', 'Hotter inflation pushes rate cuts away (↓ for risk assets); cooler brings them closer (↑).') : W('שוק עבודה שנחלש מקרב הורדות ריבית, אבל גם מסמן סיכון למיתון.', 'A weakening job market brings rate cuts closer, but also signals recession risk.')),
+        W('לוח המאקרו', 'Macro board'), 'index.html#c-macroboard')
+        : b === 'done' && a !== undefined ? A_('📊 ' + W('התפרסם: ', 'Published: ') + EVN[e.type], val, W('הערך החדש מהמקור הרשמי (FRED). השווה לציפיות בכלי החדשות; ההשפעה על השוק נקבעת לפי ההפתעה מול הציפיות.', 'The new value from the official source (FRED). Compare with expectations; the market reacts to the surprise versus expectations.'), W('לוח המאקרו', 'Macro board'), 'index.html#c-macroboard') : null));
+    });
     alertsMix();
   }
   // composites that need both the snapshot (Cowen board) and the home-page cycle values (fresh within 30 minutes)
