@@ -352,7 +352,7 @@ li { margin: 4px 0; }
 a { color: #c2410c; }
 .toolbar { max-width: 210mm; margin: 16px auto 0; display: flex; gap: 10px; justify-content: flex-start; }
 .toolbar a, .toolbar button { background: #fff; border: 1px solid #d1d5db; border-radius: 8px; padding: 6px 12px; font: inherit; font-size: 14px; cursor: pointer; text-decoration: none; color: #111827; }
-@media print { body { background: #fff; font-size: 14px; line-height: 1.7; } figure img { max-height: 95mm; } figure { margin: 10px 0; } h2 { margin-top: 14px; font-size: 17px; } .doc { box-shadow: none; margin: 0; max-width: none; padding: 0; } .toolbar { display: none; } h2 { break-after: avoid; } }
+@media print { body { background: #fff; font-size: 14px; line-height: 1.7; } figure img { max-height: 80mm; } figure.site img { max-height: 62mm; } figure { margin: 10px 0; } h2 { margin-top: 14px; font-size: 17px; } .doc { box-shadow: none; margin: 0; max-width: none; padding: 0; } .toolbar { display: none; } h2 { break-after: avoid; } }
 """
 
 
@@ -363,12 +363,15 @@ def render(v, s, imgs):
     secs = s.get("sections") or []
     # spread the three inside-the-video frames through the text in order (25% / 50% / 75%)
     slots = {max(1, round(len(secs) * k)): f for k, f in ((0.25, "f1"), (0.5, "f2"), (0.75, "f3"))}
-    body = []
+    body, shown = [], set()
     for i, sec in enumerate(secs, 1):
         ts = f'<span class="ts">{esc(sec.get("timestamp"))}</span>' if sec.get("timestamp") else ""
         body.append(f'<h2>{esc(sec.get("heading"))}{ts}</h2>{paras(sec.get("body"))}')
         shot = (s.get("_shots") or {}).get(i - 1)
+        if shot and shot in shown:  # the same chart already appeared for an earlier topic
+            shot = None
         if shot:
+            shown.add(shot)
             body.append(f'<figure class="site"><img src="img/{v["id"]}/{shot}.png" alt=""><figcaption>📊 הגרף המתאים מהאתר שלנו: {esc(next((c[1] for c in site_catalog() if c[0] == sec.get("site_chart")), sec.get("site_chart")))}, עם הנתונים העדכניים ביום הסיכום. זה לא צילום מתוך הסרטון. <a href="../index.html#c-{esc(sec.get("site_chart"))}">לגרף החי באתר</a></figcaption></figure>')
         if i in slots:
             body.append(fig(slots.pop(i)))
@@ -556,7 +559,10 @@ def main(ids):
         return 1 if errors else 0
     if ids:
         for vid in ids:
-            v = next((x for cid in CHANNELS for x in feed(cid) if x["id"] == vid), None) or {"id": vid, "title": vid, "channel": "YouTube", "published": ""}
+            v = next((x for cid in CHANNELS for x in feed(cid) if x["id"] == vid), None)
+            if not v:  # not in the feeds: title and channel from YouTube's public oEmbed
+                o = oembed(vid) or {}
+                v = {"id": vid, "title": o.get("title") or vid, "channel": o.get("channel") or "YouTube", "published": ""}
             try:
                 process(v, st)
             except Exception as e:  # noqa: BLE001
