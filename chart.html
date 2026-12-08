@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=132">
+<link rel="stylesheet" href="assets/styles.css?v=133">
 </head>
 <body>
 <header class="top">
@@ -20,7 +20,6 @@
     <nav class="sitenav" aria-label="Site">
       <a href="index.html" data-t="navBtc"></a>
       <a href="snapshot.html" data-t="navSnap"></a>
-      <a href="alts.html" data-t="navAlts"></a>
       <a href="heatmap.html" data-t="navHeat"></a>
       <a href="bubbles.html" data-t="navBubbles"></a>
       <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
@@ -44,7 +43,7 @@
   <span class="muted" data-t="notAdvice"></span>
 </footer>
 
-<script src="assets/i18n.js?v=104"></script>
+<script src="assets/i18n.js?v=105"></script>
 <script>
 /* chart.html — opened when a block is clicked on the heatmap (symbolUrl → ?tvwidgetsymbol=EXCHANGE:SYMBOL).
  * Moshe 2026-12-08: show Japanese candles, not TradingView's line overview page. Uses the Advanced Chart widget, style 1 = candles. */
@@ -56,7 +55,7 @@
   let iv = q.get('interval') || (function () { try { return localStorage.getItem(KEY) || 'D'; } catch (_) { return 'D'; } })();
   const IVS = [['15', '15 דק׳', '15m'], ['60', 'שעה', '1h'], ['240', '4 שעות', '4h'], ['D', 'יום', '1D'], ['W', 'שבוע', '1W'], ['M', 'חודש', '1M']];
   const he = () => I.lang === 'he', W = (a, b) => (he() ? a : b);
-  let theme = 'light'; try { theme = (JSON.parse(localStorage.getItem('hm-cfg-v1') || '{}').theme) || 'light'; } catch (_) { /* ignore */ }
+  let theme = 'light'; try { theme = (JSON.parse(localStorage.getItem('hm-cfg-v2') || localStorage.getItem('hm-cfg-v1') || '{}').theme) || 'light'; } catch (_) { /* ignore */ }
   function texts() {
     I.apply();
     const name = sym.split(':').pop();

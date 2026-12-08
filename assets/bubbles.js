@@ -60,7 +60,7 @@
 
   // ---------------------------------------------------------------- texts
   const T = {
-    navBtc: ['ביטקוין', 'Bitcoin'], navSnap: ['תמונת מצב', 'Snapshot'], navAlts: ['אלטקוינים', 'Altcoins'],
+    navBtc: ['ראשי', 'Home'], navSnap: ['תמונת מצב', 'Snapshot'], navAlts: ['אלטקוינים', 'Altcoins'],
     filter: ['סינון', 'Filter'], ranking: ['דירוג', 'Ranking'], myWatch: ['רשימות המעקב שלי', 'My watchlists'], eco: ['אקוסיסטמים', 'Ecosystems'], narr: ['נרטיבים', 'Narratives'], sectors: ['סקטורים', 'Sectors'],
     compareAll: ['השווה הכל', 'Compare all'], watchlists: ['רשימות מעקב', 'Watchlists'], create: ['צור', 'Create'], createNew: ['רשימה חדשה', 'Create new'],
     newsroom: ['חדשות', 'Newsroom'], listView: ['תצוגת רשימה', 'List view'], trending: ['טרנדי', 'Trending'], popTool: ['כלי פיצוץ', 'Pop tool'], refresh: ['רענון', 'Refresh'], settings: ['הגדרות', 'Settings'], help: ['עזרה ומקורות', 'Help & sources'],

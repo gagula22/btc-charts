@@ -4,7 +4,7 @@
   const UI = {
     siteTitle: ['גרפי ביטקוין', 'Bitcoin Charts'],
     tagline: ['מודלים, On-chain, כרייה, מאקרו ואלטקוינים. מתעדכן אוטומטית, חינם וללא הגבלה.', 'Models, on-chain, mining, macro and altcoins. Updates itself, free and unlimited.'],
-    navBtc: ['ביטקוין', 'Bitcoin'],
+    navBtc: ['ראשי', 'Home'],
     navAlts: ['אלטקוינים', 'Altcoins'], navBubbles: ['בועות', 'Bubbles'], navHeat: ['מפת חום', 'Heatmap'], navVideos: ['🎬 סיכומי סרטונים', '🎬 Video summaries'],
     navSnap: ['תמונת מצב', 'Snapshot'],
     snTitle: ['תמונת מצב · BTC ו-ETH', 'Market snapshot · BTC and ETH'],

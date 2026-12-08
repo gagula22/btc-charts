@@ -824,3 +824,31 @@ a.seg { text-decoration: none; display: inline-block; }
 .al-deep { margin: 6px 0 4px; padding: 6px 10px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 13.5px; line-height: 1.65; }
 .al-deep summary { cursor: pointer; font-weight: 700; color: #b45309; }
 .al-deep p { margin: 6px 0; }
+/* heatmap v4: TradingView-style menus + hover pop-ups */
+.hm-head { padding-bottom: 8px; border-bottom: 1px solid #eef0f3; }
+.hm-dd { position: relative; display: inline-block; }
+.hm-dd-btn { display: inline-flex; align-items: center; gap: 6px; background: #fff; border: 1px solid #e0e3eb; border-radius: 8px; padding: 6px 10px; font: inherit; font-size: 14px; color: #131722; cursor: pointer; white-space: nowrap; }
+.hm-dd-btn:hover, .hm-dd.open .hm-dd-btn { background: #f0f3fa; border-color: #c9cfdc; }
+.hm-dd-btn i { font-style: normal; } .hm-dd-btn em { font-style: normal; font-size: 11px; color: #787b86; }
+.hm-title-dd .hm-dd-btn { border: 0; font-size: 20px; font-weight: 700; padding: 4px 6px; background: transparent; }
+.hm-title-dd .hm-dd-btn:hover, .hm-title-dd.open .hm-dd-btn { background: #f0f3fa; }
+.hm-ic-dd .hm-dd-btn { padding: 6px 9px; } .hm-ic-dd .hm-dd-btn span:empty { display: none; }
+.hm-dd-list { display: none; position: absolute; top: calc(100% + 4px); inset-inline-start: 0; z-index: 60; min-width: 230px; max-width: 340px; max-height: 420px; overflow-y: auto; background: #fff; border: 1px solid #e0e3eb; border-radius: 8px; box-shadow: 0 6px 24px rgba(19,23,34,.15); padding: 6px 0; }
+.hm-ic-dd .hm-dd-list { inset-inline-start: auto; inset-inline-end: 0; }
+.hm-dd.open .hm-dd-list { display: block; }
+.hm-dd-h { padding: 4px 14px 6px; font-size: 12px; color: #787b86; text-transform: uppercase; }
+.hm-dd-g { padding: 8px 14px 3px; font-size: 12px; font-weight: 700; color: #5E503F; border-top: 1px solid #f0f3fa; }
+.hm-dd-search { display: block; width: calc(100% - 20px); margin: 2px 10px 6px; padding: 6px 9px; border: 1px solid #e0e3eb; border-radius: 6px; font: inherit; font-size: 13px; }
+.hm-dd-item { display: block; width: 100%; text-align: start; background: none; border: 0; padding: 7px 14px 7px 30px; font: inherit; font-size: 14px; color: #131722; cursor: pointer; position: relative; }
+[dir="rtl"] .hm-dd-item { padding: 7px 30px 7px 14px; }
+.hm-dd-item:hover { background: #f0f3fa; }
+.hm-dd-item.on { font-weight: 700; color: #2962ff; }
+.hm-dd-item.on::before { content: '✓'; position: absolute; inset-inline-start: 11px; }
+.hm-dd-item[hidden], .hm-dd-g[hidden] { display: none; }
+.hm-ic { display: inline-flex; align-items: center; justify-content: center; min-width: 34px; height: 34px; border: 1px solid #e0e3eb; border-radius: 8px; background: #fff; font-size: 16px; color: #131722; text-decoration: none; cursor: pointer; }
+.hm-ic:hover { background: #f0f3fa; }
+.hm-scr { display: inline-flex; align-items: center; gap: 4px; padding: 6px 12px; border: 1px solid #e0e3eb; border-radius: 8px; color: #2962ff; text-decoration: none; font-size: 14px; }
+.hm-scr:hover { background: #f0f3fa; }
+.hm-tip { position: absolute; z-index: 90; background: #131722; color: #fff; border-radius: 8px; padding: 8px 11px; font-size: 13px; line-height: 1.5; box-shadow: 0 6px 20px rgba(0,0,0,.25); pointer-events: none; }
+.hm-tip b { display: block; margin-bottom: 2px; color: #fdd8a5; }
+@media (max-width: 760px) { .hm-dd-list { max-width: 86vw; } .hm-title-dd .hm-dd-btn { font-size: 17px; } }
