@@ -280,18 +280,17 @@
 
   // ---------- altseason ----------
   function dataBases() { const h = location.hostname, out = []; if (h.endsWith('.github.io')) out.push('https://raw.githubusercontent.com/' + h.split('.')[0] + '/' + location.pathname.split('/').filter(Boolean)[0] + '/main/data/'); out.push('data/'); return out; }
-  async function renderAltseason(force) {
-    const box = $('altseason-stats');
-    if (!st.altCache || force) {
-      box.replaceChildren(el('span', 'muted', t('loadingAlt')));
-      const list = st.top100.filter((b) => b !== 'BTC').slice(0, 50);
-      const maps = {};
-      const all = ['BTC'].concat(list);
-      for (let i = 0; i < all.length; i += 8) {
-        await Promise.all(all.slice(i, i + 8).map(async (b) => { try { const k = await klines(b + 'USDT', '1d', 1000); maps[b] = new Map(k.map((x) => [x.time, x.close])); } catch (_) { maps[b] = new Map(); } }));
+  // 2026-12-08 (Moshe: "takes a long time to load"): draw at once from data/altseason.json (full history, refreshed by GitHub Actions every 6 h)
+  // and CoinMarketCap's value; the live recomputation (50 coins from Binance) runs in the background and only adds the newest days.
+  async function altLive() {
+    if (st.altBusy) return; st.altBusy = true;
+    try {
+      const list = st.top100.filter((b) => b !== 'BTC').slice(0, 50), maps = {}, all = ['BTC'].concat(list);
+      const hasHist = st.altHist && st.altHist !== 'none', lim = hasHist ? 100 : 1000; // with the history file only the last ~10 days are new: 100 candles are enough
+      for (let i = 0; i < all.length; i += 10) {
+        await Promise.all(all.slice(i, i + 10).map(async (b) => { try { const k = await klines(b + 'USDT', '1d', lim); maps[b] = new Map(k.map((x) => [x.time, x.close])); } catch (_) { maps[b] = new Map(); } }));
       }
-      const btc = maps.BTC; const days = [...btc.keys()].sort((a, b) => a - b);
-      const series = [];
+      const btc = maps.BTC; const days = [...btc.keys()].sort((a, b) => a - b), series = [];
       for (let i = 90; i < days.length; i++) {
         const t1 = days[i], t0 = days[i - 90]; const rb = btc.get(t1) / btc.get(t0) - 1;
         let n = 0, beat = 0;
@@ -299,13 +298,19 @@
         if (n >= 20) series.push({ time: t1, value: beat / n * 100 });
       }
       st.altCache = series;
-    }
-    let series = st.altCache;
-    // full history (back to 2014 where available) computed every 6 h by GitHub Actions; today's live value is appended
+    } finally { st.altBusy = false; }
+    renderAltseason(false);
+  }
+  async function renderAltseason(force) {
+    const box = $('altseason-stats');
     if (!st.altHist) {
       st.altHist = 'none';
       for (const u of dataBases()) { try { const r = await fetch(u + 'altseason.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); if (j.series && j.series.length > 200) { st.altHist = j; break; } } } catch (_) { /* next */ } }
     }
+    if ((!st.altCache || force) && st.top100.length) altLive(); // background, redraws when done
+    if (!st.altCache && (!st.altHist || st.altHist === 'none')) { box.replaceChildren(el('span', 'muted', t('loadingAlt'))); return; }
+    let series = st.altCache || [];
+    // full history (back to 2014 where available) computed every 6 h by GitHub Actions; today's live value is appended
     if (st.altHist && st.altHist !== 'none') {
       const hist = st.altHist.series.map(([tm, v]) => ({ time: tm, value: v }));
       const lastT = hist[hist.length - 1].time;
@@ -505,10 +510,10 @@
     await loadRanking();
     setStatus('');
     renderBreadth();
+    renderAltseason(true); // draws from the history file at once, live days follow in the background
     const q = new URLSearchParams(location.search).get('coin');
     await selectCoin(q && st.bySym.has(q.toUpperCase()) ? q : 'ETH');
     renderEthBtc();
-    renderAltseason(true);
     renderSectors(); setInterval(renderSectors, 15 * 60 * 1000);
     setInterval(refreshTickers, 60 * 1000);
     setInterval(() => { st.kl = {}; renderCorr(); }, 15 * 60 * 1000);
