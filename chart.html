@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>גרף נרות · Candlestick chart</title>
+<meta name="description" content="גרף נרות יפניים מלא (TradingView) לכל מטבע או קרן שנבחרו במפת החום. Full candlestick chart for the symbol chosen on the heatmap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=131">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 id="ch-title">גרף נרות</h1>
+      <p class="tagline" id="ch-tag"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="snapshot.html" data-t="navSnap"></a>
+      <a href="alts.html" data-t="navAlts"></a>
+      <a href="heatmap.html" data-t="navHeat"></a>
+      <a href="bubbles.html" data-t="navBubbles"></a>
+      <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap hm-page">
+  <div class="hm-bar">
+    <div class="hm-row"><a class="seg" id="ch-back" href="heatmap.html">‹ חזרה למפת החום</a><span class="hm-grow"></span><span class="hm-lbl" id="ch-iv-lbl">טווח נר</span><div class="seg-row" id="ch-iv"></div></div>
+  </div>
+  <div class="hm-frame ch-frame" id="ch-frame">
+    <div class="tradingview-widget-container" id="ch-box"><div class="tradingview-widget-container__widget"></div></div>
+  </div>
+  <p class="muted hm-now" id="ch-note"></p>
+</main>
+
+<footer class="wrap foot">
+  <span><span id="ch-src">הגרף: ווידג'ט רשמי וחינמי של</span> <a href="https://www.tradingview.com/" target="_blank" rel="noopener">TradingView ↗</a></span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/i18n.js?v=104"></script>
+<script>
+/* chart.html — opened when a block is clicked on the heatmap (symbolUrl → ?tvwidgetsymbol=EXCHANGE:SYMBOL).
+ * Moshe 2026-12-08: show Japanese candles, not TradingView's line overview page. Uses the Advanced Chart widget, style 1 = candles. */
+(function () {
+  'use strict';
+  const I = window.I18N, q = new URLSearchParams(location.search);
+  const sym = (q.get('tvwidgetsymbol') || q.get('symbol') || 'CRYPTO:BTCUSD').trim();
+  const KEY = 'chart-iv-v1';
+  let iv = q.get('interval') || (function () { try { return localStorage.getItem(KEY) || 'D'; } catch (_) { return 'D'; } })();
+  const IVS = [['15', '15 דק׳', '15m'], ['60', 'שעה', '1h'], ['240', '4 שעות', '4h'], ['D', 'יום', '1D'], ['W', 'שבוע', '1W'], ['M', 'חודש', '1M']];
+  const he = () => I.lang === 'he', W = (a, b) => (he() ? a : b);
+  let theme = 'light'; try { theme = (JSON.parse(localStorage.getItem('hm-cfg-v1') || '{}').theme) || 'light'; } catch (_) { /* ignore */ }
+  function texts() {
+    I.apply();
+    const name = sym.split(':').pop();
+    document.title = name + W(' · גרף נרות', ' · Candlestick chart');
+    document.getElementById('ch-title').textContent = name + W(' · גרף נרות', ' · Candles');
+    document.getElementById('ch-tag').textContent = W('נרות יפניים בזמן אמת, עם כלי ציור, אינדיקטורים והחלפת טווחי זמן.', 'Live Japanese candles with drawing tools, indicators and timeframes.');
+    document.getElementById('ch-back').textContent = W('‹ חזרה למפת החום', '‹ Back to the heatmap');
+    document.getElementById('ch-iv-lbl').textContent = W('טווח נר', 'Candle');
+    document.getElementById('ch-src').textContent = W('הגרף: ווידג\'ט רשמי וחינמי של', 'Chart: the official free widget of');
+    document.getElementById('ch-note').textContent = W('הסימול: ', 'Symbol: ') + sym + W('. אפשר להוסיף אינדיקטורים ולצייר מהסרגלים של הגרף. טווח הנר שבחרת נשמר לפעם הבאה.', '. Add indicators and draw from the chart\'s toolbars. Your candle timeframe is saved for next time.');
+    const box = document.getElementById('ch-iv'); box.replaceChildren();
+    IVS.forEach(([v, a, b]) => { const bt = document.createElement('button'); bt.type = 'button'; bt.className = 'seg' + (v === iv ? ' on' : ''); bt.textContent = he() ? a : b; bt.addEventListener('click', () => { iv = v; try { localStorage.setItem(KEY, v); } catch (_) { /* ignore */ } texts(); chart(); }); box.append(bt); });
+  }
+  function chart() {
+    const box = document.getElementById('ch-box'); box.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
+    const s = document.createElement('script'); s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js'; s.async = true;
+    s.text = JSON.stringify({ autosize: true, symbol: sym, interval: iv, timezone: 'Asia/Jerusalem', theme, style: '1', locale: he() ? 'he_IL' : 'en', allow_symbol_change: true, withdateranges: true, hide_side_toolbar: false, details: true, calendar: false, support_host: 'https://www.tradingview.com' });
+    box.appendChild(s);
+  }
+  texts(); chart();
+  document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); texts(); chart(); }));
+})();
+</script>
+</body>
+</html>

@@ -66,7 +66,7 @@
     const box = $('hm-box'), m = cfg.market, c = cfg[m];
     box.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
     $('hm-frame').classList.toggle('tall', !!cfg.tall); $('hm-frame').classList.toggle('dark', cfg.theme === 'dark');
-    const base = { locale: he() ? 'he_IL' : 'en', symbolUrl: '', colorTheme: cfg.theme, hasTopBar: true, isDataSetEnabled: true, isZoomEnabled: true, hasSymbolTooltip: true, width: '100%', height: '100%' };
+    const base = { locale: he() ? 'he_IL' : 'en', symbolUrl: new URL('chart.html', location.href).href /* a click opens our candlestick page (Moshe: candles, not a line) */, colorTheme: cfg.theme, hasTopBar: true, isDataSetEnabled: true, isZoomEnabled: true, hasSymbolTooltip: true, width: '100%', height: '100%' };
     let src, conf;
     if (m === 'crypto') { src = 'embed-widget-crypto-coins-heatmap.js'; conf = Object.assign(base, { dataSource: c.dataSource, blockSize: c.blockSize, blockColor: c.blockColor, isMonoSize: !!c.mono }); }
     else { src = 'embed-widget-etf-heatmap.js'; conf = Object.assign(base, { dataSource: 'AllUSEtf', grouping: c.grouping, blockColor: c.blockColor, isMonoSize: !!c.mono }); }

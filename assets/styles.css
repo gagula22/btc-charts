@@ -817,3 +817,6 @@ table.heat.rot-t td.num { white-space: nowrap; text-align: end; }
 .al-toast { cursor: pointer; }
 .al-toast .al-go { display: block; font-style: normal; font-size: 12px; color: #b45309; margin-top: 3px; }
 .al-open { font-size: 12.5px; font-weight: 600; margin-inline-start: 8px; white-space: nowrap; }
+/* chart.html: candlestick page opened from the heatmap (2026-12-08) */
+.ch-frame { height: calc(100vh - 230px); min-height: 520px; }
+a.seg { text-decoration: none; display: inline-block; }
