@@ -780,3 +780,4 @@ html[lang="en"] .ef-bar { direction: ltr; }
 html[lang="en"] .al-box .sn-big-x { float: right; }
 .mx-cal { width: auto; } .mx-cal td { text-align: start !important; padding: 5px 14px 5px 4px; white-space: nowrap; } .mx-cal td:first-child { padding-inline-start: 0; }
 table.heat.mx-cal { width: auto !important; margin-inline-start: 0; margin-inline-end: auto; }
+.mx-detail { line-height: 1.8; margin-top: 6px; border-right-color: #2563eb; }
