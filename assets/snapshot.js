@@ -943,17 +943,20 @@
   paintHeaderBell(); setInterval(paintHeaderBell, 60000);
   // ---------- new video summaries (videos/state.json, written every 2 h by .github/workflows/video-digest.yml) ----------
   // the first visit only remembers what exists; every summary that appears after that goes to the bell (and a pop-up when alerts are on)
-  const VSK = 'btc-charts-videos-seen';
+  const VSK = 'btc-charts-videos-seen-v2'; // v2 (2026-12-08, Moshe): the first visit also puts the existing summaries of the last 7 days in the bell
   async function checkVideos() {
     try {
       const r = await fetch('videos/state.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (!r.ok) return;
       const st = await r.json(), done = Object.values(st.done || {}).sort((a, b) => String(b.added || b.published).localeCompare(String(a.added || a.published)));
       let seen = null; try { seen = JSON.parse(localStorage.getItem(VSK) || 'null'); } catch (_) { seen = null; }
-      if (!Array.isArray(seen)) { localStorage.setItem(VSK, JSON.stringify(done.map((x) => x.id))); return; }
-      const fresh = done.filter((x) => !seen.includes(x.id)).reverse();
+      let fresh;
+      if (!Array.isArray(seen)) { const wk = Date.now() - 7 * 86400000; fresh = done.filter((x) => Date.parse(x.added || x.published || 0) >= wk).slice(0, 15).reverse(); }
+      else fresh = done.filter((x) => !seen.includes(x.id)).reverse();
       const he = lang() === 'he';
-      fresh.forEach((x) => notify(A_((he ? '🎬 סיכום חדש: ' : '🎬 New summary: ') + x.channel, (x.title_he || x.title) + (x.one_line ? ' · ' + x.one_line : ''), he ? 'סיכום של כ-8 עמודים עם צילומי גרפים ומסקנות, נוצר אוטומטית מהסרטון.' : 'About 8 pages with charts and conclusions, created automatically from the video.', he ? 'סיכומי סרטונים' : 'Video summaries', 'videos/' + x.id + '.html'), 'videos'));
-      if (fresh.length) localStorage.setItem(VSK, JSON.stringify(done.map((x) => x.id)));
+      const mk = (x) => A_((he ? '🎬 סיכום חדש: ' : '🎬 New summary: ') + x.channel, (x.title_he || x.title) + (x.one_line ? ' · ' + x.one_line : ''), he ? 'סיכום של כ-8 עמודים עם צילומי גרפים ומסקנות, נוצר אוטומטית מהסרטון.' : 'About 8 pages with charts and conclusions, created automatically from the video.', he ? 'סיכומי סרטונים' : 'Video summaries', 'videos/' + x.id + '.html');
+      if (!Array.isArray(seen)) { const l = alLog(); fresh.forEach((x) => l.unshift(Object.assign({ t: Date.parse(x.added || x.published) || Date.now(), item: 'videos', read: false }, mk(x)))); l.sort((a, b) => b.t - a.t); alLogSave(l); paintHeaderBell(); } // existing ones: into the bell quietly, no pop-ups
+      else fresh.forEach((x) => notify(mk(x), 'videos'));
+      if (fresh.length || !Array.isArray(seen)) localStorage.setItem(VSK, JSON.stringify(done.map((x) => x.id)));
     } catch (_) { /* offline: try again later */ }
   }
   checkVideos(); setInterval(checkVideos, 10 * 60000);
