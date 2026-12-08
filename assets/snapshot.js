@@ -663,6 +663,7 @@
   // ---------- alerts: browser notifications while the site is open in a tab (no server, no account) ----------
   const ALK = 'alerts-cfg-v1', ALS = 'alerts-state-v1', ALG = 'alerts-log-v1';
   const AL_ITEMS = [
+    ['videos', L('סיכום חדש של סרטון (Benjamin Cowen, Crypto Crew University)', 'New video summary (Benjamin Cowen, Crypto Crew University)')],
     ['bias', L('תמונת המצב החליפה כיוון (4 שעות / יומי / שבועי)', 'Snapshot changed direction (4H / daily / weekly)')],
     ['inv', L('המחיר חצה את נקודת הביטול של המסקנה', 'Price crossed the invalidation level')],
     ['fund', L('Funding קיצוני (מעל 0.05% או מתחת ל-0.03%-)', 'Extreme funding (above 0.05% or below −0.03%)')],
@@ -900,6 +901,22 @@
     alLogSave(l.map((q) => Object.assign(q, { read: true }))); paintHeaderBell();
   }
   paintHeaderBell(); setInterval(paintHeaderBell, 60000);
+  // ---------- new video summaries (videos/state.json, written every 2 h by .github/workflows/video-digest.yml) ----------
+  // the first visit only remembers what exists; every summary that appears after that goes to the bell (and a pop-up when alerts are on)
+  const VSK = 'btc-charts-videos-seen';
+  async function checkVideos() {
+    try {
+      const r = await fetch('videos/state.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (!r.ok) return;
+      const st = await r.json(), done = Object.values(st.done || {}).sort((a, b) => String(b.added || b.published).localeCompare(String(a.added || a.published)));
+      let seen = null; try { seen = JSON.parse(localStorage.getItem(VSK) || 'null'); } catch (_) { seen = null; }
+      if (!Array.isArray(seen)) { localStorage.setItem(VSK, JSON.stringify(done.map((x) => x.id))); return; }
+      const fresh = done.filter((x) => !seen.includes(x.id)).reverse();
+      const he = lang() === 'he';
+      fresh.forEach((x) => notify(A_((he ? '🎬 סיכום חדש: ' : '🎬 New summary: ') + x.channel, (x.title_he || x.title) + (x.one_line ? ' · ' + x.one_line : ''), he ? 'סיכום של כ-8 עמודים עם צילומי גרפים ומסקנות, נוצר אוטומטית מהסרטון.' : 'About 8 pages with charts and conclusions, created automatically from the video.', he ? 'סיכומי סרטונים' : 'Video summaries', 'videos/' + x.id + '.html'), 'videos'));
+      if (fresh.length) localStorage.setItem(VSK, JSON.stringify(done.map((x) => x.id)));
+    } catch (_) { /* offline: try again later */ }
+  }
+  checkVideos(); setInterval(checkVideos, 10 * 60000);
   window.addEventListener('storage', (e) => { if (e.key === ALG) paintHeaderBell(); });
   function bellHTML() { return '<button type="button" class="al-bell' + (alCfg().on ? ' on' : '') + '" title="' + (lang() === 'he' ? 'התראות' : 'Alerts') + '">🔔</button>'; }
   function paintBells() { document.querySelectorAll('.al-bell').forEach((b) => b.classList.toggle('on', alCfg().on)); }
