@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=126">
+<link rel="stylesheet" href="assets/styles.css?v=127">
 </head>
 <body>
 <header class="top">
@@ -38,9 +38,15 @@
         <a class="cat" href="#breadth" data-target="breadth" data-t="sBreadth"></a>
         <a class="sub" href="#c-breadth" data-target="c-breadth" data-t="xBreadth"></a>
         <a class="sub" href="#c-movers" data-target="c-movers" data-t="xMovers"></a>
-        <a class="sub" href="#c-volatile" data-target="c-volatile" data-t="xVolatile"></a>
         <a class="sub" href="#c-altseason" data-target="c-altseason" data-t="xAltseason"></a>
         <a class="sub" href="#c-ethbtc" data-target="c-ethbtc" data-t="xEthbtc"></a>
+        <a class="cat" href="#rotation" data-target="rotation" data-t="sRot"></a>
+        <a class="sub" href="#c-rotboard" data-target="c-rotboard" data-t="xRotboard"></a>
+        <a class="sub" href="#c-altbtc" data-target="c-altbtc" data-t="xAltbtc"></a>
+        <a class="sub" href="#c-total3" data-target="c-total3" data-t="xTotal3"></a>
+        <a class="cat" href="#altderiv" data-target="altderiv" data-t="sDeriv"></a>
+        <a class="sub" href="#c-altoi" data-target="c-altoi" data-t="xAltoi"></a>
+        <a class="sub" href="#c-altfund" data-target="c-altfund" data-t="xAltfund"></a>
         <a class="cat" href="#coin" data-target="coin" data-t="sCoin"></a>
         <a class="sub" href="#c-coin" data-target="c-coin" data-t="xCoin"></a>
         <a class="sub" href="#c-coinbtc" data-target="c-coinbtc" data-t="xCoinbtc"></a>
@@ -48,7 +54,6 @@
         <a class="sub" href="#c-sectors" data-target="c-sectors" data-t="xSectors"></a>
         <a class="cat" href="#correl" data-target="correl" data-t="sCorrel"></a>
         <a class="sub" href="#c-btclaw" data-target="c-btclaw" data-t="xBtclaw"></a>
-        <a class="sub" href="#c-topcorr" data-target="c-topcorr" data-t="xTopcorr"></a>
         <a class="sub" href="#c-heat" data-target="c-heat" data-t="xHeat"></a>
       </nav>
     </aside>
@@ -63,14 +68,14 @@
             <div class="breadth-bar" id="breadth-bar"><span class="b-up"></span><span class="b-down"></span></div>
             <div class="calc-out" id="breadth-stats"></div>
             <p class="note" id="breadth-note"></p>
+            <div class="calc-out" id="breadth-win"></div>
           </article>
-          <article class="chart-card" id="c-movers" data-x="movers">
+          <article class="chart-card wide" id="c-movers" data-x="movers">
             <h2 data-t="xMovers"></h2>
             <p class="desc" data-t="moversD"></p>
+            <div class="seg-row" id="movers-seg"></div>
             <div class="two-col"><table class="mini" id="t-gainers"></table><table class="mini" id="t-losers"></table></div>
-          </article>
-          <article class="chart-card" id="c-volatile" data-x="volatile">
-            <h2 data-t="xVolatile"></h2>
+            <h3 class="sub-h" data-t="xVolatile"></h3>
             <p class="desc" data-t="volatileD"></p>
             <table class="mini" id="t-volatile"></table>
           </article>
@@ -87,6 +92,47 @@
             <p class="desc" data-t="ethbtcD"></p>
             <div class="legend" id="lg-ethbtc"></div>
             <div class="chart" id="ch-ethbtc"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="sec" id="rotation">
+        <h2 data-t="sRot"></h2>
+        <p class="sec-desc" data-t="sRotD"></p>
+        <div class="grid">
+          <article class="chart-card wide" id="c-rotboard" data-x="rotboard">
+            <h2 data-t="xRotboard"></h2>
+            <p class="desc" data-t="rotboardD"></p>
+            <div id="rot-board"><span class="muted" data-t="loading"></span></div>
+          </article>
+          <article class="chart-card wide" id="c-altbtc" data-x="altbtc">
+            <h2 data-t="xAltbtc"></h2>
+            <p class="desc" data-t="altbtcD"></p>
+            <div class="as-plot" id="ch-altbtc"></div>
+          </article>
+          <article class="chart-card wide" id="c-total3" data-x="total3">
+            <h2 data-t="xTotal3"></h2>
+            <p class="desc" data-t="total3D"></p>
+            <div class="as-plot" id="ch-total3"></div>
+          </article>
+        </div>
+      </section>
+
+      <section class="sec" id="altderiv">
+        <h2 data-t="sDeriv"></h2>
+        <p class="sec-desc" data-t="sDerivD"></p>
+        <div class="grid">
+          <article class="chart-card wide" id="c-altoi" data-x="altoi">
+            <h2 data-t="xAltoi"></h2>
+            <p class="desc" data-t="altoiD"></p>
+            <div class="calc-out" id="altoi-stats"></div>
+            <div class="as-plot" id="ch-altoi"></div>
+          </article>
+          <article class="chart-card wide" id="c-altfund" data-x="altfund">
+            <h2 data-t="xAltfund"></h2>
+            <p class="desc" data-t="altfundD"></p>
+            <div class="calc-out" id="altfund-stats"></div>
+            <div class="two-col"><table class="mini" id="t-fund-hi"></table><table class="mini" id="t-fund-lo"></table></div>
           </article>
         </div>
       </section>
@@ -114,6 +160,7 @@
             <div class="legend" id="lg-rsi"></div>
             <div class="chart short" id="ch-rsi"></div>
             <div class="calc-out" id="coin-ind"></div>
+            <div class="calc-out" id="coin-deriv"></div>
           </article>
           <article class="chart-card wide" id="c-coinbtc" data-x="coinbtc">
             <h2 id="coinbtc-title"></h2>
@@ -152,15 +199,13 @@
             <div class="calc-out" id="btclaw"></div>
             <p class="note" id="btclaw-verdict"></p>
           </article>
-          <article class="chart-card" id="c-topcorr" data-x="topcorr">
-            <h2 id="topcorr-title"></h2>
-            <p class="desc" data-t="topcorrD"></p>
-            <div class="two-col"><table class="mini" id="t-pos"></table><table class="mini" id="t-neg"></table></div>
-          </article>
-          <article class="chart-card" id="c-heat" data-x="heat">
+          <article class="chart-card wide" id="c-heat" data-x="heat">
             <h2 data-t="xHeat"></h2>
             <p class="desc" data-t="heatD"></p>
             <div class="heat-wrap"><table class="heat corr" id="t-heat"></table></div>
+            <h3 class="sub-h" id="topcorr-title"></h3>
+            <p class="desc" data-t="topcorrD"></p>
+            <div class="two-col"><table class="mini" id="t-pos"></table><table class="mini" id="t-neg"></table></div>
           </article>
         </div>
       </section>
@@ -185,8 +230,8 @@
 <script src="assets/vendor/plotly.min.js"></script>
 <script src="assets/vendor/lightweight-charts.standalone.production.js"></script>
 <script src="assets/i18n.js?v=102"></script>
-<script src="assets/texts-alts.js?v=96"></script>
-<script src="assets/alts.js?v=96"></script>
+<script src="assets/texts-alts.js?v=97"></script>
+<script src="assets/alts.js?v=97"></script>
 <script src="assets/snapshot.js?v=112"></script>
 <script src="assets/ticker.js?v=92"></script>
 </body>

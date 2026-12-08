@@ -556,7 +556,9 @@ def update_dominance(meta):
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     try:
         with open(os.path.join(DATA, "cmc.json"), encoding="utf-8") as f:
-            g = (json.load(f).get("data") or {}).get("global") or {}
+            cj = json.load(f).get("data") or {}
+        g = cj.get("global") or {}
+        alt_idx = (cj.get("alt") or {}).get("altcoin_index")  # CoinMarketCap Altcoin Season Index, kept daily for the altcoins page (2026-12-08)
         q = (g.get("quote") or {}).get("USD") or {}
         btc, eth, tot = g.get("btc_dominance"), g.get("eth_dominance"), q.get("total_market_cap")
         st = q.get("stablecoin_market_cap")
@@ -570,7 +572,7 @@ def update_dominance(meta):
         except Exception:  # noqa: BLE001
             rows = []
         rows = [r for r in rows if r[0] != day]
-        rows.append([day, round(btc, 4), round(eth or 0, 4), round(100 * st / tot, 4) if st else None])
+        rows.append([day, round(btc, 4), round(eth or 0, 4), round(100 * st / tot, 4) if st else None, alt_idx if isinstance(alt_idx, (int, float)) else None])
         rows.sort(key=lambda r: r[0])
         write_series("dom_daily", rows)
         meta["sources"]["dom_daily"] = {"source": "CoinMarketCap", "ok": True, "updated": now, "points": len(rows), "last": day}

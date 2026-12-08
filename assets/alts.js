@@ -139,6 +139,29 @@
       tr.addEventListener('click', () => selectCoin(r.base || r.x, true));
     });
   }
+  // "what it says now" box (same look as the Bitcoin page, .rk-now) — placed right under the card's description (2026-12-08)
+  function nowBox(cardId, col, val, label, title, parts) {
+    const card = $(cardId); if (!card) return; const he = I.lang === 'he';
+    let b = card.querySelector(':scope > .rk-now'); if (!b) { b = el('div', 'rk-now'); const d = card.querySelector(':scope > .desc') || card.querySelector(':scope > h2, :scope > .chart-head'); if (d) d.after(b); else card.prepend(b); }
+    b.dir = he ? 'rtl' : 'ltr';
+    b.innerHTML = '<div class="rk-v" style="border-color:' + col + '"><b style="color:' + col + '">' + val + '</b><span>' + label + '</span></div><div class="rk-t"><h4>' + title + (he ? ' · מה זה אומר עכשיו' : ' · what it says now') + '</h4>' +
+      parts.filter(Boolean).map((x) => '<p' + (x.startsWith('~') ? ' class="muted"' : '') + '>' + x.replace(/^~/, '') + '</p>').join('') +
+      '<p class="rk-dis">' + (he ? 'מחושב מנתונים חיים וציבוריים. תיאור של המצב, לא תחזית ולא ייעוץ השקעות.' : 'Computed from live public data. A description of the state, not a forecast or investment advice.') + '</p></div>';
+  }
+  const G = 'var(--ok)', R = 'var(--bad)', Y = '#ca8a04';
+  const siteCache = {};
+  function siteJSON(name) { // data/<name>.json from the repo (raw.githubusercontent first, then the page's own copy)
+    if (!siteCache[name]) siteCache[name] = (async () => { for (const u of dataBases()) { try { const r = await fetch(u + name + '.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) return await r.json(); } catch (_) { /* next */ } } return null; })();
+    return siteCache[name];
+  }
+  // returns over N days for the coins of the altseason basket (st.altMaps, daily closes from Binance)
+  function windowStats(n) {
+    const M = st.altMaps; if (!M || !M.BTC) return null; const days = [...M.BTC.keys()].sort((a, b) => a - b); if (days.length <= n) return null;
+    const t1 = days[days.length - 1], t0 = days[days.length - 1 - n], rb = M.BTC.get(t1) / M.BTC.get(t0) - 1, rows = [];
+    Object.keys(M).forEach((b) => { if (b === 'BTC') return; const a0 = M[b].get(t0), a1 = M[b].get(t1); if (a0 > 0 && a1 > 0) rows.push({ base: b, r: (a1 / a0 - 1) * 100, last: a1 }); });
+    if (rows.length < 20) return null;
+    return { n, rb: rb * 100, rows, up: rows.filter((x) => x.r > 0).length, beat: rows.filter((x) => x.r > rb * 100).length };
+  }
   function renderBreadth() {
     const rows = st.tickers.filter((r) => r.qv >= MIN_VOL);
     const up = rows.filter((r) => r.chg > 0).length, down = rows.filter((r) => r.chg < 0).length, n = rows.length;
@@ -157,9 +180,28 @@
     const word = pu >= 70 ? t('bWide') : pu >= 55 ? t('bPos') : pu > 45 ? t('bMixed') : pu > 30 ? t('bNeg') : t('bDown');
     $('breadth-note').textContent = word + (btc ? '. BTC: ' + pct(btc.chg) + '.' : '.') + (btc && btc.chg > 0 && pu < 45 ? t('bNarrow') : '');
 
+    // 7 / 30-day breadth: share of the top-50 basket that rose, and that beat bitcoin (2026-12-08, Moshe item 1)
+    const he = I.lang === 'he', bw = $('breadth-win'); bw.replaceChildren();
+    [7, 30].forEach((n) => { const w = windowStats(n); if (!w) return; const pu0 = w.up / w.rows.length * 100, pb = w.beat / w.rows.length * 100;
+      cellBox(bw, pu0.toFixed(0) + '%', (he ? 'עלו ב-' + n + ' ימים' : 'rose over ' + n + ' days') + ' (' + w.up + '/' + w.rows.length + ')', pu0 >= 50 ? G : R);
+      cellBox(bw, pb.toFixed(0) + '%', (he ? 'ניצחו את BTC ב-' + n + ' ימים' : 'beat BTC over ' + n + ' days') + ' (BTC ' + pct(w.rb, 1) + ')', pb >= 50 ? G : R); });
+    if (!bw.children.length) bw.append(el('span', 'muted', he ? 'חלונות 7 ו-30 יום נטענים…' : '7- and 30-day windows loading…'));
+    { const w7 = windowStats(7), w30 = windowStats(30), p24 = pu;
+      if (w7 && w30) { const b7 = w7.beat / w7.rows.length * 100, b30 = w30.beat / w30.rows.length * 100, col = b30 >= 60 ? G : b30 <= 35 ? R : Y;
+        nowBox('c-breadth', col, b30.toFixed(0) + '%', he ? 'ניצחו את BTC ב-30 יום' : 'beat BTC over 30 days', he ? 'רוחב שוק' : 'Market breadth', [
+          he ? `ב-24 השעות האחרונות ${p24.toFixed(0)}% מהמטבעות עלו. בשבוע האחרון ${b7.toFixed(0)}% מ-50 הגדולים עשו יותר מביטקוין, ובחודש האחרון ${b30.toFixed(0)}%.`
+            : `Over the last 24 hours ${p24.toFixed(0)}% of coins rose. Over the last week ${b7.toFixed(0)}% of the top 50 beat bitcoin, and over the last month ${b30.toFixed(0)}%.`,
+          '<b>' + (he ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he ? (b30 >= 60 ? (b7 >= b30 ? 'רוב השוק מנצח את ביטקוין והשבוע אפילו יותר: הרוטציה לאלטים מתחזקת.' : 'רוב השוק מנצח את ביטקוין, אבל השבוע פחות: לבדוק אם הרוטציה נחלשת.') : b30 <= 35 ? (b7 > b30 + 10 ? 'ביטקוין מוביל בחודש, אבל השבוע יותר מטבעות מצליחים לנצח אותו: סימן ראשון לשיפור.' : 'ביטקוין מוביל ורוב האלטים מפגרים: עדיין "עונת ביטקוין", מעדיפים ביטקוין.') : 'השוק מחולק: אין מגמה ברורה בין ביטקוין לאלטים.')
+            : (b30 >= 60 ? (b7 >= b30 ? 'Most of the market beats bitcoin and even more this week: the rotation to alts is strengthening.' : 'Most of the market beats bitcoin, but less this week: check whether the rotation is fading.') : b30 <= 35 ? (b7 > b30 + 10 ? 'Bitcoin leads for the month, but more coins beat it this week: a first sign of improvement.' : 'Bitcoin leads and most alts lag: still "bitcoin season", bitcoin is preferred.') : 'The market is split: no clear trend between bitcoin and alts.')),
+          '~' + (he ? 'החלונות של 7 ו-30 יום מחושבים מ-50 המטבעות הגדולים (סגירות יומיות של Binance), כולל היום.' : 'The 7- and 30-day windows use the top 50 coins (Binance daily closes), including today.')]); } }
     const top = st.tickers.filter((r) => st.top100.includes(r.base));
-    const byChg = [...top].sort((a, b) => b.chg - a.chg);
-    const cols = [{ h: t('coinCol'), v: (r) => r.base }, { h: t('priceCol'), v: (r) => price(r.last), n: true }, { h: '24h', v: (r) => pct(r.chg), n: true, color: (r) => (r.chg >= 0 ? 'var(--ok)' : 'var(--bad)') }];
+    // movers: 24 hours (all top 100) or 7 / 30 days (top 50 basket) — item 2
+    const seg = $('movers-seg'); if (seg && !seg.children.length) { [['24h', '24h'], ['7', he ? '7 ימים' : '7 days'], ['30', he ? '30 יום' : '30 days']].forEach(([v, l]) => { const b0 = el('button', 'seg' + (v === (st.mvWin || '24h') ? ' on' : ''), l); b0.type = 'button'; b0.addEventListener('click', () => { st.mvWin = v; seg.querySelectorAll('button').forEach((x) => x.classList.toggle('on', x === b0)); renderBreadth(); }); seg.append(b0); }); }
+    const mw = st.mvWin || '24h', ww = mw === '24h' ? null : windowStats(+mw);
+    const list = ww ? ww.rows.map((x) => ({ base: x.base, last: (st.bySym.get(x.base) || {}).last || x.last, chg: x.r })) : top;
+    const byChg = [...list].sort((a, b) => b.chg - a.chg);
+    const cols = [{ h: t('coinCol'), v: (r) => r.base }, { h: t('priceCol'), v: (r) => price(r.last), n: true }, { h: ww ? (he ? mw + ' ימים' : mw + 'd') : '24h', v: (r) => pct(r.chg), n: true, color: (r) => (r.chg >= 0 ? 'var(--ok)' : 'var(--bad)') }];
+    if (ww) cols.push({ h: he ? 'מול BTC' : 'vs BTC', v: (r) => pct(r.chg - ww.rb, 1), n: true, color: (r) => (r.chg >= ww.rb ? 'var(--ok)' : 'var(--bad)') });
     miniTable('t-gainers', byChg.slice(0, 8), t('gainers'), cols);
     miniTable('t-losers', byChg.slice(-8).reverse(), t('losers'), cols);
     const vol = top.map((r) => ({ ...r, range: (r.high - r.low) / r.open * 100 })).sort((a, b) => b.range - a.range).slice(0, 10);
@@ -244,6 +286,7 @@
     [20, 50, 200].forEach((w) => { if (closes.length < w) return; const v = (last / mAt(w) - 1) * 100; cellBox(box, pct(v, 1), t('vsMa', { m: 'MA' + w }), v >= 0 ? 'var(--ok)' : 'var(--bad)'); });
     if (tf === '1d') { [[7, 'chg7'], [30, 'chg30']].forEach(([n, key]) => { const v = back(n); cellBox(box, pct(v, 1), t(key), v >= 0 ? 'var(--ok)' : 'var(--bad)'); }); }
     cellBox(box, fin(annVol) ? annVol.toFixed(0) + '%' : '—', t('annVol'));
+    coinDeriv(base);
     // coin priced in BTC
     const holder = $('ch-coinbtc');
     if (!kb) { if (st.charts['ch-coinbtc']) { st.charts['ch-coinbtc'].remove(); delete st.charts['ch-coinbtc']; } holder.replaceChildren(el('div', 'empty', t('isBtc'))); $('lg-coinbtc').replaceChildren(); return; }
@@ -257,6 +300,30 @@
     s2.setData(ratio.map((p, i) => ({ time: p.time, value: r50[i] })).filter((p) => fin(p.value)));
     legend(bc, $('lg-coinbtc'), [{ s: s1, name: base + '/BTC', color: COL.orange, fmt: fB }, { s: s2, name: 'MA50', color: COL.blue, fmt: fB }]);
     bc.timeScale().setVisibleLogicalRange({ from: Math.max(0, ratio.length - 220), to: ratio.length + 4 });
+    // item 7: where the coin sits in its BTC range (Cowen: ALT/BTC pairs are oscillators; alt runs start from range lows)
+    { const he = I.lang === 'he', vals = ratio.map((p) => p.value), v = vals[vals.length - 1], lo = Math.min(...vals), hi = Math.max(...vals), pos = (v - lo) / (hi - lo || 1), fromLo = v / lo - 1, toHi = hi / v - 1, m = r50[r50.length - 1];
+      const span = tf === '1d' ? (he ? Math.round(vals.length / 30) + ' חודשים' : Math.round(vals.length / 30) + ' months') : tf === '1w' ? (he ? Math.round(vals.length / 52) + ' שנים' : Math.round(vals.length / 52) + ' years') : (he ? Math.round(vals.length / 6) + ' ימים' : Math.round(vals.length / 6) + ' days');
+      const col = pos <= 0.2 ? G : pos >= 0.8 ? R : Y;
+      nowBox('c-coinbtc', col, Math.round(pos * 100) + '%', he ? 'מיקום בטווח מול BTC' : 'position in its BTC range', base + '/BTC', [
+        he ? `${base} נמצא ב-${Math.round(pos * 100)}% מהטווח שלו מול ביטקוין ב-${span} האחרונים: ${pct(fromLo * 100, 0)} מעל השפל ו-${Math.round((1 - v / hi) * 100)}% מתחת לשיא. ${v > m ? 'מעל ל' : 'מתחת ל'}ממוצע 50 במונחי ביטקוין.`
+          : `${base} sits at ${Math.round(pos * 100)}% of its range against bitcoin over the last ${span}: ${pct(fromLo * 100, 0)} above the low and ${Math.round((1 - v / hi) * 100)}% below the high. ${v > m ? 'Above' : 'Below'} its 50-period average in BTC terms.`,
+        '<b>' + (he ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he ? (pos <= 0.2 ? (v > m ? 'ליד שפל הטווח ומתחיל לעלות מעל הממוצע: לפי כהן כך מתחילות ריצות של אלטים מול ביטקוין, בתנאי שהנזילות משתפרת.' : 'ליד שפל הטווח, אבל עוד יורד מול ביטקוין: אזור מעניין לצבירה הדרגתית, בלי אישור למגמה.') : pos >= 0.8 ? 'קרוב לשיא הטווח מול ביטקוין: חלק גדול מהביצועים העודפים כבר קרה, הסיכון לחזרה לממוצע גבוה.' : (v > m ? 'באמצע הטווח ומתחזק מול ביטקוין.' : 'באמצע הטווח ונחלש מול ביטקוין.'))
+          : (pos <= 0.2 ? (v > m ? 'Near the range low and turning up above its average: per Cowen this is how alt runs against bitcoin begin, provided liquidity improves.' : 'Near the range low but still falling against bitcoin: an interesting zone for gradual accumulation, with no trend confirmation.') : pos >= 0.8 ? 'Near the top of its BTC range: much of the outperformance has happened, the risk of mean reversion is high.' : (v > m ? 'Mid-range and strengthening against bitcoin.' : 'Mid-range and weakening against bitcoin.')))]); }
+  }
+  // item 6: the coin's futures (Binance USDⓈ-M): funding, open interest change, long/short ratio, and a link to its liquidation map
+  async function coinDeriv(base) {
+    const box = $('coin-deriv'); if (!box) return; box.replaceChildren(); const he = I.lang === 'he', F = 'https://fapi.binance.com', sym = base + 'USDT';
+    try {
+      const [pi, oi, ls] = await Promise.all([getJSON(F + '/fapi/v1/premiumIndex?symbol=' + sym), getJSON(F + '/futures/data/openInterestHist?symbol=' + sym + '&period=1d&limit=31').catch(() => []), getJSON(F + '/futures/data/globalLongShortAccountRatio?symbol=' + sym + '&period=1h&limit=1').catch(() => [])]);
+      if (base !== st.coin) return;
+      const fr = +pi.lastFundingRate * 100, ann = fr * 3 * 365;
+      cellBox(box, (fr >= 0 ? '+' : '') + fr.toFixed(4) + '%', (he ? 'מימון (8 שעות) · שנתי ' : 'Funding (8h) · yearly ') + ann.toFixed(1) + '%', fr > 0.03 ? R : fr < 0 ? G : '');
+      if (oi.length > 1) { const a = +oi[oi.length - 1].sumOpenInterestValue, b0 = +oi[0].sumOpenInterestValue, b7 = +oi[Math.max(0, oi.length - 8)].sumOpenInterestValue;
+        cellBox(box, usdShort(a), 'Open Interest'); cellBox(box, pct((a / b7 - 1) * 100, 1), he ? 'שינוי OI ב-7 ימים' : 'OI change 7 days', a > b7 * 1.2 ? R : ''); cellBox(box, pct((a / b0 - 1) * 100, 1), he ? 'שינוי OI ב-30 יום' : 'OI change 30 days'); }
+      if (ls.length) { const r = +ls[0].longShortRatio; cellBox(box, r.toFixed(2), he ? 'יחס חשבונות לונג/שורט' : 'Long/short account ratio', r > 2.5 ? R : r < 0.9 ? G : ''); }
+      const LH = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE', 'HYPE', 'ADA', 'LINK', 'SUI'];
+      if (LH.includes(base)) { const a = el('a', 'cp-btn', (he ? 'מפת חיסולים של ' : 'Liquidation map of ') + base + ' ↗'); a.href = 'index.html#c-liqheat'; a.addEventListener('click', () => { try { localStorage.setItem('liq-sym', sym); } catch (_) { /* ignore */ } }); box.append(a); }
+    } catch (_) { if (base === st.coin) box.append(el('span', 'muted', he ? 'אין חוזים עתידיים ב-Binance למטבע הזה.' : 'No Binance futures for this coin.')); }
   }
   function renderQuote() {
     const r = st.bySym.get(st.coin);
@@ -274,8 +341,22 @@
     const m = sma(k.map((x) => x.close), 200);
     const s2 = c.addLineSeries({ color: COL.gold, lineWidth: 1.3, priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', formatter: fB, minMove: 1e-6 } });
     s2.setData(k.map((x, i) => ({ time: x.time, value: m[i] })).filter((p) => fin(p.value)));
-    legend(c, $('lg-ethbtc'), [{ s, name: 'ETH/BTC', color: COL.purple, fmt: fB }, { s: s2, name: 'MA200', color: COL.gold, fmt: fB }]);
+    const cl = k.map((x) => x.close), m50 = sma(cl, 50);
+    const s3 = c.addLineSeries({ color: COL.blue, lineWidth: 1.2, priceLineVisible: false, lastValueVisible: false, priceFormat: { type: 'custom', formatter: fB, minMove: 1e-6 } });
+    s3.setData(k.map((x, i) => ({ time: x.time, value: m50[i] })).filter((p) => fin(p.value)));
+    legend(c, $('lg-ethbtc'), [{ s, name: 'ETH/BTC', color: COL.purple, fmt: fB }, { s: s3, name: 'MA50', color: COL.blue, fmt: fB }, { s: s2, name: 'MA200', color: COL.gold, fmt: fB }]);
     fitLater(c);
+    // item 5: the 50-day signal (also used by the snapshot and the rotation board) + where it sits in its 2-year range
+    const n = cl.length - 1, v = cl[n], a50 = m50[n], a200 = m[n], c30 = n > 30 ? v / cl[n - 30] - 1 : NaN, yr2 = cl.slice(-730), lo = Math.min(...yr2), hi = Math.max(...yr2), pos = (v - lo) / (hi - lo || 1);
+    let cross = 0; for (let i = n; i > n - 60 && i > 0; i--) { if ((cl[i] > m50[i]) !== (cl[i - 1] > m50[i - 1])) { cross = n - i; break; } }
+    st.ethbtc = { v, a50, a200, above50: v > a50 };
+    const he = I.lang === 'he', up = v > a50, col = up && v > a200 ? G : !up && v < a200 ? R : Y;
+    nowBox('c-ethbtc', col, v.toFixed(5), up ? (he ? 'מעל ממוצע 50' : 'above the 50-day') : (he ? 'מתחת לממוצע 50' : 'below the 50-day'), 'ETH/BTC', [
+      he ? `ETH/BTC ${v.toFixed(5)}: ${pct((v / a50 - 1) * 100, 1)} מממוצע 50 יום ו-${pct((v / a200 - 1) * 100, 1)} מממוצע 200. בחודש האחרון ${pct(c30 * 100, 1)}.${cross ? ' חצה את ממוצע 50 ' + (cross === 1 ? 'אתמול' : 'לפני ' + cross + ' ימים') + '.' : ''} בטווח של שנתיים הוא ב-${Math.round(pos * 100)}% (שפל ${lo.toFixed(5)}, שיא ${hi.toFixed(5)}).`
+        : `ETH/BTC ${v.toFixed(5)}: ${pct((v / a50 - 1) * 100, 1)} vs the 50-day and ${pct((v / a200 - 1) * 100, 1)} vs the 200-day. Last month ${pct(c30 * 100, 1)}.${cross ? ' Crossed the 50-day ' + cross + ' days ago.' : ''} In its 2-year range it sits at ${Math.round(pos * 100)}% (low ${lo.toFixed(5)}, high ${hi.toFixed(5)}).`,
+      '<b>' + (he ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he ? (up && v > a200 ? 'את\'ריום מנצח את ביטקוין בשני הטווחים: תנאי מוביל לרוטציה לאלטים.' : up ? 'את\'ריום חזר מעל ממוצע 50 אבל עדיין מתחת ל-200: התאוששות מוקדמת. אישור יהיה מעבר מעל ממוצע 200.' : v > a200 ? 'את\'ריום ירד מתחת לממוצע 50 בתוך מגמה חיובית: היחלשות לטווח קצר.' : 'את\'ריום מפגר אחרי ביטקוין בשני הטווחים: אין עדיין תנאי לעונת אלטים. סימן ראשון לשינוי יהיה סגירה מעל ממוצע 50 (' + a50.toFixed(5) + ').')
+        : (up && v > a200 ? 'Ethereum beats bitcoin on both horizons: a leading condition for an altcoin rotation.' : up ? 'Ethereum is back above the 50-day but still below the 200-day: an early recovery. Confirmation would be a move above the 200-day.' : v > a200 ? 'Ethereum fell below the 50-day inside a positive trend: short-term weakness.' : 'Ethereum lags bitcoin on both horizons: no altseason condition yet. A first sign of change would be a close above the 50-day (' + a50.toFixed(5) + ').'))]);
+    try { renderRotation(); } catch (_) { /* ignore */ }
   }
 
   // ---------- altseason ----------
@@ -286,7 +367,7 @@
     if (st.altBusy) return; st.altBusy = true;
     try {
       const list = st.top100.filter((b) => b !== 'BTC').slice(0, 50), maps = {}, all = ['BTC'].concat(list);
-      const hasHist = st.altHist && st.altHist !== 'none', lim = hasHist ? 100 : 1000; // with the history file only the last ~10 days are new: 100 candles are enough
+      const hasHist = st.altHist && st.altHist !== 'none', lim = hasHist ? 125 : 1000; // with the history file only the last ~10 days are new: 100 candles are enough
       for (let i = 0; i < all.length; i += 10) {
         await Promise.all(all.slice(i, i + 10).map(async (b) => { try { const k = await klines(b + 'USDT', '1d', lim); maps[b] = new Map(k.map((x) => [x.time, x.close])); } catch (_) { maps[b] = new Map(); } }));
       }
@@ -297,9 +378,9 @@
         list.forEach((b) => { const m = maps[b]; const a0 = m.get(t0), a1 = m.get(t1); if (a0 > 0 && a1 > 0) { n++; if (a1 / a0 - 1 > rb) beat++; } });
         if (n >= 20) series.push({ time: t1, value: beat / n * 100 });
       }
-      st.altCache = series;
+      st.altCache = series; st.altMaps = maps;
     } finally { st.altBusy = false; }
-    renderAltseason(false);
+    renderAltseason(false); try { renderBreadth(); } catch (_) { /* ignore */ } try { renderRotation(); } catch (e) { console.warn(e); }
   }
   async function renderAltseason(force) {
     const box = $('altseason-stats');
@@ -320,10 +401,19 @@
     const he = I.lang === 'he';
     // CoinMarketCap's own Altcoin Season Index (saved by GitHub Actions in data/cmc.json) when available
     let cmcAlt = NaN;
-    for (const u of dataBases()) { try { const r = await fetch(u + 'cmc.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); const v = j && j.data && j.data.alt && (j.data.alt.altcoin_index ?? j.data.alt.value); if (v != null) cmcAlt = +v; break; } } catch (_) { /* next */ } }
+    for (const u of dataBases()) { try { const r = await fetch(u + 'cmc.json?t=' + Math.floor(Date.now() / 600000), { cache: 'no-store' }); if (r.ok) { const j = await r.json(); const v = j && j.data && j.data.alt && (j.data.alt.altcoin_index ?? j.data.alt.value); if (v != null) { cmcAlt = +v; st.cmcAlt = j.data.alt; } break; } } catch (_) { /* next */ } }
     const now = series.length ? series[series.length - 1].value : NaN;
     const head = fin(cmcAlt) ? cmcAlt : now;
     const season = head >= 75 ? t('altSeason') : head <= 25 ? t('btcSeason') : t('neutralSeason');
+    { // item 4: now + what to expect (the index confirms a rotation, it does not lead it)
+      const v30 = series.length > 31 ? series[series.length - 31].value : NaN, d30 = now - v30, he0 = I.lang === 'he', col = head >= 75 ? G : head <= 25 ? R : Y;
+      const yh = (st.cmcAlt && st.cmcAlt.yearly_high) || NaN, yl = (st.cmcAlt && st.cmcAlt.yearly_low) || NaN;
+      nowBox('c-altseason', col, fin(head) ? String(Math.round(head)) : '—', head >= 75 ? t('altSeason') : head <= 25 ? t('btcSeason') : t('neutralSeason'), t('xAltseason'), [
+        he0 ? `המדד ${fin(head) ? Math.round(head) : '—'}${fin(cmcAlt) ? ' (CoinMarketCap)' : ''}. בחישוב שלנו ${fin(now) ? Math.round(now) : '—'}% מ-50 הגדולים עשו יותר מביטקוין ב-90 יום${fin(d30) ? `, ${d30 >= 0 ? 'עלייה' : 'ירידה'} של ${Math.abs(Math.round(d30))} נקודות מלפני חודש` : ''}.${fin(yh) ? ` טווח השנה: ${yl}–${yh}.` : ''}`
+          : `The index is ${fin(head) ? Math.round(head) : '—'}${fin(cmcAlt) ? ' (CoinMarketCap)' : ''}. In our calculation ${fin(now) ? Math.round(now) : '—'}% of the top 50 beat bitcoin over 90 days${fin(d30) ? `, ${d30 >= 0 ? 'up' : 'down'} ${Math.abs(Math.round(d30))} points from a month ago` : ''}.${fin(yh) ? ` 1-year range: ${yl}–${yh}.` : ''}`,
+        '<b>' + (he0 ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he0 ? (head >= 75 ? 'עונת אלטים מאושרת. היסטורית זה השלב המאוחר של הרוטציה: כדאי לנהל סיכון ולממש בהדרגה, לא להיכנס באיחור.' : head <= 25 ? 'עונת ביטקוין: רוב האלטים מפגרים. עונת אלטים מתחילה בדרך כלל מכאן, אבל רק כשדומיננטיות ביטקוין יורדת וה-ETH/BTC מתחזק (ראה לוח הרוטציה).' : (d30 >= 10 ? 'המדד עולה מהר: יותר מטבעות מנצחים את ביטקוין. מעבר של 75 יאשר עונת אלטים.' : d30 <= -10 ? 'המדד יורד: ביטקוין חוזר להוביל.' : 'אזור ניטרלי בלי כיוון ברור.')) + ' חשוב: המדד מאשר רוטציה אחרי שהתחילה, הוא לא מקדים אותה.'
+          : (head >= 75 ? 'Altseason confirmed. Historically the late stage of the rotation: manage risk and take profits gradually rather than entering late.' : head <= 25 ? 'Bitcoin season: most alts lag. Altseasons usually start from here, but only when bitcoin dominance falls and ETH/BTC strengthens (see the rotation board).' : (d30 >= 10 ? 'The index is rising fast: more coins beat bitcoin. Crossing 75 would confirm altseason.' : d30 <= -10 ? 'The index is falling: bitcoin is leading again.' : 'A neutral zone with no clear direction.')) + ' Note: the index confirms a rotation after it starts; it does not lead it.')]);
+    }
     // CoinGlass-style bar: Bitcoin Season ← → Altcoin Season with a marker
     $('as-gauge').innerHTML = '<div class="asg-num">' + (fin(head) ? Math.round(head) : '—') + '</div>' +
       '<div class="asg-bar"><span class="l">' + (he ? 'עונת ביטקוין' : 'Bitcoin Season') + '</span><span class="r">' + (he ? 'עונת אלטקוינים' : 'Altcoin Season') + '</span>' +
@@ -350,7 +440,9 @@
     [[75, he ? '▲ עונת אלטקוינים · 75' : '▲ Altcoin Season · 75'], [25, he ? '▼ עונת ביטקוין · 25' : '▼ Bitcoin Season · 25']].forEach(([v]) => shapes.push({ type: 'line', xref: 'paper', yref: 'y', x0: 0, x1: 1, y0: v, y1: v, line: { color: '#2d4a8a', width: 1.2 } }));
     const ann = [[75, he ? '▲ עונת אלטקוינים · 75' : '▲ Altcoin Season · 75'], [25, he ? '▼ עונת ביטקוין · 25' : '▼ Bitcoin Season · 25']]
       .map(([v, txt]) => ({ xref: 'paper', x: 0.995, xanchor: 'right', yref: 'y', y: v, yanchor: 'bottom', text: txt, showarrow: false, bgcolor: '#2d4a8a', font: { color: 'rgb(255,255,255)', size: 11 } }));
-    P.react(holder, [{ type: 'scatter', mode: 'lines', x, y, line: { color: '#1f2430', width: 1.4 }, name: t('altIndex'), hovertemplate: '%{x}<br>' + t('altIndex') + ': %{y:.0f}<extra></extra>' }],
+    const dd = await siteJSON('dom_daily'), cm = dd && dd.series ? dd.series.filter((r) => r[4] != null) : []; // CoinMarketCap's own index, stored daily since 2026-12-08
+    const tr2 = cm.length ? [{ type: 'scatter', mode: 'lines+markers', x: cm.map((r) => new Date(r[0] * 1000).toISOString().slice(0, 10)), y: cm.map((r) => r[4]), line: { color: '#b91c1c', width: 1.4, dash: 'dot' }, marker: { size: 4 }, name: 'CoinMarketCap', hovertemplate: '%{x}<br>CoinMarketCap: %{y:.0f}<extra></extra>' }] : [];
+    P.react(holder, [{ type: 'scatter', mode: 'lines', x, y, line: { color: '#1f2430', width: 1.4 }, name: t('altIndex'), hovertemplate: '%{x}<br>' + t('altIndex') + ': %{y:.0f}<extra></extra>' }].concat(tr2),
       { paper_bgcolor: '#fff', plot_bgcolor: '#fff', height: 420, margin: { l: 10, r: 46, t: 34, b: 30 }, shapes, annotations: ann, showlegend: false, dragmode: 'zoom', hovermode: 'x', uirevision: 'alt',
         font: { family: '"Open Sans", Arial, sans-serif', size: 12, color: '#1f2430' },
         xaxis: { type: 'date', showgrid: false, rangeselector: { x: 0, y: 1.08, buttons: [{ count: 1, step: 'year', label: '1Y' }, { count: 3, step: 'year', label: '3Y' }, { count: 5, step: 'year', label: '5Y' }, { step: 'all', label: he ? 'הכול' : 'All' }] } },
@@ -359,6 +451,142 @@
   }
 
 
+
+  // ---------- rotation & cycle (2026-12-08, Moshe items 13–15) ----------
+  // daily market-cap history: BTC dominance (TradingView weekly seed + daily CoinMarketCap), BTC / ETH caps (CoinMetrics), USDT + USDC caps
+  const atS = (a, t0) => { let lo = 0, hi = a.length - 1, r = NaN; while (lo <= hi) { const m = (lo + hi) >> 1; if (a[m][0] <= t0) { r = a[m][1]; lo = m + 1; } else hi = m - 1; } return r; };
+  function capHist() {
+    if (!st.capP) st.capP = (async () => {
+      const [seed, dd, mc, ec, ut, uc] = await Promise.all(['btc_dom_seed', 'dom_daily', 'market_cap', 'eth_cap', 'usdt_cap', 'usdc_cap'].map(siteJSON));
+      if (!seed || !mc || !ec) return null;
+      const S = seed.series, D = new Map((dd && dd.series || []).map((r) => [Math.floor(r[0] / 86400) * 86400, r])), out = [];
+      const t0 = Date.UTC(2017, 0, 1) / 1000, tEnd = mc.series[mc.series.length - 1][0]; let j = 0;
+      for (let t1 = t0; t1 <= tEnd; t1 += 86400) {
+        const r = D.get(t1); let bd;
+        if (r) bd = r[1]; else { while (j + 1 < S.length && S[j + 1][0] <= t1) j++; const a = S[j], b = S[j + 1]; bd = b ? a[1] + (b[1] - a[1]) * (t1 - a[0]) / (b[0] - a[0]) : a[1]; }
+        const btc = atS(mc.series, t1), tot = btc / (bd / 100); if (!(tot > 0)) continue;
+        const eth = r && r[2] ? tot * r[2] / 100 : atS(ec.series, t1), stab = r && r[3] ? tot * r[3] / 100 : ((ut ? atS(ut.series, t1) : 0) || 0) + ((uc ? atS(uc.series, t1) : 0) || 0);
+        const alt = tot - btc - stab, oth = alt - eth;
+        out.push({ t: t1, d: new Date(t1 * 1000).toISOString().slice(0, 10), bd, btc, tot, eth, stab, sd: stab / tot * 100, altbtc: alt / btc, othbtc: oth / btc, t3: tot - btc - eth, od: oth / tot * 100 });
+      }
+      return out;
+    })();
+    return st.capP;
+  }
+  const plotBase = (he, extra) => Object.assign({ paper_bgcolor: '#fff', plot_bgcolor: '#fff', height: 420, margin: { l: 10, r: 56, t: 34, b: 30 }, dragmode: 'zoom', hovermode: 'x unified', font: { family: '"Open Sans", Arial, sans-serif', size: 12, color: '#1f2430' },
+    legend: { orientation: 'h', y: -0.12 }, xaxis: { type: 'date', showgrid: false, rangeselector: { x: 0, y: 1.08, buttons: [{ count: 1, step: 'year', label: '1Y' }, { count: 3, step: 'year', label: '3Y' }, { step: 'all', label: he ? 'הכול' : 'All' }] } } }, extra);
+  const PCFG = { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'] };
+  async function renderAltBtc() {
+    const H = await capHist(), P = window.Plotly, he = I.lang === 'he'; if (!H || !P || H.length < 400) { $('ch-altbtc').replaceChildren(el('div', 'empty', t('binanceFail'))); return; }
+    const x = H.map((r) => r.d), a = H.map((r) => r.altbtc), o = H.map((r) => r.othbtc);
+    const last = H[H.length - 1], w4 = H.slice(-4 * 365), lo4 = w4.reduce((m, r) => (r.altbtc < m.altbtc ? r : m)), hi4 = w4.reduce((m, r) => (r.altbtc > m.altbtc ? r : m)), lo4o = Math.min(...w4.map((r) => r.othbtc));
+    const ago = (n) => H[Math.max(0, H.length - 1 - n)], c30 = last.altbtc / ago(30).altbtc - 1, c90 = last.altbtc / ago(90).altbtc - 1, pos = (last.altbtc - lo4.altbtc) / (hi4.altbtc - lo4.altbtc || 1);
+    P.react($('ch-altbtc'), [
+      { type: 'scatter', mode: 'lines', x, y: a, name: he ? 'אלטים ÷ ביטקוין (בלי מטבעות יציבים)' : 'Alts ÷ bitcoin (ex stablecoins)', line: { color: '#7c3aed', width: 1.8 }, hovertemplate: '%{y:.3f}<extra></extra>' },
+      { type: 'scatter', mode: 'lines', x, y: o, name: he ? 'אלטים בלי ETH ÷ ביטקוין' : 'Alts ex ETH ÷ bitcoin', line: { color: '#0d9488', width: 1.3 }, hovertemplate: '%{y:.3f}<extra></extra>' }],
+      plotBase(he, { yaxis: { side: 'right', tickformat: '.2f', showgrid: true, gridcolor: '#f1f5f9' }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: lo4.altbtc, y1: lo4.altbtc, line: { color: '#16a34a', width: 1, dash: 'dash' } }],
+        annotations: [{ xref: 'paper', x: 0.005, xanchor: 'left', y: lo4.altbtc, yanchor: 'bottom', text: (he ? 'שפל 4 שנים ' : '4-year low ') + lo4.altbtc.toFixed(3) + ' (' + lo4.d + ')', showarrow: false, font: { size: 11, color: '#16a34a' } }] }), PCFG);
+    const col = pos <= 0.15 ? G : pos >= 0.7 ? R : Y;
+    nowBox('c-altbtc', col, last.altbtc.toFixed(3), he ? 'שווי האלטים לכל דולר בביטקוין' : 'alt value per dollar of bitcoin', 'ALT/BTC', [
+      he ? `כל האלטים יחד (בלי מטבעות יציבים) שווים ${(last.altbtc * 100).toFixed(0)}% משווי ביטקוין. בלי ETH: ${(last.othbtc * 100).toFixed(0)}%. בחודש האחרון ${pct(c30 * 100, 1)}, ב-3 חודשים ${pct(c90 * 100, 1)}. שפל 4 השנים: ${lo4.altbtc.toFixed(3)} (${lo4.d}), שיא: ${hi4.altbtc.toFixed(3)} (${hi4.d}). היום ${Math.round(pos * 100)}% מהטווח, ${pct((last.altbtc / lo4.altbtc - 1) * 100, 0)} מעל השפל.`
+        : `All alts together (ex stablecoins) are worth ${(last.altbtc * 100).toFixed(0)}% of bitcoin. Without ETH: ${(last.othbtc * 100).toFixed(0)}%. Last month ${pct(c30 * 100, 1)}, 3 months ${pct(c90 * 100, 1)}. 4-year low: ${lo4.altbtc.toFixed(3)} (${lo4.d}), high: ${hi4.altbtc.toFixed(3)} (${hi4.d}). Today ${Math.round(pos * 100)}% of the range, ${pct((last.altbtc / lo4.altbtc - 1) * 100, 0)} above the low.`,
+      '<b>' + (he ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he ? (pos <= 0.15 ? 'היחס ליד שפל הטווח: לפי כהן מכאן התחילו עונות האלטים הקודמות, אבל רק כשהמדיניות המוניטרית התחילה להקל. בלי זה היחס יכול להישאר נמוך הרבה זמן.' : pos >= 0.7 ? 'היחס גבוה: האלטים כבר ביצעו ביצועי יתר גדולים. היסטורית אזור שבו עונות אלטים הסתיימו.' : (c90 > 0 ? 'היחס באמצע הטווח ועולה: האלטים מתחזקים מול ביטקוין.' : 'היחס באמצע הטווח ויורד: ביטקוין מתחזק מול האלטים. לפי כהן, עונת אלטים אמיתית מתחילה רק אחרי שהיחס יורד לשפל הטווח.'))
+        : (pos <= 0.15 ? 'The ratio is near its range low: per Cowen past altseasons started from here, but only once monetary policy began easing. Without that it can stay low for a long time.' : pos >= 0.7 ? 'The ratio is high: alts have already outperformed a lot. Historically the zone where altseasons ended.' : (c90 > 0 ? 'Mid-range and rising: alts are gaining on bitcoin.' : 'Mid-range and falling: bitcoin is gaining on alts. Per Cowen, a real altseason starts only after the ratio reaches its range low.'))),
+      '~' + (he ? 'חישוב: (שווי כל השוק − ביטקוין − USDT ו-USDC) ÷ שווי ביטקוין. שווי השוק נגזר מדומיננטיות ביטקוין (TradingView/CoinMarketCap) ומשווי ביטקוין (CoinMetrics). השפל והשיא מחושבים מהנתונים שלנו, לא ספים קבועים.' : 'Calculation: (total market cap − bitcoin − USDT and USDC) ÷ bitcoin cap. Total cap is derived from bitcoin dominance (TradingView/CoinMarketCap) and bitcoin\'s cap (CoinMetrics). Lows and highs come from our data, not fixed thresholds.')]);
+    st.altbtcNow = { pos, c90 };
+    try { renderRotation(); } catch (_) { /* ignore */ }
+  }
+  async function renderTotal3() {
+    const H = await capHist(), P = window.Plotly, he = I.lang === 'he'; if (!H || !P || H.length < 400) { $('ch-total3').replaceChildren(el('div', 'empty', t('binanceFail'))); return; }
+    const x = H.map((r) => r.d), last = H[H.length - 1], ago = (n) => H[Math.max(0, H.length - 1 - n)], w4 = H.slice(-4 * 365), ath = w4.reduce((m, r) => (r.t3 > m.t3 ? r : m));
+    P.react($('ch-total3'), [
+      { type: 'scatter', mode: 'lines', x, y: H.map((r) => r.t3), name: 'TOTAL3 ($)', line: { color: '#1f2430', width: 1.7 }, hovertemplate: '$%{y:,.3s}<extra></extra>' },
+      { type: 'scatter', mode: 'lines', x, y: H.map((r) => r.od), name: he ? 'דומיננטיות האלטים בלי ETH ומטבעות יציבים (%)' : 'Alt dominance ex ETH and stablecoins (%)', yaxis: 'y2', line: { color: '#f97316', width: 1.3 }, hovertemplate: '%{y:.2f}%<extra></extra>' },
+      { type: 'scatter', mode: 'lines', x, y: H.map((r) => r.sd), name: he ? 'דומיננטיות המטבעות היציבים (%)' : 'Stablecoin dominance (%)', yaxis: 'y2', line: { color: '#16a34a', width: 1.1, dash: 'dot' }, hovertemplate: '%{y:.2f}%<extra></extra>' }],
+      plotBase(he, { yaxis: { type: 'log', side: 'right', tickformat: '$.2s', showgrid: true, gridcolor: '#f1f5f9' }, yaxis2: { overlaying: 'y', side: 'left', ticksuffix: '%', showgrid: false } }), PCFG);
+    const c30 = last.t3 / ago(30).t3 - 1, od30 = last.od - ago(30).od, sd30 = last.sd - ago(30).sd, b30 = last.bd - ago(30).bd;
+    const good = (b30 < 0 ? 1 : 0) + (c30 > 0 ? 1 : 0) + (sd30 < 0 ? 1 : 0), col = good === 3 ? G : good === 0 ? R : Y;
+    nowBox('c-total3', col, '$' + (last.t3 / 1e9).toFixed(0) + 'B', 'TOTAL3', 'TOTAL3 / OTHERS', [
+      he ? `שווי השוק בלי ביטקוין ו-ETH: ${usdShort(last.t3)} (${pct(c30 * 100, 1)} בחודש, ${pct((last.t3 / ath.t3 - 1) * 100, 0)} מהשיא של 4 השנים ב-${ath.d}). דומיננטיות האלטים בלי ETH ומטבעות יציבים: ${last.od.toFixed(1)}% (${od30 >= 0 ? '+' : ''}${od30.toFixed(1)} בחודש). מטבעות יציבים: ${last.sd.toFixed(1)}% (${sd30 >= 0 ? '+' : ''}${sd30.toFixed(1)}). ביטקוין: ${last.bd.toFixed(1)}% (${b30 >= 0 ? '+' : ''}${b30.toFixed(1)}).`
+        : `Market cap without bitcoin and ETH: ${usdShort(last.t3)} (${pct(c30 * 100, 1)} this month, ${pct((last.t3 / ath.t3 - 1) * 100, 0)} from the 4-year high on ${ath.d}). Alt dominance ex ETH and stablecoins: ${last.od.toFixed(1)}% (${od30 >= 0 ? '+' : ''}${od30.toFixed(1)} this month). Stablecoins: ${last.sd.toFixed(1)}% (${sd30 >= 0 ? '+' : ''}${sd30.toFixed(1)}). Bitcoin: ${last.bd.toFixed(1)}% (${b30 >= 0 ? '+' : ''}${b30.toFixed(1)}).`,
+      '<b>' + (he ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he ? (good === 3 ? 'השילוב הקלאסי של עונת אלטים: דומיננטיות ביטקוין יורדת, TOTAL3 עולה והמטבעות היציבים יורדים (הכסף נכנס לשוק).' : good === 0 ? 'ההפך מעונת אלטים: TOTAL3 יורד, ביטקוין מחזק את הדומיננטיות והכסף בורח למטבעות יציבים.' : (sd30 > 0 ? 'חלק מהתנאים מתקיימים, אבל הדומיננטיות של המטבעות היציבים עולה: הכסף עדיין מחכה בצד, ועליות של אלטים נוטות להיות חלשות.' : 'תמונה מעורבת: חלק מהתנאים לעונת אלטים מתקיימים וחלק לא.'))
+        : (good === 3 ? 'The classic altseason mix: bitcoin dominance falling, TOTAL3 rising and stablecoins falling (money entering the market).' : good === 0 ? 'The opposite of altseason: TOTAL3 falling, bitcoin dominance rising and money fleeing to stablecoins.' : (sd30 > 0 ? 'Some conditions hold, but stablecoin dominance is rising: money is still waiting on the side, and alt rallies tend to be weak.' : 'A mixed picture: some altseason conditions hold, some do not.'))),
+      '~' + (he ? 'TOTAL3 כאן כולל מטבעות יציבים, כמו ב-TradingView. הדומיננטיות של המטבעות היציבים מחושבת מ-USDT ו-USDC (ובימים האחרונים מכל המטבעות היציבים לפי CoinMarketCap).' : 'TOTAL3 here includes stablecoins, as on TradingView. Stablecoin dominance uses USDT and USDC (and, for recent days, all stablecoins per CoinMarketCap).')]);
+    st.capNow = { b30, sd30, c30 };
+    try { renderRotation(); } catch (_) { /* ignore */ }
+  }
+  // item 15: the rotation board — six conditions that historically came together at the start of altseasons
+  async function renderRotation() {
+    const box = $('rot-board'); if (!box) return; const he = I.lang === 'he', W = (a, b) => (he ? a : b);
+    const H = await capHist(), [ff, fb] = await Promise.all([siteJSON('fed_funds'), siteJSON('fed_bs')]);
+    const rows = [];
+    if (H && H.length > 40) { const l = H[H.length - 1], a = H[H.length - 31];
+      rows.push({ ok: l.bd < a.bd, n: W('דומיננטיות ביטקוין יורדת (30 יום)', 'Bitcoin dominance falling (30 days)'), v: l.bd.toFixed(1) + '% (' + (l.bd - a.bd >= 0 ? '+' : '') + (l.bd - a.bd).toFixed(1) + ')', w: W('הכסף עובר מביטקוין לאלטים.', 'Money moving from bitcoin to alts.') });
+      rows.push({ ok: l.sd < a.sd, n: W('דומיננטיות המטבעות היציבים יורדת (30 יום)', 'Stablecoin dominance falling (30 days)'), v: l.sd.toFixed(1) + '% (' + (l.sd - a.sd >= 0 ? '+' : '') + (l.sd - a.sd).toFixed(1) + ')', w: W('כסף שחיכה בצד נכנס לשוק.', 'Money that waited on the side is entering.') }); }
+    if (st.ethbtc) rows.push({ ok: st.ethbtc.above50, n: W('ETH/BTC מעל ממוצע 50 יום', 'ETH/BTC above its 50-day'), v: st.ethbtc.v.toFixed(5) + ' / ' + st.ethbtc.a50.toFixed(5), w: W('את\'ריום, המוביל של האלטים, מתחזק מול ביטקוין.', 'Ethereum, the alt leader, gains on bitcoin.') });
+    const w30 = windowStats(30); if (w30) { const f = w30.beat / w30.rows.length; rows.push({ ok: f > 0.5, n: W('רוב 50 הגדולים מנצחים את ביטקוין (30 יום)', 'Most of the top 50 beat bitcoin (30 days)'), v: Math.round(f * 100) + '%', w: W('הרוטציה רחבה ולא של מטבע אחד.', 'The rotation is broad, not one coin.') }); }
+    const ser = st.altCache && st.altCache.length > 31 ? st.altCache : null; const ah = st.altHist && st.altHist !== 'none' ? st.altHist.series : null;
+    const asNow = ser ? ser[ser.length - 1].value : ah ? ah[ah.length - 1][1] : NaN, as30 = ah && ah.length > 31 ? atS(ah, ah[ah.length - 1][0] - 30 * 86400) : ser ? ser[ser.length - 31].value : NaN;
+    if (fin(asNow)) rows.push({ ok: asNow >= 50 && asNow > as30, n: W('מדד Altseason מעל 50 ועולה', 'Altseason index above 50 and rising'), v: Math.round(asNow) + (fin(as30) ? ' (' + W('לפני חודש ', '1M ago ') + Math.round(as30) + ')' : ''), w: W('אישור: יותר ממחצית המטבעות מנצחים את ביטקוין.', 'Confirmation: over half the coins beat bitcoin.') });
+    if (ff && ff.series && fb && fb.series) { const F = ff.series, B = fb.series, fn = F[F.length - 1][1], f6 = atS(F, F[F.length - 1][0] - 182 * 86400), bn = B[B.length - 1][1], b13 = atS(B, B[B.length - 1][0] - 91 * 86400);
+      const ease = fn < f6 - 0.2 || bn > b13 * 1.01; rows.push({ ok: ease, n: W('נזילות: הפד מקל (ריבית יורדת או מאזן גדל)', 'Liquidity: the Fed is easing (lower rates or a growing balance sheet)'), v: W('ריבית ', 'rate ') + fn.toFixed(2) + '% (' + W('לפני חצי שנה ', '6M ago ') + f6.toFixed(2) + ') · ' + W('מאזן ', 'balance sheet ') + pct((bn / b13 - 1) * 100, 1), w: W('לפי כהן, עונות אלטים קרו רק כשהמדיניות המוניטרית הקלה.', 'Per Cowen, altseasons only happened when monetary policy eased.') }); }
+    if (!rows.length) return;
+    const ok = rows.filter((r) => r.ok).length, n = rows.length, col = ok >= n - 1 ? G : ok <= 1 ? R : Y;
+    box.innerHTML = '<table class="heat rot-t"><tbody>' + rows.map((r) => '<tr><td>' + (r.ok ? '✅' : '❌') + '</td><td><b>' + r.n + '</b><br><span class="muted">' + r.w + '</span></td><td class="num" dir="ltr">' + r.v + '</td></tr>').join('') + '</tbody></table>';
+    const miss = rows.filter((r) => !r.ok).map((r) => r.n);
+    const ab = st.altbtcNow;
+    nowBox('c-rotboard', col, ok + '/' + n, W('תנאים לעונת אלטים', 'altseason conditions'), W('לוח הרוטציה', 'Rotation board'), [
+      W(`${ok} מתוך ${n} התנאים מתקיימים עכשיו.`, `${ok} of ${n} conditions hold now.`) + (miss.length ? W(' חסרים: ', ' Missing: ') + miss.join('; ') + '.' : ''),
+      '<b>' + W('מה צפוי: ', 'What to expect: ') + '</b>' + (ok >= n - 1 ? W('כמעט כל התנאים מתקיימים: זה המצב שבו התחילו עונות אלטים בעבר. שווה לעקוב שזה מחזיק כמה שבועות.', 'Almost every condition holds: the state in which past altseasons began. Watch that it holds for a few weeks.') : ok <= 1 ? W('כמעט אף תנאי לא מתקיים: עונת ביטקוין. אלטים נוטים לפגר, ולכן ההעדפה היא ביטקוין עד שהתמונה תשתנה.', 'Almost no condition holds: bitcoin season. Alts tend to lag, so bitcoin is preferred until the picture changes.') : W('חלק מהתנאים מתקיימים: מעבר אפשרי, עדיין לא רוטציה מאושרת. התנאי של הנזילות הוא בדרך כלל האחרון והחשוב ביותר.', 'Some conditions hold: a possible transition, not yet a confirmed rotation. The liquidity condition is usually the last and most important.')) +
+        (ab ? ' ' + (ab.pos <= 0.15 ? W('יחס ALT/BTC קרוב לשפל הטווח, כך שהבסיס לריצה קיים.', 'ALT/BTC is near its range low, so the base for a run exists.') : ab.pos >= 0.7 ? W('יחס ALT/BTC כבר גבוה: חלק מהריצה כבר קרה.', 'ALT/BTC is already high: part of the run has happened.') : '') : ''),
+      '~' + W('התנאים נבחרו לפי המחקר: דומיננטיות ביטקוין יורדת, ETH/BTC מתחזק, רוחב מתרחב, מטבעות יציבים יורדים, מדד Altseason כאישור, ונזילות מהפד (כהן). כל תנאי שווה נקודה אחת.', 'Conditions chosen from the research: falling bitcoin dominance, a stronger ETH/BTC, widening breadth, falling stablecoins, the altseason index as confirmation, and Fed liquidity (Cowen). Each condition is one point.')]);
+  }
+
+  // ---------- altcoin derivatives (items 16–17): Binance USDⓈ-M futures, live from the browser ----------
+  const FAPI = 'https://fapi.binance.com';
+  async function renderAltDeriv() {
+    const he = I.lang === 'he', W = (a, b) => (he ? a : b);
+    let tk, pi; try { [tk, pi] = await Promise.all([getJSON(FAPI + '/fapi/v1/ticker/24hr'), getJSON(FAPI + '/fapi/v1/premiumIndex')]); } catch (_) { $('altoi-stats').replaceChildren(el('span', 'muted', W('לא ניתן לטעון נתוני חוזים מ-Binance כרגע.', 'Could not load futures data from Binance right now.'))); return; }
+    const isB = (sy) => sy === 'BTCUSDT', isE = (sy) => sy === 'ETHUSDT';
+    const usdt = tk.filter((x) => x.symbol.endsWith('USDT') && !/_/.test(x.symbol)).map((x) => ({ sy: x.symbol, qv: +x.quoteVolume, p: +x.lastPrice }));
+    const vB = usdt.filter((x) => isB(x.sy)).reduce((a, x) => a + x.qv, 0), vE = usdt.filter((x) => isE(x.sy)).reduce((a, x) => a + x.qv, 0), vA = usdt.filter((x) => !isB(x.sy) && !isE(x.sy)).reduce((a, x) => a + x.qv, 0), vT = vB + vE + vA;
+    // open interest: the 30 most traded perpetuals (BTC, ETH and 28 alts) — 30 days of daily history each
+    const top = usdt.sort((a, b) => b.qv - a.qv).slice(0, 30);
+    const hist = await Promise.all(top.map((x) => getJSON(FAPI + '/futures/data/openInterestHist?symbol=' + x.sy + '&period=1d&limit=30').then((h) => ({ sy: x.sy, h })).catch(() => ({ sy: x.sy, h: [] }))));
+    const days = new Map(); hist.forEach(({ sy, h }) => h.forEach((r) => { const d0 = days.get(r.timestamp) || { B: 0, E: 0, A: 0 }; const v = +r.sumOpenInterestValue; if (isB(sy)) d0.B += v; else if (isE(sy)) d0.E += v; else d0.A += v; days.set(r.timestamp, d0); }));
+    const ts = [...days.keys()].sort((a, b) => a - b).filter((x) => { const d0 = days.get(x); return d0.B > 0 && d0.E > 0; });
+    const share = ts.map((x) => { const d0 = days.get(x); return d0.A / (d0.A + d0.B + d0.E) * 100; });
+    const sNow = share[share.length - 1], s30 = share[0], oiNow = ts.length ? days.get(ts[ts.length - 1]) : null;
+    const bx = $('altoi-stats'); bx.replaceChildren();
+    cellBox(bx, (vA / vT * 100).toFixed(0) + '%', W('חלק האלטים בנפח החוזים (24 שעות)', 'Alt share of futures volume (24h)'), vA / vT > 0.7 ? R : vB > vA ? G : '');
+    cellBox(bx, (vB / vT * 100).toFixed(0) + '%', W('חלק ביטקוין בנפח', 'Bitcoin share of volume'));
+    if (fin(sNow)) { cellBox(bx, sNow.toFixed(0) + '%', W('חלק האלטים ב-OI (28 הגדולים)', 'Alt share of OI (top 28)'), sNow >= 41 ? R : sNow <= 25 ? G : ''); cellBox(bx, usdShort(oiNow.A), W('OI של האלטים', 'Alt OI')); }
+    const P = window.Plotly;
+    if (P && ts.length > 3) P.react($('ch-altoi'), [{ type: 'scatter', mode: 'lines+markers', x: ts.map((x) => new Date(x).toISOString().slice(0, 10)), y: share, name: W('חלק האלטים ב-OI (%)', 'Alt share of OI (%)'), line: { color: '#7c3aed', width: 1.8 }, hovertemplate: '%{y:.1f}%<extra></extra>' }],
+      plotBase(he, { height: 300, xaxis: { type: 'date', showgrid: false }, yaxis: { side: 'right', ticksuffix: '%', showgrid: true, gridcolor: '#f1f5f9' }, shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 41, y1: 41, line: { color: '#dc2626', width: 1, dash: 'dash' } }] }), PCFG);
+    const hot = sNow >= 41 || vA / vT > 0.7, cold = vB > vA;
+    nowBox('c-altoi', hot ? R : cold ? G : Y, fin(sNow) ? sNow.toFixed(0) + '%' : (vA / vT * 100).toFixed(0) + '%', W('חלק האלטים ב-OI', 'alt share of OI'), W('ספקולציה באלטים', 'Alt speculation'), [
+      W(`בנפח המסחר בחוזים ב-24 השעות האחרונות: אלטים ${(vA / vT * 100).toFixed(0)}%, ביטקוין ${(vB / vT * 100).toFixed(0)}%, ETH ${(vE / vT * 100).toFixed(0)}%.`, `Futures volume over the last 24 hours: alts ${(vA / vT * 100).toFixed(0)}%, bitcoin ${(vB / vT * 100).toFixed(0)}%, ETH ${(vE / vT * 100).toFixed(0)}%.`) +
+        (fin(sNow) ? W(` מתוך ה-OI של 30 החוזים הגדולים, האלטים מחזיקים ${sNow.toFixed(1)}% (לפני 30 יום ${s30.toFixed(1)}%).`, ` Of the open interest in the 30 largest contracts, alts hold ${sNow.toFixed(1)}% (30 days ago ${s30.toFixed(1)}%).`) : ''),
+      '<b>' + W('מה צפוי: ', 'What to expect: ') + '</b>' + (hot ? W('הספקולציה באלטים גבוהה. בעבר, כשחלק האלטים ב-OI הגיע ל-41%, הגיע תיקון בביטקוין. זה זמן לזהירות ולא להגדלת מינוף.', 'Alt speculation is high. In the past, when the alt share of OI reached 41%, a bitcoin correction followed. A time for caution, not for more leverage.') : cold ? W('ביטקוין נסחר יותר מהאלטים: הספקולציה באלטים נמוכה. בעבר מצב כזה הופיע ליד תחתיות, אבל גם בתקופות ארוכות של דשדוש.', 'Bitcoin trades more than alts: alt speculation is low. In the past this appeared near bottoms, but also during long sideways periods.') : W('ספקולציה בינונית באלטים: אין קיצון.', 'Moderate alt speculation: no extreme.')),
+      '~' + W('מקור: Binance Futures בלבד (הבורסה הגדולה). ה-41% נמדד במחקר על כל הבורסות (Coinalyze), ולכן הסף כאן הוא קירוב. ה-OI מחושב מ-30 החוזים הנסחרים ביותר.', 'Source: Binance Futures only (the largest exchange). The 41% was measured across all exchanges (Coinalyze), so the threshold here is an approximation. OI uses the 30 most traded contracts.')]);
+    // funding (item 17): OI-weighted average of the 28 alts vs bitcoin
+    const fr = new Map(pi.map((x) => [x.symbol, +x.lastFundingRate * 100])), lastOi = new Map(hist.map(({ sy, h }) => [sy, h.length ? +h[h.length - 1].sumOpenInterestValue : 0]));
+    let sw = 0, sv = 0; const alts = top.filter((x) => !isB(x.sy) && !isE(x.sy) && fr.has(x.sy));
+    alts.forEach((x) => { const w = lastOi.get(x.sy) || 0; sw += w; sv += w * fr.get(x.sy); });
+    const fa = sw ? sv / sw : NaN, fbtc = fr.get('BTCUSDT'), feth = fr.get('ETHUSDT'), ann = (v) => (v * 3 * 365).toFixed(1) + '%';
+    const fx = $('altfund-stats'); fx.replaceChildren();
+    cellBox(fx, (fa >= 0 ? '+' : '') + fa.toFixed(4) + '%', W('מימון ממוצע של האלטים (8 שעות) · שנתי ', 'Avg alt funding (8h) · yearly ') + ann(fa), fa > 0.03 ? R : fa < 0 ? G : '');
+    cellBox(fx, (fbtc >= 0 ? '+' : '') + fbtc.toFixed(4) + '%', 'BTC · ' + ann(fbtc)); cellBox(fx, (feth >= 0 ? '+' : '') + feth.toFixed(4) + '%', 'ETH · ' + ann(feth));
+    const neg = alts.filter((x) => fr.get(x.sy) < 0).length; cellBox(fx, neg + '/' + alts.length, W('אלטים עם מימון שלילי', 'Alts with negative funding'), neg > alts.length / 2 ? G : '');
+    const rowsF = alts.map((x) => ({ base: x.sy.replace(/USDT$/, ''), f: fr.get(x.sy) })).sort((a, b) => b.f - a.f), colsF = [{ h: t('coinCol'), v: (r) => r.base }, { h: W('מימון', 'Funding'), v: (r) => (r.f >= 0 ? '+' : '') + r.f.toFixed(4) + '%', n: true, color: (r) => (r.f > 0.03 ? 'var(--bad)' : r.f < 0 ? 'var(--ok)' : '') }];
+    miniTable('t-fund-hi', rowsF.slice(0, 6), W('המימון הגבוה ביותר (לונגים משלמים)', 'Highest funding (longs pay)'), colsF);
+    miniTable('t-fund-lo', rowsF.slice(-6).reverse(), W('המימון הנמוך ביותר (שורטים משלמים)', 'Lowest funding (shorts pay)'), colsF);
+    nowBox('c-altfund', fa > 0.03 ? R : fa < 0 ? G : Y, (fa >= 0 ? '+' : '') + fa.toFixed(4) + '%', W('מימון ממוצע (8 שעות)', 'avg funding (8h)'), W('מימון האלטים', 'Alt funding'), [
+      W(`המימון הממוצע של 28 האלטים הגדולים (משוקלל לפי OI) הוא ${fa.toFixed(4)}% לכל 8 שעות, כ-${ann(fa)} בשנה. ביטקוין ${fbtc.toFixed(4)}%, ETH ${feth.toFixed(4)}%. ל-${neg} מתוך ${alts.length} אלטים יש מימון שלילי.`, `The average funding of the 28 largest alts (OI-weighted) is ${fa.toFixed(4)}% per 8 hours, about ${ann(fa)} a year. Bitcoin ${fbtc.toFixed(4)}%, ETH ${feth.toFixed(4)}%. ${neg} of ${alts.length} alts have negative funding.`),
+      '<b>' + W('מה צפוי: ', 'What to expect: ') + '</b>' + (fa > 0.03 ? W('המימון גבוה: הרבה לונגים ממונפים באלטים. במצב כזה ירידה קטנה יכולה להפעיל שרשרת חיסולים.', 'Funding is high: many leveraged longs in alts. A small drop can trigger a liquidation cascade.') : fa < 0 ? W('המימון שלילי: השורטים משלמים. הרבה מוכרים בחסר, ועלייה יכולה לגרום ל"סקוויז" של שורטים. היסטורית מצב כזה הופיע קרוב לתחתיות מקומיות.', 'Funding is negative: shorts pay. Many short sellers, and a rise can cause a short squeeze. Historically this appeared near local bottoms.') : W('מימון רגיל: אין עומס ממונף מיוחד לשום צד.', 'Normal funding: no special leveraged crowding on either side.')),
+      '~' + W('רמת הבסיס של Binance היא 0.01% לכל 8 שעות. מעל 0.03% נחשב חם, ומתחת לאפס נחשב שלילי.', 'Binance\'s base rate is 0.01% per 8 hours. Above 0.03% is hot; below zero is negative.')]);
+  }
 
   // ---------- sectors (CoinGecko categories, saved by GitHub Actions every 15 min) ----------
   async function renderSectors() {
@@ -379,15 +607,23 @@
     const capSum = cats.reduce((s, c) => Math.max(s, c.market_cap || 0), 0);
     const list = cats.filter((c) => c.market_cap > 5e7 && Math.abs(c.market_cap_change_24h || 0) < 300 && !/wrapped|bridged/i.test(c.name) && (!term || c.name.toLowerCase().includes(term)))
       .sort((a, b) => (key === 'cap' ? b.market_cap - a.market_cap : key === 'vol' ? (b.volume_24h || 0) - (a.volume_24h || 0) : (b.market_cap_change_24h || 0) - (a.market_cap_change_24h || 0))).slice(0, 100);
-    const head = he ? ['#', 'מגזר', 'שינוי 24ש׳', 'המטבעות המובילים', 'שווי שוק', 'דומיננטיות', 'נפח 24ש׳'] : ['#', 'Sector', '24h change', 'Top coins', 'Market cap', 'Dominance', '24h volume'];
+    const bt = st.bySym.get('BTC'), bch = bt ? bt.chg : NaN; // item 8: each sector against bitcoin's 24h change
+    const head = he ? ['#', 'מגזר', 'שינוי 24ש׳', 'מול BTC', 'המטבעות המובילים', 'שווי שוק', 'דומיננטיות', 'נפח 24ש׳'] : ['#', 'Sector', '24h change', 'vs BTC', 'Top coins', 'Market cap', 'Dominance', '24h volume'];
     tbl.innerHTML = '<thead><tr>' + head.map((h) => '<th>' + h + '</th>').join('') + '</tr></thead><tbody>' + list.map((c, i) => {
       const ch = c.market_cap_change_24h, up = ch >= 0;
       const dom = total ? (c.market_cap / total * 100) : (c.market_cap / capSum * 100);
       return '<tr><td class="muted">' + (i + 1) + '</td><td><a href="https://www.coingecko.com/en/categories/' + encodeURIComponent(c.id) + '" target="_blank" rel="noopener"><b>' + c.name + '</b></a></td>' +
         '<td class="num ' + (up ? 'up' : 'down') + '">' + (ch == null ? '—' : (up ? '▲ ' : '▼ ') + Math.abs(ch).toFixed(2) + '%') + '</td>' +
+        '<td class="num ' + (fin(bch) && ch != null ? (ch >= bch ? 'up' : 'down') : '') + '">' + (fin(bch) && ch != null ? pct(ch - bch, 2) : '—') + '</td>' +
         '<td class="tops">' + (c.top_3_coins || []).map((u) => '<img src="' + u + '" alt="" loading="lazy" width="22" height="22">').join('') + '</td>' +
         '<td class="num">' + big(c.market_cap) + '</td><td class="num">' + dom.toFixed(2) + '%</td><td class="num">' + (c.volume_24h ? big(c.volume_24h) : '—') + '</td></tr>';
     }).join('') + '</tbody>';
+    if (fin(bch)) { const big0 = cats.filter((c) => c.market_cap > 1e9 && c.market_cap_change_24h != null && Math.abs(c.market_cap_change_24h) < 300 && !/wrapped|bridged/i.test(c.name)), beat = big0.filter((c) => c.market_cap_change_24h > bch), f = big0.length ? beat.length / big0.length : NaN;
+      const best = [...big0].sort((a, b) => b.market_cap_change_24h - a.market_cap_change_24h).slice(0, 3).map((c) => c.name).join(', ');
+      nowBox('c-sectors', f >= 0.6 ? G : f <= 0.35 ? R : Y, fin(f) ? Math.round(f * 100) + '%' : '—', he ? 'מהמגזרים ניצחו את BTC היום' : 'of sectors beat BTC today', he ? 'מגזרים' : 'Sectors', [
+        he ? `מתוך ${big0.length} מגזרים בשווי של מעל מיליארד דולר, ${beat.length} עשו היום יותר מביטקוין (${pct(bch, 2)}). המובילים: ${best}.` : `Of ${big0.length} sectors worth over $1B, ${beat.length} did better than bitcoin today (${pct(bch, 2)}). Leaders: ${best}.`,
+        '<b>' + (he ? 'מה צפוי: ' : 'What to expect: ') + '</b>' + (he ? (f >= 0.6 ? 'רוב המגזרים מנצחים את ביטקוין: הכסף מתפזר לאלטים. אם זה נמשך כמה ימים, זה חלק מרוטציה.' : f <= 0.35 ? 'רוב המגזרים מפגרים אחרי ביטקוין: הכסף מתרכז בביטקוין.' : 'אין העדפה ברורה: הכסף זז בין מגזרים בלי כיוון.') + ' זה נתון של יום אחד: הוא מראה איפה הכסף זורם עכשיו, לא מגמה.'
+          : (f >= 0.6 ? 'Most sectors beat bitcoin: money is spreading into alts. If it lasts several days, it is part of a rotation.' : f <= 0.35 ? 'Most sectors lag bitcoin: money concentrates in bitcoin.' : 'No clear preference: money moves between sectors with no direction.') + ' This is one day of data: it shows where money flows now, not a trend.')]); }
   }
 
   // ---------- correlations ----------
@@ -493,7 +729,7 @@
   }
   function rerenderTexts() {
     I.apply(); renderExplanations();
-    if (st.tickers.length) { renderBreadth(); renderQuote(); renderCoin(); renderCorr(); if (st.altCache) renderAltseason(false); renderEthBtc(); }
+    if (st.tickers.length) { renderBreadth(); renderQuote(); renderCoin(); renderCorr(); if (st.altCache) renderAltseason(false); renderEthBtc(); renderAltBtc(); renderTotal3(); renderRotation(); renderAltDeriv(); renderSectors(); }
   }
 
   // ---------- init ----------
@@ -514,6 +750,7 @@
     const q = new URLSearchParams(location.search).get('coin');
     await selectCoin(q && st.bySym.has(q.toUpperCase()) ? q : 'ETH');
     renderEthBtc();
+    renderAltBtc(); renderTotal3(); renderRotation(); renderAltDeriv(); setInterval(renderAltDeriv, 5 * 60 * 1000);
     renderSectors(); setInterval(renderSectors, 15 * 60 * 1000);
     setInterval(refreshTickers, 60 * 1000);
     setInterval(() => { st.kl = {}; renderCorr(); }, 15 * 60 * 1000);
