@@ -889,3 +889,15 @@ a.seg { text-decoration: none; }
 .lq-table td, .lq-tot b, .lq-tot em { unicode-bidi: plaintext; }
 .hm-mean { display: block; margin-top: 6px; padding: 8px 10px; background: #fff8ec; border: 1px solid #f3e1c0; border-radius: 8px; color: #3b2f22; font-size: 13.5px; line-height: 1.6; }
 .hm-groups + .hm-presets { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid #eef0f3; }
+/* liq tables: grid lines + centred columns so every value sits under its header */
+.lq-table { border: 1px solid #e3e6ec; table-layout: auto; }
+.lq-table th, .lq-table td { border: 1px solid #e3e6ec; text-align: center; vertical-align: middle; }
+.lq-table th { background: #f1ede4; white-space: normal; line-height: 1.3; min-width: 70px; }
+.lq-table td:first-child, .lq-table th:first-child { text-align: start; position: sticky; inset-inline-start: 0; background: #fff; z-index: 1; }
+.lq-table th:first-child { background: #f1ede4; z-index: 2; }
+.lq-table tbody tr:nth-child(even) td { background: #fafaf7; }
+.lq-table tbody tr:nth-child(even) td:first-child { background: #fafaf7; }
+.lq-table tbody tr:hover td { background: #f0f3fa; }
+.lq-table tr.big.L td { background: #fff1f2; } .lq-table tr.big.S td { background: #ecfdf5; }
+#lq-sum tr.on td { background: #eef3ff; }
+.lq-table td small { display: block; }

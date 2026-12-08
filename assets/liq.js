@@ -2,7 +2,7 @@
  * Opened from the heatmap's "מינוף פתוח" / "חיסולים" quick views, because TradingView's heatmap shows only one number per coin
  * (open interest in $, liquidation volume in $) — not where, at what price, or how leveraged.
  *
- * 1) Live liquidation feed — Binance USDⓈ-M futures WebSocket "!forceOrder@arr" (free, no key): every liquidation order with coin,
+ * 1) Live liquidation feed — Binance USDⓈ-M futures WebSocket "/market/ws/!forceOrder@arr" (the old /ws/ path connects but sends nothing since Binance's 2026 split) (free, no key): every liquidation order with coin,
  *    side (SELL = a LONG was liquidated, BUY = a SHORT was liquidated), price and size. Binance pushes at most the latest liquidation
  *    per coin per second, so totals are a lower bound. Events are kept 24 h in localStorage ('liq-feed-v1', max 6000) so the summary
  *    survives a reload. Per-coin summary: longs/shorts liquidated in $, their volume-weighted average price, and the price band
@@ -51,7 +51,7 @@
   const persist = () => { clearTimeout(saveT); saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(events.slice(-MAXEV))); } catch (_) { /* full */ } }, 1500); };
 
   function connect() {
-    try { st.ws = new WebSocket('wss://fstream.binance.com/ws/!forceOrder@arr'); } catch (_) { status(); return; }
+    try { st.ws = new WebSocket('wss://fstream.binance.com/market/ws/!forceOrder@arr'); } catch (_) { status(); return; }
     st.ws.onopen = () => { st.live = true; st.retry = 0; status(); };
     st.ws.onclose = () => { st.live = false; status(); const d = Math.min(30, 2 ** st.retry++) * 1000; setTimeout(connect, d); };
     st.ws.onerror = () => { try { st.ws.close(); } catch (_) { /* ignore */ } };
