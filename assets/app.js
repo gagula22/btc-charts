@@ -4233,11 +4233,23 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk', macro: 'macroboard' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk', macro: 'macroboard', breadth: 'breadth' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
+  }
+  // market breadth card (2026-12-08, Moshe): % of ~60 large coins above their 200-day average + the coins that qualify; click → the breadth chart with the full list
+  function breadthCard() {
+    const he = I.lang === 'he', B = window.__br;
+    if (!B || !B.series || !B.series.length) { if (window.__brP && !window.__brWait) { window.__brWait = 1; window.__brP.then(() => breadthCard()); } setCard('breadth', '…'); return; }
+    const S = B.series, v = S[S.length - 1][1], C = B.coins || [], up = C.filter((c) => c.d200 > 0), near = C.filter((c) => c.d200 <= 0).slice(0, 3);
+    const zone = v <= 20 ? 'ok' : v >= 80 ? 'bad' : '';
+    const list = up.length ? (he ? 'מעל: ' : 'Above: ') + up.slice(0, 5).map((c) => c.s).join(', ') + (up.length > 5 ? ' +' + (up.length - 5) : '') : (he ? 'אף מטבע מעל הממוצע' : 'No coin above the average');
+    const nr = near.length ? (he ? ' · הכי קרובים: ' : ' · closest: ') + near.map((c) => c.s).join(', ') : '';
+    setCard('breadth', { value: Math.round(v) + '%', text: (v <= 20 ? (he ? 'מכירת יתר רחבה. ' : 'Broad oversold. ') : v >= 80 ? (he ? 'שוק מתוח. ' : 'Stretched market. ') : '') + list + nr, zone,
+      gauge: [v, 0, 100, [[20, ZC.g], [40, ZC.lg], [60, ZC.y], [80, ZC.o], [100, ZC.r]]], spark: S.slice(-365).map((r) => r[1]) });
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
     const d = state.d; if (!d) return;
+    try { breadthCard(); } catch (e) { console.warn(e); }
     const price = fin(state.live.price) ? state.live.price : d.P.v[d.P.v.length - 1];
     const tt = todayT();
     const GRY = [[1, ZC.g], [2, ZC.y], [99, ZC.r]];
