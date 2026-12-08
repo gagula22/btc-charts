@@ -109,7 +109,7 @@ Return JSON only, exactly this shape:
  "title_he": "Hebrew title",
  "one_line": "one-sentence Hebrew gist",
  "duration_note": "approximate length if you can tell, else empty",
- "sections": [ {"heading": "Hebrew heading", "body": "Hebrew paragraphs separated by \\n\\n", "timestamp": "mm:ss or empty"} ],
+ "sections": [ {"heading": "Hebrew heading", "body": "Hebrew paragraphs separated by \\n\\n", "timestamp": "mm:ss or empty", "site_chart": "id of the closest chart on our site from the list below, or empty"} ],
  "key_numbers": [ {"label": "Hebrew label", "value": "e.g. $46,500 / 0.25 / June 2026"} ],
  "image_captions": {"cover": "...", "f1": "...", "f2": "...", "f3": "..."},
  "chart_boxes": {"f1": [ymin, xmin, ymax, xmax], "f2": [...], "f3": [...]},
@@ -145,7 +145,11 @@ def gemini(v, imgs):
     parts = [{"file_data": {"file_uri": f"https://www.youtube.com/watch?v={v['id']}", "mime_type": "video/*"}}]
     for name, b in imgs:
         parts += [{"text": f"Image '{name}':"}, {"inline_data": {"mime_type": "image/jpeg", "data": base64.b64encode(b).decode()}}]
-    parts.append({"text": PROMPT + f"\n\nVideo title: {v['title']}\nChannel: {v['channel']}\nPublished: {v['published']}"})
+    cat = site_catalog()
+    cat_txt = ("\n\nCharts on our site (id | Hebrew title | English title). For EVERY section set site_chart to the id of the chart "
+               "that best shows what that section discusses (same indicator or the closest one), or \"\" if none fits:\n" +
+               "\n".join(f"{c[0]} | {c[1]} | {c[2]}" for c in cat)) if cat else ""
+    parts.append({"text": PROMPT + f"\n\nVideo title: {v['title']}\nChannel: {v['channel']}\nPublished: {v['published']}" + cat_txt})
     body = json.dumps({"contents": [{"role": "user", "parts": parts}],
                        "generationConfig": {"temperature": 0.3, "responseMimeType": "application/json", "maxOutputTokens": 32768, "mediaResolution": "MEDIA_RESOLUTION_LOW"}}).encode()
     last = None
@@ -206,6 +210,109 @@ def crop_charts(vid, imgs, boxes):
     return out
 
 
+# ---------- a picture for every topic: the matching chart from our own site (real, current data) ----------
+SITE_PORT = 8797
+
+
+def _serve_repo():
+    import functools
+    import http.server
+    import threading
+
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a, **k):
+            pass
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", SITE_PORT), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+async def _route(r):
+    u = r.request.url
+    if "/data/" in u and ("raw.githubusercontent.com" in u or "github.io" in u or "jsdelivr" in u):
+        path = os.path.join(ROOT, "data", u.split("/data/")[1].split("?")[0])
+        if os.path.exists(path):
+            return await r.fulfill(path=path, content_type="application/json")
+        return await r.fulfill(status=404, body="")
+    if u.startswith(f"http://127.0.0.1:{SITE_PORT}"):
+        return await r.continue_()
+    return await r.abort()
+
+
+_CATALOG = None
+
+
+def site_catalog():
+    """[(id, Hebrew title, English title)] of every chart on the site, read from the site itself."""
+    global _CATALOG
+    if _CATALOG is not None:
+        return _CATALOG
+    _CATALOG = []
+    try:
+        import asyncio
+        from playwright.async_api import async_playwright
+
+        async def run():
+            async with async_playwright() as p:
+                b = await p.chromium.launch(args=["--no-sandbox"], **({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}))
+                pg = await b.new_page()
+                await pg.route("**/*", _route)
+                await pg.add_init_script("localStorage.setItem('btc-charts-lang','he')")
+                await pg.goto(f"http://127.0.0.1:{SITE_PORT}/index.html")
+                await pg.wait_for_timeout(6000)
+                rows = await pg.evaluate("""(()=>{const T=window.TX||{};return [...new Set([...document.querySelectorAll('a[href^="#c-"]')].map(a=>a.getAttribute('href').slice(3)))].map(id=>[id,(T[id]&&T[id].t&&T[id].t[0])||id,(T[id]&&T[id].t&&T[id].t[1])||id])})()""")
+                await b.close()
+                return rows
+        srv = _serve_repo()
+        _CATALOG = asyncio.run(run())
+        srv.shutdown()
+    except Exception as e:  # noqa: BLE001
+        print(f"site catalogue failed: {e}", file=sys.stderr)
+    return _CATALOG
+
+
+def site_shots(vid, sections):
+    """Screenshot our chart for every section that named one. Returns {section index: file name}."""
+    want = {i: sec.get("site_chart") for i, sec in enumerate(sections) if sec.get("site_chart")}
+    ids = {c[0] for c in site_catalog()}
+    want = {i: c for i, c in want.items() if c in ids}
+    if not want:
+        return {}
+    out = {}
+    try:
+        import asyncio
+        from playwright.async_api import async_playwright
+
+        async def run():
+            async with async_playwright() as p:
+                b = await p.chromium.launch(args=["--no-sandbox"], **({"executable_path": os.environ["CHROME"]} if os.environ.get("CHROME") else {}))
+                pg = await b.new_page(viewport={"width": 1280, "height": 900}, device_scale_factor=1.5)
+                await pg.route("**/*", _route)
+                await pg.add_init_script("localStorage.setItem('btc-charts-lang','he');localStorage.setItem('btc-charts-cy-asset','BTC')")
+                await pg.goto(f"http://127.0.0.1:{SITE_PORT}/index.html")
+                await pg.wait_for_timeout(6000)
+                done = {}
+                for i, cid in want.items():
+                    name = f"s{i + 1}"
+                    if cid in done:  # the same chart for two topics: reuse the picture
+                        out[i] = done[cid]
+                        continue
+                    await pg.evaluate(f"location.hash='#c-{cid}'")
+                    await pg.wait_for_timeout(3500)
+                    el = await pg.query_selector(".cp-frame")
+                    if not el:
+                        continue
+                    await el.screenshot(path=os.path.join(OUT, "img", vid, name + ".png"))
+                    out[i] = done[cid] = name
+                await b.close()
+        srv = _serve_repo()
+        asyncio.run(run())
+        srv.shutdown()
+    except Exception as e:  # noqa: BLE001
+        print(f"site screenshots failed: {e}", file=sys.stderr)
+    return out
+
+
 def esc(s):
     return html.escape(str(s or ""))
 
@@ -231,6 +338,7 @@ h2 { font-size: 19px; margin: 22px 0 6px; color: #9a3412; border-bottom: 1px sol
 h2 .ts { font-size: 12.5px; color: #6b7280; font-weight: 400; margin-right: 8px; direction: ltr; unicode-bidi: isolate; }
 figure { margin: 16px 0; break-inside: avoid; }
 figure img { width: 100%; max-height: 330px; object-fit: contain; background: #111; border-radius: 6px; border: 1px solid #e5e7eb; display: block; }
+figure.site img { background: #fff; max-height: 360px; }
 figcaption { font-size: 13.5px; color: #374151; background: #f9fafb; padding: 7px 10px; border-radius: 0 0 6px 6px; }
 .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; margin: 10px 0; }
 .nums div { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 8px; padding: 7px 10px; }
@@ -259,6 +367,9 @@ def render(v, s, imgs):
     for i, sec in enumerate(secs, 1):
         ts = f'<span class="ts">{esc(sec.get("timestamp"))}</span>' if sec.get("timestamp") else ""
         body.append(f'<h2>{esc(sec.get("heading"))}{ts}</h2>{paras(sec.get("body"))}')
+        shot = (s.get("_shots") or {}).get(i - 1)
+        if shot:
+            body.append(f'<figure class="site"><img src="img/{v["id"]}/{shot}.png" alt=""><figcaption>📊 הגרף המתאים מהאתר שלנו: {esc(next((c[1] for c in site_catalog() if c[0] == sec.get("site_chart")), sec.get("site_chart")))}, עם הנתונים העדכניים ביום הסיכום. זה לא צילום מתוך הסרטון. <a href="../index.html#c-{esc(sec.get("site_chart"))}">לגרף החי באתר</a></figcaption></figure>')
         if i in slots:
             body.append(fig(slots.pop(i)))
     body += [fig(f) for f in slots.values()]
@@ -338,6 +449,9 @@ def process(v, st):
     imgs = frames(v["id"])
     s = gemini(v, imgs)
     imgs = crop_charts(v["id"], imgs, s.get("chart_boxes") or {})
+    boxes = s.get("chart_boxes") or {}
+    imgs = [(n, b) for n, b in imgs if n == "cover" or (isinstance(boxes, dict) and boxes.get(n))]  # frames with no chart (speaker only) are dropped
+    s["_shots"] = site_shots(v["id"], s.get("sections") or [])
     with open(os.path.join(OUT, v["id"] + ".html"), "w", encoding="utf-8") as f:
         f.write(render(v, s, imgs))
     st["done"][v["id"]] = {"id": v["id"], "title": v["title"], "channel": v["channel"], "published": v.get("published", ""),
