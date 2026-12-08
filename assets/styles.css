@@ -778,3 +778,5 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .al-box { max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; }
 .al-box .sn-big-x { position: sticky; top: 0; float: left; z-index: 3; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); margin: -4px -4px 0 0; }
 html[lang="en"] .al-box .sn-big-x { float: right; }
+.mx-cal { width: auto; } .mx-cal td { text-align: start !important; padding: 5px 14px 5px 4px; white-space: nowrap; } .mx-cal td:first-child { padding-inline-start: 0; }
+table.heat.mx-cal { width: auto !important; margin-inline-start: 0; margin-inline-end: auto; }
