@@ -80,7 +80,7 @@
     const sym = A + 'USDT';
     if (!cmCache[A] || now - cmCache[A].at > 30 * 60 * 1000) cmCache[A] = { at: now, p: safe(cmSeries(A.toLowerCase())) }; // CoinMetrics is daily: refresh every 30 min
     const p = (async () => {
-      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg] = await Promise.all([
+      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth] = await Promise.all([
         klines(sym, '4h', 500), klines(sym, '1d', 1000), klines(sym, '1w', 1000),
         safe(getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + sym)), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + sym + '&limit=100')),
         safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=30')), safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=4h&limit=60')),
@@ -88,9 +88,10 @@
         safe(klines('ETHBTC', '1d', 200)), safe(window.LiqHeat && window.LiqHeat.zones ? window.LiqHeat.zones(sym, '3d') : Promise.reject(new Error('no liqheat'))),
         cmCache[A].p, siteData('fng_hist'), siteData('usdt_cap'), siteData('usdc_cap'), siteData('btc_dom_seed'), siteData('dom_daily'), siteData('dxy'),
         siteData('us_m2'), siteData('m2_ez'), siteData('m2_cn'), siteData('m2_jp'), siteData('m2_gb'), siteData('fx_usd_eur'), siteData('fx_cny_usd'), siteData('fx_jpy_usd'), siteData('fx_usd_gbp'),
-        A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null]);
+        A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null,
+        A === 'BTC' ? siteData('risk_onchain') : null, A === 'BTC' ? siteData('gold') : null, A === 'BTC' ? siteRaw('breadth') : null]);
       if (!cm) delete cmCache[A];
-      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, at: new Date() };
+      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, at: new Date() };
     })();
     cache[A] = { at: now, p };
     p.catch(() => { delete cache[A]; });
@@ -386,6 +387,106 @@
       : L(`נפח המסחר בשבוע האחרון פי ${m.toFixed(1)} מהרגיל: אין כניעה.`, `Volume this week is ${m.toFixed(1)}× normal: no capitulation.`);
     return S({ id: 'capvol', grp: 'on', name: L('נפח כניעה (Capitulation Volume)', 'Capitulation volume'), val: '×' + m.toFixed(2), s, w, txt, link: 'capvol' });
   }
+  // ---------- Benjamin Cowen's most important indicators (research of his summaries, 2026-12-08) — live board + conclusions for 4H / daily / weekly (BTC) ----------
+  // each check: hz = long | mid | short; met: true (his bottom condition holds) / false / null (information only or no data)
+  function cowenBoard(D) {
+    if (D.A !== 'BTC') return null;
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), out = [], add = (o) => out.push(o);
+    const p = D.k1[D.k1.length - 1].c, C = D.cm, O = D.ocBg || {}, lastOf = (a) => { if (!a) return NaN; for (let i = a.length - 1; i >= 0; i--) if (fin(a[i])) return a[i]; return NaN; };
+    // long term
+    const ro = D.riskOn && D.riskOn.length ? D.riskOn[D.riskOn.length - 1][1] : NaN, ro30 = D.riskOn ? Math.min(...D.riskOn.slice(-30).map((q) => q[1])) : NaN;
+    add({ hz: 'long', id: 'ronchain', name: W("סיכון און-צ'יין היסטורי", 'On-chain historical risk'), th: W('מתחת ל-0.10 = אזור תחתית מחזור (שהייה של 3–10 חודשים). חזרה מעל 0.10 = סוף תהליך התחתית.', 'Below 0.10 = cycle-bottom zone (3–10 months there). Back above 0.10 = end of the bottoming process.'),
+      now: fin(ro) ? ro.toFixed(2) : '—', met: fin(ro) ? ro < 0.1 : null, link: 'riskonchain', extra: fin(ro) && ro >= 0.1 && ro30 < 0.1 ? W('חזר מעל 0.10 בחודש האחרון.', 'Back above 0.10 within the last month.') : '' });
+    const rs = D.riskSum && D.riskSum.length ? D.riskSum[D.riskSum.length - 1][1] : NaN;
+    const step = !fin(rs) ? '' : rs < 0.2 ? W('מתחת ל-0.20: שלב הקנייה הגדול ביותר בשיטה שלו.', 'Below 0.20: the biggest buying step in his method.') : rs < 0.25 ? W('0.20–0.25: הגדלת קנייה.', '0.20–0.25: larger buys.') : rs < 0.3 ? W('0.25–0.30: הגדלת קנייה.', '0.25–0.30: larger buys.') : rs < 0.4 ? W('0.30–0.40: צבירה רגילה.', '0.30–0.40: regular accumulation.') : rs < 0.5 ? W('0.40–0.50: קנייה קטנה.', '0.40–0.50: small buys.') : rs < 0.6 ? W('0.50–0.60: אזור אפור, לא עושים כלום.', '0.50–0.60: grey zone, do nothing.') : W('מעל 0.60: מכירה הדרגתית.', 'Above 0.60: gradual selling.');
+    add({ hz: 'long', id: 'risksum', name: W('מדד הסיכון המשוקלל', 'Summary risk'), th: W('מתחת ל-0.4 = צבירה (DCA), מגדילים ב-0.3, 0.25, 0.20; 0.5–0.6 = אזור אפור; מעל 0.6 = מכירה הדרגתית.', 'Below 0.4 = accumulate (DCA), bigger at 0.3, 0.25, 0.20; 0.5–0.6 = grey zone; above 0.6 = sell gradually.'),
+      now: fin(rs) ? rs.toFixed(2) : '—', met: fin(rs) ? rs < 0.4 : null, link: 'risk', extra: step });
+    let rp = NaN; if (C && C.px && C.mvrv) rp = lastOf(C.px) / lastOf(C.mvrv);
+    const te = lastOf(O.term), bal = fin(rp) && fin(te) ? rp - te / 21 : NaN;
+    add({ hz: 'long', id: 'floors', name: W('מחיר ממומש ומחיר מאוזן', 'Realized and balanced price'), th: W('תחתיות 2015, 2018 ו-2022 נקבעו אחרי ירידה מתחת לממומש, בדרך למאוזן.', 'The 2015, 2018 and 2022 lows came after a fall below realized, on the way to balanced.'),
+      now: W('מחיר ', 'Price ') + usd(p) + W(' · ממומש ', ' · realized ') + usd(rp) + W(' · מאוזן ', ' · balanced ') + usd(bal), met: fin(rp) ? p < rp : null, link: 'floors', extra: fin(bal) && p < bal ? W('המחיר מתחת למאוזן: אזור התחתיות העמוק ביותר.', 'Price below balanced: the deepest bottom zone.') : '' });
+    const dt = new Date(), yr = dt.getUTCFullYear(), q = Math.floor(dt.getUTCMonth() / 3) + 1, mid = yr % 4 === 2;
+    add({ hz: 'long', id: 'cycle', name: W('מחזור 4 השנים: הרבעון הרביעי של שנת האמצע', '4-year cycle: Q4 of the midterm year'), th: W('ב-2014, 2018 ו-2022 התחתית נקבעה ברבעון הרביעי של שנת האמצע, והרבעון הראשון אחריו היה חיובי.', 'In 2014, 2018 and 2022 the low came in Q4 of the midterm year, and the next Q1 was positive.'),
+      now: 'Q' + q + ' ' + yr + (mid ? W(' (שנת אמצע)', ' (midterm year)') : ''), met: mid && q === 4, link: 'quarters' });
+    const g = globalM2(D.m2), c3 = g && fin(g.now) && fin(g.m3) ? g.now / g.m3 - 1 : NaN;
+    add({ hz: 'long', id: 'liq', name: W('נזילות גלובלית (M2) והפד', 'Global liquidity (M2) and the Fed'), th: W('שוק שורי חדש צריך שיפור בנזילות. בלי זה, גם אחרי התחתית צפוי בסיס ארוך.', 'A new bull market needs improving liquidity. Without it, even after the low a long base is likely.'),
+      now: fin(c3) ? 'M2 ' + pct(c3) + W(' ב-3 חודשים', ' in 3 months') : '—', met: fin(c3) ? c3 > 0.008 : null, link: 'gliq' });
+    // medium term
+    add({ hz: 'mid', id: 'whale', name: W('מדד פעילות הלווייתנים', 'Whale Activity Score'), th: W('תחתיות מחזור היו כשהמדד הגיע ל-0.85–0.90.', 'Cycle lows came when it reached 0.85–0.90.'), now: W('אין מקור חינמי עדיין (אצל כהן 0.72 ב-5.12)', 'No free source yet (0.72 at Cowen on 5.12)'), met: null, link: '' });
+    let capWeek = false, capMax = NaN;
+    const v = D.tvol;
+    if (v && v.length > 420) { const ws = (e) => { let s = 0; for (let k = e - 6; k <= e; k++) s += v[k][1]; return s; }, n = v.length - 1;
+      const past = []; for (let j = n - 365; j < n; j += 7) past.push(ws(j)); past.sort((a, b) => a - b); const med = past[past.length >> 1];
+      for (let w = 0; w < 6; w++) { const e = n - w * 7, m = ws(e) / med, c1 = D.k1[D.k1.length - 1 - w * 7], c0 = D.k1[D.k1.length - 8 - w * 7]; if (!fin(capMax) || m > capMax) capMax = m; if (c1 && c0 && m >= 2 && c1.c < c0.c) capWeek = true; } }
+    add({ hz: 'mid', id: 'capvol', name: W('כניעה בנפח גבוה', 'High-volume capitulation'), th: W('"תנאי הכרחי" לתחתית: שבוע עם נפח חריג (פי 2 ומעלה) ביחד עם ירידה.', 'A "necessary condition" for a low: a week of unusual volume (2×+) together with a fall.'),
+      now: fin(capMax) ? W('שיא 6 שבועות: פי ', '6-week peak: ') + capMax.toFixed(1) + W('', '×') : '—', met: fin(capMax) ? capWeek : null, link: 'capvol' });
+    const rl = (O.rl || []).map((x) => (fin(x) ? Math.abs(x) : NaN)), m7 = rl.map((_, i) => { if (i < 6) return NaN; let s = 0, k = 0; for (let j = i - 6; j <= i; j++) if (fin(rl[j])) { s += rl[j]; k++; } return k >= 4 ? s / k : NaN; });
+    let rlMult = NaN; if (m7.length > 400) { const yr7 = m7.slice(-365).filter(fin).sort((a, b) => a - b), med = yr7[yr7.length >> 1]; rlMult = Math.max(...m7.slice(-30).filter(fin)) / med; }
+    add({ hz: 'mid', id: 'rloss', name: W('גל הפסד ממומש', 'Realized-loss wave'), th: W('מחזיקים שנשברים ומוכרים בהפסד: פי 3 ומעלה מהרגיל = כניעה.', 'Holders breaking and selling at a loss: 3× normal or more = capitulation.'),
+      now: fin(rlMult) ? W('שיא 30 יום: פי ', '30-day peak: ') + rlMult.toFixed(1) + W('', '×') : '—', met: fin(rlMult) ? rlMult >= 3 : null, link: 'rloss' });
+    const ef = (O.etff || []).filter(fin), e5 = ef.slice(-5).reduce((a, b) => a + b, 0), e21 = ef.slice(-21).reduce((a, b) => a + b, 0);
+    add({ hz: 'mid', id: 'etf', name: W('תנועות כסף בקרנות ה-ETF', 'Spot ETF flows'), th: W('יציאות מתמשכות = המוסדיים מוכרים. מעבר לכניסות = מיצוי המוכרים.', 'Sustained outflows = institutions selling. A switch to inflows = sellers exhausted.'),
+      now: ef.length ? W('שבוע ', 'Week ') + Math.round(e5).toLocaleString('en-US') + W(' · חודש ', ' · month ') + Math.round(e21).toLocaleString('en-US') + ' BTC' : '—', met: ef.length ? e5 > 0 : null, link: 'etfflow' });
+    const x = D.dxy, dl = x ? x[x.length - 1][1] : NaN, dmax = x ? Math.max(...x.slice(-90).map((r) => r[1])) : NaN;
+    add({ hz: 'mid', id: 'dxy', name: W('מדד הדולר (DXY)', 'Dollar index (DXY)'), th: W('התנגדות ב-105–106. היפוך מטה משם (ירידה של 2% מהשיא) = הקלה לביטקוין, כמו ב-2018 וב-2022.', 'Resistance at 105–106. A turn down from there (2% off the high) = relief for bitcoin, as in 2018 and 2022.'),
+      now: fin(dl) ? dl.toFixed(1) + W(' · שיא 3 חודשים ', ' · 3-month high ') + dmax.toFixed(1) : '—', met: fin(dl) ? dmax >= 104.5 && dl < dmax * 0.98 : null, link: 'dxy' });
+    const st = stableSeries(D); let sc30 = NaN; if (st && st.length > 31) sc30 = st[st.length - 1][1] / st[st.length - 31][1] - 1;
+    add({ hz: 'mid', id: 'stables', name: W('שווי הסטייבלקוינים', 'Stablecoin market cap'), th: W('"אבקת שריפה" לקנייה. חזרה לעלייה = נזילות חוזרת לקריפטו.', 'Dry powder for buying. Rising again = liquidity coming back to crypto.'),
+      now: fin(sc30) ? pct(sc30) + W(' ב-30 יום', ' in 30 days') : '—', met: fin(sc30) ? sc30 > 0 : null, link: 'tetheryoy' });
+    const gold = D.gold && D.gold.length ? D.gold[D.gold.length - 1][1] : NaN, bg = p / gold;
+    add({ hz: 'mid', id: 'btcgold', name: W('יחס ביטקוין/זהב', 'BTC/Gold ratio'), th: W('סביב 10 = אזור תחתית לפי כהן. הזהב נוטה לסמן תחתית לפני ביטקוין.', 'Around 10 = bottom zone per Cowen. Gold tends to mark the low before bitcoin.'),
+      now: fin(bg) ? bg.toFixed(1) + W(' (10 = ', ' (10 = ') + usd(gold * 10) + ')' : '—', met: fin(bg) ? bg <= 10.5 : null, link: 'btcgold' });
+    const br = D.breadth && D.breadth.series ? D.breadth.series[D.breadth.series.length - 1][1] : NaN, dom = domSeries(D), dl0 = dom ? dom[dom.length - 1][1] : NaN;
+    add({ hz: 'mid', id: 'dom', name: W('דומיננטיות ורוחב שוק', 'Dominance and market breadth'), th: W('כל עוד הנזילות הדוקה הדומיננטיות עולה ואין עונת אלטים. רוחב מתחת ל-20% = מכירת יתר.', 'While liquidity is tight dominance rises and there is no altseason. Breadth below 20% = oversold.'),
+      now: (fin(dl0) ? W('דומיננטיות ', 'Dominance ') + dl0.toFixed(1) + '%' : '') + (fin(br) ? W(' · רוחב ', ' · breadth ') + Math.round(br) + '%' : ''), met: fin(br) ? br <= 20 : null, link: 'breadth' });
+    // short term (risk management, information)
+    const kw = D.kw.map((k) => k.c), w200 = lastF(sma(kw, 200)), wc = kw[kw.length - 2];
+    add({ hz: 'short', id: 'wclose', name: W('סגירות שבועיות מול רמות מפתח', 'Weekly closes vs key levels'), th: W('סגירה מתחת ל-$60K = תרחיש הכניעה. חזרה מעל ממוצע 200 השבועות = אישור ראשון לסיום השוק הדובי.', 'A close below $60K = the capitulation scenario. Back above the 200-week average = first confirmation the bear market is over.'),
+      now: W('סגירה אחרונה ', 'Last close ') + usd(wc) + W(' · ממוצע 200 שבועות ', ' · 200-week ') + usd(w200), met: null, link: 'wma200' });
+    const fg = D.fng && D.fng.length ? D.fng[D.fng.length - 1][1] : NaN;
+    add({ hz: 'short', id: 'fng', name: W('פחד ותאוות בצע', 'Fear & Greed'), th: W('תחתיות נבנות על פחד ואדישות. פחד קיצוני (מתחת ל-25) ביחד עם כניעה = אזור קנייה.', 'Lows form on fear and apathy. Extreme fear (below 25) with capitulation = a buying zone.'), now: fin(fg) ? String(Math.round(fg)) : '—', met: null, link: 'fng' });
+    const longM = out.filter((c) => c.hz === 'long'), midM = out.filter((c) => c.hz === 'mid' && c.met !== null);
+    return { list: out, p, rp, bal, w200, rs, ro, longMet: longM.filter((c) => c.met).length, longN: longM.length, midMet: midM.filter((c) => c.met).length, midN: midM.length };
+  }
+  // conclusions: Cowen's framework (long → medium → macro → short) joined with the snapshot's own verdict on each timeframe
+  function cowenConclusions(res) {
+    const B = res.cowen; if (!B) return '';
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), R = {}; res.tfs.forEach((x) => { R[x.tf.key] = x; });
+    const met = B.longMet + B.midMet, all = B.longN + B.midN, ratio = met / all;
+    const phase = ratio >= 0.75 ? W('תחתית מתקדמת: רוב התנאים של כהן מתקיימים', 'An advanced bottom: most of Cowen\'s conditions hold') : ratio >= 0.4 ? W('"תהליך התחתית": חלק מהתנאים מתקיימים, חלק עוד לא', 'The "bottoming process": some conditions hold, some not yet') : B.longMet >= 3 ? W('אזור זול לטווח ארוך, בלי אישור לתחתית', 'Cheap for the long term, no bottom confirmation') : W('אין אותות תחתית של כהן', 'No Cowen bottom signals');
+    const bi = (k) => '<b style="color:' + BCOL[R[k].bias] + '">' + tr(BIAS[R[k].bias]) + '</b> (' + W('ביטחון ', 'confidence ') + tr(CONF[R[k].conf]) + ')';
+    const lv = (k) => R[k].lv, sup = (k) => usd(lv(k).sup), res0 = (k) => usd(lv(k).res);
+    const midMiss = B.list.filter((c) => c.hz === 'mid' && c.met === false).map((c) => c.name);
+    const wk = W(`<p><b>שבועי (טווח ארוך, חודשים עד שנים):</b> תמונת המצב השבועית ${bi('w1')}. לפי כהן הטווח הזה קובע <b>מה עושים</b>: ${B.longMet} מתוך ${B.longN} תנאי הטווח הארוך מתקיימים. ` +
+      (fin(B.rs) && B.rs < 0.4 ? `מדד הסיכון ${B.rs.toFixed(2)}: אזור צבירה הדרגתית (DCA), עם הגדלה ב-0.3, 0.25 ו-0.20, לא מכירה. ` : fin(B.rs) && B.rs > 0.6 ? `מדד הסיכון ${B.rs.toFixed(2)}: אזור מימוש הדרגתי. ` : `מדד הסיכון ${fin(B.rs) ? B.rs.toFixed(2) : '—'}: אזור ביניים. `) +
+      `המחיר ${B.p < B.rp ? 'מתחת' : 'מעל'} למחיר הממומש (${usd(B.rp)})${fin(B.bal) ? ` והמחיר המאוזן ב-${usd(B.bal)} הוא רצפת היעד` : ''}. האישור הראשון לסיום השוק הדובי: סגירה שבועית מעל ממוצע 200 השבועות (${usd(B.w200)}).</p>`,
+      `<p><b>Weekly (long term, months to years):</b> the weekly snapshot is ${bi('w1')}. Per Cowen this horizon decides <b>what to do</b>: ${B.longMet} of ${B.longN} long-term conditions hold. ` +
+      (fin(B.rs) && B.rs < 0.4 ? `Summary risk ${B.rs.toFixed(2)}: gradual accumulation (DCA), bigger at 0.3, 0.25 and 0.20, not selling. ` : fin(B.rs) && B.rs > 0.6 ? `Summary risk ${B.rs.toFixed(2)}: gradual profit-taking. ` : `Summary risk ${fin(B.rs) ? B.rs.toFixed(2) : '—'}: in between. `) +
+      `Price is ${B.p < B.rp ? 'below' : 'above'} the realized price (${usd(B.rp)})${fin(B.bal) ? ` and the balanced price at ${usd(B.bal)} is the target floor` : ''}. First confirmation the bear market is over: a weekly close above the 200-week average (${usd(B.w200)}).</p>`);
+    const dy = W(`<p><b>יומי (טווח בינוני, שבועות עד חודשים):</b> תמונת המצב היומית ${bi('d1')}. כאן כהן בודק <b>האם זו התחתית</b>: ${B.midMet} מתוך ${B.midN} תנאי האישור מתקיימים` + (midMiss.length ? `; עוד חסר: ${midMiss.join(', ')}` : '') + `. ` +
+      (R.d1.bias < 0 ? `המגמה היומית עדיין יורדת: לא למהר עם כל הכסף, לפרוס קניות. ` : R.d1.bias > 0 ? `המגמה היומית התהפכה לעלייה: סימן ראשון שהתחתית המקומית מאחורינו. ` : '') + `תמיכה יומית ${sup('d1')}, התנגדות ${res0('d1')}.</p>`,
+      `<p><b>Daily (medium term, weeks to months):</b> the daily snapshot is ${bi('d1')}. Here Cowen asks <b>is this the low</b>: ${B.midMet} of ${B.midN} confirmation conditions hold` + (midMiss.length ? `; still missing: ${midMiss.join(', ')}` : '') + `. ` +
+      (R.d1.bias < 0 ? `The daily trend is still down: don't rush in with everything, spread the buys. ` : R.d1.bias > 0 ? `The daily trend turned up: a first sign the local low is behind us. ` : '') + `Daily support ${sup('d1')}, resistance ${res0('d1')}.</p>`);
+    const h4 = W(`<p><b>4 שעות (טווח קצר, ימים):</b> תמונת המצב של 4 שעות ${bi('h4')}. אצל כהן הטווח הקצר משמש רק <b>לניהול סיכון</b>: בשוק דובי יש זינוקים חדים וזמניים, ולכן בלי מינוף. תמיכה ${sup('h4')}, התנגדות ${res0('h4')}. אירועי מאקרו (החלטת ריבית, CPI) יכולים להזיז את המחיר בחדות בימים שלהם.</p>`,
+      `<p><b>4 hours (short term, days):</b> the 4-hour snapshot is ${bi('h4')}. For Cowen the short term is only for <b>risk management</b>: bear markets have sharp, temporary rallies, so no leverage. Support ${sup('h4')}, resistance ${res0('h4')}. Macro events (rate decision, CPI) can move price sharply on their days.</p>`);
+    return '<section class="sn-tfbox cw-concl" id="cowen-concl" style="--c:#ea580c"><header><h2>' + W('מסקנות והשלכות: 4 שעות, יומי ושבועי', 'Conclusions and implications: 4H, daily, weekly') + '</h2></header>' +
+      '<p class="sn-sum"><b>' + W('השורה התחתונה: ', 'Bottom line: ') + '</b>' + phase + ' (' + met + '/' + all + '). ' + W('המסקנה משלבת את תמונת המצב הטכנית של האתר עם סדר העדיפויות של בנג\'מין כהן: הטווח הארוך קובע מה עושים, הבינוני מאשר תחתית, המאקרו קובע מתי שוק שורי, והקצר רק לניהול סיכון.', 'It joins the site\'s technical snapshot with Benjamin Cowen\'s order of priorities: long term decides what to do, medium confirms a low, macro decides when a bull market starts, short term is only for risk management.') + '</p>' +
+      wk + dy + h4 + '<p class="muted" style="font-size:12.5px">' + W('לא ייעוץ השקעות. המודלים באתר הם שלנו בהשראת Into The Cryptoverse, והערכים יכולים להיות שונים מאלה של כהן.', 'Not investment advice. The site\'s models are ours, inspired by Into The Cryptoverse; values can differ from Cowen\'s.') + '</p></section>';
+  }
+  function cowenHTML(res) {
+    const B = res.cowen, he = lang() === 'he', W = (a, b) => (he ? a : b);
+    if (!B) return res.A === 'ETH' ? '<section class="sn-tfbox" style="--c:#ea580c"><p class="muted">' + W('המדדים של בנג\'מין כהן והמסקנות לפיהם מוצגים לביטקוין (BTC).', 'Benjamin Cowen\'s indicators and the conclusions from them are shown for bitcoin (BTC).') + '</p></section>' : '';
+    const mk = (c) => '<tr' + (c.link ? ' data-link="index.html#c-' + c.link + '"' : '') + '><td><b>' + esc(c.name) + '</b></td><td class="muted">' + esc(c.th) + '</td><td class="num">' + esc(c.now) + (c.extra ? '<div class="muted" style="font-size:12px">' + esc(c.extra) + '</div>' : '') + '</td><td>' +
+      (c.met === true ? '<span style="color:#15803d;font-weight:700">✔ ' + W('כן', 'yes') + '</span>' : c.met === false ? '<span style="color:#dc2626;font-weight:700">✘ ' + W('עוד לא', 'not yet') + '</span>' : '<span class="muted">—</span>') + '</td>' +
+      '<td>' + (c.link ? '<a href="index.html#c-' + c.link + '">' + W('לגרף', 'chart') + ' ›</a>' : '') + '</td></tr>';
+    const grp = (hz, t) => '<tr class="sn-grp"><td colspan="5">' + t + '</td></tr>' + B.list.filter((c) => c.hz === hz).map(mk).join('');
+    return '<section class="sn-tfbox" id="cowen" style="--c:#ea580c"><header><h2>⭐ ' + W('המדדים החשובים ביותר של בנג\'מין כהן', 'Benjamin Cowen\'s most important indicators') + '</h2><span class="sn-cf">' + W('תנאי תחתית מתקיימים: ', 'Bottom conditions met: ') + (B.longMet + B.midMet) + '/' + (B.longN + B.midN) + '</span></header>' +
+      '<p class="sn-sum">' + W('מתוך מחקר של 11 הסרטונים האחרונים שלו: המדדים שהוא חוזר אליהם הכי הרבה, הסף שהוא משתמש בו, והערך שלהם עכשיו לפי הנתונים החיים של האתר. "✔" = התנאי שלו לתחתית מתקיים.', 'From research of his 11 latest videos: the indicators he returns to most, the threshold he uses, and their value now from the site\'s live data. "✔" = his bottom condition holds.') + '</p>' +
+      '<table class="sn-tab cw-tab"><thead><tr><th>' + W('מדד', 'Indicator') + '</th><th>' + W('הסף של כהן', 'Cowen\'s threshold') + '</th><th>' + W('עכשיו', 'Now') + '</th><th>' + W('תנאי תחתית', 'Bottom condition') + '</th><th></th></tr></thead><tbody>' +
+      grp('long', W('טווח ארוך: מה עושים (חודשים עד שנים)', 'Long term: what to do (months to years)')) + grp('mid', W('טווח בינוני: האם זו התחתית (שבועות עד חודשים)', 'Medium term: is this the low (weeks to months)')) + grp('short', W('טווח קצר: ניהול סיכון (ימים)', 'Short term: risk management (days)')) +
+      '</tbody></table><p class="muted" style="font-size:12.5px">' + W('מדד הלווייתנים עוד לא זמין ממקור חינמי ולכן לא נספר.', 'The whale index has no free source yet, so it is not counted.') + '</p></section>' + cowenConclusions(res);
+  }
+
   // ---------- timeframe evaluation ----------
   const TF = {
     h4: { key: 'h4', name: L('4 שעות', '4 hours'), short: L('4ש׳', '4H'), lbl: L('גרף 4 השעות', '4-hour') },
@@ -543,7 +644,9 @@
     const w50 = sigWma(D.kw, 50, 1, null), w200 = sigWma(D.kw, 200, 1, D.A === 'BTC' ? 'wma200' : null);
     const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1), sigRiskSum(D, 1.25), sigFloors(D, 1.25), sigCapVol(D, 0.75)],
       levelsFor(D.kw, 3, bm.lv.concat(w50 ? w50.lv : [], w200 ? w200.lv : []), 150));
-    return { A, D, tfs: [h4, d1, w1], at: D.at };
+    const out = { A, D, tfs: [h4, d1, w1], at: D.at };
+    try { out.cowen = cowenBoard(D); } catch (e) { console.warn('cowen', e); out.cowen = null; }
+    return out;
   }
 
   // ---------- rendering helpers ----------
@@ -1081,9 +1184,10 @@
         (fin(inv) ? '<dt>' + tr(T.inv) + '</dt><dd class="num"><b>' + usd(inv) + '</b></dd>' : '') + '<dt>ATR</dt><dd class="num">' + usd(lv.atr) + '</dd></dl></div></div>' +
         '<table class="sn-tab"><thead><tr><th>' + tr(T.sig) + '</th><th>' + tr(T.val) + '</th><th>' + tr(T.score) + '</th><th>' + tr(T.why) + '</th><th></th></tr></thead>' +
         '<tbody><tr class="sn-grp"><td colspan="5">' + tr(T.off) + '</td></tr>' + rows('off') + (R.sigs.some((x) => x.grp === 'on') ? '<tr class="sn-grp"><td colspan="5">' + tr(T.on) + '</td></tr>' + rows('on') : '') + '</tbody></table>' + extras(R, res) + '</section>';
-    }).join('');
+    }).join('') + cowenHTML(res);
     body.querySelectorAll('.sn-chart').forEach((div) => miniChart(div, res.tfs.find((R) => R.tf.key === div.dataset.tf), res.D));
     hookPopups(body, res); hookCalcs(body, res);
+    if (!pageState.jumped && /^#(cowen|cowen-concl|tf-)/.test(location.hash)) { pageState.jumped = true; const el = document.querySelector(location.hash); if (el) setTimeout(() => el.scrollIntoView(), 50); } // content is drawn after load, so jump to the anchor ourselves
     if (openState.length) { body.querySelectorAll('details.sn-x').forEach((d, i) => { if (i < openState.length) d.open = openState[i]; }); window.scrollTo(0, scrollY0); }
     // double-click on the indicator's name: its full chart on the site, or (no such chart, e.g. 4H / ETH) a full-screen view of the same chart
     body.querySelectorAll('tr[data-sid]').forEach((tr0) => {
