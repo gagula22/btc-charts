@@ -222,6 +222,7 @@ def _serve_repo():
     class Quiet(http.server.SimpleHTTPRequestHandler):
         def log_message(self, *a, **k):
             pass
+    http.server.ThreadingHTTPServer.allow_reuse_address = True
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", SITE_PORT), functools.partial(Quiet, directory=ROOT))
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     return srv
@@ -266,6 +267,7 @@ def site_catalog():
         srv = _serve_repo()
         _CATALOG = asyncio.run(run())
         srv.shutdown()
+        srv.server_close()  # free the port for the next video (2026-12-08: 'Address already in use' after the first one)
     except Exception as e:  # noqa: BLE001
         print(f"site catalogue failed: {e}", file=sys.stderr)
     return _CATALOG
@@ -308,6 +310,7 @@ def site_shots(vid, sections):
         srv = _serve_repo()
         asyncio.run(run())
         srv.shutdown()
+        srv.server_close()  # free the port for the next video (2026-12-08: 'Address already in use' after the first one)
     except Exception as e:  # noqa: BLE001
         print(f"site screenshots failed: {e}", file=sys.stderr)
     return out
@@ -459,7 +462,7 @@ def find_recent(cid, n):
          "[{\"id\": \"11-character YouTube video id\", \"title\": \"...\", \"date\": \"YYYY-MM-DD\"}]")
     body = json.dumps({"contents": [{"role": "user", "parts": [{"text": q}]}], "tools": [{"google_search": {}}],
                        "generationConfig": {"temperature": 0}}).encode()
-    for model in available_models(key)[:3]:
+    for model in [m for m in available_models(key)[:3] for _ in range(3)]:  # each model up to 3 times: Google Search grounding often answers 429 at first
         try:
             j = json.loads(get(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
                                headers={"Content-Type": "application/json", "x-goog-api-key": key}, timeout=300))
@@ -481,6 +484,8 @@ def find_recent(cid, n):
             break
         except Exception as e:  # noqa: BLE001
             print(f"find_recent via {model} failed: {e}", file=sys.stderr)
+            if "429" in str(e):
+                time.sleep(45)
     print(f"{name}: {len(got)} recent long videos found")
     return got[:n]
 
@@ -504,7 +509,7 @@ def prune(st):
     order = sorted(done.values(), key=lambda x: (x.get("published", ""), x.get("added", "")), reverse=True)
     for x in order[KEEP:]:
         vid = x["id"]
-        for path in (os.path.join(OUT, vid + ".html"),):
+        for path in (os.path.join(OUT, vid + ".html"), os.path.join(OUT, "data", vid + ".json")):
             if os.path.exists(path):
                 os.remove(path)
         shutil.rmtree(os.path.join(OUT, "img", vid), ignore_errors=True)
@@ -524,7 +529,16 @@ def save_state(st):
 def process(v, st):
     print(f"summarising {v['id']} · {v['channel']} · {v['title']}")
     imgs = frames(v["id"])
-    s = gemini(v, imgs)
+    cache = os.path.join(OUT, "data", v["id"] + ".json")
+    if RESHOOT and os.path.exists(cache):  # re-render from the stored summary (no new Gemini call)
+        with open(cache, encoding="utf-8") as f:
+            s = json.load(f)
+    else:
+        s = gemini(v, imgs)
+        os.makedirs(os.path.dirname(cache), exist_ok=True)
+        with open(cache, "w", encoding="utf-8") as f:
+            json.dump({k: x for k, x in s.items() if k != "_shots"}, f, ensure_ascii=False)
+    again = v["id"] in st["done"]
     imgs = crop_charts(v["id"], imgs, s.get("chart_boxes") or {})
     boxes = s.get("chart_boxes") or {}
     imgs = [(n, b) for n, b in imgs if n == "cover" or (isinstance(boxes, dict) and boxes.get(n))]  # frames with no chart (speaker only) are dropped
@@ -535,10 +549,17 @@ def process(v, st):
                            "title_he": s.get("title_he", ""), "one_line": s.get("one_line", ""), "model": s.get("_model"),
                            "added": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     save_state(st)
-    notify(v, s)
+    if not again:  # a re-run of an existing summary does not email again
+        notify(v, s)
+
+
+RESHOOT = False
 
 
 def main(ids):
+    global RESHOOT
+    if ids[:1] == ["--reshoot"]:  # --reshoot ID...: rebuild pages from videos/data/ID.json when it exists
+        RESHOOT, ids = True, ids[1:]
     st = load_state()
     st.setdefault("seen", {})
     st.setdefault("done", {})
@@ -567,6 +588,8 @@ def main(ids):
                 process(v, st)
             except Exception as e:  # noqa: BLE001
                 errors.append(f"{vid}: {e}")
+            if len(ids) > 1:
+                time.sleep(20)  # stay inside the free Gemini rate limits
     else:
         for cid, name in CHANNELS.items():
             try:
