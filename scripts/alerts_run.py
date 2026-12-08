@@ -1,0 +1,238 @@
+"""Daily alerts e-mail (Moshe, 2026-12-08): runs the site's own alert logic in a headless browser, even when nobody has the site open.
+
+Every run (GitHub Actions, every 3 hours + 17:00/18:00 UTC):
+  1. serves the repo locally, injects the last saved alert state (data/alerts/state.json) into localStorage,
+  2. opens index.html, which computes the snapshot + Cowen board + cycle values and runs every alert check,
+  3. reads the alerts that fired (localStorage alerts-log-v1) and the new state, saves both under data/alerts/.
+At 20:00 Israel time (first run at or after 20:00 that has not sent today) it e-mails ONE summary of all alerts since the
+previous e-mail, by opening a GitHub issue (GitHub e-mails the repo owner) and closing it. On Sunday the e-mail also
+carries the weekly summary, also written to weekly.html on the site and announced in the site's bell.
+
+Usage: python scripts/alerts_run.py [--force-email] [--force-weekly]
+"""
+import datetime as dt
+import functools
+import http.server
+import json
+import os
+import socketserver
+import sys
+import threading
+import urllib.request
+from zoneinfo import ZoneInfo
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "data")
+ADIR = os.path.join(DATA, "alerts")
+STATE, LOG, META = (os.path.join(ADIR, n) for n in ("state.json", "log.json", "meta.json"))
+SITE = "https://gagula22.github.io/btc-charts/"
+PORT = 8799
+IL = ZoneInfo("Asia/Jerusalem")
+TIER = {"stage": 1, "riskstep": 1, "floors": 1, "bull": 1, "capit": 1, "endcap": 1, "inv": 1,
+        "valx": 2, "cycletime": 2, "flows": 2, "macro": 2, "breadth": 2, "biasd": 2, "squeeze": 2, "macrocal": 2,
+        "fng": 3, "bias4h": 3, "videos": 3, "weekly": 3}
+HZ = {"stage": "L1", "riskstep": "L2", "valx": "L3", "floors": "L4", "bull": "L5", "cycletime": "L6",
+      "capit": "M1", "endcap": "M2", "flows": "M3", "macro": "M4", "breadth": "M5", "biasd": "M6",
+      "inv": "S1", "squeeze": "S2", "fng": "S3", "macrocal": "S4", "bias4h": "S5"}
+
+
+def jload(path, default):
+    try:
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:  # noqa: BLE001
+        return default
+
+
+def jsave(path, obj):
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(obj, f, ensure_ascii=False, indent=1)
+
+
+def serve():
+    class Quiet(http.server.SimpleHTTPRequestHandler):
+        def log_message(self, *a):
+            pass
+    socketserver.TCPServer.allow_reuse_address = True
+    srv = http.server.ThreadingHTTPServer(("127.0.0.1", PORT), functools.partial(Quiet, directory=ROOT))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    return srv
+
+
+def run_site(state):
+    """Open the home page headless with the saved alert state; return (new alerts, new state, summary)."""
+    from playwright.sync_api import sync_playwright
+    srv = serve()
+    vids = list((jload(os.path.join(ROOT, "videos", "state.json"), {}).get("done") or {}).keys())
+    init = ("localStorage.setItem('btc-charts-lang','he');"
+            f"localStorage.setItem('alerts-state-v1', {json.dumps(json.dumps(state))});"
+            "localStorage.setItem('alerts-log-v1','[]');"
+            f"localStorage.setItem('btc-charts-videos-seen-v2', {json.dumps(json.dumps(vids))});")
+    try:
+        with sync_playwright() as p:
+            b = p.chromium.launch()
+            pg = b.new_page(viewport={"width": 1300, "height": 1000})
+            errs = []
+            pg.on("pageerror", lambda e: errs.append(str(e)[:200]))
+
+            mock = None
+            if os.environ.get("ALERTS_MOCK"):  # local testing only: a file with def handle(route, url) -> bool
+                import importlib.util
+                spec = importlib.util.spec_from_file_location("alerts_mock", os.environ["ALERTS_MOCK"])
+                mock = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mock)
+
+            def route(r):
+                u = r.request.url
+                if mock and mock.handle(r, u):
+                    return None
+                if "/data/" in u and ("raw.githubusercontent.com" in u or "github.io" in u or "jsdelivr" in u):
+                    fn = u.split("/data/")[1].split("?")[0]
+                    path = os.path.join(DATA, fn)
+                    return r.fulfill(path=path, content_type="application/json") if os.path.exists(path) else r.fulfill(status=404, body="")
+                if u.startswith("https://api.binance.com/"):  # US runners get 451 from api.binance.com; the public mirror serves the same spot data
+                    try:
+                        resp = r.fetch(url=u.replace("https://api.binance.com/", "https://data-api.binance.vision/"))
+                        return r.fulfill(response=resp)
+                    except Exception:  # noqa: BLE001
+                        return r.abort()
+                return r.continue_()
+            pg.route("**/*", route)
+            pg.add_init_script(init)
+            pg.goto(f"http://127.0.0.1:{PORT}/index.html", wait_until="domcontentloaded", timeout=90000)
+            pg.wait_for_timeout(60000)  # snapshot, Cowen board and the cards need ~20–40 s on a runner
+            log = pg.evaluate("JSON.parse(localStorage.getItem('alerts-log-v1')||'[]')")
+            new_state = pg.evaluate("JSON.parse(localStorage.getItem('alerts-state-v1')||'{}')")
+            summ = pg.evaluate("window.SiteAlertsSummary ? window.SiteAlertsSummary() : null")
+            b.close()
+            if errs:
+                print("page errors:", errs[:5], file=sys.stderr)
+            return log, new_state, summ
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def gh(method, path, body=None):
+    tok, repo = os.environ.get("GITHUB_TOKEN"), os.environ.get("GITHUB_REPOSITORY")
+    if not tok or not repo:
+        print("no GITHUB_TOKEN/GITHUB_REPOSITORY: e-mail skipped", file=sys.stderr)
+        return None
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}{path}", data=json.dumps(body).encode() if body else None, method=method,
+                                 headers={"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json", "User-Agent": "btc-charts-alerts"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        return json.loads(r.read() or b"null")
+
+
+def il(ts):
+    return dt.datetime.fromtimestamp(ts / 1000, IL).strftime("%d.%m %H:%M")
+
+
+def fmt_alert(q):
+    star = "⭐ " if TIER.get(q.get("item"), 2) == 1 else ""
+    tag = HZ.get(q.get("item"), "")
+    link = q.get("link") or ""
+    url = (SITE + link) if link and not link.startswith("http") else link
+    out = f"- {star}**{q.get('title', '')}** ({tag + ' · ' if tag else ''}{il(q['t'])})  \n  {q.get('body', '')}"
+    if q.get("expl"):
+        out += f"  \n  _{q['expl']}_"
+    if url:
+        out += f"  \n  [{q.get('where') or 'באתר'} ›]({url})"
+    return out
+
+
+def summary_md(summ):
+    if not summ:
+        return ""
+    lines = [f"**מחיר ביטקוין:** ${summ['p']:,.0f} · **מדד הסיכון:** {summ['rs']:.2f} · **סיכון און-צ'יין:** {summ['ro']:.2f}",
+             f"**תנאי התחתית של כהן:** {summ['met']}/{summ['all']} · מחיר ממומש ${summ['rp']:,.0f} · מאוזן ${summ['bal']:,.0f}"]
+    if summ.get("bias"):
+        nm = {"h4": "4 שעות", "d1": "יומי", "w1": "שבועי"}
+        lines.append("**תמונת מצב:** " + " · ".join(f"{nm.get(b['tf'], b['tf'])}: {b['name']}" for b in summ["bias"]))
+    rows = [r for r in summ.get("rows", []) if r.get("met") is not None]
+    lines.append("")
+    lines.append("| מדד | עכשיו | תנאי תחתית |\n|---|---|---|\n" + "\n".join(f"| {r['name']} | {r['now']} | {'✔ כן' if r['met'] else '✘ עוד לא'} |" for r in rows))
+    return "\n".join(lines)
+
+
+def weekly_page(entries, summ, now):
+    """weekly.html: the week's alerts (newest first) + the Cowen board summary."""
+    import html as H
+    rows = "".join(f"<li class='t{TIER.get(q.get('item'), 2)}'><b>{H.escape(q.get('title', ''))}</b> <span class='m'>{HZ.get(q.get('item'), '')} · {il(q['t'])}</span><br>{H.escape(q.get('body', ''))}"
+                   + (f"<div class='e'>{H.escape(q.get('expl', ''))}</div>" if q.get("expl") else "") + "</li>" for q in entries) or "<li>לא היו התראות השבוע.</li>"
+    sm = ""
+    if summ:
+        tr = "".join(f"<tr><td>{H.escape(r['name'])}</td><td>{H.escape(r['now'])}</td><td>{'✔ כן' if r['met'] else '✘ עוד לא'}</td></tr>" for r in summ.get("rows", []) if r.get("met") is not None)
+        sm = (f"<p><b>מחיר:</b> ${summ['p']:,.0f} · <b>מדד הסיכון:</b> {summ['rs']:.2f} · <b>תנאי התחתית של כהן:</b> {summ['met']}/{summ['all']}</p>"
+              f"<table><thead><tr><th>מדד</th><th>עכשיו</th><th>תנאי תחתית</th></tr></thead><tbody>{tr}</tbody></table>")
+    return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>הסיכום השבועי · {now:%d.%m.%Y}</title>
+<style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.6}}main{{max-width:980px;margin:24px auto;padding:0 14px}}
+.box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}li{{margin:8px 0}}li.t1 b::before{{content:"⭐ "}}.m{{color:#6b7280;font-size:13px}}.e{{color:#4b5563;font-size:13.5px}}
+table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;padding:6px 8px;text-align:right}}th{{background:#9a3412;color:#fff}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}</style></head>
+<body><main><div class="top"><a href="index.html">גרפי ביטקוין</a><a href="snapshot.html#cowen">תמונת מצב</a><a href="videos/">סיכומי סרטונים</a></div>
+<h1>הסיכום השבועי · {now:%d.%m.%Y}</h1><div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
+<div class="box"><h2>ההתראות של השבוע</h2><ol>{rows}</ol></div><p class="m">נוצר אוטומטית כל יום ראשון בערב. לא ייעוץ השקעות.</p></main></body></html>"""
+
+
+def main(argv):
+    now = dt.datetime.now(IL)
+    state, log, meta = jload(STATE, {}), jload(LOG, []), jload(META, {})
+    fired, new_state, summ = run_site(state)
+    if not new_state:
+        print("no state from the page: nothing saved", file=sys.stderr)
+        return 1
+    first_run = not state
+    for q in fired:  # the very first run only records the baseline (alerts fire on changes)
+        if not first_run and q.get("item") not in ("videos",):
+            log.append(q)
+    cut = (now - dt.timedelta(days=8)).timestamp() * 1000
+    log = [q for q in log if q.get("t", 0) >= cut]
+    log.sort(key=lambda q: q["t"])
+    jsave(STATE, new_state)
+    jsave(LOG, log)
+    if summ:
+        meta["summary"] = summ
+    print(f"{len(fired)} alerts this run ({'baseline' if first_run else 'logged'}), {len(log)} in the 8-day log")
+
+    today = now.strftime("%Y-%m-%d")
+    want_mail = "--force-email" in argv or (now.hour >= 20 and meta.get("mailed") != today)
+    weekly = "--force-weekly" in argv or (now.weekday() == 6 and want_mail)  # Sunday
+    if want_mail:
+        since = meta.get("mailed_ts", (now - dt.timedelta(days=1)).timestamp() * 1000)
+        day = [q for q in log if q["t"] > since]
+        crit = [q for q in day if TIER.get(q.get("item"), 2) == 1]
+        rest = [q for q in day if TIER.get(q.get("item"), 2) != 1]
+        body = ["## 🔔 ההתראות מאז המייל הקודם"]
+        if not day:
+            body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
+        if crit:
+            body += ["### ⭐ קריטיות", *(fmt_alert(q) for q in reversed(crit))]
+        if rest:
+            body += ["### רגילות ומידע", *(fmt_alert(q) for q in reversed(rest))]
+        body += ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
+                 "", f"[תמונת המצב המלאה ›]({SITE}snapshot.html#cowen) · [הגדרות ההתראות באתר ›]({SITE}index.html)"]
+        if weekly:
+            wk = [q for q in log if q["t"] >= (now - dt.timedelta(days=7)).timestamp() * 1000]
+            with open(os.path.join(ROOT, "weekly.html"), "w", encoding="utf-8") as f:
+                f.write(weekly_page(list(reversed(wk)), summ, now))
+            jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
+            body += ["", f"## 📅 הסיכום השבועי\n{len(wk)} התראות השבוע. [לסיכום השבועי המלא ›]({SITE}weekly.html)"]
+        body.append("\n_נשלח אוטומטית פעם ביום ב-20:00. לא ייעוץ השקעות._")
+        title = f"🔔 {'הסיכום השבועי וההתראות' if weekly else 'התראות היום'} · {now:%d.%m.%Y} · {len(crit)} קריטיות, {len(rest)} נוספות"
+        if not os.environ.get("GITHUB_TOKEN"):  # local dry run
+            print(title + "\n" + "\n".join(body))
+        try:
+            j = gh("POST", "/issues", {"title": title, "body": "\n".join(body)})
+            if j:
+                gh("PATCH", f"/issues/{j['number']}", {"state": "closed"})
+                meta["mailed"], meta["mailed_ts"] = today, now.timestamp() * 1000
+                print("e-mail sent:", title)
+        except Exception as e:  # noqa: BLE001
+            print(f"e-mail failed: {e}", file=sys.stderr)
+    jsave(META, meta)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

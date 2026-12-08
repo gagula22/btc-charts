@@ -80,7 +80,7 @@
     const sym = A + 'USDT';
     if (!cmCache[A] || now - cmCache[A].at > 30 * 60 * 1000) cmCache[A] = { at: now, p: safe(cmSeries(A.toLowerCase())) }; // CoinMetrics is daily: refresh every 30 min
     const p = (async () => {
-      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate] = await Promise.all([
+      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly] = await Promise.all([
         klines(sym, '4h', 500), klines(sym, '1d', 1000), klines(sym, '1w', 1000),
         safe(getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + sym)), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + sym + '&limit=100')),
         safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=30')), safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=4h&limit=60')),
@@ -90,9 +90,9 @@
         siteData('us_m2'), siteData('m2_ez'), siteData('m2_cn'), siteData('m2_jp'), siteData('m2_gb'), siteData('fx_usd_eur'), siteData('fx_cny_usd'), siteData('fx_jpy_usd'), siteData('fx_usd_gbp'),
         A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null,
         A === 'BTC' ? siteData('risk_onchain') : null, A === 'BTC' ? siteData('gold') : null, A === 'BTC' ? siteRaw('breadth') : null,
-        A === 'BTC' ? siteRaw('macro_calendar') : null, A === 'BTC' ? siteData('cpi') : null, A === 'BTC' ? siteData('fed_funds') : null, A === 'BTC' ? siteData('mx_unrate') : null]);
+        A === 'BTC' ? siteRaw('macro_calendar') : null, A === 'BTC' ? siteData('cpi') : null, A === 'BTC' ? siteData('fed_funds') : null, A === 'BTC' ? siteData('mx_unrate') : null, A === 'BTC' ? siteRaw('alerts/weekly') : null]);
       if (!cm) delete cmCache[A];
-      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, at: new Date() };
+      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly, at: new Date() };
     })();
     cache[A] = { at: now, p };
     p.catch(() => { delete cache[A]; });
@@ -1146,6 +1146,8 @@
         W('לוח המאקרו', 'Macro board'), 'index.html#c-macroboard')
         : b === 'done' && a !== undefined ? A_('📊 ' + W('התפרסם: ', 'Published: ') + EVN[e.type], val, W('הערך החדש מהמקור הרשמי (FRED). השווה לציפיות בכלי החדשות; ההשפעה על השוק נקבעת לפי ההפתעה מול הציפיות.', 'The new value from the official source (FRED). Compare with expectations; the market reacts to the surprise versus expectations.'), W('לוח המאקרו', 'Macro board'), 'index.html#c-macroboard') : null));
     });
+    if (D.weekly && D.weekly.date) alCheck('weekly-page', D.weekly.date, 'weekly', (a, b) => A_(W('📅 הסיכום השבועי מוכן', '📅 The weekly summary is ready'), b + ' · ' + (D.weekly.count || 0) + W(' התראות השבוע', ' alerts this week'),
+      W('מה השתנה השבוע: שלב המחזור, התנאים של כהן וכל ההתראות.', 'What changed this week: cycle stage, Cowen\'s conditions and every alert.'), W('הסיכום השבועי', 'Weekly summary'), 'weekly.html'));
     alertsMix();
   }
   // composites that need both the snapshot (Cowen board) and the home-page cycle values (fresh within 30 minutes)
@@ -1206,6 +1208,9 @@
       W('סיכון (0–1)', 'Risk (0–1)'), 'index.html#c-risk'));
   }
   window.SiteAlerts = { cycle: (v) => { try { alertsCycle(v); } catch (e) { console.warn(e); } } };
+  // for the daily e-mail run (scripts/alerts_run.py): a short state summary of the Cowen board
+  window.SiteAlertsSummary = () => { const B = lastCowen; if (!B) return null; return { p: B.p, rs: B.rs, ro: B.ro, rp: B.rp, bal: B.bal, met: B.longMet + B.midMet, all: B.longN + B.midN,
+    rows: B.list.map((c) => ({ id: c.id, name: c.name, now: c.now, met: c.met })), bias: lastBtcRes ? lastBtcRes.tfs.map((R) => ({ tf: R.tf.key, bias: R.bias, name: tr(BIAS[R.bias]) })) : [] }; };
   const tierMark = (k) => { const t = (ALMETA[k] || {}).t; return t === 1 ? '<span class="al-t1" title="קריטית">⭐</span> ' : t === 3 ? '<span class="al-t3">ℹ</span> ' : ''; };
   // the hover window of an alert: criterion / why / what it signals, plus links to the site chart and the original data source
   function alInfoHTML(k) {

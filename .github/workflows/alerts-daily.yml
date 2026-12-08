@@ -1,0 +1,48 @@
+name: Alerts (daily e-mail at 20:00 Israel)
+# Moshe, 2026-12-08: the site's alerts also run when the site is closed. Every 3 hours the site's own alert logic runs
+# headless (scripts/alerts_run.py) and logs what changed; the first run at/after 20:00 Israel time e-mails one summary
+# (a GitHub issue, opened and closed). Sundays add the weekly summary (weekly.html).
+on:
+  schedule:
+    - cron: "11 */3 * * *"
+    - cron: "2 17 * * *"   # 20:02 Israel in summer (UTC+3)
+    - cron: "2 18 * * *"   # 20:02 Israel in winter (UTC+2)
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "--force-email and/or --force-weekly"
+        required: false
+        default: ""
+permissions:
+  contents: write
+  issues: write
+concurrency:
+  group: alerts-daily
+  cancel-in-progress: false
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install
+        run: pip install playwright && python -m playwright install --with-deps chromium
+      - name: Run the alerts
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          FORCE: ${{ github.event.inputs.force }}
+        run: python scripts/alerts_run.py $FORCE
+      - name: Save the state
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add data/alerts
+          if [ -f weekly.html ]; then git add weekly.html; fi
+          if git diff --cached --quiet; then echo "nothing new"; exit 0; fi
+          git commit -m "Alerts state $(date -u +'%Y-%m-%d %H:%M') UTC"
+          for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0; sleep $((i*7)); done
+          exit 1
