@@ -13,8 +13,10 @@
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
    "ZOhxuPP4Hk0",
+   "hxWHVkGOnIo",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
+   "te7HLxlUhx8",
    "wts_fE_rfDU"
   ],
   "UC7ndkZ4vViKiM7kVEgdrlZQ": [
@@ -163,6 +165,16 @@
    "one_line": "ניתוח מעמיק של מצב השוק בסוף 2026, המסביר מדוע BTC נסחר ב-50% מתחת לשיאו למרות שיאי כל הזמנים בנזילות ובמניות, תוך התמקדות במחזוריות הכלכלית ובכוחות המאקרו.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-08T06:33:08+00:00"
+  },
+  "hxWHVkGOnIo": {
+   "id": "hxWHVkGOnIo",
+   "title": "Is Bitcoin Still Following the Four-Year Cycle? ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-08T18:30:03+00:00",
+   "title_he": "האם ביטקוין עדיין עוקב אחר מחזור ארבע השנים? פאנל מועידת ITC מיאמי 2026",
+   "one_line": "פאנל מומחים הבוחן את תקפות מחזור ארבע השנים של ביטקוין (BTC) לאור כניסת המוסדיים, שינויים במבנה השוק ומדדי On-chain מתקדמים.",
+   "model": "gemini-3-flash-preview",
+   "added": "2026-12-08T19:29:11+00:00"
   }
  }
 }
