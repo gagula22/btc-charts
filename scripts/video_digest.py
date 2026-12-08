@@ -404,14 +404,14 @@ def render(v, s, imgs):
 def render_index(st):
     items = sorted(st.get("done", {}).values(), key=lambda x: x.get("published", ""), reverse=True)
     rows = "".join(f'<a class="card" href="{esc(x["id"])}.html"><img src="img/{esc(x["id"])}/cover.jpg" alt=""><div><b>{esc(x.get("title_he") or x["title"])}</b>'
-                   f'<span>{esc(x["channel"])} · {esc(x.get("published", "")[:10])}</span><small>{esc(x.get("one_line", ""))}</small></div></a>' for x in items)
+                   f'<em dir="ltr">{esc(x["title"])}</em><span>{esc(x["channel"])} · {esc(x.get("published", "")[:10])}</span><small>{esc(x.get("one_line", ""))}</small></div></a>' for x in items)
     return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>סיכומי סרטונים</title><style>
 body {{ font-family: "Rubik","Segoe UI",Arial,sans-serif; background:#f3f4f6; margin:0; color:#1f2937; }}
 main {{ max-width: 900px; margin: 24px auto; padding: 0 14px; }} h1 {{ margin: 0 0 4px; }} p.sub {{ color:#6b7280; margin:0 0 16px; }}
 .card {{ display:flex; gap:14px; background:#fff; border-radius:10px; padding:10px; margin-bottom:10px; text-decoration:none; color:inherit; box-shadow:0 1px 6px rgba(0,0,0,.06); }}
 .card img {{ width: 200px; height: 112px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }}
-.card b {{ display:block; font-size:16.5px; }} .card span {{ display:block; color:#9a3412; font-size:13px; margin:2px 0; }} .card small {{ color:#4b5563; font-size:13.5px; }}
+.card b {{ display:block; font-size:16.5px; }} .card em {{ display:block; font-style:normal; color:#374151; font-size:14px; text-align:right; unicode-bidi:plaintext; }} .card span {{ display:block; color:#9a3412; font-size:13px; margin:2px 0; }} .card small {{ color:#4b5563; font-size:13.5px; }}
 @media (max-width:600px) {{ .card {{ flex-direction:column; }} .card img {{ width:100%; height:auto; }} }}
 .req {{ background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:10px 12px; margin:0 0 14px; }} .req input {{ width:min(420px,70%); padding:6px 8px; border:1px solid #d1d5db; border-radius:6px; direction:ltr; }} .req button {{ background:#ea580c; color:#fff; border:0; border-radius:6px; padding:7px 14px; cursor:pointer; }} .req small {{ display:block; color:#6b7280; margin-top:6px; }}
 .top {{ display:flex; gap:10px; margin-bottom:10px; }} .top a {{ background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:5px 12px; text-decoration:none; color:#9a3412; font-size:14px; }}
