@@ -349,7 +349,7 @@ def fetch_altseason_history(meta):
     try:
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600 and "coins" in open(os.path.join(DATA, "breadth.json"), encoding="utf-8").read(200000):
+            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600 and '"d150"' in open(os.path.join(DATA, "breadth.json"), encoding="utf-8").read(200000):
                 return
     except Exception:  # noqa: BLE001
         pass
@@ -427,8 +427,8 @@ def fetch_altseason_history(meta):
             if last_t < days[-1] - 3 * 86400 or len(q) < 200:
                 continue
             v = d[last_t]
-            m200, m50 = sum(q) / 200, sum(q[-50:]) / 50
-            coins.append({"s": s_, "p": v, "d200": round((v / m200 - 1) * 100, 1), "d50": round((v / m50 - 1) * 100, 1)})
+            m200, m150, m50 = sum(q) / 200, sum(q[-150:]) / 150, sum(q[-50:]) / 50
+            coins.append({"s": s_, "p": v, "d200": round((v / m200 - 1) * 100, 1), "d150": round((v / m150 - 1) * 100, 1), "d50": round((v / m50 - 1) * 100, 1)})
         coins.sort(key=lambda c: -c["d200"])
         with open(os.path.join(DATA, "breadth.json"), "w", encoding="utf-8") as f:
             json.dump({"updated": now, "source": src, "coins": coins, "series": br}, f, separators=(",", ":"))
