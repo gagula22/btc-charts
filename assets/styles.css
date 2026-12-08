@@ -766,3 +766,8 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .cw-tab td:last-child, .cw-tab td:nth-child(4) { white-space: nowrap; } .cw-tab td:nth-child(2) { font-size: 13px; max-width: 360px; } .cw-concl p { line-height: 1.7; }
 .al-grp { margin: 12px 0 4px; font-size: 13.5px; color: #9a3412; border-bottom: 1px solid #fed7aa; padding-bottom: 2px; }
 #cw-tip { white-space: pre-line; position: absolute; z-index: 9999; display: none; background: #1f2937; color: #fff; font-size: 13.5px; line-height: 1.6; padding: 10px 12px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); direction: rtl; text-align: right; pointer-events: none; } #cw-tip.on { display: block; } html[lang="en"] #cw-tip { direction: ltr; text-align: left; } .cw-tab tr[data-why] { cursor: help; } .cw-tab tr[data-why]:hover td { background: #fff7ed; }
+#al-tip { position: fixed; z-index: 10000; display: none; background: #1f2937; color: #fff; font-size: 13.5px; line-height: 1.6; padding: 10px 12px; border-radius: 8px; box-shadow: 0 6px 20px rgba(0,0,0,.25); direction: rtl; text-align: right; }
+#al-tip.on { display: block; } html[lang="en"] #al-tip { direction: ltr; text-align: left; }
+#al-tip .al-tip-t { font-weight: 700; color: #fbbf24; margin-bottom: 4px; } #al-tip .al-tip-b { white-space: pre-line; } #al-tip .al-tip-s { margin-top: 6px; border-top: 1px solid #374151; padding-top: 6px; }
+#al-tip a { color: #fdba74; } .al-i { color: #9a3412; cursor: help; font-size: 12px; } .al-t1 { font-size: 12px; } .al-t3 { color: #6b7280; font-size: 12px; }
+.al-src a { margin-left: 4px; }
