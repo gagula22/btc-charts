@@ -855,3 +855,35 @@ a.seg { text-decoration: none; display: inline-block; }
 .hm-dd-G { font-size: 13px; color: #fff; background: #5E503F; border-top: 0; padding: 7px 14px; margin-top: 4px; position: sticky; top: 0; z-index: 1; }
 .hm-cap { font-weight: 700; color: #5E503F; }
 .hm-head .hm-tabs { margin-inline-start: 8px; }
+/* liq.html — liquidations & leverage */
+.lq-page { padding-top: 14px; }
+.lq-jump { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.lq-jump a { padding: 6px 12px; border: 1px solid #e0e3eb; border-radius: 999px; background: #fff; text-decoration: none; color: #131722; font-size: 14px; }
+.lq-jump a:hover { background: #f0f3fa; }
+.lq-card { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; margin-bottom: 14px; scroll-margin-top: 60px; }
+.lq-head { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.lq-head h2 { margin: 0; font-size: 20px; }
+.lq-card h3 { font-size: 15px; margin: 14px 0 6px; color: #5E503F; }
+.lq-status { font-size: 13px; color: #787b86; } .lq-status.on { color: #089981; } .lq-status.off { color: #b45309; }
+.lq-ctl { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 10px 0; }
+.lq-sel { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; } .lq-sel span { font-weight: 700; color: #5E503F; }
+.lq-sel select { font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid #e0e3eb; border-radius: 8px; background: #fff; }
+.lq-totals, .lq-lev-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 8px 0; }
+.lq-tot { border: 1px solid #eef0f3; border-radius: 10px; padding: 8px 10px; background: #fafbfc; display: flex; flex-direction: column; gap: 2px; }
+.lq-tot span { font-size: 12px; color: #787b86; } .lq-tot b { font-size: 18px; } .lq-tot em { font-style: normal; font-size: 12px; color: #787b86; }
+.lq-tot.dn b { color: #f23645; } .lq-tot.up b { color: #089981; }
+.lq-lev-top .lq-tot b { font-size: 14px; }
+.lq-scroll { overflow-x: auto; } .lq-feed { max-height: 460px; overflow-y: auto; }
+.lq-table { width: 100%; border-collapse: collapse; font-size: 14px; white-space: nowrap; }
+.lq-table th { position: sticky; top: 0; background: #f6f7f9; text-align: start; padding: 6px 8px; font-size: 13px; color: #5E503F; border-bottom: 1px solid #e5e7eb; }
+.lq-table th.sort { cursor: pointer; } .lq-table th.sort.on { color: #2962ff; }
+.lq-table td { padding: 5px 8px; border-bottom: 1px solid #f0f2f5; }
+.lq-table td small { font-size: 12px; }
+.lq-table tbody tr:hover { background: #f8f9fb; } #lq-sum tbody tr { cursor: pointer; } #lq-sum tr.on { background: #eef3ff; }
+.lq-table .up { color: #089981; } .lq-table .dn { color: #f23645; } .lq-table .warn { color: #d97706; }
+.lq-table tr.big td { font-weight: 700; } .lq-table tr.big.L { background: #fff1f2; } .lq-table tr.big.S { background: #ecfdf5; }
+.lq-table a { text-decoration: none; color: inherit; }
+.lq-note { font-size: 12.5px; margin-top: 8px; }
+.lq-explain { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 14px; }
+a.seg { text-decoration: none; }
+.lq-table td, .lq-tot b, .lq-tot em { unicode-bidi: plaintext; }

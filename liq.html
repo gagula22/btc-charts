@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>חיסולים ומינוף · Liquidations & leverage</title>
+<meta name="description" content="פיד חיסולים חי מבורסת Binance Futures עם מטבע, צד, מחיר וגודל, וטבלת מינוף לכל מטבע: עסקאות פתוחות, יחס לשווי השוק, מימון ויחס לונג/שורט.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=136">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="lqTitle"></h1>
+      <p class="tagline" data-t="lqTagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="snapshot.html" data-t="navSnap"></a>
+      <a href="heatmap.html" data-t="navHeat"></a>
+      <a href="bubbles.html" data-t="navBubbles"></a>
+      <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap lq-page">
+  <nav class="lq-jump" id="lq-jump"></nav>
+
+  <section class="lq-card" id="feed">
+    <div class="lq-head"><h2 id="lq-feed-h"></h2><span class="lq-status" id="lq-status"></span></div>
+    <div class="lq-ctl" id="lq-ctl"></div>
+    <div class="lq-totals" id="lq-totals"></div>
+    <h3 id="lq-sum-h"></h3>
+    <div class="lq-scroll"><table class="lq-table" id="lq-sum"></table></div>
+    <h3 id="lq-list-h"></h3>
+    <div class="lq-scroll lq-feed"><table class="lq-table" id="lq-list"></table></div>
+    <p class="muted lq-note" id="lq-feed-note"></p>
+  </section>
+
+  <section class="lq-card" id="lev">
+    <div class="lq-head"><h2 id="lq-lev-h"></h2><span class="lq-status" id="lq-lev-status"></span></div>
+    <div class="lq-lev-top" id="lq-lev-top"></div>
+    <div class="lq-scroll"><table class="lq-table" id="lq-lev"></table></div>
+    <p class="muted lq-note" id="lq-lev-note"></p>
+  </section>
+
+  <details class="explain lq-explain" open>
+    <summary data-t="explain"></summary>
+    <div id="lq-help"></div>
+  </details>
+</main>
+
+<footer class="wrap foot">
+  <span><span data-t="lqSrc"></span> <a href="https://www.binance.com/en/futures" target="_blank" rel="noopener">Binance Futures ↗</a> · <a href="https://www.coingecko.com/" target="_blank" rel="noopener">CoinGecko ↗</a></span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/i18n.js?v=105"></script>
+<script src="assets/liq.js?v=1"></script>
+<script src="assets/ticker.js?v=92"></script>
+</body>
+</html>

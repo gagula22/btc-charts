@@ -197,8 +197,8 @@
       [['🪙 אלטים בלבד', '🪙 Alts only'], { dataSource: 'CryptoWithoutBTC', blockSize: 'market_cap_calc', blockColor: '24h_close_change|5' }, ['מי מוביל בין האלטים.', 'Who leads among the alts.']],
       [['💸 איפה הכסף זז', '💸 Where money moves'], { dataSource: 'CryptoWithoutStable', blockSize: '24h_vol|5', blockColor: '24h_vol_change|5' }, ['גודל לפי נפח, צבע לפי שינוי בנפח: לאן נכנס מסחר חדש.', 'Size by volume, colour by volume change: where new trading enters.']],
       [['🌪 תנודתיות', '🌪 Volatility'], { dataSource: 'CryptoWithoutStable', blockSize: 'market_cap_calc', blockColor: 'Volatility.D' }, ['מי זז הכי חזק היום.', 'Who moves the most today.']],
-      [['🎯 מינוף פתוח', '🎯 Open leverage'], { dataSource: 'CryptoWithoutStable', blockSize: 'market_cap_calc', blockColor: 'open_interest' }, ['איפה יש הכי הרבה חוזים פתוחים (Open Interest): שם המינוף, ושם הסכנה לתנועה חדה.', 'Where open interest is highest: that is where the leverage, and the risk of a sharp move, sit.']],
-      [['💥 חיסולים', '💥 Liquidations'], { dataSource: 'CryptoWithoutStable', blockSize: 'market_cap_calc', blockColor: 'liquidations_volume_24h' }, ['איפה נסגרו בכוח הכי הרבה פוזיציות ממונפות ב-24 שעות.', 'Where the most leveraged positions were force-closed in 24 hours.']],
+      [['🎯 מינוף פתוח', '🎯 Open leverage'], { href: 'liq.html#lev' }, ['עובר לעמוד "חיסולים ומינוף": כמה מינוף יש על כל מטבע (עסקאות פתוחות, יחס לשווי השוק, מימון, לונג/שורט).', 'Opens the "Liquidations & leverage" page: how much leverage sits on each coin (open interest, ratio to market cap, funding, long/short).']],
+      [['💥 חיסולים', '💥 Liquidations'], { href: 'liq.html#feed' }, ['עובר לעמוד "חיסולים ומינוף": כל חיסול בזמן אמת, באיזה מטבע, לונג או שורט, באיזה מחיר ובאיזה גודל.', 'Opens the "Liquidations & leverage" page: every liquidation live, which coin, long or short, at what price and size.']],
       [['🐸 מטבעות מם', '🐸 Meme coins'], { dataSource: 'CryptoMeme', blockSize: 'market_cap_calc', blockColor: '24h_close_change|5' }, ['מדד התיאבון לסיכון: כשהמם רצים, השוק חמדן.', 'A risk-appetite gauge: when memes run, the market is greedy.']],
       [['🔲 כל מטבע שווה', '🔲 Every coin equal'], { dataSource: 'CryptoWithoutStable', blockSize: 'mono', blockColor: '24h_close_change|5' }, ['רוחב השוק: האם רוב המפה ירוקה או אדומה.', 'Market breadth: is most of the map green or red.']],
     ],
@@ -293,7 +293,7 @@
     // quick views
     pre.append(el('span', 'hm-lbl', W('תצוגות מהירות', 'Quick views')));
     const ps = el('div', 'seg-row');
-    PRESETS[m].forEach(([n, set, t0]) => { const same = Object.keys(set).every((k) => c[k] === set[k]); const b = el('button', 'seg' + (same ? ' on' : ''), he() ? n[0] : n[1]); b.type = 'button'; tip(b, he() ? n[0] : n[1], he() ? t0[0] : t0[1]);
+    PRESETS[m].forEach(([n, set, t0]) => { if (set.href) { const a = el('a', 'seg', (he() ? n[0] : n[1]) + ' ↗'); a.href = set.href; tip(a, he() ? n[0] : n[1], he() ? t0[0] : t0[1]); ps.append(a); return; } const same = Object.keys(set).every((k) => c[k] === set[k]); const b = el('button', 'seg' + (same ? ' on' : ''), he() ? n[0] : n[1]); b.type = 'button'; tip(b, he() ? n[0] : n[1], he() ? t0[0] : t0[1]);
       b.addEventListener('click', () => { Object.assign(c, set); save(); build(); widget(); }); ps.append(b); });
     pre.append(ps);
     help();
