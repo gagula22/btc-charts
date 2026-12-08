@@ -231,22 +231,24 @@
     if (head && head[2]) list.append(el('div', 'hm-dd-h', head[2]));
     const rows = [];
     let search = null;
-    if (items.filter((x) => x[0] !== '#h').length > 14) {
-      search = el('input', 'hm-dd-search'); search.type = 'search'; search.placeholder = W('חיפוש מדינה או מדד…', 'Search country or index…');
+    if (items.filter((x) => x[0][0] !== '#').length > 14) {
+      search = el('input', 'hm-dd-search'); search.type = 'search'; search.placeholder = W('חיפוש: מדינה, מדד, קטגוריה…', 'Search: country, index, category…');
       search.addEventListener('click', (e) => e.stopPropagation());
-      search.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); let hdr = null, any = false;
-        const flush = () => { if (hdr) hdr.hidden = !any; };
-        rows.forEach((r) => { if (r.h) { flush(); hdr = r.node; any = false; hdr._txt = r.txt; return; }
-          const hit = !q || r.txt.includes(q) || (hdr && hdr._txt.includes(q)); r.node.hidden = !hit; if (hit) any = true; }); flush(); });
+      search.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); let H = null, h = null;
+        rows.forEach((r) => { if (r.lvl === 1) { H = r; r.any = false; h = null; } else if (r.lvl === 2) { h = r; r.any = false; } });
+        H = null; h = null;
+        rows.forEach((r) => { if (r.lvl === 1) { H = r; h = null; return; } if (r.lvl === 2) { h = r; return; }
+          const hit = !q || r.txt.includes(q) || (h && h.txt.includes(q)) || (H && H.txt.includes(q)); r.node.hidden = !hit; if (hit) { if (h) h.any = true; if (H) H.any = true; } });
+        rows.forEach((r) => { if (r.lvl) r.node.hidden = !!q && !r.any; }); });
       list.append(search);
     }
     items.forEach((it) => {
-      if (it[0] === '#h') { const h = el('div', 'hm-dd-g', he() ? it[1] : it[2]); rows.push({ h: true, node: h, txt: (it[1] + ' ' + it[2]).toLowerCase() }); list.append(h); return; }
+      if (it[0] === '#h' || it[0] === '#H') { const h = el('div', it[0] === '#H' ? 'hm-dd-g hm-dd-G' : 'hm-dd-g', he() ? it[1] : it[2]); rows.push({ lvl: it[0] === '#H' ? 1 : 2, node: h, txt: (it[1] + ' ' + it[2]).toLowerCase() }); list.append(h); return; }
       const b = el('button', 'hm-dd-item' + (it[0] === current ? ' on' : '')); b.type = 'button'; b.textContent = he() ? it[1] : it[2]; if (it[3]) tip(b, he() ? it[1] : it[2], he() ? it[3] : it[4]);
       b.addEventListener('click', (e) => { e.stopPropagation(); wrap.classList.remove('open'); openMenu = null; tipBox.hidden = true; onPick(it[0]); });
       rows.push({ node: b, txt: (it[0] + ' ' + it[1] + ' ' + it[2]).toLowerCase() }); list.append(b); });
     btn.addEventListener('click', (e) => { e.stopPropagation(); tipBox.hidden = true; const was = wrap.classList.contains('open'); if (openMenu) openMenu.classList.remove('open');
-      if (!was) { wrap.classList.add('open'); openMenu = wrap; const on = list.querySelector('.hm-dd-item.on'); if (on) on.scrollIntoView({ block: 'nearest' }); if (search) search.focus(); } else openMenu = null; });
+      if (!was) { wrap.classList.add('open'); openMenu = wrap; const on = list.querySelector('.hm-dd-item.on'); if (on) on.scrollIntoView({ block: 'nearest' }); if (search) search.focus({ preventScroll: true }); if (on) on.scrollIntoView({ block: 'center' }); } else openMenu = null; });
     wrap.append(btn, list); return wrap;
   }
   const label = (list, v) => { const o = list.find((x) => x[0] === v); return o ? (he() ? o[1] : o[2]) : v; };
@@ -273,7 +275,13 @@
     const r2 = el('div', 'hm-row hm-tools'), Mn = M.menus;
     const add = (key, icon) => { if (!Mn[key]) return; const cur = key === 'blockSize' && c.blockSize === 'mono' ? 'mono' : c[key];
       r2.append(dropdown(icon, label(Mn[key], cur), [W(MENU_NAME[key][0], MENU_NAME[key][1]), W(MENU_NAME[key][2], MENU_NAME[key][3]), W(MENU_NAME[key][0] + ' לפי', MENU_NAME[key][1] + ' by')], Mn[key], cur, (v) => { c[key] = v; save(); build(); widget(); })); };
-    const srcIt = Mn.dataSource.find((x) => x[0] === c.dataSource); add('dataSource', m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐'); add('blockSize', '⤢'); add('blockColor', '🟩'); add('grouping', '◎');
+    // Source menu covers all three maps: crypto categories, every stock exchange/index, every ETF country. Picking from another map switches to it.
+    const srcIt = Mn.dataSource.find((x) => x[0] === c.dataSource), allSrc = [];
+    [['crypto', '🪙'], ['stocks', '🏢'], ['etf', '📊']].forEach(([k, ic]) => { allSrc.push(['#H', ic + ' ' + MAPS[k].title[0], ic + ' ' + MAPS[k].title[1]]);
+      MAPS[k].menus.dataSource.forEach((it) => allSrc.push(it[0] === '#h' ? it : [k + ':' + it[0]].concat(it.slice(1)))); });
+    r2.append(dropdown(m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐', label(Mn.dataSource, c.dataSource),
+      [W('מקור', 'Source'), W('מאיזה שוק, מדד או קבוצה לקחת את הנכסים שבמפה: קריפטו, כל הבורסות בעולם, או קרנות סל לפי מדינה. בחירה משוק אחר מחליפה את המפה.', 'Which market, index or group the assets come from: crypto, every stock exchange, or ETFs by country. Picking another market switches the map.'), W('מקור לפי', 'Source by')],
+      allSrc, m + ':' + c.dataSource, (v) => { const i = v.indexOf(':'), k = v.slice(0, i); cfg.market = k; cfg[k].dataSource = v.slice(i + 1); save(); build(); widget(); })); add('blockSize', '⤢'); add('blockColor', '🟩'); add('grouping', '◎');
     r2.append(el('span', 'hm-grow'));
     const sc = el('a', 'hm-scr', W('◎ פתח בסורק', '◎ Open in screener')); sc.href = M.screener; sc.target = '_blank'; sc.rel = 'noopener';
     tip(sc, W('פתח בסורק', 'Open in screener'), W('הסורק של TradingView: טבלה של כל הנכסים במפה, עם סינון ומיון לפי עשרות נתונים.', 'TradingView\'s screener: a table of every asset on the map, filterable and sortable by dozens of fields.'));
