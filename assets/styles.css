@@ -795,3 +795,21 @@ table.heat.rot-t td.num { white-space: nowrap; text-align: end; }
 .tv-cmap .tradingview-widget-container__widget { height: 100%; }
 .tv-cmap-note { font-size: 12.5px; margin: 4px 2px 10px; }
 @media (max-width: 760px) { .tv-cmap { height: 460px; } }
+/* heatmap page (2026-12-08) */
+.hm-page { padding-top: 14px; }
+.hm-bar { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; }
+.hm-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 4px 0; }
+.hm-top { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed #e5e7eb; }
+.hm-grow { flex: 1; }
+.hm-lbl { min-width: 110px; font-weight: 700; font-size: 13px; color: #5E503F; }
+.hm-presets { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.hm-tabs .seg { font-size: 14px; padding: 5px 16px; }
+.hm-now { margin: 4px 2px 8px; font-size: 13px; }
+.hm-frame { position: relative; height: 680px; border: 1px solid #e5e7eb; border-radius: 12px; overflow: hidden; background: #fff; }
+.hm-frame.tall { height: 900px; }
+.hm-frame.dark { background: #131722; border-color: #2a2e39; }
+.hm-frame:fullscreen { height: 100vh; border-radius: 0; }
+.hm-frame .tradingview-widget-container, .hm-frame .tradingview-widget-container__widget { height: 100%; width: 100%; }
+.hm-loading { position: absolute; top: 50%; left: 0; right: 0; text-align: center; color: #94a3b8; pointer-events: none; }
+.hm-explain { margin-top: 10px; background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 14px; }
+@media (max-width: 760px) { .hm-frame { height: 520px; } .hm-frame.tall { height: 720px; } .hm-lbl { min-width: 0; width: 100%; } }

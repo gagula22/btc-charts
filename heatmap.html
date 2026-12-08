@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>מפת חום של הקריפטו · Crypto Heatmap</title>
+<meta name="description" content="מפת חום חיה של שוק הקריפטו (TradingView): גודל לפי שווי שוק או נפח, צבע לפי שינוי של שעה עד שנה, תנודתיות ונפח. Live crypto coins heatmap.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=129">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="hmTitle"></h1>
+      <p class="tagline" data-t="hmTagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="snapshot.html" data-t="navSnap"></a>
+      <a href="alts.html" data-t="navAlts"></a>
+      <a href="heatmap.html" aria-current="page" data-t="navHeat"></a>
+      <a href="bubbles.html" data-t="navBubbles"></a>
+      <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap hm-page">
+  <section class="hm-bar" aria-label="Heatmap options">
+    <div class="hm-presets" id="hm-presets"></div>
+    <div class="hm-groups" id="hm-groups"></div>
+  </section>
+  <p class="hm-now muted" id="hm-now"></p>
+  <div class="hm-frame" id="hm-frame">
+    <div class="tradingview-widget-container" id="hm-box"><div class="tradingview-widget-container__widget"></div></div>
+    <div class="hm-loading" id="hm-loading"></div>
+  </div>
+  <details class="explain hm-explain" open>
+    <summary data-t="explain"></summary>
+    <div id="hm-help"></div>
+  </details>
+</main>
+
+<footer class="wrap foot">
+  <span><span data-t="hmSrc"></span> <a href="https://www.tradingview.com/heatmap/crypto/" target="_blank" rel="noopener">TradingView ↗</a></span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/i18n.js?v=104"></script>
+<script src="assets/heatmap.js?v=1"></script>
+<script src="assets/ticker.js?v=92"></script>
+</body>
+</html>
