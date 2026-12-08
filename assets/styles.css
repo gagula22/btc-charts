@@ -820,3 +820,7 @@ table.heat.rot-t td.num { white-space: nowrap; text-align: end; }
 /* chart.html: candlestick page opened from the heatmap (2026-12-08) */
 .ch-frame { height: calc(100vh - 230px); min-height: 520px; }
 a.seg { text-decoration: none; display: inline-block; }
+/* expanded alert explanations (2026-12-08) */
+.al-deep { margin: 6px 0 4px; padding: 6px 10px; background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 8px; font-size: 13.5px; line-height: 1.65; }
+.al-deep summary { cursor: pointer; font-weight: 700; color: #b45309; }
+.al-deep p { margin: 6px 0; }

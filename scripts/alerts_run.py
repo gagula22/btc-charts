@@ -137,6 +137,9 @@ def fmt_alert(q):
     out = f"- {star}**{q.get('title', '')}** ({tag + ' · ' if tag else ''}{il(q['t'])})  \n  {q.get('body', '')}"
     if q.get("expl"):
         out += f"  \n  _{q['expl']}_"
+    for sec in q.get("deep") or []:  # expanded explanation (2026-12-08): what it is, the wider picture, what to watch, what to do
+        if isinstance(sec, (list, tuple)) and len(sec) == 2:
+            out += f"  \n  **{sec[0]}:** {sec[1]}"
     if url:
         out += f"  \n  [{q.get('where') or 'באתר'} ›]({url})"
     return out
