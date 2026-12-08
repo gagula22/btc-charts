@@ -2292,11 +2292,17 @@
             const list = (sg) => sc.rs.filter((r) => r.sig === sg).map((r) => r.c.t[he ? 0 : 1]).join(he ? '; ' : '; ') || '—';
             let html = '<div class="rk-now" dir="' + (he ? 'rtl' : 'ltr') + '"><div class="rk-v" style="border-color:' + tot[2] + '"><b style="color:' + tot[2] + '">' + (sc.score > 0 ? '+' : '') + sc.score + '</b><span>' + tot[he ? 0 : 1] + '</span></div><div class="rk-t"><h4>' + (he ? 'לוח המאקרו · מה זה אומר עכשיו' : 'Macro board · what it says now') + '</h4>' +
               '<p>' + (he ? 'מתוך ' + sc.n + ' אינדיקטורים: ' + sc.up + ' תומכים, ' + sc.dn + ' מכבידים, ' + (sc.n - sc.up - sc.dn) + ' ניטרליים. ' : 'Of ' + sc.n + ' indicators: ' + sc.up + ' supportive, ' + sc.dn + ' weighing, ' + (sc.n - sc.up - sc.dn) + ' neutral. ') + tot[he ? 3 : 4] + '</p>' +
+              // what the big number means (Moshe 2026-12-08): what it is, its range, the good direction and the zones
+              '<p class="mx-score"><b>' + (he ? 'מה המספר ' : 'What the number ') + '<bdi dir="ltr">' + (sc.score > 0 ? '+' : '') + sc.score + '</bdi>' + (he ? ' אומר: ' : ' means: ') + '</b>' + (he
+                ? 'מספר האינדיקטורים התומכים בביטקוין פחות מספר המכבידים (' + sc.up + ' − ' + sc.dn + '). הוא נע בין ‎−' + sc.n + ' (כולם מכבידים) ל-‎+' + sc.n + ' (כולם תומכים). <b>ככל שהוא גבוה יותר, טוב יותר לביטקוין.</b> ‎+3 ומעלה = רוח גבית (ירוק); בין ‎−2 ל-‎+2 = מעורב (צהוב); ‎−3 ומטה = רוח נגדית (אדום). המצב האופטימלי: ‎+6 ומעלה, כשרוב גדול של המאקרו תומך. סימן לשיפור: עלייה של המספר לאורך כמה שבועות.'
+                : 'The number of indicators supporting bitcoin minus those weighing on it (' + sc.up + ' − ' + sc.dn + '). It ranges from −' + sc.n + ' (all weighing) to +' + sc.n + ' (all supportive). <b>Higher is better for bitcoin.</b> +3 or more = tailwind (green); −2 to +2 = mixed (yellow); −3 or less = headwind (red). The ideal: +6 or more, when a large majority of macro supports. A sign of improvement: the number rising over several weeks.') + '</p>' +
+              '<div class="mx-cal-slot"></div>' +
               '<p><b style="color:#16a34a">▲ ' + (he ? 'תומכים: ' : 'Supportive: ') + '</b>' + list(1) + '</p><p><b style="color:#dc2626">▼ ' + (he ? 'מכבידים: ' : 'Weighing: ') + '</b>' + list(-1) + '</p>' +
               (() => { const W = sc.rs.filter((r) => r.notable).sort((a, b) => a.sig - b.sig); if (!W.length) return '';
                 return '<div class="mx-watch"><b>' + (he ? '👁 מה לעקוב אחריו (חריגים):' : '👁 What to track (stand-outs):') + '</b><ul>' + W.map((r) => '<li><b style="color:' + (r.sig < 0 ? '#dc2626' : '#16a34a') + '">' + (r.sig < 0 ? '▼ ' : '★ ') + rkE(r.c.t[he ? 0 : 1]) + (he && r.c.term ? ' (<span dir="ltr">' + rkE(r.c.term) + '</span>)' : '') + ' ' + fmtV(r.c, r.v) + '</b> ' +
                   (r.sig < 0 ? (he ? '(מכביד): ' : '(weighing): ') : (he ? '(טוב במיוחד): ' : '(especially good): ')) + (he ? r.why : r.whyEn) + ' <b>' + (he ? 'מה לחפש: ' : 'Watch: ') + '</b>' + nxT(r.c, r)[he ? 0 : 1] + ' <span class="mx-rel">🗓 ' + relTxt(r.c, r.tm) + '</span></li>').join('') + '</ul></div>'; })() +
               '<p class="rk-dis">' + (he ? 'הציון = מספר התומכים פחות המכבידים. כל שורה מבוססת על כללים פשוטים ושקופים (רשומים בגרף של כל אינדיקטור). נתוני FRED, נשאבים כל שעתיים. לא ייעוץ השקעות.' : 'Score = supportive minus weighing. Every row uses simple, transparent rules (shown on each indicator\'s chart). FRED data, pulled every 2 hours. Not investment advice.') + '</p></div></div>';
+            setTimeout(() => { const slot = box.querySelector('.mx-cal-slot'); if (slot) macroCalFill(slot, he); }, 0);
             html += '<div class="rk-table" dir="' + (he ? 'rtl' : 'ltr') + '"><table><thead><tr><th>' + (he ? 'אינדיקטור' : 'Indicator') + '</th><th>' + (he ? 'עכשיו' : 'Now') + '</th><th>' + (he ? 'לפני 3 חודשים' : '3M ago') + '</th><th>' + (he ? 'לפני שנה' : '1Y ago') + '</th><th>' + (he ? 'מצב' : 'State') + '</th><th>' + (he ? 'לביטקוין' : 'For bitcoin') + '</th><th>' + (he ? 'תאריך הנתון' : 'As of') + '</th><th>' + (he ? 'עדכון הבא' : 'Next update') + '</th></tr></thead><tbody>';
             Object.keys(GRP).forEach((g) => {
               const rows = sc.rs.filter((r) => r.c.grp === g); if (!rows.length) return;
@@ -4253,6 +4259,19 @@
     const nr = near.length ? (he ? ' · הכי קרובים: ' : ' · closest: ') + near.map((c) => c.s).join(', ') : '';
     setCard('breadth', { value: Math.round(v) + '%', text: (v <= 20 ? (he ? 'מכירת יתר רחבה. ' : 'Broad oversold. ') : v >= 80 ? (he ? 'שוק מתוח. ' : 'Stretched market. ') : '') + list + nr, zone,
       gauge: [v, 0, 100, [[20, ZC.g], [40, ZC.lg], [60, ZC.y], [80, ZC.o], [100, ZC.r]]], spark: S.slice(-365).map((r) => r[1]) });
+  }
+  // upcoming macro events (data/macro_calendar.json: official Fed and BLS dates) — also on the snapshot page
+  function macroCalFill(slot, he) {
+    if (!window.__mcP) window.__mcP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'macro_calendar.json'); if (j && j.events) return j; } catch (_) { /* next */ } } return null; })();
+    window.__mcP.then((j) => {
+      if (!j) return; const now = Date.now(), up = j.events.filter((e) => Date.parse(e.at) > now - 3 * 3600e3).slice(0, 6); if (!up.length) return;
+      const NM = { fomc: he ? 'החלטת הריבית של הפד (FOMC)' : 'Fed rate decision (FOMC)', cpi: he ? 'מדד המחירים לצרכן (CPI)' : 'US CPI', jobs: he ? 'דוח התעסוקה בארה"ב' : 'US jobs report' };
+      const SR = { fomc: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', cpi: 'https://www.bls.gov/schedule/news_release/cpi.htm', jobs: 'https://www.bls.gov/schedule/news_release/empsit.htm' };
+      const fmt = (t) => new Date(t).toLocaleString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const inD = (t) => { const d0 = Math.round((Date.parse(t) - now) / 86400e3); return d0 <= 0 ? (he ? 'היום' : 'today') : d0 === 1 ? (he ? 'מחר' : 'tomorrow') : (he ? 'בעוד ' + d0 + ' ימים' : 'in ' + d0 + ' days'); };
+      slot.innerHTML = '<div class="mx-watch"><b>📅 ' + (he ? 'אירועי מאקרו קרובים (שעון ישראל)' : 'Upcoming macro events (Israel time)') + '</b> <span class="muted" style="font-size:12.5px">' + (he ? '· יום לפני כל אירוע מגיעה התראה בפעמון 🔔' : '· an alert comes in the bell 🔔 the day before') + '</span>' +
+        '<table class="heat" style="margin-top:6px"><tbody>' + up.map((e) => '<tr><td><b>' + NM[e.type] + '</b>' + (e.ref ? ' <span class="muted">(' + (he ? 'עבור ' : 'for ') + e.ref + ')</span>' : '') + (e.tentative ? ' <span class="muted">' + (he ? '· מועד זמני' : '· tentative') + '</span>' : '') + '</td><td>' + fmt(e.at) + '</td><td>' + inD(e.at) + '</td><td><a href="' + SR[e.type] + '" target="_blank" rel="noopener">' + (e.type === 'fomc' ? 'Federal Reserve' : 'BLS') + ' ↗</a></td></tr>').join('') + '</tbody></table></div>';
+    });
   }
   // repaint a live box without closing what the reader opened (<details>) and without touching it when nothing changed (2026-12-08)
   function keepOpenHTML(node, h) {

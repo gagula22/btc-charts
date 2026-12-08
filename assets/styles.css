@@ -771,3 +771,5 @@ html[lang="en"] .ef-bar { direction: ltr; }
 #al-tip .al-tip-t { font-weight: 700; color: #fbbf24; margin-bottom: 4px; } #al-tip .al-tip-b { white-space: pre-line; } #al-tip .al-tip-s { margin-top: 6px; border-top: 1px solid #374151; padding-top: 6px; }
 #al-tip a { color: #fdba74; } .al-i { color: #9a3412; cursor: help; font-size: 12px; } .al-t1 { font-size: 12px; } .al-t3 { color: #6b7280; font-size: 12px; }
 .al-src a { margin-left: 4px; }
+.al-legend { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.65; margin: 8px 0; }
+.mx-score { background: #f8fafc; border-right: 3px solid #ca8a04; padding: 6px 10px; border-radius: 6px; font-size: 13.5px; }
