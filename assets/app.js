@@ -2357,7 +2357,7 @@
           if (state.thumbMode && fig) return fig(box);
           const top = el('div', 'rk-wrap');
           top.innerHTML = boxH() || '<div class="rk-now"><p class="muted">' + (he() ? 'אין מספיק נתונים.' : 'Not enough data.') + '</p></div>';
-          top.__rk = () => { try { if (A() === 'BTC' || o.noAsset) top.innerHTML = boxH() || top.innerHTML; } catch (_) { /* ignore */ } };
+          top.__rk = () => { try { if (A() === 'BTC' || o.noAsset) keepOpenHTML(top, boxH()); } catch (_) { /* ignore */ } };
           box.append(top);
           if (!fig) return { html: true };
           const plot = el('div', 'ef-plot'); box.append(plot); const r = fig(plot);
@@ -3463,7 +3463,7 @@
         s.build = (box, lg, ...rest) => {
           if (state.thumbMode) return orig(box, lg, ...rest);
           const top = el('div', 'rk-wrap'); let h = ''; try { h = boxFn(); } catch (e) { h = ''; }
-          top.innerHTML = h; top.__rk = () => { try { const x = boxFn(); if (x) top.innerHTML = x; } catch (_) { /* ignore */ } };
+          top.innerHTML = h; top.__rk = () => { try { keepOpenHTML(top, boxFn()); } catch (_) { /* ignore */ } };
           const plot = el('div', plain ? 'pj-plain' : 'ef-plot'); box.append(top, plot);
           return orig(plot, lg, ...rest);
         };
@@ -4253,6 +4253,11 @@
     const nr = near.length ? (he ? ' · הכי קרובים: ' : ' · closest: ') + near.map((c) => c.s).join(', ') : '';
     setCard('breadth', { value: Math.round(v) + '%', text: (v <= 20 ? (he ? 'מכירת יתר רחבה. ' : 'Broad oversold. ') : v >= 80 ? (he ? 'שוק מתוח. ' : 'Stretched market. ') : '') + list + nr, zone,
       gauge: [v, 0, 100, [[20, ZC.g], [40, ZC.lg], [60, ZC.y], [80, ZC.o], [100, ZC.r]]], spark: S.slice(-365).map((r) => r[1]) });
+  }
+  // repaint a live box without closing what the reader opened (<details>) and without touching it when nothing changed (2026-12-08)
+  function keepOpenHTML(node, h) {
+    if (!h || node.__lastH === h) return; const open = [...node.querySelectorAll('details')].map((d) => d.open);
+    node.innerHTML = h; node.__lastH = h; node.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; });
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
