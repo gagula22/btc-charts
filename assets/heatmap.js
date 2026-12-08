@@ -261,7 +261,11 @@
     const r1 = el('div', 'hm-row hm-head');
     r1.append(dropdown('', W(M.title[0], M.title[1]), [W('החלפת מפה', 'Switch map'), W('בחירה בין מפת המניות, מפת קרנות הסל ומפת הקריפטו.', 'Choose between the stock, ETF and crypto maps.')],
       ['stocks', 'etf', 'crypto'].map((k) => [k, MAPS[k].title[0], MAPS[k].title[1], MAPS[k].tip[0], MAPS[k].tip[1]]), m, (v) => { cfg.market = v; save(); build(); widget(); }, 'hm-title-dd'));
-    r1.append(el('span', 'hm-grow'));
+    // the three maps also as always-visible tabs
+    const tabs = el('div', 'seg-row hm-tabs');
+    [['crypto', '🪙'], ['stocks', '🏢'], ['etf', '📊']].forEach(([k, ic]) => { const b = el('button', 'seg' + (k === m ? ' on' : ''), ic + ' ' + W(MAPS[k].title[0], MAPS[k].title[1])); b.type = 'button';
+      tip(b, W(MAPS[k].title[0], MAPS[k].title[1]), W(MAPS[k].tip[0], MAPS[k].tip[1])); b.addEventListener('click', () => { tipBox.hidden = true; cfg.market = k; save(); build(); widget(); }); tabs.append(b); });
+    r1.append(tabs, el('span', 'hm-grow'));
     const fs = () => { const f = $('hm-frame'); if (document.fullscreenElement) document.exitFullscreen(); else if (f.requestFullscreen) f.requestFullscreen(); };
     const settings = dropdown('⚙', '', [W('הגדרות תצוגה', 'Display settings'), W('ערכת צבעים, גובה המפה, וחזרה לברירת המחדל.', 'Colour theme, map height, and back to defaults.')],
       [['theme', cfg.theme === 'dark' ? '☀️ ערכה בהירה' : '🌙 ערכה כהה', cfg.theme === 'dark' ? '☀️ Light theme' : '🌙 Dark theme', 'החלפה בין רקע בהיר לכהה.', 'Switch between a light and a dark background.'],
@@ -274,12 +278,12 @@
     // row 2: Source / Size / Colour / Grouping menus + "Open in screener"
     const r2 = el('div', 'hm-row hm-tools'), Mn = M.menus;
     const add = (key, icon) => { if (!Mn[key]) return; const cur = key === 'blockSize' && c.blockSize === 'mono' ? 'mono' : c[key];
-      r2.append(dropdown(icon, label(Mn[key], cur), [W(MENU_NAME[key][0], MENU_NAME[key][1]), W(MENU_NAME[key][2], MENU_NAME[key][3]), W(MENU_NAME[key][0] + ' לפי', MENU_NAME[key][1] + ' by')], Mn[key], cur, (v) => { c[key] = v; save(); build(); widget(); })); };
+      r2.append(dropdown(icon, '<b class="hm-cap">' + W(MENU_NAME[key][0], MENU_NAME[key][1]) + ':</b> ' + label(Mn[key], cur), [W(MENU_NAME[key][0], MENU_NAME[key][1]), W(MENU_NAME[key][2], MENU_NAME[key][3]), W(MENU_NAME[key][0] + ' לפי', MENU_NAME[key][1] + ' by')], Mn[key], cur, (v) => { c[key] = v; save(); build(); widget(); })); };
     // Source menu covers all three maps: crypto categories, every stock exchange/index, every ETF country. Picking from another map switches to it.
     const srcIt = Mn.dataSource.find((x) => x[0] === c.dataSource), allSrc = [];
     [['crypto', '🪙'], ['stocks', '🏢'], ['etf', '📊']].forEach(([k, ic]) => { allSrc.push(['#H', ic + ' ' + MAPS[k].title[0], ic + ' ' + MAPS[k].title[1]]);
       MAPS[k].menus.dataSource.forEach((it) => allSrc.push(it[0] === '#h' ? it : [k + ':' + it[0]].concat(it.slice(1)))); });
-    r2.append(dropdown(m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐', label(Mn.dataSource, c.dataSource),
+    r2.append(dropdown(m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐', '<b class="hm-cap">' + W('מקור', 'Source') + ':</b> ' + label(Mn.dataSource, c.dataSource),
       [W('מקור', 'Source'), W('מאיזה שוק, מדד או קבוצה לקחת את הנכסים שבמפה: קריפטו, כל הבורסות בעולם, או קרנות סל לפי מדינה. בחירה משוק אחר מחליפה את המפה.', 'Which market, index or group the assets come from: crypto, every stock exchange, or ETFs by country. Picking another market switches the map.'), W('מקור לפי', 'Source by')],
       allSrc, m + ':' + c.dataSource, (v) => { const i = v.indexOf(':'), k = v.slice(0, i); cfg.market = k; cfg[k].dataSource = v.slice(i + 1); save(); build(); widget(); })); add('blockSize', '⤢'); add('blockColor', '🟩'); add('grouping', '◎');
     r2.append(el('span', 'hm-grow'));
@@ -300,7 +304,7 @@
     box.innerHTML = '<div class="tradingview-widget-container__widget"></div>';
     $('hm-frame').classList.toggle('tall', !!cfg.tall); $('hm-frame').classList.toggle('dark', cfg.theme === 'dark');
     const conf = { locale: he() ? 'he_IL' : 'en', symbolUrl: new URL('chart.html', location.href).href /* a click opens our candlestick page */, colorTheme: cfg.theme,
-      hasTopBar: true, isDataSetEnabled: true, isZoomEnabled: true, hasSymbolTooltip: true, isMonoSize: c.blockSize === 'mono', width: '100%', height: '100%',
+      hasTopBar: false, isDataSetEnabled: false, isZoomEnabled: true, hasSymbolTooltip: true, isMonoSize: c.blockSize === 'mono', width: '100%', height: '100%',
       dataSource: c.dataSource, blockColor: c.blockColor };
     if (c.blockSize !== 'mono') conf.blockSize = c.blockSize; else conf.blockSize = M.def.blockSize;
     if (m === 'stocks') conf.exchanges = [];
@@ -319,13 +323,13 @@
         P('<b>גודל:</b> שווי שוק = כמה המטבע שווה היום. שווי מדולל = כמה הוא היה שווה אם כל המטבעות שעוד לא שוחררו היו בשוק (פער גדול מהשווי הרגיל = הרבה היצע עתידי). נפח 24 שעות = איפה המסחר הכי פעיל. גודל אחיד = כל מטבע אותו גודל, כדי לראות את הצבעים של המטבעות הקטנים.') +
         P('<b>צבע:</b> שעה, 4 שעות ו-24 שעות לטווח הקצר; שבוע עד שנה למגמה. "שינוי בנפח" = כמה הנפח גדל או קטן לעומת אתמול (קפיצה בנפח מסמנת עניין חדש). "תנודתיות" = כמה המחיר קפץ ביום. "גאפ" = הפער בין המחיר בפתיחת היום למחיר בסגירה של אתמול.') +
         P('<b>שימושים:</b> "אלטים בלבד" ו"שבוע" מראים רוטציה בין מטבעות. "איפה הכסף זז" מראה לאן נכנס מסחר חדש. "כל מטבע שווה" מראה את רוחב השוק: האם רוב המפה ירוקה או אדומה.') +
-        P('<b>בתוך המפה:</b> מעבר עם העכבר מציג פרטים, לחיצה על ריבוע מקרבת אליו, וגלגלת העכבר מגדילה ומקטינה. בסרגל העליון של המפה יש את אותן אפשרויות, אבל שינוי שם לא נשמר לביקור הבא. הכפתורים כאן כן נשמרים.')
+        P('<b>בתוך המפה:</b> מעבר עם העכבר מציג פרטים, לחיצה על ריבוע מקרבת אליו, וגלגלת העכבר מגדילה ומקטינה. כל האפשרויות נמצאות בכפתורים שמעל המפה, והבחירות נשמרות.')
       : P('<b>What you see:</b> every block is a coin. Size follows the "Block size" row (default: market cap, so bitcoin is the big block). Colour is the price change over the chosen period: green up, red down, stronger colour = bigger move. The scale under the map shows the percent per colour.') +
         P('<b>Filter:</b> "Without bitcoin" enlarges all alts and shows who leads among them. "Without stablecoins" removes USDT and USDC, which do not move and take up space. "DeFi" shows decentralised-finance coins only.') +
         P('<b>Size:</b> market cap = what the coin is worth today. Fully diluted = what it would be worth with every unreleased coin on the market (a big gap = lots of future supply). 24h volume = where trading is most active. Equal size = every coin the same size, to see the colours of small coins.') +
         P('<b>Colour:</b> 1 hour, 4 hours and 24 hours for the short term; a week to a year for the trend. "Volume change" = how much volume grew or shrank versus yesterday (a jump marks new interest). "Volatility" = how much the price swung in a day. "Gap" = the difference between today\'s open and yesterday\'s close.') +
         P('<b>Uses:</b> "Alts only" and "Week" show rotation between coins. "Where money moves" shows where new trading is entering. "Every coin equal" shows market breadth: is most of the map green or red.') +
-        P('<b>Inside the map:</b> hover for details, click a block to zoom in, and use the mouse wheel to zoom. The map\'s own top bar has the same options, but changes there are not saved; the buttons here are.'))
+        P('<b>Inside the map:</b> hover for details, click a block to zoom in, and use the mouse wheel to zoom. Every option is in the buttons above the map, and your choices are saved.'))
       : cfg.market === 'stocks' ? (he()
         ? P('<b>מה רואים:</b> כל ריבוע הוא מניה. בברירת המחדל: מניות ה-S&P 500, מקובצות לפי סקטור (טכנולוגיה, פיננסים, אנרגיה, בריאות ועוד), והגודל לפי שווי השוק, ולכן אפל, מיקרוסופט ואנבידיה הן הריבועים הגדולים. הצבע הוא השינוי במחיר בטווח שבחרת: ירוק עלייה, אדום ירידה.') +
           P('<b>למה זה מעניין לקריפטו:</b> ביטקוין נסחר הרבה פעמים כמו מניות טכנולוגיה, ובעיקר כמו הנאסד"ק. כשכל המפה ירוקה והטכנולוגיה מובילה, זה מצב "סיכון פתוח" (Risk-on) שבדרך כלל תומך גם בקריפטו. כשהכסף בורח לסקטורים הגנתיים (תשתיות, צריכה בסיסית, בריאות) והטכנולוגיה אדומה, זה מצב "סיכון סגור". בנוסף אפשר לראות מניות שקשורות לקריפטו, כמו MSTR, COIN ומניות הכרייה.') +

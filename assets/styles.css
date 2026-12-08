@@ -853,3 +853,5 @@ a.seg { text-decoration: none; display: inline-block; }
 .hm-tip b { display: block; margin-bottom: 2px; color: #fdd8a5; }
 @media (max-width: 760px) { .hm-dd-list { max-width: 86vw; } .hm-title-dd .hm-dd-btn { font-size: 17px; } }
 .hm-dd-G { font-size: 13px; color: #fff; background: #5E503F; border-top: 0; padding: 7px 14px; margin-top: 4px; position: sticky; top: 0; z-index: 1; }
+.hm-cap { font-weight: 700; color: #5E503F; }
+.hm-head .hm-tabs { margin-inline-start: 8px; }
