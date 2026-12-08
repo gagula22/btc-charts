@@ -2976,7 +2976,7 @@
       }, { noAsset: true });
 
       // 8) realized loss (BGeometrics free): USD lost by coins sold below their cost, per day — capitulation spikes
-      const rlS = () => { const s = ocS('rl'); if (!s.x.length) return null; const m7 = ocMA(s, 7); return { x: s.x, y: s.y, m7: m7.y || m7 }; };
+      const rlS = () => { const s = ocS('rl', (v) => (fin(v) ? Math.abs(v) : NaN)); /* BGeometrics gives losses as negative numbers */ if (!s.x.length) return null; const m7 = ocMA(s, 7); return { x: s.x, y: s.y, m7: m7.y || m7 }; };
       add('onchain', 'rloss', null);
       withBox('rloss', () => {
         const R = rlS(); if (!R) return null; const X = R.x.map((t) => new Date(t * 1000));
@@ -3010,7 +3010,7 @@
         const f = ocS('etff'), tot = ocS('etft'); if (!f.x.length) return ''; const H = he(), n = f.y.length, sum = (k) => f.y.slice(Math.max(0, n - k)).reduce((a, b) => a + b, 0);
         const d1 = f.y[n - 1], w = sum(5), m = sum(21), p = at(BTCP, f.x[n - 1]), T = tot.y[tot.y.length - 1];
         let streak = 0; for (let i = n - 1; i >= 0 && Math.sign(f.y[i]) === Math.sign(d1); i--) streak++;
-        const b = (v) => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v)).toLocaleString('en-US') + ' BTC', u = (v) => (fin(p) ? ' (' + (v >= 0 ? '+' : '−') + '$' + (Math.abs(v * p) / 1e6).toFixed(0) + 'M)' : '');
+        const b = (v) => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v)).toLocaleString('en-US') + ' BTC', u = (v) => { if (!fin(p)) return ''; const a = Math.abs(v * p); return ' (' + (v >= 0 ? '+' : '−') + '$' + (a >= 1e9 ? (a / 1e9).toFixed(2) + 'B' : (a / 1e6).toFixed(0) + 'M') + ')'; };
         const col = m >= 0 ? '#16a34a' : '#dc2626';
         return cyBox(col, b(m), nm('זרימה בחודש האחרון', 'flow over the last month'), nm('תנועות כסף בקרנות ה-ETF', 'Spot ETF flows'), [
           H ? 'יום המסחר האחרון (' + new Date(f.x[n - 1] * 1000).toISOString().slice(0, 10) + '): ' + b(d1) + u(d1) + ', ' + streak + ' ימים ברצף של ' + (d1 >= 0 ? 'כניסות' : 'יציאות') + '. שבוע אחרון: ' + b(w) + u(w) + '. חודש אחרון: ' + b(m) + u(m) + '. סך הכל בקרנות: ' + (fin(T) ? Math.round(T).toLocaleString('en-US') + ' BTC' : '—') + '.'
