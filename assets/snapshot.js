@@ -805,25 +805,41 @@
 
   // ---------- alerts: browser notifications while the site is open in a tab (no server, no account) ----------
   const ALK = 'alerts-cfg-v1', ALS = 'alerts-state-v1', ALG = 'alerts-log-v1';
+  // grouped: '#' rows are headings in the settings panel (2026-12-08: order and choice from the research of Benjamin Cowen's videos)
   const AL_ITEMS = [
-    ['videos', L('סיכום חדש של סרטון (Benjamin Cowen, Crypto Crew University)', 'New video summary (Benjamin Cowen, Crypto Crew University)')],
+    ['#', L('⭐ החשובות ביותר (לפי המחקר על בנג\'מין כהן)', '⭐ Most important (from the Benjamin Cowen research)')],
+    ['cwconf', L('תנאי התחתית של כהן: המונה עבר לשלב חדש (0–3 / 4–6 / 7–9 / 10–12 מתוך 12)', 'Cowen\'s bottom conditions: the count moved to a new stage (0–3 / 4–6 / 7–9 / 10–12 of 12)')],
+    ['cwrisk', L('מדד הסיכון חצה מדרגה של כהן (0.20, 0.25, 0.30, 0.40, 0.50, 0.60); סיכון און-צ\'יין חצה 0.10', 'Summary risk crossed a Cowen step (0.20, 0.25, 0.30, 0.40, 0.50, 0.60); on-chain risk crossed 0.10')],
+    ['cwfloor', L('המחיר חצה את המחיר הממומש או המאוזן', 'Price crossed the realized or balanced price')],
+    ['cwcap', L('כניעה: שבוע בנפח פי 2 ומעלה עם ירידה, או גל הפסד ממומש פי 3', 'Capitulation: a week of 2×+ volume with a fall, or a 3× realized-loss wave')],
     ['bias', L('תמונת המצב החליפה כיוון (4 שעות / יומי / שבועי)', 'Snapshot changed direction (4H / daily / weekly)')],
+    ['#', L('אוף-צ\'יין: מאקרו וזרימות כסף', 'Off-chain: macro and money flows')],
+    ['cwetf', L('קרנות ה-ETF עברו מיציאות לכניסות או חזרה (שבוע)', 'Spot ETFs switched between outflows and inflows (week)')],
+    ['cwdxy', L('הדולר (DXY) התהפך מטה מההתנגדות 105–106, או חזר להתחזק', 'The dollar (DXY) turned down from 105–106 resistance, or strengthened again')],
+    ['cwgold', L('יחס ביטקוין/זהב הגיע לאזור 10 או יצא ממנו', 'BTC/Gold reached or left the ~10 zone')],
+    ['cwstable', L('שווי הסטייבלקוינים התהפך (30 יום)', 'Stablecoin market cap turned (30 days)')],
+    ['cw200w', L('סגירה שבועית מעל / מתחת לממוצע 200 השבועות', 'Weekly close above / below the 200-week average')],
+    ['cwbreadth', L('רוחב שוק: מתחת ל-20%, חזרה מעל 40%, מעל 80%', 'Market breadth: below 20%, back above 40%, above 80%')],
+    ['fng', L('פחד ותאוות בצע: מתחת ל-20 / מעל 80', 'Fear & Greed: below 20 / above 80')],
+    ['#', L('און-צ\'יין ומחזור', 'On-chain and cycle')],
+    ['mvrv', L('MVRV Z-Score: מתחת ל-0 או מעל 7', 'MVRV Z-Score: below 0 or above 7')],
+    ['nupl', L('NUPL: מעבר בין אזורים', 'NUPL: zone changes')],
+    ['risk', L('סיכון ביטקוין (0–1): מעבר בין תחומים רחבים', 'Bitcoin risk (0–1): broad band changes')],
+    ['puell', L('Puell Multiple: מתחת ל-0.5 / מעל 4', 'Puell Multiple: below 0.5 / above 4')],
+    ['ribbons', L('Hash Ribbons: כניעת כורים וסיגנל קנייה', 'Hash Ribbons: miner capitulation and buy signal')],
+    ['efloor', L('רצפת עלות החשמל: המחיר ירד מתחת / חזר מעל', 'Electric floor: price fell below / came back above')],
+    ['heat', L('מפת חום 200 שבועות: +7%, +14% בחודש, נגיעה בממוצע', '200W MA heatmap: +7%, +14% a month, price touching the MA')],
+    ['ma2y', L('2-Year MA Multiplier: מתחת לממוצע / מעל פי 5', '2-Year MA Multiplier: below the MA / above 5×')],
+    ['pi', L('Pi Cycle Top: חציית הממוצעים', 'Pi Cycle Top: the averages cross')],
+    ['rainbow', L('Rainbow (Power Law): מעבר בין פסים', 'Rainbow (Power Law): band changes')],
+    ['#', L('טווח קצר: מינוף, נגזרים ורמות', 'Short term: leverage, derivatives and levels')],
     ['inv', L('המחיר חצה את נקודת הביטול של המסקנה', 'Price crossed the invalidation level')],
     ['fund', L('Funding קיצוני (מעל 0.05% או מתחת ל-0.03%-)', 'Extreme funding (above 0.05% or below −0.03%)')],
     ['lev', L('יחס המינוף בשיא של 90 יום (מעל 95%)', 'Leverage ratio at a 90-day high (above 95%)')],
     ['crowd', L('עומס לונגים או שורטים חזק', 'Strongly crowded longs or shorts')],
     ['cbp', L('Coinbase Premium חצה ±0.1% (ממוצע 24 שעות)', 'Coinbase Premium crossed ±0.1% (24h average)')],
-    ['mvrv', L('MVRV Z-Score: מתחת ל-0 או מעל 7', 'MVRV Z-Score: below 0 or above 7')],
-    ['heat', L('מפת חום 200 שבועות: +7%, +14% בחודש, נגיעה בממוצע', '200W MA heatmap: +7%, +14% a month, price touching the MA')],
-    ['ma2y', L('2-Year MA Multiplier: מתחת לממוצע / מעל פי 5', '2-Year MA Multiplier: below the MA / above 5×')],
-    ['pi', L('Pi Cycle Top: חציית הממוצעים', 'Pi Cycle Top: the averages cross')],
-    ['puell', L('Puell Multiple: מתחת ל-0.5 / מעל 4', 'Puell Multiple: below 0.5 / above 4')],
-    ['nupl', L('NUPL: מעבר בין אזורים', 'NUPL: zone changes')],
-    ['fng', L('פחד ותאוות בצע: מתחת ל-20 / מעל 80', 'Fear & Greed: below 20 / above 80')],
-    ['ribbons', L('Hash Ribbons: כניעת כורים וסיגנל קנייה', 'Hash Ribbons: miner capitulation and buy signal')],
-    ['rainbow', L('Rainbow (Power Law): מעבר בין פסים', 'Rainbow (Power Law): band changes')],
-    ['efloor', L('רצפת עלות החשמל: המחיר ירד מתחת / חזר מעל', 'Electric floor: price fell below / came back above')],
-    ['risk', L('סיכון ביטקוין (0–1): מעבר בין תחומים', 'Bitcoin risk (0–1): band changes')]];
+    ['#', L('אחר', 'Other')],
+    ['videos', L('סיכום חדש של סרטון (Benjamin Cowen, Crypto Crew University)', 'New video summary (Benjamin Cowen, Crypto Crew University)')]];
   function alCfg() { const def = { on: false, items: {}, sound: true }; AL_ITEMS.forEach(([k]) => { def.items[k] = true; });
     try { const c = JSON.parse(localStorage.getItem(ALK) || 'null'); if (!c) return def; AL_ITEMS.forEach(([k]) => { if (c.items[k] === undefined) c.items[k] = true; }); return c; } catch (_) { return def; } }
   function alSave(c) { try { localStorage.setItem(ALK, JSON.stringify(c)); } catch (_) { /* ignore */ } }
@@ -925,8 +941,45 @@
         W('תמונת מצב · ', 'Snapshot · ') + tr(R.tf.name), 'snapshot.html?a=' + A + '#tf-' + R.tf.key) : null));
     });
     try { localStorage.setItem(ALSIG, JSON.stringify(sigStore)); } catch (_) { /* ignore */ }
+    try { alertsCowen(res); } catch (e) { console.warn('cowen alerts', e); }
     if (res.D.zHist && res.D.zHist.z.length && A === 'ETH') { const z = res.D.zHist.z[res.D.zHist.z.length - 1]; alCheck('ETH-mvrv', z < 0 ? 'low' : z > 4 ? 'high' : 'n', 'mvrv', (a, b) => (b !== 'n' ? A_('ETH: MVRV Z-Score ' + z.toFixed(2), b === 'low' ? W('מתחת ל-0', 'below 0') : W('מעל 4', 'above 4'),
       b === 'low' ? W('שווי השוק של איתריום מתחת לבסיס העלות של המחזיקים: היסטורית אזור צבירה.', 'Ethereum\'s market value is below holders\' cost basis: historically an accumulation zone.') : W('איתריום מתומחר הרבה מעל בסיס העלות: היסטורית אזור שיאים.', 'Ethereum is priced far above cost basis: historically a top zone.'), W('תמונת מצב ETH · שבועי', 'ETH snapshot · weekly'), 'snapshot.html?a=ETH#tf-w1') : null)); }
+  }
+  // alerts built on the research of Benjamin Cowen's summaries (2026-12-08): his bottom conditions, risk steps, floors, capitulation, and the macro / flow checks (BTC)
+  function alertsCowen(res) {
+    const B = res.cowen; if (!B) return;
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), get = (id) => B.list.find((c) => c.id === id) || {}, snap = 'snapshot.html#cowen', u = usd(B.p);
+    const met = B.longMet + B.midMet, all = B.longN + B.midN, band = met >= 10 ? 3 : met >= 7 ? 2 : met >= 4 ? 1 : 0;
+    const BN = [W('מעט תנאי תחתית (0–3)', 'few bottom conditions (0–3)'), W('אזור זול (4–6)', 'cheap zone (4–6)'), W('תהליך התחתית (7–9)', 'bottoming process (7–9)'), W('תחתית מתקדמת (10–12)', 'advanced bottom (10–12)')];
+    alCheck('cw-conf', band, 'cwconf', (a, b) => A_(W('תנאי התחתית של כהן: ', 'Cowen\'s bottom conditions: ') + met + '/' + all, W('עבר מ"', 'moved from "') + BN[a] + W('" ל"', '" to "') + BN[b] + '" · ' + u,
+      b > a ? W('עוד מדדים מהמחקר על כהן נכנסו לתנאי תחתית. ככל שיותר מתקיימים יחד, כך ההסתברות שהתחתית קרובה עולה. לפי כהן: צוברים בהדרגה, לא בבת אחת.', 'More of the indicators from the Cowen research meet their bottom condition. The more hold together, the likelier the low is near. Per Cowen: accumulate gradually, not all at once.')
+        : W('פחות מדדים בתנאי תחתית: או שהשוק התאושש (טוב למי שצבר), או שהתנאים נחלשו. בדוק בטבלה מה השתנה.', 'Fewer indicators meet a bottom condition: either the market recovered (good for those who accumulated) or conditions weakened. Check the table for what changed.'),
+      W('תמונת מצב · המדדים של כהן', 'Snapshot · Cowen\'s indicators'), snap));
+    if (fin(B.rs)) { const st = [0.2, 0.25, 0.3, 0.4, 0.5, 0.6], k = st.filter((x) => B.rs >= x).length;
+      const SN = [W('מתחת ל-0.20', 'below 0.20'), '0.20–0.25', '0.25–0.30', '0.30–0.40', '0.40–0.50', W('0.50–0.60 (אזור אפור)', '0.50–0.60 (grey zone)'), W('מעל 0.60', 'above 0.60')];
+      const SM = [W('שלב הקנייה הגדול ביותר בשיטת ה-DCA של כהן.', 'The biggest buying step in Cowen\'s DCA method.'), W('הגדלת קנייה.', 'Larger buys.'), W('הגדלת קנייה.', 'Larger buys.'), W('צבירה רגילה.', 'Regular accumulation.'), W('קנייה קטנה.', 'Small buys.'), W('לא עושים כלום: לא קונים ולא מוכרים.', 'Do nothing: neither buy nor sell.'), W('מכירה הדרגתית.', 'Gradual selling.')];
+      alCheck('cw-risk', k, 'cwrisk', (a, b) => A_(W('מדד הסיכון: ', 'Summary risk: ') + SN[b], u + W(' · סיכון ', ' · risk ') + B.rs.toFixed(2), SM[b] + ' ' + W('המדרגות של כהן: 0.4, 0.3, 0.25, 0.20 להגדלת קנייה; 0.5–0.6 אזור אפור; מעל 0.6 מכירה.', 'Cowen\'s steps: 0.4, 0.3, 0.25, 0.20 to buy more; 0.5–0.6 grey zone; above 0.6 sell.'), W('סיכון (0–1)', 'Risk (0–1)'), 'index.html#c-risk')); }
+    if (fin(B.ro)) alCheck('cw-ronchain', B.ro < 0.1 ? 'in' : 'out', 'cwrisk', (a, b) => A_(b === 'in' ? W("סיכון און-צ'יין ירד מתחת ל-0.10", 'On-chain risk fell below 0.10') : W("סיכון און-צ'יין חזר מעל 0.10", 'On-chain risk is back above 0.10'), B.ro.toFixed(2) + ' · ' + u,
+      b === 'in' ? W('לפי כהן זה האות ההיסטורי לתחילת תהליך התחתית. המחיר נוטה לשהות כאן 3–10 חודשים: זמן לצבירה הדרגתית.', 'Per Cowen, the historical signal that the bottoming process has started. Price tends to stay here 3–10 months: time to accumulate gradually.')
+        : W('יציאה מאזור התחתית: היסטורית סימן שתהליך התחתית הסתיים והשוק עובר לשלב ההתאוששות.', 'Leaving the bottom zone: historically a sign the bottoming process is over and the market moves to recovery.'), W("סיכון און-צ'יין", 'On-chain risk'), 'index.html#c-riskonchain'));
+    if (fin(B.rp) && fin(B.bal)) alCheck('cw-floor', B.p < B.bal ? 'bal' : B.p < B.rp ? 'mid' : 'above', 'cwfloor', (a, b) => A_(b === 'bal' ? W('המחיר ירד מתחת למחיר המאוזן', 'Price fell below the balanced price') : b === 'mid' ? (a === 'above' ? W('המחיר ירד מתחת למחיר הממומש', 'Price fell below the realized price') : W('המחיר חזר מעל המחיר המאוזן', 'Price is back above the balanced price')) : W('המחיר חזר מעל המחיר הממומש', 'Price is back above the realized price'),
+      u + W(' · ממומש ', ' · realized ') + usd(B.rp) + W(' · מאוזן ', ' · balanced ') + usd(B.bal),
+      b === 'bal' ? W('אזור התחתיות העמוק ביותר בהיסטוריה של ביטקוין. לפי כהן זו רצפת היעד של תהליך התחתית.', 'The deepest bottom zone in bitcoin\'s history. Per Cowen, the target floor of the bottoming process.') : b === 'mid' ? W('בין המאוזן לממומש: "תהליך התחתית" שבו נקבעו שפלי 2015, 2018 ו-2022.', 'Between balanced and realized: the "bottoming process" where the 2015, 2018 and 2022 lows formed.') : W('חזרה מעל הבסיס העלות של כל המחזיקים: הסימן הראשון להתאוששות.', 'Back above all holders\' cost basis: the first sign of recovery.'),
+      W('רצפות ותקרות מחיר', 'Price floors and ceilings'), 'index.html#c-floors'));
+    const cap = get('capvol'), rl = get('rloss');
+    alCheck('cw-cap', cap.met === true || rl.met === true ? 'yes' : 'no', 'cwcap', (a, b) => (b === 'yes' ? A_(W('כניעה: נפח חריג או גל הפסד ממומש', 'Capitulation: unusual volume or a realized-loss wave'), (cap.now || '') + ' · ' + (rl.now || ''),
+      W('לפי כהן כניעה היא "תנאי הכרחי" לתחתית קשיחה: מחזיקים נשברים ומוכרים בהפסד בנפח גבוה. תחתיות נבנות סביב גלים כאלה, לרוב אחרי כמה ולא אחרי הראשון.', 'Per Cowen capitulation is a "necessary condition" for a hard low: holders break and sell at a loss on high volume. Lows form around such waves, usually after several, not the first.'),
+      W('נפח כניעה', 'Capitulation volume'), 'index.html#c-capvol') : null));
+    const flip = (id, item, on, off, expOn, expOff, where) => { const c = get(id); if (c.met === null || c.met === undefined) return; alCheck('cw-' + id, c.met ? 'y' : 'n', item, (a, b) => A_(b === 'y' ? on : off, c.now + ' · ' + u, b === 'y' ? expOn : expOff, where, 'index.html#c-' + c.link)); };
+    flip('etf', 'cwetf', W('קרנות ה-ETF עברו לכניסות (שבוע)', 'Spot ETFs switched to inflows (week)'), W('קרנות ה-ETF חזרו ליציאות (שבוע)', 'Spot ETFs are back to outflows (week)'), W('המוסדיים הפסיקו למכור: לפי כהן סימן למיצוי המוכרים.', 'Institutions stopped selling: per Cowen, a sign sellers are exhausted.'), W('המוסדיים מוציאים כסף שוב: לחץ מכירה שמאריך את התיקון.', 'Institutions are taking money out again: selling pressure that extends the correction.'), W('תנועות כסף בקרנות ה-ETF', 'Spot ETF flows'));
+    flip('dxy', 'cwdxy', W('הדולר (DXY) התהפך מטה מההתנגדות', 'The dollar (DXY) turned down from resistance'), W('הדולר (DXY) חזר להתחזק', 'The dollar (DXY) is strengthening again'), W('כמו בתחתיות 2018 ו-2022: דולר שנחלש מההתנגדות ב-105–106 היה הקלה לנכסי סיכון.', 'As at the 2018 and 2022 lows: a dollar weakening from 105–106 resistance relieved risk assets.'), W('דולר חזק הוא רוח נגדית לביטקוין.', 'A strong dollar is a headwind for bitcoin.'), W('מדד הדולר', 'Dollar index'));
+    flip('btcgold', 'cwgold', W('יחס ביטקוין/זהב הגיע לאזור 10', 'BTC/Gold reached the ~10 zone'), W('יחס ביטקוין/זהב יצא מאזור 10', 'BTC/Gold left the ~10 zone'), W('לפי כהן יחס של כ-10 הוא אזור התחתית של ביטקוין מול הזהב.', 'Per Cowen a ratio of about 10 is bitcoin\'s bottom zone against gold.'), W('ביטקוין מתחזק מול הזהב.', 'Bitcoin is gaining on gold.'), W('ביטקוין מול זהב', 'Bitcoin vs gold'));
+    flip('stables', 'cwstable', W('שווי הסטייבלקוינים חזר לעלות', 'Stablecoin market cap is rising again'), W('שווי הסטייבלקוינים יורד', 'Stablecoin market cap is falling'), W('"אבקת שריפה" חוזרת לקריפטו: כסף שמחכה לקנות.', 'Dry powder is coming back to crypto: money waiting to buy.'), W('נזילות יוצאת מהקריפטו.', 'Liquidity is leaving crypto.'), W('סטייבלקוינים', 'Stablecoins'));
+    const br = res.D.breadth && res.D.breadth.series ? res.D.breadth.series[res.D.breadth.series.length - 1][1] : NaN;
+    if (fin(br)) alCheck('cw-breadth', br <= 20 ? 'lo' : br >= 80 ? 'hi' : br >= 40 ? 'up' : 'n', 'cwbreadth', (a, b) => (b === 'n' && a !== 'lo' ? null : A_(W('רוחב שוק: ', 'Market breadth: ') + Math.round(br) + '%', b === 'lo' ? W('כמעט כל השוק מתחת לממוצע 200 יום', 'almost the whole market is below the 200-day') : b === 'hi' ? W('כמעט הכל מעל הממוצע', 'almost everything is above the average') : b === 'up' ? W('חזרה מעל 40%', 'back above 40%') : W('יציאה ממכירת יתר', 'leaving oversold'),
+      b === 'lo' ? W('מכירת יתר רחבה. תחתיות נבנו ברוחב נמוך מאוד, אבל הוא יכול להישאר כך חודשים.', 'Broad oversold. Lows formed at very low breadth, but it can stay there for months.') : b === 'hi' ? W('שוק מתוח: שיאים מקומיים הגיעו ברוחב קיצוני.', 'A stretched market: local tops came at extreme breadth.') : W('עלייה רחבה מתחילה: יותר מטבעות חוזרים למגמת עלייה.', 'A broad rally is starting: more coins are back in uptrends.'), W('רוחב שוק', 'Market breadth'), 'index.html#c-breadth')));
+    if (fin(B.w200)) { const kw = res.D.kw, wc = kw[kw.length - 2].c; alCheck('cw-w200', wc > B.w200 ? 'above' : 'below', 'cw200w', (a, b) => A_(b === 'above' ? W('סגירה שבועית מעל ממוצע 200 השבועות', 'Weekly close above the 200-week average') : W('סגירה שבועית מתחת לממוצע 200 השבועות', 'Weekly close below the 200-week average'), usd(wc) + W(' · ממוצע ', ' · average ') + usd(B.w200),
+      b === 'above' ? W('לפי כהן זה האישור הראשון שהשוק הדובי מאחורינו.', 'Per Cowen, the first confirmation that the bear market is behind us.') : W('השוק הדובי עדיין בתוקף לפי כהן.', 'The bear market is still on, per Cowen.'), W('ממוצע 200 שבועות', '200-week average'), 'index.html#c-wma200')); }
   }
   function alertsFromLev(A, X) {
     const he = lang() === 'he', W = (a, b) => (he ? a : b), link = A === 'BTC' ? 'index.html#c-leverage' : 'snapshot.html?a=ETH#tf-h4';
@@ -996,7 +1049,7 @@
     const perm = 'Notification' in window ? Notification.permission : 'unsupported';
     m.innerHTML = '<div class="sn-big-box al-box"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'הגדרות התראות' : 'Alert settings') + '</h3>' +
       '<label class="al-main"><input type="checkbox" data-k="on"' + (c.on ? ' checked' : '') + '> <b>' + (he ? 'הקפץ התראות (חלון, צליל והתראת מערכת)' : 'Pop up alerts (toast, sound and system notification)') + '</b></label>' +
-      '<div class="al-list">' + AL_ITEMS.map(([k, lb]) => '<label><input type="checkbox" data-i="' + k + '"' + (c.items[k] ? ' checked' : '') + '> ' + tr(lb) + '</label>').join('') + '</div>' +
+      '<div class="al-list">' + AL_ITEMS.map(([k, lb]) => (k === '#' ? '<h4 class="al-grp">' + tr(lb) + '</h4>' : '<label><input type="checkbox" data-i="' + k + '"' + (c.items[k] ? ' checked' : '') + '> ' + tr(lb) + '</label>')).join('') + '</div>' +
       '<label><input type="checkbox" data-k="sound"' + (c.sound ? ' checked' : '') + '> ' + (he ? 'צליל' : 'Sound') + '</label>' +
       '<p class="al-perm">' + (perm === 'granted' ? (he ? '✓ התראות מערכת מאושרות בדפדפן הזה.' : '✓ System notifications are allowed in this browser.') : perm === 'denied' ? (he ? 'התראות מערכת חסומות בדפדפן. אפשר לאשר בהגדרות האתר (סמל המנעול ליד הכתובת).' : 'System notifications are blocked; allow them in the site settings (lock icon).') : '<button type="button" class="sn-run al-ask">' + (he ? 'אשר התראות מערכת' : 'Allow system notifications') + '</button>') + '</p>' +
       '<p class="muted tr-note">' + (he ? 'כל התראה נרשמת תמיד בפעמון שליד כפתור English, גם כשההקפצה כבויה. הבדיקה רצה כל עוד האתר פתוח בלשונית (גם ברקע). התראה נוצרת רק כשמצב משתנה.' : 'Every alert is always logged in the bell next to the English button, even with pop-ups off. Checks run while the site is open in a tab (also in the background). An alert is created only when a condition changes.') + '</p>' +

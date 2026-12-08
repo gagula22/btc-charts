@@ -764,3 +764,4 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .lv-note { font-size: 12px; margin-top: 6px !important; }
 .lv-p { margin: 5px 0; line-height: 1.65; }
 .cw-tab td:last-child, .cw-tab td:nth-child(4) { white-space: nowrap; } .cw-tab td:nth-child(2) { font-size: 13px; max-width: 360px; } .cw-concl p { line-height: 1.7; }
+.al-grp { margin: 12px 0 4px; font-size: 13.5px; color: #9a3412; border-bottom: 1px solid #fed7aa; padding-bottom: 2px; }
