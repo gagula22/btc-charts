@@ -16,6 +16,8 @@ on:
   push:
     branches: [main]
     paths: ["scripts/video_digest.py", ".github/workflows/video-digest.yml"]
+  issues:   # "סכם סרטון" form on /videos/ opens an issue with the YouTube link (owner only, 2026-12-08)
+    types: [opened]
 
 permissions:
   contents: write
@@ -27,6 +29,7 @@ concurrency:
 
 jobs:
   digest:
+    if: github.event_name != 'issues' || (github.event.issue.user.login == github.repository_owner && startsWith(github.event.issue.title, 'סכם סרטון'))
     runs-on: ubuntu-latest
     timeout-minutes: 240
     steps:
@@ -40,7 +43,13 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY || secrets.GEMINI_API_KE }}   # the secret was saved as GEMINI_API_KE
           GITHUB_TOKEN: ${{ github.token }}
           VIDEOS: ${{ github.event.inputs.videos }}
+          ISSUE_TEXT: ${{ github.event.issue.title }} ${{ github.event.issue.body }}
         run: |
+          if [ "${{ github.event_name }}" = "issues" ]; then
+            VIDEOS=$(python scripts/video_digest.py --ids-from-text)
+            echo "VIDEO_IDS=$VIDEOS" >> "$GITHUB_ENV"
+            if [ -z "$VIDEOS" ]; then echo "no YouTube link found"; exit 1; fi
+          fi
           if [ -n "$VIDEOS" ]; then python scripts/video_digest.py $VIDEOS; else python scripts/video_digest.py; fi
       - name: Publish
         if: always()
@@ -52,3 +61,19 @@ jobs:
           git commit -m "Video digests $(date -u +'%Y-%m-%d %H:%M') UTC"
           for i in 1 2 3 4 5; do git pull --rebase -X theirs origin main && git push origin HEAD:main && exit 0; sleep $((i*7)); done
           exit 1
+      - name: Answer the request
+        if: always() && github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OK: ${{ job.status }}
+        run: |
+          N=${{ github.event.issue.number }}
+          if [ -n "$VIDEO_IDS" ] && [ "$OK" = "success" ]; then
+            MSG="✅ הסיכום מוכן (האתר מתעדכן תוך כ-2 דקות):"
+            for v in $VIDEO_IDS; do MSG="$MSG
+          https://gagula22.github.io/btc-charts/videos/$v.html"; done
+          else
+            MSG="⚠ לא הצלחתי לסכם. ודא שבבקשה יש קישור תקין ליוטיוב, ונסה שוב. פרטים: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+          fi
+          gh issue comment "$N" -R "${{ github.repository }}" --body "$MSG"
+          gh issue close "$N" -R "${{ github.repository }}"

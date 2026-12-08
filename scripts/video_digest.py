@@ -413,8 +413,13 @@ main {{ max-width: 900px; margin: 24px auto; padding: 0 14px; }} h1 {{ margin: 0
 .card img {{ width: 200px; height: 112px; object-fit: cover; border-radius: 6px; flex-shrink: 0; }}
 .card b {{ display:block; font-size:16.5px; }} .card span {{ display:block; color:#9a3412; font-size:13px; margin:2px 0; }} .card small {{ color:#4b5563; font-size:13.5px; }}
 @media (max-width:600px) {{ .card {{ flex-direction:column; }} .card img {{ width:100%; height:auto; }} }}
+.req {{ background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:10px 12px; margin:0 0 14px; }} .req input {{ width:min(420px,70%); padding:6px 8px; border:1px solid #d1d5db; border-radius:6px; direction:ltr; }} .req button {{ background:#ea580c; color:#fff; border:0; border-radius:6px; padding:7px 14px; cursor:pointer; }} .req small {{ display:block; color:#6b7280; margin-top:6px; }}
 .top {{ display:flex; gap:10px; margin-bottom:10px; }} .top a {{ background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:5px 12px; text-decoration:none; color:#9a3412; font-size:14px; }}
 </style></head><body><main><div class="top"><a href="../index.html">← גרפי ביטקוין</a><a href="../snapshot.html">תמונת מצב</a><a href="cowen-indicators.html">📋 האינדיקטורים של כהן מול האתר</a></div><h1>סיכומי סרטונים</h1>
+<form class="req" onsubmit="return reqSum(event)"><b>🎬 לסכם סרטון אחר:</b> <input id="vurl" type="url" placeholder="הדבק כאן קישור ליוטיוב" required> <button>שלח לסיכום</button>
+<small>נפתח דף בקשה בגיטהאב: לוחצים שם "Create" / "Submit new issue" (צריך להיות מחובר לגיטהאב). הסיכום מוכן אחרי כ-15–25 דקות, מופיע כאן ובפעמון 🔔, והקישור נשלח גם במייל.</small></form>
+<script>function reqSum(e){{e.preventDefault();var u=document.getElementById('vurl').value.trim();if(!/youtube[.]com|youtu[.]be/.test(u)){{alert('צריך קישור של יוטיוב');return false;}}
+window.open('https://github.com/gagula22/btc-charts/issues/new?title='+encodeURIComponent('סכם סרטון')+'&body='+encodeURIComponent(u),'_blank');return false;}}</script>
 <p class="sub">{" · ".join(CHANNELS.values())} · כל סרטון חדש מסוכם אוטומטית: בדיקה כל שעתיים, התראה בפעמון 🔔 באתר כשיש סיכום חדש. נשמרים 30 הסיכומים האחרונים.</p>{rows or "<p>עוד אין סיכומים.</p>"}</main></body></html>"""
 
 
@@ -558,6 +563,10 @@ RESHOOT = False
 
 def main(ids):
     global RESHOOT
+    if ids[:1] == ["--ids-from-text"]:  # the /videos/ request form: print the YouTube ids found in $ISSUE_TEXT
+        found = re.findall(r"(?:youtu\.be/|[?&]v=|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})", os.environ.get("ISSUE_TEXT", ""))
+        print(" ".join(dict.fromkeys(found)))
+        return 0
     if ids[:1] == ["--reshoot"]:  # --reshoot ID...: rebuild pages from videos/data/ID.json when it exists
         RESHOOT, ids = True, ids[1:]
     st = load_state()
