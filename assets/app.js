@@ -2301,26 +2301,52 @@
               '<p class="mx-score"><b>' + (he ? 'מה המספר ' : 'What the number ') + '<bdi dir="ltr">' + (sc.score > 0 ? '+' : '') + sc.score + '</bdi>' + (he ? ' אומר: ' : ' means: ') + '</b>' + (he
                 ? 'מספר האינדיקטורים התומכים בביטקוין פחות מספר המכבידים (' + sc.up + ' − ' + sc.dn + '). הוא נע בין ‎−' + sc.n + ' (כולם מכבידים) ל-‎+' + sc.n + ' (כולם תומכים). <b>ככל שהוא גבוה יותר, טוב יותר לביטקוין.</b> ‎+3 ומעלה = רוח גבית (ירוק); בין ‎−2 ל-‎+2 = מעורב (צהוב); ‎−3 ומטה = רוח נגדית (אדום). המצב האופטימלי: ‎+6 ומעלה, כשרוב גדול של המאקרו תומך. סימן לשיפור: עלייה של המספר לאורך כמה שבועות.'
                 : 'The number of indicators supporting bitcoin minus those weighing on it (' + sc.up + ' − ' + sc.dn + '). It ranges from −' + sc.n + ' (all weighing) to +' + sc.n + ' (all supportive). <b>Higher is better for bitcoin.</b> +3 or more = tailwind (green); −2 to +2 = mixed (yellow); −3 or less = headwind (red). The ideal: +6 or more, when a large majority of macro supports. A sign of improvement: the number rising over several weeks.') + '</p>' +
-              (() => { // now / trend / what changed / what to expect (Moshe 2026-12-08: more detail, focus on now and what is next)
+              (() => { // now / trend / what changed / what to expect (Moshe 2026-12-08: detailed, natural Hebrew, not translated English)
                 let P; try { P = [30, 91, 182, 365].map((d) => window.__macroScoreAt(d)); } catch (_) { P = null; } if (!P) return '';
-                const f = (v) => '<bdi dir="ltr">' + (v > 0 ? '+' : '') + v + '</bdi>', d3 = sc.score - P[1].score, d12 = sc.score - P[3].score;
-                const trend = d3 >= 2 ? (he ? 'משתפר' : 'improving') : d3 <= -2 ? (he ? 'מחמיר' : 'worsening') : (he ? 'יציב' : 'stable');
+                const f = (v) => '<bdi dir="ltr">' + (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v) + '</bdi>', d3 = sc.score - P[1].score;
+                const pts = (n) => he ? (n === 1 ? 'נקודה אחת' : n + ' נקודות') : (n === 1 ? '1 point' : n + ' points');
+                const andJoin = (a) => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + (he ? ' ו' : ' and ') + a[a.length - 1];
                 const nowSig = {}; sc.rs.forEach((r) => { nowSig[MX.indexOf(r.c)] = r.sig; });
                 const nm = (i) => MX[i].t[he ? 0 : 1].split(' (')[0];
-                const toUp = Object.keys(nowSig).filter((i) => nowSig[i] > 0 && !(P[1].sg[i] > 0)).map(nm), toDn = Object.keys(nowSig).filter((i) => nowSig[i] < 0 && !(P[1].sg[i] < 0)).map(nm);
-                const leftUp = Object.keys(nowSig).filter((i) => !(nowSig[i] > 0) && !(nowSig[i] < 0) && P[1].sg[i] > 0).map(nm);
-                const need = 3 - sc.score, needDn = sc.score + 3;
+                const K = Object.keys(nowSig);
+                const toUp = K.filter((i) => nowSig[i] > 0 && !(P[1].sg[i] > 0)).map(nm), toDn = K.filter((i) => nowSig[i] < 0 && !(P[1].sg[i] < 0)).map(nm);
+                const leftUp = K.filter((i) => nowSig[i] === 0 && P[1].sg[i] > 0).map(nm), leftDn = K.filter((i) => nowSig[i] === 0 && P[1].sg[i] < 0).map(nm);
+                const need = 3 - sc.score, needDn = sc.score + 3, tr = d3 >= 2 ? 1 : d3 <= -2 ? -1 : 0;
                 const zone = sc.score >= 3 ? (he ? 'רוח גבית' : 'tailwind') : sc.score <= -3 ? (he ? 'רוח נגדית' : 'headwind') : (he ? 'מעורב' : 'mixed');
-                return '<div class="mx-score mx-detail"><b>' + (he ? '📍 עכשיו: ' : '📍 Now: ') + '</b>' + f(sc.score) + ' · ' + zone + ' (' + sc.up + (he ? ' תומכים, ' : ' supportive, ') + sc.dn + (he ? ' מכבידים, ' : ' weighing, ') + (sc.n - sc.up - sc.dn) + (he ? ' ניטרליים).' : ' neutral).') + '<br>' +
-                  '<b>' + (he ? '📈 המגמה: ' : '📈 Trend: ') + '</b>' + (he ? 'לפני חודש ' : '1 month ago ') + f(P[0].score) + ' · ' + (he ? 'לפני 3 חודשים ' : '3 months ago ') + f(P[1].score) + ' · ' + (he ? 'לפני חצי שנה ' : '6 months ago ') + f(P[2].score) + ' · ' + (he ? 'לפני שנה ' : '1 year ago ') + f(P[3].score) + ' → <b>' + trend + '</b>' +
-                    (he ? ' (שינוי של ' + f(d3) + ' ב-3 חודשים, ' + f(d12) + ' בשנה).' : ' (' + f(d3) + ' in 3 months, ' + f(d12) + ' in a year).') + '<br>' +
-                  '<b>' + (he ? '🔄 מה השתנה ב-3 החודשים האחרונים: ' : '🔄 What changed in the last 3 months: ') + '</b>' + ([toUp.length ? (he ? 'הפכו לתומכים: ' : 'turned supportive: ') + toUp.join(', ') : '', toDn.length ? (he ? 'הפכו למכבידים: ' : 'turned weighing: ') + toDn.join(', ') : '', leftUp.length ? (he ? 'הפסיקו לתמוך: ' : 'stopped supporting: ') + leftUp.join(', ') : ''].filter(Boolean).join(' · ') || (he ? 'אין שינויים.' : 'no changes.')) + '<br>' +
-                  '<b>' + (he ? '🔮 מה צפוי בהמשך: ' : '🔮 What to expect: ') + '</b>' + (he
-                    ? (sc.score >= 3 ? 'המאקרו תומך. כל עוד המספר נשאר ‎+3 ומעלה, זו רוח גבית לביטקוין; ירידה מתחת ל-‎+3 תהיה סימן ראשון להיחלשות.' : sc.score <= -3 ? 'המאקרו מכביד. נדרשים עוד ' + needDn + ' שינויים נטו לטובה כדי לצאת מרוח נגדית; עד אז היסטורית נכסי סיכון נלחצו.' : 'כדי לעבור לרוח גבית (‎+3) צריך עוד ' + need + ' שינויים נטו לטובה: מכביד שהופך לניטרלי או ניטרלי שהופך לתומך. ירידה של ' + needDn + ' תכניס לרוח נגדית. ' + (trend === 'משתפר' ? 'המגמה של 3 החודשים משתפרת, ולכן הסבירות לעבור לרוח גבית גבוהה יותר מלהידרדר.' : trend === 'מחמיר' ? 'המגמה של 3 החודשים מחמירה: צריך זהירות, הכיוון הוא לרוח נגדית.' : 'המגמה יציבה: בינתיים המאקרו לא יכריע, והמחזור הפנימי של ביטקוין (מודל הסיכון, תנאי התחתית של כהן) חשוב יותר.')) +
-                      ' האירועים הקרובים שיכולים להזיז את המספר מופיעים בטבלה למטה: החלטת ריבית משפיעה על הריביות והנזילות, ו-CPI על שורות האינפלציה.'
-                    : (sc.score >= 3 ? 'Macro is supportive. While the number stays at +3 or more it is a tailwind; dropping below +3 would be the first sign of weakening.' : sc.score <= -3 ? 'Macro weighs. It takes ' + needDn + ' net improvements to leave the headwind; until then risk assets were historically pressured.' : 'Reaching a tailwind (+3) takes ' + need + ' more net improvements: a weighing row turning neutral or a neutral one turning supportive. A drop of ' + needDn + ' means a headwind. ' + (trend === 'improving' ? 'The 3-month trend is improving, so a tailwind is likelier than a deterioration.' : trend === 'worsening' ? 'The 3-month trend is worsening: be careful, the direction is toward a headwind.' : 'The trend is stable: macro will not decide for now, and bitcoin\'s own cycle (risk model, Cowen\'s bottom conditions) matters more.')) +
-                      ' The upcoming events that can move the number are in the table below: a rate decision moves rates and liquidity, CPI the inflation rows.') + '</div>'; })() +
-              '<div class="mx-cal-slot"></div>' +
+                let nowL, trendL, chL, outL;
+                if (he) {
+                  nowL = 'הציון היום ' + f(sc.score) + ', כלומר ' + zone + ': ' + sc.up + ' מדדים תומכים בביטקוין, ' + sc.dn + ' מכבידים עליו ו-' + (sc.n - sc.up - sc.dn) + ' ניטרליים.';
+                  trendL = 'לפני שנה הציון עמד על ' + f(P[3].score) + ', לפני חצי שנה על ' + f(P[2].score) + ', לפני שלושה חודשים על ' + f(P[1].score) + ', לפני חודש על ' + f(P[0].score) + ', והיום הוא ' + f(sc.score) + '. ' +
+                    (d3 < 0 ? 'בשלושת החודשים האחרונים הציון ירד ב' + pts(-d3) : d3 > 0 ? 'בשלושת החודשים האחרונים הציון עלה ב' + pts(d3) : 'בשלושת החודשים האחרונים הציון לא השתנה') +
+                    (tr < 0 ? ', כלומר <b>המצב מחמיר</b>.' : tr > 0 ? ', כלומר <b>המצב משתפר</b>.' : ', כלומר <b>המצב יציב</b>.');
+                  const parts = [];
+                  if (toDn.length) parts.push(andJoin(toDn) + (toDn.length > 1 ? ' עברו לצד המכביד' : ' עבר לצד המכביד'));
+                  if (toUp.length) parts.push(andJoin(toUp) + (toUp.length > 1 ? ' עברו לצד התומך' : ' עבר לצד התומך'));
+                  if (leftUp.length) parts.push(andJoin(leftUp) + (leftUp.length > 1 ? ' הפסיקו לתמוך ועברו לניטרלי' : ' הפסיק לתמוך ועבר לניטרלי'));
+                  if (leftDn.length) parts.push(andJoin(leftDn) + (leftDn.length > 1 ? ' הפסיקו להכביד ועברו לניטרלי' : ' הפסיק להכביד ועבר לניטרלי'));
+                  chL = parts.length ? parts.join('; ') + '.' : 'אף מדד לא החליף צד.';
+                  outL = (sc.score >= 3 ? 'המאקרו תומך בביטקוין. כל עוד הציון נשאר ' + f(3) + ' ומעלה, זו רוח גבית. ירידה מתחת ל-' + f(3) + ' תהיה סימן ראשון להיחלשות.'
+                    : sc.score <= -3 ? 'המאקרו מכביד על ביטקוין. כדי לצאת מהרוח הנגדית הציון צריך לעלות ב' + pts(needDn) + '. עד שזה יקרה, היסטורית נכסי סיכון כמו ביטקוין נלחצו.'
+                    : 'כדי שהמאקרו יהפוך לרוח גבית (' + f(3) + ' ומעלה), הציון צריך לעלות בעוד ' + pts(need) + '. כל מדד מכביד שהופך לניטרלי, או ניטרלי שהופך לתומך, מוסיף נקודה אחת. מנגד, אם הציון ירד ב' + pts(needDn) + ', נגיע לרוח נגדית (' + f(-3) + ' ומטה). ' +
+                      (tr < 0 ? 'מאחר שהמצב מחמיר בחודשים האחרונים, כדאי להיזהר: כרגע הכיוון הוא לרוח נגדית.' : tr > 0 ? 'מאחר שהמצב משתפר בחודשים האחרונים, סביר יותר להגיע לרוח גבית מאשר לרוח נגדית.' : 'מאחר שהמצב יציב, המאקרו כרגע לא מכריע, והמחזור של ביטקוין עצמו (מודל הסיכון, תנאי התחתית של כהן) חשוב יותר.')) +
+                    ' האירועים הקרובים שעשויים להזיז את הציון מופיעים בטבלה למטה: החלטת הריבית משפיעה על מדדי הריבית והנזילות, ומדד המחירים לצרכן (CPI) משפיע על מדדי האינפלציה.';
+                } else {
+                  nowL = 'Today the score is ' + f(sc.score) + ' (' + zone + '): ' + sc.up + ' indicators support bitcoin, ' + sc.dn + ' weigh on it and ' + (sc.n - sc.up - sc.dn) + ' are neutral.';
+                  trendL = 'A year ago the score was ' + f(P[3].score) + ', six months ago ' + f(P[2].score) + ', three months ago ' + f(P[1].score) + ', a month ago ' + f(P[0].score) + ', and today ' + f(sc.score) + '. ' +
+                    (d3 < 0 ? 'Over the last three months it fell ' + pts(-d3) : d3 > 0 ? 'Over the last three months it rose ' + pts(d3) : 'Over the last three months it did not change') + (tr < 0 ? ': <b>worsening</b>.' : tr > 0 ? ': <b>improving</b>.' : ': <b>stable</b>.');
+                  const parts = [];
+                  if (toDn.length) parts.push(andJoin(toDn) + ' turned to weighing'); if (toUp.length) parts.push(andJoin(toUp) + ' turned supportive');
+                  if (leftUp.length) parts.push(andJoin(leftUp) + ' stopped supporting (now neutral)'); if (leftDn.length) parts.push(andJoin(leftDn) + ' stopped weighing (now neutral)');
+                  chL = parts.length ? parts.join('; ') + '.' : 'No indicator changed sides.';
+                  outL = (sc.score >= 3 ? 'Macro supports bitcoin. While the score stays at ' + f(3) + ' or more it is a tailwind; a drop below ' + f(3) + ' is the first sign of weakening.'
+                    : sc.score <= -3 ? 'Macro weighs on bitcoin. Leaving the headwind takes a rise of ' + pts(needDn) + '; until then risk assets were historically pressured.'
+                    : 'Reaching a tailwind (' + f(3) + ' or more) takes ' + pts(need) + ' more. Each weighing indicator turning neutral, or neutral turning supportive, adds one point. A drop of ' + pts(needDn) + ' means a headwind (' + f(-3) + ' or less). ' +
+                      (tr < 0 ? 'Since it has been worsening, be careful: the direction is toward a headwind.' : tr > 0 ? 'Since it has been improving, a tailwind is likelier than a headwind.' : 'Since it is stable, macro is not decisive now; bitcoin\'s own cycle matters more.')) +
+                    ' Upcoming events that can move the score are in the table below: the rate decision moves the rates and liquidity rows, CPI the inflation rows.';
+                }
+                return '<div class="mx-score mx-detail"><b>' + (he ? '📍 עכשיו: ' : '📍 Now: ') + '</b>' + nowL + '<br><b>' + (he ? '📈 המגמה: ' : '📈 Trend: ') + '</b>' + trendL + '<br><b>' +
+                  (he ? '🔄 מה השתנה בשלושת החודשים האחרונים: ' : '🔄 What changed in the last three months: ') + '</b>' + chL + '<br><b>' + (he ? '🔮 מה צפוי בהמשך: ' : '🔮 What to expect: ') + '</b>' + outL + '</div>'; })() +
+'<div class="mx-cal-slot"></div>' +
               '<p><b style="color:#16a34a">▲ ' + (he ? 'תומכים: ' : 'Supportive: ') + '</b>' + list(1) + '</p><p><b style="color:#dc2626">▼ ' + (he ? 'מכבידים: ' : 'Weighing: ') + '</b>' + list(-1) + '</p>' +
               (() => { const W = sc.rs.filter((r) => r.notable).sort((a, b) => a.sig - b.sig); if (!W.length) return '';
                 return '<div class="mx-watch"><b>' + (he ? '👁 מה לעקוב אחריו (חריגים):' : '👁 What to track (stand-outs):') + '</b><ul>' + W.map((r) => '<li><b style="color:' + (r.sig < 0 ? '#dc2626' : '#16a34a') + '">' + (r.sig < 0 ? '▼ ' : '★ ') + rkE(r.c.t[he ? 0 : 1]) + (he && r.c.term ? ' (<span dir="ltr">' + rkE(r.c.term) + '</span>)' : '') + ' ' + fmtV(r.c, r.v) + '</b> ' +
