@@ -974,18 +974,22 @@
   function alLog() { let l = []; try { l = JSON.parse(localStorage.getItem(ALG) || '[]'); } catch (_) { l = []; } const lim = Date.now() - 14 * 86400e3; return l.filter((q) => q.t >= lim).slice(0, 30); }
   function alLogSave(l) { try { localStorage.setItem(ALG, JSON.stringify(l.slice(0, 30))); } catch (_) { /* ignore */ } }
   function beep() { try { const a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain(); o.frequency.value = 880; g.gain.value = 0.06; o.connect(g); g.connect(a.destination); o.start(); setTimeout(() => { o.stop(); a.close(); }, 220); } catch (_) { /* no audio */ } }
-  function toast(title, body) {
+  // an alert's link as a full address that works from every page (also from /videos/) — 2026-12-08: clicking an alert opens its page
+  const alHref = (l) => { if (!l) return ''; if (/^https?:/.test(l)) return l; const root = location.origin + location.pathname.replace(/videos\/[^/]*$/, '').replace(/[^/]*$/, ''); return root + l.replace(/^\.?\//, ''); };
+  const alGo = (l) => { const u = alHref(l); if (!u) return false; const here = location.href.split('#')[0], to = u.split('#')[0]; if (here === to && u.includes('#')) { location.hash = u.split('#')[1]; } else location.href = u; return true; };
+  function toast(title, body, link) {
     let box = document.getElementById('al-toasts'); if (!box) { box = document.createElement('div'); box.id = 'al-toasts'; document.body.append(box); }
-    const t0 = document.createElement('div'); t0.className = 'al-toast'; t0.innerHTML = '<b>🔔 ' + esc(title) + '</b><span>' + esc(body) + '</span><button type="button" aria-label="Close">✕</button>';
-    t0.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); t0.remove(); }); t0.addEventListener('click', () => { t0.remove(); bellPanel(); }); box.prepend(t0); setTimeout(() => t0.remove(), 60000);
+    const he = lang() === 'he', t0 = document.createElement('div'); t0.className = 'al-toast'; t0.innerHTML = '<b>🔔 ' + esc(title) + '</b><span>' + esc(body) + '</span>' + (link ? '<em class="al-go">' + (he ? 'לחץ לפתיחת העמוד ›' : 'Click to open the page ›') + '</em>' : '') + '<button type="button" aria-label="Close">✕</button>';
+    t0.querySelector('button').addEventListener('click', (e) => { e.stopPropagation(); t0.remove(); }); t0.addEventListener('click', () => { t0.remove(); markRead(title); if (!alGo(link)) bellPanel(); }); box.prepend(t0); setTimeout(() => t0.remove(), 60000);
   }
+  function markRead(title) { const l = alLog(); const q = l.find((x) => x.title === title && !x.read); if (q) { q.read = true; alLogSave(l); paintHeaderBell(); } }
   // every alert is written to the log (header bell); toast / sound / system notification only when alerts are switched on
   function notify(a, item) {
     const tier = (ALMETA[item] || {}).t || 2;
     const l = alLog(); l.unshift(Object.assign({ t: Date.now(), item, tier, read: false }, a)); alLogSave(l); paintHeaderBell();
     const c = alCfg(); if (!c.on || (item && !c.items[item]) || (c.crit && tier !== 1)) return;
-    toast(a.title, a.body); if (c.sound) beep();
-    try { if ('Notification' in window && Notification.permission === 'granted') new Notification(a.title, { body: a.body, tag: a.title }); } catch (_) { /* ignore */ }
+    toast(a.title, a.body, a.link); if (c.sound) beep();
+    try { if ('Notification' in window && Notification.permission === 'granted') { const n = new Notification(a.title, { body: a.body, tag: a.title }); n.onclick = () => { try { window.focus(); } catch (_) { /* ignore */ } n.close(); markRead(a.title); if (!alGo(a.link)) bellPanel(); }; } } catch (_) { /* ignore */ }
   }
   // remembers the last value of each condition; fires only when it changes (the first sight is stored silently)
   function alCheck(key, value, item, msg) {
@@ -1287,12 +1291,12 @@
   }
   function bellPanel() {
     const he = lang() === 'he', l = alLog();
-    let m = document.getElementById('al-log'); if (!m) { m = document.createElement('div'); m.id = 'al-log'; m.className = 'sn-big'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) m.classList.remove('on'); }); }
+    let m = document.getElementById('al-log'); if (!m) { m = document.createElement('div'); m.id = 'al-log'; m.className = 'sn-big'; document.body.append(m); m.addEventListener('click', (e) => { if (e.target === m) { m.classList.remove('on'); return; } const a = e.target.closest('a[href]'); if (a && a.target !== '_blank') { const li = a.closest('li[data-i]'); if (li) { const l0 = alLog(), q0 = l0[+li.dataset.i]; if (q0 && !q0.read) { q0.read = true; alLogSave(l0); paintHeaderBell(); } } m.classList.remove('on'); } }); }
     m.innerHTML = '<div class="sn-big-box al-box al-logbox"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><h3>🔔 ' + (he ? 'התראות' : 'Alerts') + '</h3>' +
-      (l.length ? '<label class="al-all"><input type="checkbox" class="al-selall"> ' + (he ? 'סמן הכל' : 'Select all') + '</label><ol class="al-items">' + l.map((q, i) => '<li data-i="' + i + '" class="' + (q.read ? '' : 'new') + '"><div class="al-h"><label class="al-chk"><input type="checkbox" data-i="' + i + '"> ' + tierMark(q.item) + '<b>' + esc(q.title) + '</b></label><span class="muted">' + ago(q.t) + '</span><button type="button" class="al-del" data-i="' + i + '" title="' + (he ? 'מחק' : 'Delete') + '">✕</button></div>' +
+      (l.length ? '<label class="al-all"><input type="checkbox" class="al-selall"> ' + (he ? 'סמן הכל' : 'Select all') + '</label><ol class="al-items">' + l.map((q, i) => '<li data-i="' + i + '" class="' + (q.read ? '' : 'new') + '"><div class="al-h"><label class="al-chk"><input type="checkbox" data-i="' + i + '"> ' + tierMark(q.item) + '<b>' + esc(q.title) + '</b></label>' + (q.link ? '<a class="al-open" href="' + esc(alHref(q.link)) + '">' + (he ? 'פתח את העמוד ›' : 'Open the page ›') + '</a>' : '') + '<span class="muted">' + ago(q.t) + '</span><button type="button" class="al-del" data-i="' + i + '" title="' + (he ? 'מחק' : 'Delete') + '">✕</button></div>' +
         '<div class="al-b">' + esc(q.body || '') + '</div>' + (q.expl ? '<div class="al-e"><b>' + (he ? 'הסבר: ' : 'Explanation: ') + '</b>' + esc(q.expl) + '</div>' : '') +
         (ALMETA[q.item] && ALMETA[q.item].src ? '<div class="al-w al-src">' + (he ? 'מקור הנתון: ' : 'Data source: ') + ALMETA[q.item].src.filter(([, url]) => /^https?:/.test(url)).map(([nm, url]) => '<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(typeof nm === 'string' ? nm : tr(nm)) + ' ↗</a>').join(' · ') + ' <span class="al-i" data-info="' + q.item + '">ⓘ</span></div>' : '') +
-        (q.where ? '<div class="al-w">' + (he ? 'מיקום באתר: ' : 'Where on the site: ') + (q.link ? '<a href="' + esc(q.link) + '">' + esc(q.where) + ' ›</a>' : esc(q.where)) + '</div>' : '') + '</li>').join('') + '</ol>'
+        (q.where ? '<div class="al-w">' + (he ? 'מיקום באתר: ' : 'Where on the site: ') + (q.link ? '<a href="' + esc(alHref(q.link)) + '">' + esc(q.where) + ' ›</a>' : esc(q.where)) + '</div>' : '') + '</li>').join('') + '</ol>'
         : '<p class="muted">' + (he ? 'אין התראות עדיין. התראה נוצרת כשאחד התנאים משתנה.' : 'No alerts yet. An alert is created when a condition changes.') + '</p>') +
       '<div class="al-actions">' + (l.length ? '<button type="button" class="sn-run al-delsel" disabled>' + (he ? 'מחק את המסומנות' : 'Delete selected') + '</button><button type="button" class="sn-copy al-clear">' + (he ? 'נקה הכל' : 'Clear all') + '</button>' : '') + '<button type="button" class="sn-copy al-settings">' + (he ? 'הגדרות התראות' : 'Alert settings') + '</button></div>' +
       '<p class="muted tr-note">' + (he ? 'נשמרות עד 30 התראות, והתראות בנות יותר מ-14 יום נמחקות לבד.' : 'Up to 30 alerts are kept; alerts older than 14 days are removed automatically.') + '</p></div>';
