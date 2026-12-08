@@ -349,7 +349,7 @@ def fetch_altseason_history(meta):
     try:
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600 and os.path.exists(os.path.join(DATA, "breadth.json")):
+            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600 and "coins" in open(os.path.join(DATA, "breadth.json"), encoding="utf-8").read(200000):
                 return
     except Exception:  # noqa: BLE001
         pass
@@ -419,8 +419,19 @@ def fetch_altseason_history(meta):
                     n200 += 1; a200 += v > sum(q) / 200
             if n200 >= 10:
                 br.append([t, round(a200 / n200 * 100, 1), round(a50 / n50 * 100, 1) if n50 else None, n200])
+        # per-coin status today (Moshe, 2026-12-08: show which coins meet the criteria): distance from the 200-/50-day average
+        coins = []
+        for s_, q in prev.items():
+            d = series[s_]
+            last_t = max(d)
+            if last_t < days[-1] - 3 * 86400 or len(q) < 200:
+                continue
+            v = d[last_t]
+            m200, m50 = sum(q) / 200, sum(q[-50:]) / 50
+            coins.append({"s": s_, "p": v, "d200": round((v / m200 - 1) * 100, 1), "d50": round((v / m50 - 1) * 100, 1)})
+        coins.sort(key=lambda c: -c["d200"])
         with open(os.path.join(DATA, "breadth.json"), "w", encoding="utf-8") as f:
-            json.dump({"updated": now, "source": src, "series": br}, f, separators=(",", ":"))
+            json.dump({"updated": now, "source": src, "coins": coins, "series": br}, f, separators=(",", ":"))
         meta["sources"]["breadth"] = {"source": src, "ok": True, "updated": now, "points": len(br)}
     except Exception as e:  # noqa: BLE001
         print(f"breadth failed: {e}", file=sys.stderr)
