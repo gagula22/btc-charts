@@ -131,14 +131,15 @@
     note.append(document.createTextNode(t.note + ' ' + t.src));
     const a = document.createElement('a'); a.href = 'https://coinank.com/chart/derivatives/liq-heat-map'; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'coinank.com/chart/derivatives/liq-heat-map'; note.append(a);
     box.append(bar, plot, radar, note);
-    let countdown = 60, busy = false;
+    let countdown = 60, seq = 0; // seq: newest request wins (a range switch during a load used to be ignored)
 
     async function draw() {
       if (!document.body.contains(box)) { clearInterval(timer); clearInterval(tick); return; }
-      if (busy) return; busy = true;
+      const my = ++seq, want = sym + '|' + range;
       if (!plot.dataset.drawn) plot.innerHTML = '<div class="empty">' + t.loading + '</div>';
       try {
         const c = await load(sym, range);
+        if (my !== seq || want !== sym + '|' + range) return; // a newer choice is already loading
         const m = model(c);
         const x = c.map((k) => new Date(k.t).toISOString());
         const zmax = Math.max(...m.z.map((r) => Math.max(...r))) || 1;
@@ -167,9 +168,9 @@
         plot.dataset.drawn = '1';
         status.dataset.upd = new Date().toLocaleTimeString(lang === 'he' ? 'he-IL' : 'en-GB');
       } catch (e) {
-        if (!plot.dataset.drawn) plot.innerHTML = '<div class="empty">' + t.fail + '</div>';
+        if (my === seq && !plot.dataset.drawn) plot.innerHTML = '<div class="empty">' + t.fail + '</div>';
       }
-      busy = false; countdown = 60;
+      if (my === seq) countdown = 60;
     }
     const paint = () => { status.textContent = t.auto + ' · ' + t.next.replace('{n}', countdown) + (status.dataset.upd ? ' · ' + t.upd + ' ' + status.dataset.upd : ''); };
     s1.addEventListener('change', () => { sym = s1.value; try { localStorage.setItem('liq-sym', sym); } catch (_) { /* ignore */ } draw(); });
