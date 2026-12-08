@@ -597,3 +597,4 @@
     Moshe's standing asks (06:13–06:17): send him a Hebrew progress update every 15 minutes while working; after every finished task update HANDOFF.md + memory so a new session knows where to resume.
 
 40. ✅ (8.12) הסבר מפורט לציון לוח המאקרו (macroboard ב-app.js): 📍 עכשיו (תומכים/מכבידים/ניטרליים), 📈 מגמה (ציון לפני חודש/3/6/12 חודשים — window.__macroScoreAt(days) מריץ את c.sig על סדרות חתוכות), 🔄 מה השתנה ב-3 חודשים, 🔮 מה צפוי (מרחק ל-+3/−3 + פרשנות לפי המגמה + הפניה ליומן האירועים). app.js v146, styles v126.
+41. ✅ (8.12) מפת חום חיסולים (assets/liqheat.js v84): נוסף טווח 4h (נרות 1m, OI של 5 דקות מחולק לפי נפח); כל הטווחים: הנר הפתוח מחושב לפי ה-OI הנוכחי (/fapi/v1/openInterest) — זמן אמת. נבדק במוק לכל 9 הטווחים; בדיקה חיה מול Binance בדפדפן של משה.

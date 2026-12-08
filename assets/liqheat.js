@@ -6,25 +6,27 @@
  *  - half long, half short, spread over leverage tiers 10x/25x/50x/100x (30/25/25/20%);
  *  - liquidation price ≈ entry × (1 ∓ 1/leverage + maintenance margin 0.5%), entry = typical price of the candle;
  *  - a level stays on the map until a later candle trades through it (it is "liquidated"), then it disappears.
- * Ranges like CoinAnk: 12h, 1d, 3d, 1w, 2w, 1M, 3M, 6M. Auto-refresh every 60 s.
+ * Ranges: 4h (1m candles, added 2026-12-08 at Moshe's request), 12h, 1d, 3d, 1w, 2w, 1M, 3M, 6M. Auto-refresh every 60 s.
+ * The newest (still open) candle uses Binance's CURRENT open interest, so the map moves in real time.
  */
 (function () {
   'use strict';
   const F = 'https://fapi.binance.com';
   const RANGES = [
-    ['12h', '5m', 144], ['1d', '15m', 96], ['3d', '30m', 144], ['1w', '1h', 168],
+    ['4h', '1m', 240], ['12h', '5m', 144], ['1d', '15m', 96], ['3d', '30m', 144], ['1w', '1h', 168],
     ['2w', '2h', 168], ['1M', '4h', 180], ['3M', '12h', 180], ['6M', '1d', 180]
   ];
-  const OI_PERIOD = { '5m': '5m', '15m': '15m', '30m': '30m', '1h': '1h', '2h': '2h', '4h': '4h', '12h': '12h', '1d': '1d' };
+  const OI_PERIOD = { '1m': '5m', '5m': '5m', '15m': '15m', '30m': '30m', '1h': '1h', '2h': '2h', '4h': '4h', '12h': '12h', '1d': '1d' };
+  const MS = { '1m': 6e4, '5m': 3e5, '15m': 9e5, '30m': 18e5, '1h': 36e5, '2h': 72e5, '4h': 144e5, '12h': 432e5, '1d': 864e5 };
   const LEV = [[10, 0.30], [25, 0.25], [50, 0.25], [100, 0.20]];
   const MMR = 0.005, BINS = 160;
   const T = {
     he: { sym: 'מטבע', range: 'טווח', auto: 'עדכון אוטומטי', next: 'בעוד {n} שנ׳', upd: 'עודכן', price: 'מחיר', intensity: 'עוצמת חיסולים משוערת',
-      note: 'הערכת מודל, לא חיסולים שקרו בפועל ולא פקודות בספר. מבוסס על Open Interest ונרות של Binance Futures (שינוי ה-OI בכל נר, מינוף 10x–100x). מעבר ל-30 יום (3M, 6M) משמש נפח המסחר במקום OI.',
+      note: 'הערכת מודל, לא חיסולים שקרו בפועל ולא פקודות בספר. מבוסס על Open Interest ונרות של Binance Futures (שינוי ה-OI בכל נר, מינוף 10x–100x). מעבר ל-30 יום (3M, 6M) משמש נפח המסחר במקום OI. הנר האחרון (הפתוח) מחושב לפי ה-OI הנוכחי, ולכן המפה מתעדכנת בזמן אמת.',
       src: 'מקור ההשראה: CoinAnk · ', fail: 'לא ניתן לטעון נתונים מ-Binance כרגע', loading: 'טוען…',
       up: 'מעל המחיר', dn: 'מתחת למחיר', top: 'אזורי החיסול החזקים כעת', dist: 'מרחק' },
     en: { sym: 'Pair', range: 'Range', auto: 'Auto update', next: 'in {n}s', upd: 'Updated', price: 'Price', intensity: 'Estimated liquidation intensity',
-      note: 'Model estimate, not realized liquidations or resting orders. Built from Binance Futures open interest and candles (OI change per candle, 10x–100x leverage). Beyond 30 days (3M, 6M) trading volume replaces OI.',
+      note: 'Model estimate, not realized liquidations or resting orders. Built from Binance Futures open interest and candles (OI change per candle, 10x–100x leverage). Beyond 30 days (3M, 6M) trading volume replaces OI. The last (open) candle uses the current OI, so the map updates in real time.',
       src: 'Inspired by: CoinAnk · ', fail: 'Could not load data from Binance right now', loading: 'Loading…',
       up: 'above price', dn: 'below price', top: 'Strongest liquidation zones now', dist: 'distance' }
   };
@@ -36,20 +38,28 @@
 
   async function load(sym, rangeKey) {
     const [, iv, n] = RANGES.find((r) => r[0] === rangeKey);
-    const kl = await getJSON(F + '/fapi/v1/klines?symbol=' + sym + '&interval=' + iv + '&limit=' + n);
-    let oi = [];
-    try { oi = await getJSON(F + '/futures/data/openInterestHist?symbol=' + sym + '&period=' + OI_PERIOD[iv] + '&limit=' + Math.min(500, n + 1)); } catch (_) { oi = []; }
-    const oiMap = new Map(oi.map((x) => [x.timestamp, +x.sumOpenInterestValue]));
-    const c = kl.map((k) => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], qv: +k[7] }));
-    // new positions per candle
-    let prevOi = null;
-    c.forEach((x, i) => {
-      // OI snapshot at (or just before) candle close
-      let v = oiMap.get(x.t + (i + 1 < c.length ? c[i + 1].t - x.t : 0)) ?? oiMap.get(x.t);
-      if (v != null && prevOi != null) x.newPos = Math.max(0, v - prevOi);
-      else x.newPos = x.qv * 0.1;
-      if (v != null) prevOi = v;
-    });
+    const per = OI_PERIOD[iv], ivMs = MS[iv], pMs = MS[per];
+    const [kl, oi, cur] = await Promise.all([
+      getJSON(F + '/fapi/v1/klines?symbol=' + sym + '&interval=' + iv + '&limit=' + n),
+      getJSON(F + '/futures/data/openInterestHist?symbol=' + sym + '&period=' + per + '&limit=' + Math.min(500, Math.ceil(n * ivMs / pMs) + 2)).catch(() => []),
+      getJSON(F + '/fapi/v1/openInterest?symbol=' + sym).catch(() => null)]);
+    const c = kl.map((k) => ({ t: k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], qv: +k[7], newPos: null }));
+    const now = Date.now(), last = c[c.length - 1];
+    // OI snapshots (USD), plus the current OI so the open candle counts too (real time)
+    const pts = oi.map((x) => ({ ts: +x.timestamp, v: +x.sumOpenInterestValue })).filter((x) => isFinite(x.v)).sort((p, q) => p.ts - q.ts);
+    if (cur && +cur.openInterest > 0 && (!pts.length || now > pts[pts.length - 1].ts)) pts.push({ ts: now, v: +cur.openInterest * last.c });
+    // each OI rise between two snapshots is shared by the candles that closed in that interval, by their trading volume
+    const close = (x) => Math.min(x.t + ivMs, now);
+    let j = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const a = pts[k - 1], b = pts[k], d = Math.max(0, b.v - a.v), grp = [];
+      while (j < c.length && close(c[j]) <= a.ts) j++;
+      for (let i = j; i < c.length && close(c[i]) <= b.ts; i++) grp.push(c[i]);
+      const vol = grp.reduce((s0, x) => s0 + x.qv, 0);
+      grp.forEach((x) => { x.newPos = (x.newPos || 0) + (vol > 0 ? d * x.qv / vol : d / grp.length); });
+    }
+    // candles older than Binance's 30-day OI history: 10% of the candle's volume
+    c.forEach((x) => { if (x.newPos == null) x.newPos = x.qv * 0.1; });
     return c;
   }
 
