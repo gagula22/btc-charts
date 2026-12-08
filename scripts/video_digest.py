@@ -414,7 +414,7 @@ main {{ max-width: 900px; margin: 24px auto; padding: 0 14px; }} h1 {{ margin: 0
 .card b {{ display:block; font-size:16.5px; }} .card span {{ display:block; color:#9a3412; font-size:13px; margin:2px 0; }} .card small {{ color:#4b5563; font-size:13.5px; }}
 @media (max-width:600px) {{ .card {{ flex-direction:column; }} .card img {{ width:100%; height:auto; }} }}
 .top {{ display:flex; gap:10px; margin-bottom:10px; }} .top a {{ background:#fff; border:1px solid #e5e7eb; border-radius:8px; padding:5px 12px; text-decoration:none; color:#9a3412; font-size:14px; }}
-</style></head><body><main><div class="top"><a href="../index.html">← גרפי ביטקוין</a><a href="../snapshot.html">תמונת מצב</a></div><h1>סיכומי סרטונים</h1>
+</style></head><body><main><div class="top"><a href="../index.html">← גרפי ביטקוין</a><a href="../snapshot.html">תמונת מצב</a><a href="cowen-indicators.html">📋 האינדיקטורים של כהן מול האתר</a></div><h1>סיכומי סרטונים</h1>
 <p class="sub">{" · ".join(CHANNELS.values())} · כל סרטון חדש מסוכם אוטומטית: בדיקה כל שעתיים, התראה בפעמון 🔔 באתר כשיש סיכום חדש. נשמרים 30 הסיכומים האחרונים.</p>{rows or "<p>עוד אין סיכומים.</p>"}</main></body></html>"""
 
 
