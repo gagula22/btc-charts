@@ -1254,6 +1254,27 @@ Limits: at the November 2021 top fees were not high, as some activity had moved 
     `Purpose: see whether there is excitement or apathy on the bitcoin network itself, from fees.
 
 What you see: top, bitcoin's price (log) with each point coloured by fees risk: blue = very low, green = low, yellow = normal, orange = high, red = extreme. Bottom, the fees-risk line itself (0 to 1).`);
+  CYE('breadth', ['רוחב שוק (Market Breadth)', 'Market breadth'], ['כמה אחוזים מכ-65 המטבעות הגדולים נסחרים מעל הממוצע הנע של 200 יום שלהם, מול מחיר ביטקוין.', 'What share of ~65 large coins trade above their own 200-day moving average, against bitcoin\'s price.'],
+    `מה זה: לכל מטבע מבין כ-65 המטבעות הגדולים בודקים אם המחיר שלו מעל הממוצע של 200 הימים האחרונים שלו, כלומר אם הוא במגמת עלייה ארוכה. הקו מראה את האחוז מהמטבעות שבמגמת עלייה. אפשר להציג גם את הגרסה הקצרה (ממוצע 50 יום) בלחיצה על המקרא.
+
+איך קוראים: בנג'מין כהן בודק אם עלייה היא "רחבה" (רוב השוק משתתף) או "צרה" (רק כמה מטבעות). מתחת ל-20% = כמעט כל השוק בירידה, מכירות יתר. מעל 80% = כמעט הכל עולה, שוק מתוח.
+
+קריטריונים להצלחה: המדד "עובד" אם תחתיות נבנות כשהרוחב נמוך מאוד ומתחיל לעלות, ושיאים מקומיים מגיעים ברוחב קיצוני.
+
+מגבלות: רק מטבעות שעדיין קיימים היום, ולכן יש הטיית שורדים. רוחב נמוך יכול להימשך חודשים בשוק דובי.`,
+    `What it is: for each of ~65 large coins we check whether its price is above its own 200-day average, i.e. in a long uptrend. The line shows the share of coins in an uptrend. The short version (50-day average) can be shown by clicking the legend.
+
+How to read it: Benjamin Cowen checks whether a rally is "broad" (most of the market joins) or "narrow" (only a few coins). Below 20% = almost the whole market falling, oversold. Above 80% = almost everything rising, a stretched market.
+
+Success criteria: it "works" if lows form when breadth is very low and starts rising, and local tops come at extreme breadth.
+
+Limits: only coins that still exist today, so there is survivorship bias. Low breadth can last months in a bear market.`);
+  PRE('breadth', `המטרה: לדעת אם השוק כולו במגמת עלייה או ירידה, ולא רק ביטקוין.
+
+מה רואים בגרף: הקו הסגול = אחוז המטבעות מעל הממוצע של 200 יום (ציר שמאלי). קווים מנוקדים ב-20% (ירוק) וב-80% (אדום). הקו השחור = מחיר ביטקוין (ציר ימני, לוגריתמי).`,
+    `Purpose: know whether the whole market is in an uptrend or a downtrend, not just bitcoin.
+
+What you see: purple line = share of coins above their 200-day average (left axis). Dotted lines at 20% (green) and 80% (red). Black line = bitcoin's price (right axis, log).`);
   PRE('dayssince', `המטרה: לזהות מתי השוק נכנס לתיקון עמוק או לשוק דובי (ירידה של 30% ומעלה מהשיא השנתי), כמה זמן זה נמשך בעבר, ומתי יוצאים מזה.
 
 מה רואים בגרף: למעלה, המחיר עם רקע אדום בכל תקופה שבה הוא היה 30% ויותר מתחת לשיא של השנה. למטה, כמה המחיר מתחת לשיא השנתי בכל יום. מתחת לגרף יש טבלה של כל התקופות האלה: מתי התחילו, כמה נמשכו וכמה עמוק ירדו.`,

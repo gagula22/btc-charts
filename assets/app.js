@@ -2690,6 +2690,29 @@
           '~' + (H ? 'מודל שלנו בהשראת "Transaction Fees Risk" של בנג\'מין כהן: לוג של עמלות 30 יום מול קו מגמה לוגריתמי לפי הזמן, מנורמל בין האחוזון ה-2 ל-98. מקור: blockchain.com, מתעדכן פעם ביום. בשיא 2021 (נובמבר) העמלות לא היו גבוהות, כך שזה לא אות שיא אמין לבד.' : 'Our model inspired by Benjamin Cowen\'s "Transaction Fees Risk": log of 30-day fees against a logarithmic time trend, scaled between the 2nd and 98th percentiles. Source: blockchain.com, daily. At the November 2021 top fees were not high, so it is not a reliable top signal on its own.')]);
       }, { noAsset: true });
 
+      // 2e) market breadth (Cowen's "market breadth"): % of ~65 large coins above their own 200-day / 50-day average — data/breadth.json (fetch_data.py)
+      if (!window.__brP) window.__brP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'breadth.json'); if (j && j.series && j.series.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__br = j; if (j && /^#(c-breadth|cat-indicators)/.test(location.hash)) route(); return j; });
+      add('indicators', 'breadth', null);
+      withBox('breadth', () => {
+        const B = window.__br; if (!B) return null; const R = B.series.filter((r) => r[0] >= toT('2017-01-01')), X = R.map((r) => new Date(r[0] * 1000));
+        return { traces: [
+          { type: 'scatter', mode: 'lines', name: nm('% מעל ממוצע 200 יום', '% above 200-day average'), x: X, y: R.map((r) => r[1]), line: { color: '#7c3aed', width: 1.8 }, fill: 'tozeroy', fillcolor: 'rgba(124,58,237,.08)', hovertemplate: '%{y:.0f}%<extra></extra>' },
+          { type: 'scatter', mode: 'lines', name: nm('% מעל ממוצע 50 יום', '% above 50-day average'), x: X, y: R.map((r) => r[2]), line: { color: '#f59e0b', width: 1 }, visible: 'legendonly', hovertemplate: '%{y:.0f}%<extra></extra>' },
+          ln(nm('מחיר ביטקוין', 'Bitcoin price'), { x: R.map((r) => r[0]), y: R.map((r) => at(PA, r[0])) }, '#111827', { w: 1.2, ht: '$%{y:,.0f}' })].map((t, i) => (i === 2 ? Object.assign(t, { yaxis: 'y2' }) : t)),
+          layout: { legend: legendBelow, xaxis: xDate(), yaxis: { range: [0, 100], title: { text: '%' } }, yaxis2: { type: 'log', overlaying: 'y', side: 'right', tickformat: '$,.0f', showgrid: false },
+            shapes: [20, 80].map((y) => ({ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: y, y1: y, line: { color: y < 50 ? '#16a34a' : '#dc2626', dash: 'dot', width: 1 } })) } };
+      }, () => {
+        const B = window.__br; if (!B) return ''; const S = B.series, H = he(), r = S[S.length - 1], v = r[1], v50 = r[2], n = r[3];
+        const back = (days) => { const t0 = r[0] - days * DAY; for (let i = S.length - 1; i >= 0; i--) if (S[i][0] <= t0) return S[i][1]; return NaN; }, m1 = back(30);
+        const z = v <= 20 ? ['רוחב שוק קורס', 'washed-out breadth', '#1d4ed8'] : v <= 40 ? ['רוחב שוק חלש', 'weak breadth', '#16a34a'] : v < 60 ? ['רוחב שוק מעורב', 'mixed breadth', '#ca8a04'] : v < 80 ? ['רוחב שוק חזק', 'strong breadth', '#f97316'] : ['רוחב שוק קיצוני', 'extreme breadth', '#dc2626'];
+        return cyBox(z[2], Math.round(v) + '%', z[H ? 0 : 1], nm('רוחב שוק', 'Market breadth'), [
+          H ? Math.round(v) + '% מתוך ' + n + ' המטבעות הגדולים נסחרים מעל הממוצע של 200 יום שלהם (לפני חודש: ' + (fin(m1) ? Math.round(m1) + '%' : '—') + '). מעל הממוצע של 50 יום: ' + (fin(v50) ? Math.round(v50) + '%' : '—') + '.'
+            : Math.round(v) + '% of ' + n + ' large coins trade above their 200-day average (a month ago: ' + (fin(m1) ? Math.round(m1) + '%' : '—') + '). Above the 50-day average: ' + (fin(v50) ? Math.round(v50) + '%' : '—') + '.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (v <= 20 ? 'כמעט כל השוק במגמת ירידה: אזור של מכירות יתר. היסטורית תחתיות נבנו כשהרוחב היה נמוך מאוד, אבל הוא יכול להישאר נמוך חודשים בשוק דובי. סימן ראשון לשינוי: עלייה חזרה מעל 40%.' : v <= 40 ? 'רוב המטבעות עדיין מתחת לממוצע הארוך: אין עדיין עלייה רחבה.' : v < 60 ? 'השוק מתפצל: חלק במגמת עלייה וחלק בירידה.' : v < 80 ? 'עלייה רחבה: רוב המטבעות במגמת עלייה. מצב בריא בשוק שורי.' : 'כמעט הכל מעל הממוצע: השוק מתוח. היסטורית שיאים מקומיים הגיעו ברוחב קיצוני כזה.')
+            : (v <= 20 ? 'Almost the whole market is in a downtrend: an oversold zone. Historically lows formed at very low breadth, but it can stay low for months in a bear market. First sign of change: back above 40%.' : v <= 40 ? 'Most coins are still below their long average: no broad rally yet.' : v < 60 ? 'The market is split: some coins in uptrends, some in downtrends.' : v < 80 ? 'A broad rally: most coins in uptrends. Healthy in a bull market.' : 'Almost everything is above average: a stretched market. Historically local tops came at such extreme breadth.')),
+          '~' + (H ? 'מקור: מחירי סגירה יומיים של כ-65 מטבעות גדולים (CoinMetrics, גיבוי CryptoCompare / Binance), מתעדכן כל כמה שעות. רק מטבעות שעדיין קיימים: יש הטיית שורדים.' : 'Source: daily closes of ~65 large coins (CoinMetrics, fallback CryptoCompare / Binance), refreshed every few hours. Only coins that still exist: survivorship bias.')]);
+      }, { noAsset: true });
+
       // 3) days since a 30% fall from the 1-year high / a 25% rise from the 1-year low
       const sinceSer = () => {
         const n = PA.v.length, from = Math.max(365, Math.round((toT('2012-01-01') - PA.t0) / DAY));
@@ -3986,7 +4009,7 @@
   const loadHealth = async () => { if (Date.now() - HEALTH.at < 5 * 60000) return; HEALTH.at = Date.now(); for (const b of bases()) { try { const r = await fetch(b + 'health.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) { HEALTH.j = await r.json(); return; } } catch (_) { /* next */ } } };
   const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
     thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
-    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'], capvol: ['trade_volume'], feesrisk: ['fees_usd'],
+    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'], capvol: ['trade_volume'], feesrisk: ['fees_usd'], breadth: ['breadth'],
     supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], floors: ['oc_bg', 'mvrv'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
     chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
   const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };

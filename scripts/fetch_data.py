@@ -349,7 +349,7 @@ def fetch_altseason_history(meta):
     try:
         with open(path, encoding="utf-8") as f:
             old = json.load(f)
-            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600:
+            if old.get("source") == "CoinMetrics" and time.time() - old.get("fetched", 0) < 6 * 3600 and os.path.exists(os.path.join(DATA, "breadth.json")):
                 return
     except Exception:  # noqa: BLE001
         pass
@@ -400,6 +400,30 @@ def fetch_altseason_history(meta):
             out.append([t, round(beat / n * 100, 1), n])
     with open(path, "w", encoding="utf-8") as f:
         json.dump({"fetched": int(time.time()), "updated": now, "source": src, "coins": len(series), "series": out}, f, separators=(",", ":"))
+    # market breadth (2026-12-08, Benjamin Cowen's "market breadth"): % of these coins above their own 200-day and 50-day average
+    try:
+        br = []
+        prev = {s: [] for s in series}
+        for t in days:
+            n200 = a200 = n50 = a50 = 0
+            for s_, d in series.items():
+                v = d.get(t)
+                if not v:
+                    continue
+                q = prev[s_]; q.append(v)
+                if len(q) > 200:
+                    q.pop(0)
+                if len(q) >= 50:
+                    n50 += 1; a50 += v > sum(q[-50:]) / 50
+                if len(q) >= 200:
+                    n200 += 1; a200 += v > sum(q) / 200
+            if n200 >= 10:
+                br.append([t, round(a200 / n200 * 100, 1), round(a50 / n50 * 100, 1) if n50 else None, n200])
+        with open(os.path.join(DATA, "breadth.json"), "w", encoding="utf-8") as f:
+            json.dump({"updated": now, "source": src, "series": br}, f, separators=(",", ":"))
+        meta["sources"]["breadth"] = {"source": src, "ok": True, "updated": now, "points": len(br)}
+    except Exception as e:  # noqa: BLE001
+        print(f"breadth failed: {e}", file=sys.stderr)
     meta["sources"]["altseason"] = {"source": src, "ok": True, "updated": now, "points": len(out), "first": out[0][0] if out else None}
     print(f"altseason {len(out)} days via {src}, {len(series)} coins")
 
@@ -616,7 +640,7 @@ def main():
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}
-    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("oc_bg", "oc_chains", "fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
+    meta["sources"] = {k: v for k, v in meta["sources"].items() if k in keys or k in ("cmc", "altseason", "breadth") or k.startswith("cg_") or k in FRED or k in CM_CAPS or k in ("oc_bg", "oc_chains", "fng_hist", "dom_daily", "retarget", "m2_ez", "m2_jp", "m2_cn", "m2_gb")}
 
     ok = 0
     for key, source, fn in jobs:
