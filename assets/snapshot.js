@@ -35,6 +35,11 @@
     if (!siteCache[name]) siteCache[name] = (async () => { for (const b of bases()) { try { const j = await getJSON(b + name + '.json?t=' + Math.floor(Date.now() / 600000)); if (j && j.series) return j.series; } catch (_) { /* next */ } } return null; })();
     return siteCache[name];
   }
+  const rawCache = {};
+  function siteRaw(name) {
+    if (!rawCache[name]) rawCache[name] = (async () => { for (const b of bases()) { try { const j = await getJSON(b + name + '.json?t=' + Math.floor(Date.now() / 600000)); if (j) return j; } catch (_) { /* next */ } } return null; })();
+    return rawCache[name];
+  }
   const sma = (a, n) => a.map((_, i) => { if (i < n - 1) return NaN; let s = 0; for (let k = i - n + 1; k <= i; k++) s += a[k]; return s / n; });
   function ema(a, n) { const k = 2 / (n + 1), o = []; let e = NaN; a.forEach((x, i) => { if (!fin(x)) { o.push(e); return; } e = fin(e) ? x * k + e * (1 - k) : (i >= n - 1 ? a.slice(i - n + 1, i + 1).reduce((p, q) => p + q, 0) / n : NaN); o.push(e); }); return o; }
   function rsi(a, n = 14) {
@@ -75,16 +80,17 @@
     const sym = A + 'USDT';
     if (!cmCache[A] || now - cmCache[A].at > 30 * 60 * 1000) cmCache[A] = { at: now, p: safe(cmSeries(A.toLowerCase())) }; // CoinMetrics is daily: refresh every 30 min
     const p = (async () => {
-      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp] = await Promise.all([
+      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg] = await Promise.all([
         klines(sym, '4h', 500), klines(sym, '1d', 1000), klines(sym, '1w', 1000),
         safe(getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + sym)), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + sym + '&limit=100')),
         safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=30')), safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=4h&limit=60')),
         safe(getJSON(FUT + '/futures/data/globalLongShortAccountRatio?symbol=' + sym + '&period=1h&limit=24')), safe(getJSON(FUT + '/futures/data/takerlongshortRatio?symbol=' + sym + '&period=1h&limit=24')),
         safe(klines('ETHBTC', '1d', 200)), safe(window.LiqHeat && window.LiqHeat.zones ? window.LiqHeat.zones(sym, '3d') : Promise.reject(new Error('no liqheat'))),
         cmCache[A].p, siteData('fng_hist'), siteData('usdt_cap'), siteData('usdc_cap'), siteData('btc_dom_seed'), siteData('dom_daily'), siteData('dxy'),
-        siteData('us_m2'), siteData('m2_ez'), siteData('m2_cn'), siteData('m2_jp'), siteData('m2_gb'), siteData('fx_usd_eur'), siteData('fx_cny_usd'), siteData('fx_jpy_usd'), siteData('fx_usd_gbp')]);
+        siteData('us_m2'), siteData('m2_ez'), siteData('m2_cn'), siteData('m2_jp'), siteData('m2_gb'), siteData('fx_usd_eur'), siteData('fx_cny_usd'), siteData('fx_jpy_usd'), siteData('fx_usd_gbp'),
+        A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null]);
       if (!cm) delete cmCache[A];
-      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, at: new Date() };
+      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, at: new Date() };
     })();
     cache[A] = { at: now, p };
     p.catch(() => { delete cache[A]; });
@@ -346,6 +352,40 @@
     return S({ id: 'dxy', grp: 'on', name: L('מדד הדולר DXY (3 חודשים)', 'Dollar index DXY (3 months)'), val: a.toFixed(1), s, w, txt, spark: x.slice(-90).map((q) => q[1]), link: 'dxy' });
   }
 
+  // ---------- Benjamin Cowen's indicators (2026-12-08): risk metric, on-chain floors, capitulation volume — BTC only ----------
+  const usd0 = (v) => '$' + Math.round(v).toLocaleString('en-US');
+  function sigRiskSum(D, w) {
+    const r = D.riskSum; if (D.A !== 'BTC' || !r || !r.length) return null; const v = r[r.length - 1][1];
+    const s = v < 0.2 ? 2 : v < 0.35 ? 1 : v > 0.8 ? -2 : v > 0.65 ? -1 : 0;
+    const txt = s > 0 ? L(`מדד הסיכון המשוקלל ${v.toFixed(2)} (סקלה 0–1): אזור סיכון נמוך. בשיטה של בנג'מין כהן זה אזור לקנייה הדרגתית (DCA), לא למכירה.`, `Summary risk ${v.toFixed(2)} (0–1 scale): a low-risk zone. In Benjamin Cowen's approach, a zone for gradual buying (DCA), not selling.`)
+      : s < 0 ? L(`מדד הסיכון המשוקלל ${v.toFixed(2)}: אזור סיכון גבוה. בשיטה של כהן זה אזור למכירה הדרגתית.`, `Summary risk ${v.toFixed(2)}: a high-risk zone. In Cowen's approach, a zone for gradual selling.`)
+      : L(`מדד הסיכון המשוקלל ${v.toFixed(2)}: אמצע הטווח.`, `Summary risk ${v.toFixed(2)}: mid-range.`);
+    return S({ id: 'risksum', grp: 'on', name: L('מדד הסיכון המשוקלל (Summary Risk)', 'Summary risk'), val: v.toFixed(2), s, w, txt, spark: r.slice(-365).filter((_, i) => i % 3 === 0).map((q) => q[1]), sparkRef: [0.35, 0.65], link: 'risk' });
+  }
+  function sigFloors(D, w) {
+    const C = D.cm, O = D.ocBg; if (D.A !== 'BTC' || !C || !O || !O.term) return null;
+    const p = D.kw[D.kw.length - 1].c, rp = lastF(C.px) / lastF(C.mvrv), te = lastF(O.term), tmm = lastF(O.tmm || []), bal = rp - te / 21;
+    if (!fin(rp) || !fin(te)) return null;
+    const s = p < rp ? 2 : fin(tmm) && p < tmm ? 1 : p > te * 0.85 ? -2 : 0;
+    const lv = L(`מאוזן ${usd0(bal)}, ממומש ${usd0(rp)}, ממוצע השוק ${fin(tmm) ? usd0(tmm) : '—'}, טרמינלי ${usd0(te)}`, `balanced ${usd0(bal)}, realized ${usd0(rp)}, market mean ${fin(tmm) ? usd0(tmm) : '—'}, terminal ${usd0(te)}`);
+    const txt = p < bal ? L(`המחיר (${usd0(p)}) מתחת למחיר המאוזן: אזור התחתיות העמוק ביותר בהיסטוריה (${lv[0]}).`, `Price (${usd0(p)}) is below the balanced price: the deepest bottom zone in history (${lv[1]}).`)
+      : p < rp ? L(`המחיר (${usd0(p)}) בין המחיר המאוזן לממומש: "תהליך התחתית" של כהן, שבו נקבעו שפלי 2015, 2018 ו-2022 (${lv[0]}).`, `Price (${usd0(p)}) is between the balanced and realized prices: Cowen's "bottoming process", where the 2015, 2018 and 2022 lows formed (${lv[1]}).`)
+      : s === 1 ? L(`המחיר מעל הממומש אבל מתחת לממוצע האמיתי של השוק: התאוששות מוקדמת (${lv[0]}).`, `Price is above realized but below the True Market Mean: an early recovery (${lv[1]}).`)
+      : s < 0 ? L(`המחיר קרוב למחיר הטרמינלי, התקרה שסימנה שיאי מחזור (${lv[0]}).`, `Price is near the terminal price, the ceiling that marked cycle tops (${lv[1]}).`)
+      : L(`המחיר מעל הממוצע האמיתי של השוק: מגמה בריאה (${lv[0]}).`, `Price is above the True Market Mean: a healthy trend (${lv[1]}).`);
+    return S({ id: 'floors', grp: 'on', name: L('רצפות ותקרות מחיר (Balanced / Realized / Terminal)', 'Price floors and ceilings'), val: usd0(rp), s, w, txt, link: 'floors' });
+  }
+  function sigCapVol(D, w) {
+    const v = D.tvol; if (D.A !== 'BTC' || !v || v.length < 400) return null;
+    const ws = (end) => { let a = 0; for (let k = end - 6; k <= end; k++) a += v[k][1]; return a; };
+    const n = v.length - 1, past = []; for (let j = n - 365; j < n; j += 7) past.push(ws(j)); past.sort((a, b) => a - b);
+    const med = past[past.length >> 1], m = ws(n) / med, p0 = D.k1[D.k1.length - 8], p1 = D.k1[D.k1.length - 1], ch = p0 ? p1.c / p0.c - 1 : NaN;
+    const cap = m >= 2 && ch < 0, s = cap ? 1 : 0;
+    const txt = cap ? L(`נפח המסחר בשבוע האחרון פי ${m.toFixed(1)} מהרגיל ביחד עם ירידה של ${pct(ch)}: כניעה בנפח גבוה. לפי כהן, תחתיות מקומיות נוטות להיווצר סביב קרשנדו כזה של נפח.`, `Volume this week is ${m.toFixed(1)}× normal with a ${pct(ch)} fall: high-volume capitulation. Per Cowen, local lows tend to form around such a volume crescendo.`)
+      : m < 0.8 ? L(`נפח המסחר נמוך (פי ${m.toFixed(1)} מהרגיל): אדישות, שאופיינית לבסיס שאחרי תחתית.`, `Volume is low (${m.toFixed(1)}× normal): apathy, typical of the base after a low.`)
+      : L(`נפח המסחר בשבוע האחרון פי ${m.toFixed(1)} מהרגיל: אין כניעה.`, `Volume this week is ${m.toFixed(1)}× normal: no capitulation.`);
+    return S({ id: 'capvol', grp: 'on', name: L('נפח כניעה (Capitulation Volume)', 'Capitulation volume'), val: '×' + m.toFixed(2), s, w, txt, link: 'capvol' });
+  }
   // ---------- timeframe evaluation ----------
   const TF = {
     h4: { key: 'h4', name: L('4 שעות', '4 hours'), short: L('4ש׳', '4H'), lbl: L('גרף 4 השעות', '4-hour') },
@@ -501,7 +541,7 @@
       levelsFor(D.k1, 5, md.lv.concat(bb.lv), 200));
     const bm = sigBullBand(D.kw, 2);
     const w50 = sigWma(D.kw, 50, 1, null), w200 = sigWma(D.kw, 200, 1, D.A === 'BTC' ? 'wma200' : null);
-    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1)],
+    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1), sigRiskSum(D, 1.25), sigFloors(D, 1.25), sigCapVol(D, 0.75)],
       levelsFor(D.kw, 3, bm.lv.concat(w50 ? w50.lv : [], w200 ? w200.lv : []), 150));
     return { A, D, tfs: [h4, d1, w1], at: D.at };
   }
