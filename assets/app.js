@@ -2591,6 +2591,38 @@
           '~' + (H ? 'שיטה: התשואה מסגירת 31 בדצמבר לסגירת 31 בדצמבר. רק 3–4 מחזורים קודמים, כך שזה דפוס ולא חוק.' : 'Method: return from Dec 31 close to Dec 31 close. Only 3–4 past cycles, so this is a pattern, not a law.')]);
       });
 
+      // 2b) quarterly returns by year, coloured by cycle-year type (Cowen's "midterm year" view: 2014, 2018, 2022, 2026 = bear / midterm years)
+      const qRets = () => {
+        const li = lastI(), tl = tAt(PA, li), out = [];
+        for (let y = 2011; y <= new Date(tl * 1000).getUTCFullYear(); y++) for (let q = 0; q < 4; q++) {
+          const s = toT(y + '-' + String(q * 3 + 1).padStart(2, '0') + '-01') - DAY, e = q === 3 ? toT(y + '-12-31') : toT(y + '-' + String(q * 3 + 4).padStart(2, '0') + '-01') - DAY;
+          if (s >= tl) break; const p0 = at(PA, s), p1 = e >= tl ? PA.v[li] : at(PA, e);
+          if (fin(p0) && fin(p1)) out.push({ y, q, r: p1 / p0 - 1, k: ((y - 2012) % 4 + 4) % 4, part: e >= tl });
+        }
+        return out;
+      };
+      add('cycles', 'quarters', null);
+      withBox('quarters', null, () => {
+        const Q = qRets(); if (!Q.length) return ''; const H = he(), cur = Q[Q.length - 1];
+        const med = (a) => { const s = a.map((r) => r.r).sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : NaN; };
+        const same = Q.filter((r) => r.k === cur.k && r.q === cur.q && !r.part), nq = (cur.q + 1) % 4, nk = cur.q === 3 ? (cur.k + 1) % 4 : cur.k;
+        const nxt = Q.filter((r) => r.k === nk && r.q === nq && !r.part), list = (a) => a.map((r) => r.y + ' ' + pcS(r.r)).join(', ');
+        const bg = (r) => { if (!fin(r)) return 'transparent'; const a = Math.min(Math.abs(r) / 0.6, 1) * 0.7 + 0.08; return r >= 0 ? 'rgba(22,163,74,' + a + ')' : 'rgba(220,38,38,' + a + ')'; };
+        const years = [...new Set(Q.map((r) => r.y))].sort((a, b) => b - a);
+        let tb = '<div style="overflow-x:auto"><table class="heat" style="margin-top:8px"><thead><tr><th></th><th>' + (H ? 'סוג השנה' : 'Year type') + '</th><th>Q1</th><th>Q2</th><th>Q3</th><th>Q4</th></tr></thead><tbody>';
+        years.forEach((y) => { const k = ((y - 2012) % 4 + 4) % 4; tb += '<tr><td class="y">' + y + '</td><td style="color:' + YT[k][2] + ';white-space:nowrap">' + YT[k][H ? 0 : 1] + '</td>'; for (let q = 0; q < 4; q++) { const r = Q.find((x) => x.y === y && x.q === q); tb += '<td class="n" style="background:' + bg(r && r.r) + '">' + (r ? pcS(r.r) + (r.part ? '*' : '') : '') + '</td>'; } tb += '</tr>'; });
+        const avgRow = (k) => { let h = '<tr><td class="y">' + (H ? 'חציון' : 'Median') + '</td><td style="color:' + YT[k][2] + ';white-space:nowrap">' + YT[k][H ? 0 : 1] + '</td>'; for (let q = 0; q < 4; q++) { const m = med(Q.filter((r) => r.k === k && r.q === q && !r.part)); h += '<td class="n" style="background:' + bg(m) + '">' + pcS(m) + '</td>'; } return h + '</tr>'; };
+        tb += [0, 1, 2, 3].map(avgRow).join('') + '</tbody></table></div>';
+        const col = cur.r >= 0 ? '#16a34a' : '#dc2626', qn = 'Q' + (cur.q + 1);
+        return cyBox(col, pcS(cur.r), qn + ' ' + cur.y + (H ? ' עד היום' : ' to date'), nm('תשואות רבעוניות לפי שנת המחזור', 'Quarterly returns by cycle year'), [
+          H ? 'הרבעון הנוכחי (' + qn + ' של "' + YT[cur.k][0] + '") עד היום: ' + pcS(cur.r) + '. אותו רבעון בשנים מאותו סוג: ' + (list(same) || '—') + ' (חציון ' + pcS(med(same)) + ').'
+            : 'This quarter (' + qn + ' of a "' + YT[cur.k][1] + '") to date: ' + pcS(cur.r) + '. Same quarter in same-type years: ' + (list(same) || '—') + ' (median ' + pcS(med(same)) + ').',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? 'הרבעון הבא (Q' + (nq + 1) + ' של "' + YT[nk][0] + '") היה בעבר: ' + (list(nxt) || '—') + ' (חציון ' + pcS(med(nxt)) + ').' + (cur.k === 2 && cur.q === 3 ? ' בנג\'מין כהן מדגיש שבשנות האמצע (2014, 2018, 2022) התחתית של ביטקוין נקבעה ברבעון הרביעי, והרבעון הראשון שאחריו היה חיובי.' : '')
+            : 'Next quarter (Q' + (nq + 1) + ' of a "' + YT[nk][1] + '") in the past: ' + (list(nxt) || '—') + ' (median ' + pcS(med(nxt)) + ').' + (cur.k === 2 && cur.q === 3 ? ' Benjamin Cowen stresses that in midterm years (2014, 2018, 2022) bitcoin\'s low formed in Q4, and the following Q1 was positive.' : '')),
+          tb,
+          '~' + (H ? 'שיטה: תשואה מסגירת היום האחרון של הרבעון הקודם לסגירת היום האחרון של הרבעון (* = רבעון שעוד לא הסתיים). "שנה דובית" = שנת הבחירות האמצעיות בארה"ב (Midterm). רק 3–4 מחזורים קודמים: דפוס, לא חוק.' : 'Method: return from the previous quarter\'s last close to this quarter\'s last close (* = quarter not finished). "Bear year" = the US midterm election year. Only 3–4 past cycles: a pattern, not a law.')]);
+      });
+
       // 3) days since a 30% fall from the 1-year high / a 25% rise from the 1-year low
       const sinceSer = () => {
         const n = PA.v.length, from = Math.max(365, Math.round((toT('2012-01-01') - PA.t0) / DAY));

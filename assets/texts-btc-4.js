@@ -1191,6 +1191,27 @@ What you see: price since 2018, the fair-value line extended to 2030, the green 
     `Purpose: check whether bitcoin follows a 4-year "clock", and what next year should look like by the pattern.
 
 What you see: a bar per year = bitcoin's return that year. Colour = the year's type in the cycle (halving, peak, bear, recovery). Asterisk = the current year to date.`);
+  CYE('quarters', ['תשואות רבעוניות לפי שנת המחזור', 'Quarterly returns by cycle year'], ['טבלת התשואה של ביטקוין בכל רבעון מאז 2011, עם סוג השנה במחזור וחציון לכל סוג.', 'Bitcoin\'s return in every quarter since 2011, with the year\'s type in the cycle and a median per type.'],
+    `מה זה: כל שורה היא שנה, וכל עמודה היא רבעון (Q1 = ינואר–מרץ, Q2 = אפריל–יוני, Q3 = יולי–ספטמבר, Q4 = אוקטובר–דצמבר). הצבע הירוק או האדום מראה עלייה או ירידה, וככל שהצבע חזק יותר התנועה גדולה יותר. בתחתית יש חציון לכל סוג שנה במחזור של 4 שנים.
+
+איך קוראים: בנג'מין כהן משתמש בטבלה כזו כדי להראות ש"השנה הדובית" (שהיא גם שנת הבחירות האמצעיות בארה"ב: 2014, 2018, 2022, 2026) חלשה בדרך כלל עד הרבעון הרביעי, שבו נקבעה התחתית, והרבעון הראשון של השנה שאחריה היה חיובי.
+
+קריטריונים להצלחה: הדפוס "עובד" אם גם ב-2026 התחתית תיקבע עד סוף השנה ו-Q1 2027 יהיה חיובי.
+
+מגבלות: רק 3–4 דוגמאות לכל רבעון ולכל סוג שנה. זה דפוס סטטיסטי, לא חוק, והוא יכול להשתנות בגלל קרנות ה-ETF והמוסדיים.`,
+    `What it is: each row is a year and each column a quarter (Q1 = Jan–Mar, Q2 = Apr–Jun, Q3 = Jul–Sep, Q4 = Oct–Dec). Green or red shows a rise or a fall; the stronger the colour, the bigger the move. At the bottom is a median for each type of year in the 4-year cycle.
+
+How to read it: Benjamin Cowen uses a table like this to show that the "bear year" (also the US midterm election year: 2014, 2018, 2022, 2026) is usually weak until Q4, when the low formed, and Q1 of the following year was positive.
+
+Success criteria: the pattern "works" if in 2026 too the low forms by year end and Q1 2027 is positive.
+
+Limits: only 3–4 examples per quarter and year type. A statistical pattern, not a law, and ETFs and institutions can change it.`);
+  PRE('quarters', `המטרה: לראות מה קרה היסטורית בכל רבעון, ובמיוחד ברבעון הנוכחי וברבעון הבא, לפי סוג השנה במחזור.
+
+מה רואים: טבלה של תשואות רבעוניות. כוכבית (*) = רבעון שעוד לא הסתיים. השורות "חציון" בתחתית מסכמות כל סוג שנה.`,
+    `Purpose: see what happened historically in each quarter, especially this quarter and the next, by the year's type in the cycle.
+
+What you see: a table of quarterly returns. An asterisk (*) = a quarter not finished yet. The "Median" rows at the bottom sum up each year type.`);
   PRE('dayssince', `המטרה: לזהות מתי השוק נכנס לתיקון עמוק או לשוק דובי (ירידה של 30% ומעלה מהשיא השנתי), כמה זמן זה נמשך בעבר, ומתי יוצאים מזה.
 
 מה רואים בגרף: למעלה, המחיר עם רקע אדום בכל תקופה שבה הוא היה 30% ויותר מתחת לשיא של השנה. למטה, כמה המחיר מתחת לשיא השנתי בכל יום. מתחת לגרף יש טבלה של כל התקופות האלה: מתי התחילו, כמה נמשכו וכמה עמוק ירדו.`,
