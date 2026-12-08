@@ -1212,6 +1212,27 @@ Limits: only 3–4 examples per quarter and year type. A statistical pattern, no
     `Purpose: see what happened historically in each quarter, especially this quarter and the next, by the year's type in the cycle.
 
 What you see: a table of quarterly returns. An asterisk (*) = a quarter not finished yet. The "Median" rows at the bottom sum up each year type.`);
+  CYE('capvol', ['נפח כניעה (Capitulation Volume)', 'Capitulation volume'], ['נפח המסחר השבועי בבורסות ביחס לחציון של השנה האחרונה, עם סימון של שבועות כניעה.', 'Weekly exchange volume relative to its 1-year median, with capitulation weeks marked.'],
+    `מה זה: לכל יום מחשבים את נפח המסחר בבורסות ב-7 הימים האחרונים ומחלקים בחציון של השנה האחרונה. 1 = נפח רגיל, 2 = כפול מהרגיל.
+
+איך קוראים: בנג'מין כהן מחפש "כניעה בנפח גבוה" (High-Volume Capitulation): שבוע של ירידה חדה עם נפח פי 2 ומעלה, כשהמוכרים האחרונים נשברים. עמודה אדומה = שבוע כזה. עמודה ירוקה = נפח גבוה בשבוע עולה. נפח נמוך לאורך זמן = אדישות, שאופיינית לבסיס שאחרי תחתית.
+
+קריטריונים להצלחה: המדד "עובד" אם תחתיות מקומיות נוצרות סמוך לעמודות האדומות. בנתונים האלה זה לא תמיד קרה (למשל במרץ 2020 ובשפל של 2022 הנפח לא עבר פי 2), ולכן כדאי להשתמש בו רק יחד עם מדדים אחרים.
+
+מגבלות: הנפח מגיע מ-blockchain.com ומכסה רק חלק מהבורסות. כניעה אחת לא מבטיחה תחתית: לרוב היו כמה לפני שהשוק התייצב.`,
+    `What it is: each day we take exchange volume over the last 7 days and divide by its median over the past year. 1 = normal volume, 2 = double the usual.
+
+How to read it: Benjamin Cowen looks for "high-volume capitulation": a week of sharp falls on 2× volume or more, when the last sellers break. Red bar = such a week. Green bar = high volume in a rising week. Long stretches of low volume = apathy, typical of the base after a low.
+
+Success criteria: it "works" if local lows form near the red bars. In this data that did not always happen (in March 2020 and at the 2022 low volume stayed under 2×), so use it only together with other indicators.
+
+Limits: volume comes from blockchain.com and covers only some exchanges. One capitulation does not guarantee a low: usually there were several before the market settled.`);
+  PRE('capvol', `המטרה: לזהות שבועות של כניעה בנפח גבוה, שבהם היסטורית נוצרו תחתיות מקומיות.
+
+מה רואים בגרף: עמודות = נפח שבועי ביחס לחציון השנתי (ציר שמאלי). קו אדום מנוקד = פי 2. קו שחור = מחיר ביטקוין (ציר ימני, לוגריתמי).`,
+    `Purpose: spot high-volume capitulation weeks, where local lows formed historically.
+
+What you see: bars = weekly volume relative to the 1-year median (left axis). Red dotted line = 2×. Black line = bitcoin's price (right axis, log).`);
   PRE('dayssince', `המטרה: לזהות מתי השוק נכנס לתיקון עמוק או לשוק דובי (ירידה של 30% ומעלה מהשיא השנתי), כמה זמן זה נמשך בעבר, ומתי יוצאים מזה.
 
 מה רואים בגרף: למעלה, המחיר עם רקע אדום בכל תקופה שבה הוא היה 30% ויותר מתחת לשיא של השנה. למטה, כמה המחיר מתחת לשיא השנתי בכל יום. מתחת לגרף יש טבלה של כל התקופות האלה: מתי התחילו, כמה נמשכו וכמה עמוק ירדו.`,

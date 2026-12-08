@@ -2623,6 +2623,42 @@
           '~' + (H ? 'שיטה: תשואה מסגירת היום האחרון של הרבעון הקודם לסגירת היום האחרון של הרבעון (* = רבעון שעוד לא הסתיים). "שנה דובית" = שנת הבחירות האמצעיות בארה"ב (Midterm). רק 3–4 מחזורים קודמים: דפוס, לא חוק.' : 'Method: return from the previous quarter\'s last close to this quarter\'s last close (* = quarter not finished). "Bear year" = the US midterm election year. Only 3–4 past cycles: a pattern, not a law.')]);
       });
 
+      // 2c) capitulation volume (Cowen's "high-volume capitulation / volume crescendo"): 7-day exchange volume vs its 1-year median
+      const capSer = () => {
+        const c = d.c.trade_volume; if (!c || !c.v) return null; const n = c.v.length, x = [], m = [], p = [], dn = [];
+        const w7 = new Array(n).fill(NaN); let s = 0, k = 0;
+        for (let i = 0; i < n; i++) { const v = c.v[i]; if (fin(v)) { s += v; k++; } if (i >= 7) { const o = c.v[i - 7]; if (fin(o)) { s -= o; k--; } } w7[i] = k >= 5 ? s / k * 7 : NaN; }
+        const from = toT('2019-01-01'); // blockchain.com's volume series changes method before 2018, which breaks the ratio
+        for (let i = 365; i < n; i++) {
+          const tm = c.t0 + i * DAY; if (tm < from || !fin(w7[i])) continue;
+          const win = []; for (let j = i - 365; j < i; j += 7) if (fin(w7[j])) win.push(w7[j]); if (win.length < 30) continue;
+          win.sort((a, b) => a - b); const med = win[win.length >> 1], pr = at(PA, tm), p7 = at(PA, tm - 7 * DAY);
+          x.push(tm); m.push(w7[i] / med); p.push(pr); dn.push(fin(pr) && fin(p7) ? pr / p7 - 1 : NaN);
+        }
+        return { x, m, p, dn };
+      };
+      add('cycles', 'capvol', null);
+      withBox('capvol', () => {
+        const S = capSer(); if (!S || !S.x.length) return null;
+        const col = S.m.map((v, i) => (v >= 2 && S.dn[i] < 0 ? '#dc2626' : v >= 2 ? '#16a34a' : v >= 1.5 ? '#f59e0b' : '#94a3b8'));
+        return { traces: [
+          { type: 'bar', name: nm('נפח שבועי ÷ חציון שנתי', 'Weekly volume ÷ 1-year median'), x: S.x.map((t) => new Date(t * 1000)), y: S.m.map((v) => Math.min(v, 8)), customdata: S.m, marker: { color: col }, hovertemplate: '×%{customdata:.2f}<extra></extra>' },
+          ln(nm('מחיר ביטקוין', 'Bitcoin price'), { x: S.x, y: S.p }, '#111827', { w: 1.3, ht: '$%{y:,.0f}' })].map((t, i) => (i ? Object.assign(t, { yaxis: 'y2' }) : t)),
+          layout: { legend: legendBelow, bargap: 0, xaxis: xDate(), yaxis: { title: { text: nm('כפולת נפח', 'Volume multiple') }, range: [0, 8] }, yaxis2: { type: 'log', overlaying: 'y', side: 'right', tickformat: '$,.0f', showgrid: false },
+            shapes: [{ type: 'line', xref: 'paper', x0: 0, x1: 1, y0: 2, y1: 2, line: { color: '#dc2626', dash: 'dot', width: 1 } }] } };
+      }, () => {
+        const S = capSer(); if (!S || !S.x.length) return ''; const H = he(), i = S.x.length - 1, v = S.m[i];
+        let last = -1; for (let j = i; j >= 0; j--) if (S.m[j] >= 2 && S.dn[j] < 0) { last = j; break; }
+        const dt = (j) => new Date(S.x[j] * 1000).toISOString().slice(0, 10), ago = last >= 0 ? Math.round((S.x[i] - S.x[last]) / DAY) : NaN;
+        const z = v >= 2 && S.dn[i] < 0 ? ['כניעה בנפח גבוה', 'high-volume capitulation', '#dc2626'] : v >= 1.5 ? ['נפח גבוה', 'elevated volume', '#f59e0b'] : v < 0.8 ? ['נפח נמוך (אדישות)', 'low volume (apathy)', '#64748b'] : ['נפח רגיל', 'normal volume', '#2563eb'];
+        return cyBox(z[2], '×' + v.toFixed(2), z[H ? 0 : 1], nm('נפח כניעה', 'Capitulation volume'), [
+          H ? 'נפח המסחר בבורסות ב-7 הימים האחרונים הוא פי ' + v.toFixed(2) + ' מהחציון של השנה האחרונה. המחיר השתנה ' + pcS(S.dn[i]) + ' בשבוע.' + (last >= 0 ? ' השבוע האחרון עם כניעה בנפח גבוה (פי 2 ומעלה ביחד עם ירידה): ' + dt(last) + ' (לפני ' + ago + ' ימים).' : '')
+            : 'Exchange volume over the last 7 days is ' + v.toFixed(2) + '× the 1-year median. Price changed ' + pcS(S.dn[i]) + ' this week.' + (last >= 0 ? ' Last high-volume capitulation week (2× or more with a fall): ' + dt(last) + ' (' + ago + ' days ago).' : ''),
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (ago <= 30 ? 'הייתה כניעה בנפח גבוה בחודש האחרון. לפי בנג\'מין כהן, תחתיות מקומיות נוטות להיווצר סביב "קרשנדו" כזה של נפח, אבל תחתית המחזור נקבעה בדרך כלל אחרי כמה כניעות כאלה, ולא אחרי הראשונה.' : v < 0.8 ? 'הנפח נמוך: שוק אדיש. ככה נראו חודשי הבסיס שאחרי תחתיות 2015, 2018 ו-2022.' : 'אין כרגע כניעה בנפח גבוה. אות לתחתית יהיה עמודה אדומה (פי 2 ומעלה ביחד עם ירידה).')
+            : (ago <= 30 ? 'There was a high-volume capitulation in the last month. Per Benjamin Cowen, local lows tend to form around such a volume "crescendo", but the cycle low usually came after several, not the first.' : v < 0.8 ? 'Volume is low: an apathetic market, like the basing months after the 2015, 2018 and 2022 lows.' : 'No high-volume capitulation right now. A bottom signal would be a red bar (2× or more together with a fall).')),
+          '~' + (H ? 'מקור: נפח מסחר בבורסות בדולרים (blockchain.com), מעודכן פעם ביום. אדום = פי 2 ומעלה בשבוע יורד, ירוק = פי 2 ומעלה בשבוע עולה, כתום = פי 1.5.' : 'Source: exchange trade volume in USD (blockchain.com), daily. Red = 2× or more in a down week, green = 2× or more in an up week, orange = 1.5×.')]);
+      }, { noAsset: true });
+
       // 3) days since a 30% fall from the 1-year high / a 25% rise from the 1-year low
       const sinceSer = () => {
         const n = PA.v.length, from = Math.max(365, Math.round((toT('2012-01-01') - PA.t0) / DAY));
@@ -3919,7 +3955,7 @@
   const loadHealth = async () => { if (Date.now() - HEALTH.at < 5 * 60000) return; HEALTH.at = Date.now(); for (const b of bases()) { try { const r = await fetch(b + 'health.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (r.ok) { HEALTH.j = await r.json(); return; } } catch (_) { /* next */ } } };
   const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
     thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
-    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'],
+    ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'], capvol: ['trade_volume'],
     supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], floors: ['oc_bg', 'mvrv'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
     chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
   const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };
