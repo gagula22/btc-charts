@@ -259,7 +259,7 @@
     bar.replaceChildren(); pre.replaceChildren();
     // row 1: title menu (switch map) + icons, like TradingView
     const r1 = el('div', 'hm-row hm-head');
-    r1.append(dropdown('', W(M.title[0], M.title[1]), [W('החלפת מפה', 'Switch map'), W('בחירה בין מפת המניות, מפת קרנות הסל ומפת הקריפטו.', 'Choose between the stock, ETF and crypto maps.')],
+    r1.append(dropdown('', '<b class="hm-cap">' + W('מקור', 'Source') + ':</b> ' + W(M.title[0], M.title[1]), [W('מקור', 'Source'), W('בחירת השוק: בורסה (מניות), קרנות סל (ETF) או קריפטו.', 'Choose the market: stocks, ETFs or crypto.'), W('מקור', 'Source')],
       ['stocks', 'etf', 'crypto'].map((k) => [k, MAPS[k].title[0], MAPS[k].title[1], MAPS[k].tip[0], MAPS[k].tip[1]]), m, (v) => { cfg.market = v; save(); build(); widget(); }, 'hm-title-dd'));
     // the three maps also as always-visible tabs
     const tabs = el('div', 'seg-row hm-tabs');
@@ -283,8 +283,8 @@
     const srcIt = Mn.dataSource.find((x) => x[0] === c.dataSource), allSrc = [];
     [['crypto', '🪙'], ['stocks', '🏢'], ['etf', '📊']].forEach(([k, ic]) => { allSrc.push(['#H', ic + ' ' + MAPS[k].title[0], ic + ' ' + MAPS[k].title[1]]);
       MAPS[k].menus.dataSource.forEach((it) => allSrc.push(it[0] === '#h' ? it : [k + ':' + it[0]].concat(it.slice(1)))); });
-    r2.append(dropdown(m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐', '<b class="hm-cap">' + W('מקור', 'Source') + ':</b> ' + label(Mn.dataSource, c.dataSource),
-      [W('מקור', 'Source'), W('מאיזה שוק, מדד או קבוצה לקחת את הנכסים שבמפה: קריפטו, כל הבורסות בעולם, או קרנות סל לפי מדינה. בחירה משוק אחר מחליפה את המפה.', 'Which market, index or group the assets come from: crypto, every stock exchange, or ETFs by country. Picking another market switches the map.'), W('מקור לפי', 'Source by')],
+    r2.append(dropdown(m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐', label(Mn.dataSource, c.dataSource),
+      [W('מדד / קבוצה', 'Index / group'), W('מאיזה שוק, מדד או קבוצה לקחת את הנכסים שבמפה: קריפטו, כל הבורסות בעולם, או קרנות סל לפי מדינה. בחירה משוק אחר מחליפה את המפה.', 'Which market, index or group the assets come from: crypto, every stock exchange, or ETFs by country. Picking another market switches the map.'), W('מקור לפי', 'Source by')],
       allSrc, m + ':' + c.dataSource, (v) => { const i = v.indexOf(':'), k = v.slice(0, i); cfg.market = k; cfg[k].dataSource = v.slice(i + 1); save(); build(); widget(); })); add('blockSize', '⤢'); add('blockColor', '🟩'); add('grouping', '◎');
     r2.append(el('span', 'hm-grow'));
     const sc = el('a', 'hm-scr', W('◎ פתח בסורק', '◎ Open in screener')); sc.href = M.screener; sc.target = '_blank'; sc.rel = 'noopener';
