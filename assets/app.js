@@ -2708,7 +2708,7 @@
 
       // ---- on-chain cohorts (2026-12-02): data/oc_bg.json from the free BGeometrics API, refreshed once a day by the data run.
       // Free history covers the last 4 years; the file keeps every day it ever stored, so it grows over time.
-      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves|sopr|sthrp)|cat-onchain)/.test(location.hash)) route(); return j; });
+      if (!window.__ocBgP) window.__ocBgP = (async () => { for (const b of bases()) { try { const j = await window.BTC_BOOT.getJSON(b + 'oc_bg.json'); if (j && j.t && j.t.length) return j; } catch (_) { /* next */ } } return null; })().then((j) => { window.__ocBg = j; if (j && /^#(c-(supplyprofit|cddoc|rhodl|hodlwaves|sopr|sthrp|floors)|cat-onchain)/.test(location.hash)) route(); return j; });
       const OC = () => window.__ocBg;
       const ocS = (k, f) => { const j = OC(); if (!j) return { x: [], y: [] }; const x = [], y = []; j.t.forEach((tm, i) => { const v = f ? f(j[k][i], i) : j[k][i]; if (fin(v)) { x.push(tm); y.push(v); } }); return { x, y }; };
       const ocMA = (s, n) => { const y = []; let sum = 0, q = []; s.y.forEach((v) => { q.push(v); sum += v; if (q.length > n) sum -= q.shift(); y.push(q.length >= Math.min(n, 7) ? sum / q.length : NaN); }); return { x: s.x, y }; };
@@ -2827,6 +2827,32 @@
           ocNote()]);
       }, { noAsset: true });
 
+      // 7) price floors and ceilings (Cowen's "bottoming" models): realized, balanced, transfer, terminal, investor, true market mean
+      const rpS = () => (d.RP && d.c.mvrv ? ser(d.c.mvrv, d.RP, toT('2011-01-01')) : { x: [], y: [] });
+      const floorS = () => { const rp = rpS(), te = ocS('term'); const tr = { x: te.x, y: te.y.map((v) => v / 21) }; const bal = { x: te.x, y: te.x.map((tm, i) => { const r = at({ t0: d.c.mvrv.t0, v: d.RP }, tm); return fin(r) ? r - tr.y[i] : NaN; }) }; return { rp, te, tr, bal, inv: ocS('inv'), tmm: ocS('tmm') }; };
+      add('onchain', 'floors', null);
+      withBox('floors', () => {
+        const F = floorS(); if (!F.te.x.length || !F.rp.x.length) return null; const from = F.te.x[0] - 400 * DAY, cut = (s) => ({ x: s.x.filter((t) => t >= from), y: s.y.filter((_, i) => s.x[i] >= from) });
+        return { traces: [ln(nm('מחיר ביטקוין', 'Bitcoin price'), cut({ x: F.rp.x, y: F.rp.x.map((t) => at(BTCP, t)) }), '#111827', { w: 1.6, ht: '$%{y:,.0f}' }),
+          ln(nm('מחיר טרמינלי (תקרה)', 'Terminal price (ceiling)'), F.te, '#dc2626', { w: 2, ht: '$%{y:,.0f}' }),
+          ln(nm('ממוצע השוק האמיתי (True Market Mean)', 'True Market Mean'), F.tmm, '#f97316', { w: 1.8, ht: '$%{y:,.0f}' }),
+          ln(nm('מחיר ממומש (Realized)', 'Realized price'), cut(F.rp), '#0d9488', { w: 2, ht: '$%{y:,.0f}' }),
+          ln(nm('מחיר המשקיעים (Investor)', 'Investor price'), F.inv, '#7c3aed', { w: 1.6, dash: 'dot', ht: '$%{y:,.0f}' }),
+          ln(nm('מחיר מאוזן (Balanced, רצפה)', 'Balanced price (floor)'), F.bal, '#16a34a', { w: 2.4, ht: '$%{y:,.0f}' })],
+          layout: { legend: legendBelow, yaxis: logAx('', { tickformat: '$,.0f' }), xaxis: xDate() } };
+      }, () => {
+        const F = floorS(); if (!F.te.x.length || !F.rp.x.length) return ''; const H = he(), u = (v) => '$' + Math.round(v).toLocaleString('en-US'), last = (s) => s.y[s.y.length - 1];
+        const p = fin(state.live && state.live.price) ? state.live.price : at(BTCP, F.te.x[F.te.x.length - 1]);
+        const lv = [[nm('מחיר מאוזן', 'Balanced price'), last(F.bal)], [nm('מחיר המשקיעים', 'Investor price'), last(F.inv)], [nm('מחיר ממומש', 'Realized price'), last(F.rp)], [nm('ממוצע השוק האמיתי', 'True Market Mean'), last(F.tmm)], [nm('מחיר טרמינלי', 'Terminal price'), last(F.te)]].filter((x) => fin(x[1])).sort((a, b) => a[1] - b[1]);
+        const below = lv.filter((x) => p < x[1]).map((x) => x[0]), bal = last(F.bal), rp = last(F.rp);
+        const z = p < bal ? ['מתחת לרצפה המאוזנת', 'below the balanced floor', '#2563eb'] : p < rp ? ['בין המאוזן לממומש', 'between balanced and realized', '#16a34a'] : p < last(F.tmm) ? ['מעל הממומש', 'above realized', '#ca8a04'] : ['מעל ממוצע השוק', 'above the market mean', '#f97316'];
+        return cyBox(z[2], u(p), z[H ? 0 : 1], nm('רצפות ותקרות מחיר', 'Price floors and ceilings'), [
+          '<b>' + (H ? 'הרמות היום (מהנמוכה לגבוהה): ' : 'Levels today (low to high): ') + '</b>' + lv.map((x) => x[0] + ' <bdi dir="ltr">' + u(x[1]) + '</bdi> (' + pcS(p / x[1] - 1) + ')').join(' · '),
+          H ? 'איך קוראים: המחיר המאוזן (Balanced) והמחיר הממומש (Realized) הם הרצפות ההיסטוריות. בכל שוק דובי קודם, התחתית נקבעה אחרי שהמחיר ירד מתחת לשניהם. המחיר הטרמינלי (Terminal) הוא התקרה שסימנה שיאים. המחיר של המשקיעים (Investor) הוא העלות של מי שקנה בשוק, בלי מטבעות של כורים, ובדרך כלל נמצא ליד הרצפות. ממוצע השוק האמיתי (True Market Mean) הוא "קו האמצע": מעליו המגמה בריאה.' : 'How to read it: the balanced and realized prices are the historical floors. In every past bear market the bottom came after price fell below both. The terminal price is the ceiling that marked tops. The investor price is the cost of those who bought in the market, without miners\' coins, and usually sits near the floors. The True Market Mean is the midline: above it the trend is healthy.',
+          '<b>' + (H ? 'מסקנה להמשך: ' : 'Conclusion: ') + '</b>' + (H ? (p < bal ? 'המחיר מתחת למחיר המאוזן: זה אזור התחתיות העמוק ביותר בהיסטוריה של ביטקוין. היסטורית אזור קנייה לטווח ארוך מאוד, גם אם התחתית המדויקת לא ידועה.' : p < rp ? 'המחיר בין המחיר המאוזן למחיר הממומש: בדיוק "תהליך התחתית" שבו נקבעו שפלי 2015, 2018 ו-2022. שבירה מתחת ל-' + u(bal) + ' תהיה כניעה סופית; חזרה מעל ' + u(rp) + ' תהיה סימן ראשון להתאוששות.' : p < last(F.tmm) ? 'המחיר מעל הממומש אבל מתחת לממוצע השוק: התאוששות מוקדמת, עדיין לא מגמה עולה מאושרת.' : 'המחיר מעל ממוצע השוק האמיתי: מגמה בריאה. ככל שמתקרבים למחיר הטרמינלי, הסיכון גדל.') : (p < bal ? 'Price is below the balanced price: the deepest bottom zone in bitcoin\'s history. Historically a very long-term buying zone, even if the exact low is unknown.' : p < rp ? 'Price is between the balanced and realized prices: exactly the "bottoming process" where the 2015, 2018 and 2022 lows formed. A break below ' + u(bal) + ' would be final capitulation; reclaiming ' + u(rp) + ' the first sign of recovery.' : p < last(F.tmm) ? 'Price is above realized but below the market mean: an early recovery, not yet a confirmed uptrend.' : 'Price is above the True Market Mean: a healthy trend. The closer to the terminal price, the higher the risk.')),
+          '~' + (H ? 'מקור: BGeometrics (מחיר טרמינלי, משקיעים, ממוצע שוק; 4 שנים אחרונות), CoinMetrics (מחיר ממומש). מחיר העברה = טרמינלי ÷ 21; מחיר מאוזן = ממומש − העברה (שיטת David Puell). מתעדכן פעם ביום.' : 'Source: BGeometrics (terminal, investor, market mean; last 4 years), CoinMetrics (realized). Transfer price = terminal ÷ 21; balanced = realized − transfer (David Puell\'s method). Updated daily.')]);
+      }, { noAsset: true });
+
       // ---- on-chain asset switch (2026-12-02): BTC / ETH / SOL / BNB on every on-chain chart.
       // ETH: CoinMetrics community (eth_mvrv, eth_aa, eth_tx, eth_fee, eth_sply; realized price = price / MVRV).
       // All four: chain activity from DefiLlama (data/oc_chains.json: TVL, chain fees, DEX volume, stablecoins).
@@ -2909,7 +2935,7 @@
       L.filter((x) => x.cat === 'onchain').forEach((s) => {
         if (s.__ocW) return; s.__ocW = true;
         if (CH_IDS.includes(s.id)) return; // chain-activity charts already follow the asset switch (withBox)
-        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves', 'sopr', 'sthrp'].includes(s.id);
+        const isBox = ['supplyprofit', 'cddoc', 'rhodl', 'hodlwaves', 'sopr', 'sthrp', 'floors'].includes(s.id);
         const altFig = OCA[s.id] ? figure(() => OCA[s.id].fig(A())) : null;
         const orig = s.build;
         s.build = (box, ...rest) => {
@@ -3862,7 +3888,7 @@
   const FRESH_ID = { realized: ['mvrv'], rcap: ['mvrv'], mvrv: ['mvrv'], mvrvz: ['mvrv'], nupl: ['mvrv'], mvrvbands: ['mvrv'], deltatop: ['mvrv'],
     thermocap: ['miners_revenue'], thermomult: ['miners_revenue'], mcapthermo: ['miners_revenue'], nvt: ['tx_volume_usd'], nvts: ['tx_volume_usd'], txvol: ['tx_volume_usd'], avgtx: ['tx_volume_usd', 'n_tx'],
     ntx: ['n_tx'], addresses: ['addresses'], costtx: ['cost_per_tx'], utxo: ['utxo'], blocksize: ['block_size'], metcalfe: ['addresses'], tradevol: ['trade_volume'],
-    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
+    supplyprofit: ['oc_bg'], cddoc: ['oc_bg'], rhodl: ['oc_bg'], hodlwaves: ['oc_bg'], sopr: ['oc_bg'], sthrp: ['oc_bg'], floors: ['oc_bg', 'mvrv'], adrbal: ['adr_bal'], exbal: ['ex_bal'],
     chaintvl: ['oc_chains'], chainfees: ['oc_chains'], chaindex: ['oc_chains'], chainstables: ['oc_chains'], macroboard: ['mx_unrate', 'mx_corecpi', 'mx_t10y2y'], usm2: ['us_m2'], usm1: ['us_m1'], cpi: ['cpi'], gliq: ['us_m2', 'm2_ez', 'm2_cn', 'm2_jp'] };
   const FRESH_ETH = { realized: ['eth_mvrv'], rcap: ['eth_mvrv', 'eth_cap'], mvrv: ['eth_mvrv'], mvrvz: ['eth_mvrv', 'eth_cap'], nupl: ['eth_mvrv'], mvrvbands: ['eth_mvrv'], ntx: ['eth_tx'], addresses: ['eth_aa'], costtx: ['eth_fee'] };
   const FRESH_CAT = { mining: ['hash_rate', 'difficulty', 'miners_revenue'], etf: ['ibit', 'fbtc', 'gbtc'], risk: ['risk', 'price'], macro: ['us_m2'], onchain: ['price'] };

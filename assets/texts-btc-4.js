@@ -1563,6 +1563,27 @@ Limits: free history starts in late 2022, so mainly the current cycle is visible
     `Purpose: know which side of new buyers' cost price is on: one of the simplest, most reliable gauges of a bull or bear market.
 
 What you see: the black line = bitcoin's price. The orange line = the average cost of short-term holders (STH). The green line = the average cost of long-term holders (LTH). Log axis.`);
+  OCE('floors', ['רצפות ותקרות מחיר (מאוזן, ממומש, טרמינלי)', 'Price floors and ceilings (balanced, realized, terminal)'], ['חמש רמות מחיר מבוססות-שרשרת שמסמנות היסטורית תחתיות, קו אמצע ושיאים, מול מחיר ביטקוין.', 'Five on-chain price levels that historically marked bottoms, the midline and tops, against bitcoin\'s price.'],
+    `מה זה: חמש רמות מחיר שמחושבות מהנתונים על השרשרת. המחיר הממומש (Realized) = המחיר הממוצע שבו כל מטבע זז בפעם האחרונה. המחיר המאוזן (Balanced) = המחיר הממומש פחות "מחיר ההעברה" (Transfer, המחיר הטרמינלי חלקי 21), והוא רצפה עמוקה עוד יותר. המחיר הטרמינלי (Terminal) = תקרה שמחושבת מגיל המטבעות שזזו. המחיר של המשקיעים (Investor) והממוצע האמיתי של השוק (True Market Mean) = העלות הממוצעת של מי שקנה בשוק עצמו, בלי מטבעות של כורים ובלי מטבעות שאבדו.
+
+איך קוראים: בכל שוק דובי עד היום (2015, 2018, 2022) התחתית נקבעה אחרי שהמחיר ירד מתחת לממומש ונגע במאוזן או קרוב אליו. בנג'מין כהן מכנה את האזור בין המאוזן לממומש "תהליך התחתית". מעל הממוצע האמיתי של השוק המגמה בריאה; התקרבות לטרמינלי סימנה שיאי מחזור.
+
+קריטריונים להצלחה: המדד "עובד" אם התחתיות הבאות ייבנו שוב בטווח בין המאוזן לממומש, ואם שיאים יופיעו כשהמחיר מתקרב לטרמינלי.
+
+מגבלות: ההיסטוריה החינמית של הטרמינלי, המשקיעים והממוצע האמיתי מתחילה לפני 4 שנים בלבד (BGeometrics), ולכן הגרף מציג בעיקר את המחזור הנוכחי. המחיר המאוזן מחושב אצלנו לפי השיטה הציבורית של David Puell ועשוי להיות שונה מעט מאתרים אחרים.`,
+    `What it is: five price levels computed from on-chain data. The realized price = the average price at which every coin last moved. The balanced price = realized price minus the "transfer price" (terminal price ÷ 21), an even deeper floor. The terminal price = a ceiling computed from the age of coins that moved. The investor price and the True Market Mean = the average cost of those who bought in the market itself, without miners' coins or lost coins.
+
+How to read it: in every bear market so far (2015, 2018, 2022) the bottom formed after price fell below realized and touched, or came near, balanced. Benjamin Cowen calls the zone between balanced and realized the "bottoming process". Above the True Market Mean the trend is healthy; approaching the terminal price marked cycle tops.
+
+Success criteria: it "works" if the next lows again form between balanced and realized, and tops appear as price nears the terminal price.
+
+Limits: free history for terminal, investor and the market mean starts only 4 years ago (BGeometrics), so the chart mainly shows the current cycle. We compute the balanced price with David Puell's public method; it may differ slightly from other sites.`);
+  PRE('floors', `המטרה: לראות במבט אחד היכן המחיר נמצא ביחס לרצפות ולתקרות ההיסטוריות של ביטקוין, ובמיוחד אם נכנסנו ל"תהליך התחתית".
+
+מה רואים בגרף: הקו השחור = מחיר ביטקוין. ירוק = מחיר מאוזן (רצפה). טורקיז = מחיר ממומש. סגול מנוקד = מחיר המשקיעים. כתום = הממוצע האמיתי של השוק. אדום = מחיר טרמינלי (תקרה). ציר לוגריתמי.`,
+    `Purpose: see at a glance where price stands against bitcoin's historical floors and ceilings, and especially whether we are in the "bottoming process".
+
+What you see: the black line = bitcoin's price. Green = balanced price (floor). Teal = realized price. Dotted purple = investor price. Orange = True Market Mean. Red = terminal price (ceiling). Log scale.`);
   // ----- chain activity for BTC / ETH / SOL / BNB (2026-12-02): DefiLlama -----
   const CHL = ['\n\nמקור: DefiLlama (חינמי, בלי מפתח), מתעדכן כל 6 שעות. בגרף יש בחירה בין BTC, ETH, SOL ו-BNB.', '\n\nSource: DefiLlama (free, no key), refreshed every 6 hours. The chart lets you pick BTC, ETH, SOL or BNB.'];
   const CHE = (id, t, d, h, e, ph, pe) => { CYE(id, t, d, h + CHL[0], e + CHL[1]); PRE(id, ph, pe); };
