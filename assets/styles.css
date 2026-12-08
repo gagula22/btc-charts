@@ -773,3 +773,8 @@ html[lang="en"] .ef-bar { direction: ltr; }
 .al-src a { margin-left: 4px; }
 .al-legend { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.65; margin: 8px 0; }
 .mx-score { background: #f8fafc; border-right: 3px solid #ca8a04; padding: 6px 10px; border-radius: 6px; font-size: 13.5px; }
+/* 2026-12-08 (Moshe): long dialogs (alert settings, alert log) scroll inside the window, and the ✕ stays visible at the top */
+.sn-big { padding: 2vh 0; }
+.al-box { max-height: 94vh; overflow-y: auto; overscroll-behavior: contain; }
+.al-box .sn-big-x { position: sticky; top: 0; float: left; z-index: 3; background: #fff; box-shadow: 0 1px 6px rgba(0,0,0,.18); margin: -4px -4px 0 0; }
+html[lang="en"] .al-box .sn-big-x { float: right; }

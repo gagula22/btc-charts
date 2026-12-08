@@ -1238,11 +1238,14 @@
     const show = (lab) => { clearTimeout(tip.__h); tip.innerHTML = alInfoHTML(lab.dataset.info); if (!tip.innerHTML) return; tip.classList.add('on'); const r = lab.getBoundingClientRect(), w = Math.min(440, window.innerWidth - 20);
       tip.style.width = w + 'px'; tip.style.left = Math.max(10, Math.min(window.innerWidth - w - 10, r.left + r.width / 2 - w / 2)) + 'px'; const h = tip.offsetHeight;
       tip.style.top = (r.bottom + h + 8 < window.innerHeight ? r.bottom + 4 : Math.max(6, r.top - h - 4)) + 'px'; };
+    const sc0 = root.querySelector('.al-box'); if (sc0) sc0.addEventListener('scroll', () => tip.classList.remove('on'), { passive: true });
     root.querySelectorAll('[data-info]').forEach((lab) => {
       lab.addEventListener('mouseenter', () => show(lab)); lab.addEventListener('mouseleave', () => { tip.__h = setTimeout(() => tip.classList.remove('on'), 250); });
       const ii = lab.querySelector('.al-i'); if (ii) ii.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); if (tip.classList.contains('on')) tip.classList.remove('on'); else show(lab); });
     });
   }
+  // Esc closes the alert dialogs (2026-12-08)
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') ['al-panel', 'al-log'].forEach((id) => { const m = document.getElementById(id); if (m) m.classList.remove('on'); }); });
   function alertsPanel() {
     const he = lang() === 'he', c = alCfg();
     let m = document.getElementById('al-panel');
