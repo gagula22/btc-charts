@@ -1604,6 +1604,22 @@
 
   // ---------- always-visible part of the home dashboard: snapshot strip (BTC) + netflow, stablecoins, Coinbase premium ----------
   let mainTimer = null;
+  // home dashboard card (2026-12-08, Moshe approved item 9): how many of Cowen's bottom conditions hold now (5 long-term + 7 medium-term); click → snapshot.html#cowen
+  function cowenCard(B) {
+    const c = document.querySelector('[data-card="cowen"]'); if (!c) return;
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), z = c.querySelector('.z');
+    if (!c.dataset.linked) { c.dataset.linked = '1'; c.tabIndex = 0; c.style.cursor = 'pointer'; c.title = W('לחץ ללוח המלא של כהן בתמונת המצב', 'Click for Cowen\'s full board in the snapshot');
+      const go = () => { location.href = 'snapshot.html#cowen'; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); }
+    if (!B) { c.querySelector('.v').textContent = '…'; z.textContent = W('נטען (ביטקוין בלבד)', 'Loading (bitcoin only)'); return; }
+    const met = B.longMet + B.midMet, all = B.longN + B.midN, f = met / all;
+    const ph = met >= 10 ? W('תחתית מתקדמת', 'advanced bottom') : met >= 7 ? W('"תהליך התחתית"', 'the "bottoming process"') : met >= 4 ? W('אזור זול, בלי אישור לתחתית', 'cheap zone, no bottom confirmation') : W('מעט תנאי תחתית', 'few bottom conditions');
+    c.querySelector('.v').textContent = met + '/' + all;
+    z.textContent = ph + W(' · טווח ארוך ', ' · long term ') + B.longMet + '/' + B.longN + W(' · טווח בינוני ', ' · medium term ') + B.midMet + '/' + B.midN;
+    z.className = 'z ' + (met >= 7 ? 'zok' : 'zneu');
+    let vis = c.querySelector('.vis'); if (!vis) { vis = document.createElement('div'); vis.className = 'vis'; c.insertBefore(vis, z); }
+    vis.innerHTML = '<div class="pbar"><span style="width:' + (f * 100).toFixed(1) + '%;background:' + (met >= 10 ? '#15803d' : met >= 7 ? '#16a34a' : met >= 4 ? '#ca8a04' : '#9ca3af') + '"></span></div>';
+    c.classList.toggle('c-ok', met >= 7);
+  }
   async function paintMain(force) {
     const strip = document.getElementById('snap-strip'); if (!strip) return;
     const he = lang() === 'he';
@@ -1615,6 +1631,7 @@
     strip.querySelectorAll('.sn-seg button').forEach((bt) => { bt.classList.toggle('on', bt.dataset.a === A); bt.addEventListener('click', () => setMainAsset(bt.dataset.a)); });
     paintEthCards(res);
     try { alertsFromSnapshot(res); } catch (e) { console.warn(e); }
+    try { cowenCard(res.cowen || lastCowen); } catch (e) { console.warn(e); }
     const D = res.D, d1 = res.tfs[1], g = (id) => d1.sigs.find((x) => x.id === id);
     const nf = g('nf7');
     if (nf && D.cm) {

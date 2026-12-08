@@ -3048,6 +3048,7 @@
 
       // 8) realized loss (BGeometrics free): USD lost by coins sold below their cost, per day — capitulation spikes
       const rlS = () => { const s = ocS('rl', (v) => (fin(v) ? Math.abs(v) : NaN)); /* BGeometrics gives losses as negative numbers */ if (!s.x.length) return null; const m7 = ocMA(s, 7); return { x: s.x, y: s.y, m7: m7.y || m7 }; };
+      window.__ocFn = { floorS, rlS, ocS }; // the home-page cards (floors / realized loss / ETF flows) read the same series as the charts
       add('onchain', 'rloss', null);
       withBox('rloss', () => {
         const R = rlS(); if (!R) return null; const X = R.x.map((t) => new Date(t * 1000));
@@ -4298,7 +4299,7 @@
     let sp = c.querySelector('.sp'); if (!sp) { sp = el('div', 'sp'); c.append(sp); }
     sp.innerHTML = o.spark ? sparkSVG(o.spark, o.zone === 'ok' ? ZC.g : o.zone === 'bad' ? ZC.r : '#f7931a') : '';
     c.classList.toggle('c-ok', o.zone === 'ok'); c.classList.toggle('c-bad', o.zone === 'bad');
-    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk', macro: 'macroboard', breadth: 'breadth' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
+    if (!c.dataset.linked) { c.dataset.linked = '1'; const id = { mayer: 'mayer', mvrv: 'mvrv', mvrvz: 'mvrvz', nupl: 'nupl', puell: 'puell', pl: 'powerlaw', pi: 'pi', wma: 'wma200', rsiw: 'rsiw', halving: 'halvingprog', exbal: 'exbal', thermo: 'mcapthermo', s2fdef: 's2fratio', heat200: 'heat200', s2f: 's2f', hashrate: 'hash', adrbal: 'adrbal', efloor: 'efloor', risk: 'risk', macro: 'macroboard', breadth: 'breadth', floors: 'floors', rloss: 'rloss', etfflow: 'etfflow' }[key]; if (id) { c.dataset.tipId = id; c.tabIndex = 0; const go = () => { if (window.__cardAsset === 'ETH' && ETH_OWNED.has(key)) location.href = 'snapshot.html?a=ETH#tf-w1'; else location.hash = '#c-' + id; }; c.addEventListener('click', go); c.addEventListener('keydown', (e) => { if (e.key === 'Enter') go(); }); } }
   }
   // market breadth card (2026-12-08, Moshe): % of ~60 large coins above their 200-day average + the coins that qualify; click → the breadth chart with the full list
   function breadthCard() {
@@ -4328,6 +4329,44 @@
   function keepOpenHTML(node, h) {
     if (!h || node.__lastH === h) return; const open = [...node.querySelectorAll('details')].map((d) => d.open);
     node.innerHTML = h; node.__lastH = h; node.querySelectorAll('details').forEach((d, i) => { if (open[i]) d.open = true; });
+  }
+  // on-chain cards (2026-12-08, Moshe approved items 6–8 of the dashboard research): price floors, realized loss, ETF flows — data/oc_bg.json
+  function ocCards(price) {
+    const F = window.__ocFn, he = I.lang === 'he';
+    if (!F || !window.__ocBg) { ['floors', 'rloss', 'etfflow'].forEach((k) => setCard(k, '…')); if (window.__ocBgP && !window.__ocWait) { window.__ocWait = 1; window.__ocBgP.then(() => updateCards()); } return; }
+    const u = (v) => (fin(v) ? '$' + (v >= 1e4 ? (v / 1e3).toFixed(1) + 'K' : Math.round(v).toLocaleString('en-US')) : '—'), last = (q) => (q && q.y && q.y.length ? q.y[q.y.length - 1] : NaN);
+    // floors: price against realized price, with balanced (deepest floor), short-term holder cost basis and True Market Mean
+    try {
+      const X = F.floorS(), rp = last(X.rp), bal = last(X.bal), tmm = last(X.tmm), sth = last(F.ocS('sthrp')), r = price / rp;
+      if (fin(r)) {
+        const pos = price < bal ? (he ? 'מתחת לרצפה המאוזנת: אזור התחתיות העמוק ביותר' : 'below the balanced floor: the deepest bottom zone')
+          : price < rp ? (he ? 'מתחת לממומש: "תהליך התחתית"' : 'below realized: the "bottoming process"')
+          : fin(sth) && price < sth ? (he ? 'מעל הממומש, מתחת לעלות הקונים האחרונים' : 'above realized, below recent buyers\' cost')
+          : price < tmm ? (he ? 'מעל עלות הקונים האחרונים' : 'above recent buyers\' cost') : (he ? 'מעל ממוצע השוק: מגמה בריאה' : 'above the market mean: healthy trend');
+        const lv = (he ? 'ממומש ' : 'realized ') + u(rp) + (he ? ' · מאוזן ' : ' · balanced ') + u(bal) + (fin(sth) ? ' · STH ' + u(sth) : '') + (he ? ' · ממוצע שוק ' : ' · mean ') + u(tmm) + (fin(state.efNow) ? (he ? ' · עלות כרייה ' : ' · mining cost ') + u(state.efNow) : '');
+        const sp = X.rp.x.slice(-365).map((t, i, a) => at(state.d.P, t) / X.rp.y[X.rp.y.length - a.length + i]);
+        setCard('floors', { value: (r >= 1 ? '+' : '−') + Math.abs((r - 1) * 100).toFixed(0) + '%', text: pos + ' · ' + lv,
+          zone: price < rp ? 'ok' : fin(tmm) && price > tmm * 1.5 ? 'bad' : '', gauge: [r, 0.5, 2.5, [[fin(bal) ? Math.max(0.55, bal / rp) : 0.75, '#2563eb'], [1, ZC.g], [1.5, ZC.y], [2, ZC.o], [2.5, ZC.r]]], spark: sp });
+      } else setCard('floors', '—');
+    } catch (e) { console.warn(e); setCard('floors', '—'); }
+    // realized loss: 7-day average vs its 1-year median (3× and more = capitulation)
+    try {
+      const R = F.rlS(); if (!R) throw new Error('no rl');
+      const n = R.x.length, v7 = R.m7[n - 1], yr = R.m7.slice(Math.max(0, n - 365), n - 1).filter(fin).sort((a, b) => a - b), med = yr[yr.length >> 1], m = v7 / med;
+      const l30 = R.m7.slice(-30).filter(fin), pk = l30.length ? Math.max(...l30) / med : NaN, big = (v) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : '$' + Math.round(v / 1e6) + 'M');
+      const ph = m >= 3 ? (he ? 'כניעה: מחזיקים מוכרים בהפסד חריג' : 'capitulation: holders selling at an extreme loss') : m >= 1.5 ? (he ? 'הפסדים גבוהים מהרגיל' : 'losses above normal') : (he ? 'אין גל מכירות בהפסד' : 'no loss-selling wave');
+      setCard('rloss', { value: '×' + m.toFixed(1), text: ph + ' · ' + big(v7) + (he ? ' ביום (ממוצע שבוע)' : ' a day (weekly avg)') + (fin(pk) && pk >= 3 && m < 3 ? (he ? ' · שיא החודש פי ' : ' · month peak ×') + pk.toFixed(1) : ''),
+        zone: m >= 3 ? 'ok' : '', gauge: [Math.min(m, 6), 0, 6, [[0.7, ZC.lg], [1.5, ZC.y], [3, ZC.o], [6, ZC.g]]], spark: R.m7.slice(-365).filter(fin) });
+    } catch (e) { setCard('rloss', '—'); }
+    // spot ETF flows: last 21 trading days (BTC), last week and the current streak
+    try {
+      const f = F.ocS('etff'); if (!f.y.length) throw new Error('no etf'); const n = f.y.length, sum = (k) => f.y.slice(Math.max(0, n - k)).reduce((a, b) => a + b, 0), d1 = f.y[n - 1], w = sum(5), m = sum(21);
+      let st = 0; for (let i = n - 1; i >= 0 && Math.sign(f.y[i]) === Math.sign(d1); i--) st++;
+      const b = (v) => (v >= 0 ? '+' : '−') + Math.abs(Math.round(v)).toLocaleString('en-US');
+      let cum = 0; const sp = f.y.slice(-120).map((v) => (cum += v));
+      setCard('etfflow', { value: b(m) + ' BTC', text: (m >= 0 ? (he ? 'המוסדיים קונים' : 'institutions buying') : (he ? 'המוסדיים מוכרים' : 'institutions selling')) + (he ? ' · שבוע ' : ' · week ') + b(w) + ' · ' + st + (he ? (d1 >= 0 ? ' ימי כניסות ברצף' : ' ימי יציאות ברצף') : (d1 >= 0 ? ' days of inflows in a row' : ' days of outflows in a row')),
+        zone: m > 0 ? 'ok' : m < 0 ? 'bad' : '', spark: sp });
+    } catch (e) { setCard('etfflow', '—'); }
   }
   function lastFin(arr) { if (!arr) return NaN; for (let i = arr.length - 1; i >= 0; i--) if (fin(arr[i])) return arr[i]; return NaN; }
   function updateCards() {
@@ -4403,6 +4442,7 @@
         setCard('efloor', { value: usd(fl), text: (r >= 1 ? (he ? 'המחיר ' + pctFmt(r - 1, 1) + ' מעל העלות' : 'Price ' + pctFmt(r - 1, 1) + ' above the cost') : (he ? 'המחיר ' + pctFmt(1 - r, 1).replace('+', '') + ' מתחת לעלות: כורים מפסידים' : 'Price ' + pctFmt(1 - r, 1).replace('+', '') + ' below the cost: miners lose')),
           zone: r < 1.15 ? 'ok' : r > 3 ? 'bad' : '', gauge: [r, 0, 4, [[1, ZC.g], [1.5, ZC.lg], [2.5, ZC.y], [3, ZC.o], [4, ZC.r]]],
           spark: last365(d.c.difficulty, d.c.difficulty.v.map((_, i) => at(d.P, tAt(d.c.difficulty, i)) / ef.v[i])) }); } else setCard('efloor', '—'); }
+    try { ocCards(price); } catch (e) { console.warn(e); } // after the electricity floor: the floors card shows it too
     // risk model card (data/risk_sum.json + risk_meta.json)
     { const R = d.c.risk_sum, v = R ? lastFin(R.v) : NaN, m = window.__riskMeta;
       if (fin(v)) { const he = I.lang === 'he', b = v < 0.2 ? 0 : v < 0.4 ? 1 : v < 0.6 ? 2 : v < 0.8 ? 3 : 4;
