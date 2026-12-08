@@ -58,8 +58,11 @@
       const vol = grp.reduce((s0, x) => s0 + x.qv, 0);
       grp.forEach((x) => { x.newPos = (x.newPos || 0) + (vol > 0 ? d * x.qv / vol : d / grp.length); });
     }
-    // candles older than Binance's 30-day OI history: 10% of the candle's volume
-    c.forEach((x) => { if (x.newPos == null) x.newPos = x.qv * 0.1; });
+    // candles older than Binance's 30-day OI history (3M, 6M): their volume × the OI-to-volume ratio of the candles that do have OI,
+    // so old and new levels are on the same scale (a flat 10% of volume made old levels ~10× too strong); 10% only if no OI at all
+    const has = c.filter((x) => x.newPos != null), qa = has.reduce((s0, x) => s0 + x.qv, 0), na = has.reduce((s0, x) => s0 + x.newPos, 0);
+    const k = has.length >= 5 && qa > 0 ? na / qa : 0.1;
+    c.forEach((x) => { if (x.newPos == null) x.newPos = x.qv * k; });
     return c;
   }
 
