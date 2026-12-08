@@ -156,9 +156,11 @@
   async function loadLev() {
     const s = $('lq-lev-status'); s.textContent = W('מעדכן…', 'Updating…');
     try {
-      const [tick, prem] = await Promise.all([j(F + '/fapi/v1/ticker/24hr'), j(F + '/fapi/v1/premiumIndex'), loadMcap()]);
+      const [tick, prem, , info] = await Promise.all([j(F + '/fapi/v1/ticker/24hr'), j(F + '/fapi/v1/premiumIndex'), loadMcap(), lev.info ? Promise.resolve(lev.info) : j(F + '/fapi/v1/exchangeInfo').catch(() => null)]);
+      // crypto coins only: Binance also lists stock / metal / oil perpetuals (NVDA, TSLA, XAG, CL…)
+      if (info && info.symbols) { lev.info = info; lev.coinSet = new Set(info.symbols.filter((x) => x.contractType === 'PERPETUAL' && x.quoteAsset === 'USDT' && (!x.underlyingType || x.underlyingType === 'COIN')).map((x) => x.symbol)); }
       const pm = {}; prem.forEach((p) => { pm[p.symbol] = p; });
-      const top = tick.filter((t) => /USDT$/.test(t.symbol) && pm[t.symbol] && !/^(USDC|FDUSD|TUSD|BUSD|DAI)USDT$/.test(t.symbol)).sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, 40);
+      const top = tick.filter((t) => /USDT$/.test(t.symbol) && pm[t.symbol] && (!lev.coinSet || lev.coinSet.has(t.symbol)) && !/^(USDC|FDUSD|TUSD|BUSD|DAI)USDT$/.test(t.symbol)).sort((a, b) => b.quoteVolume - a.quoteVolume).slice(0, 40);
       const rows = await pool(top, 8, async (t) => {
         const sym = t.symbol, mark = +pm[sym].markPrice;
         const [oi, hist, ls] = await Promise.all([j(F + '/fapi/v1/openInterest?symbol=' + sym), j(F + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=25').catch(() => []), j(F + '/futures/data/globalLongShortAccountRatio?symbol=' + sym + '&period=5m&limit=1').catch(() => [])]);

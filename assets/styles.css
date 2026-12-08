@@ -887,3 +887,5 @@ a.seg { text-decoration: none; display: inline-block; }
 .lq-explain { background: #fff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 8px 14px; }
 a.seg { text-decoration: none; }
 .lq-table td, .lq-tot b, .lq-tot em { unicode-bidi: plaintext; }
+.hm-mean { display: block; margin-top: 6px; padding: 8px 10px; background: #fff8ec; border: 1px solid #f3e1c0; border-radius: 8px; color: #3b2f22; font-size: 13.5px; line-height: 1.6; }
+.hm-groups + .hm-presets { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid #eef0f3; }
