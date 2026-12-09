@@ -15,6 +15,7 @@ import functools
 import http.server
 import json
 import os
+import re
 import socketserver
 import sys
 import threading
@@ -178,6 +179,20 @@ table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;
 <div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום ראשון בערב.' if kind == 'weekly' else 'נוצר אוטומטית כל ערב ב-20:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
 
 
+def alerts_index():
+    """alerts/index.html: list of every daily alerts page, newest first (reachable from the site's top menu)."""
+    d = os.path.join(ROOT, "alerts")
+    days = sorted((f[:-5] for f in os.listdir(d) if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.html", f)), reverse=True)
+    li = "".join(f"<li><a href='{x}.html'>🔔 התראות {x[8:10]}.{x[5:7]}.{x[:4]}</a></li>" for x in days) or "<li>עוד אין דפים.</li>"
+    wk = "<p><a href='../weekly.html'>📅 הסיכום השבועי האחרון ›</a></p>" if os.path.exists(os.path.join(ROOT, "weekly.html")) else ""
+    html = f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ארכיון ההתראות היומיות</title>
+<style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.7}}main{{max-width:980px;margin:24px auto;padding:0 14px}}.box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}a{{color:#9a3412}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;margin-left:8px}}</style></head>
+<body><main><div class="top"><a href="../index.html">ראשי</a><a href="../snapshot.html#cowen">תמונת מצב</a><a href="../videos/">סיכומי סרטונים</a></div>
+<h1>🔔 ארכיון ההתראות היומיות</h1><div class="box">{wk}<ol>{li}</ol></div><p style="color:#6b7280;font-size:13px">דף חדש נוצר אוטומטית כל ערב ב-20:00 (אותו תוכן שנשלח במייל). לא ייעוץ השקעות.</p></main></body></html>"""
+    with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
+        f.write(html)
+
+
 def main(argv):
     now = dt.datetime.now(IL)
     state, log, meta = jload(STATE, {}), jload(LOG, []), jload(META, {})
@@ -211,6 +226,7 @@ def main(argv):
         page = f"alerts/{today}.html"
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
             f.write(weekly_page(list(reversed(day)), summ, now, kind="daily"))
+        alerts_index()
         body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", "## 🔔 ההתראות מאז המייל הקודם"]
         if not day:
             body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
