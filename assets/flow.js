@@ -374,6 +374,8 @@
   }
 
   function start() {
+    const q = new URLSearchParams(location.search); // links from the snapshot / alerts: flow.html?s=BTCUSDT&tf=1d
+    if (/^[A-Z0-9]{5,20}$/.test(q.get('s') || '')) S.sym = q.get('s'); if (TF[q.get('tf')]) S.tf = q.get('tf');
     I.apply(); bar(); help(); resize(); hint(); loadAll();
     setInterval(live, 10000);
     document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); I.apply(); bar(); help(); anchorList(); readouts(); }));

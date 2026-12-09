@@ -63,7 +63,7 @@
   function pivots(c, k) { const lo = [], hi = []; for (let i = k; i < c.length - k; i++) { let isL = true, isH = true; for (let j = i - k; j <= i + k; j++) { if (c[j].l < c[i].l) isL = false; if (c[j].h > c[i].h) isH = false; } if (isL) lo.push(c[i].l); if (isH) hi.push(c[i].h); } return { lo, hi }; }
 
   // ---------- data ----------
-  async function klines(sym, iv, n) { const k = await getJSON(SPOT + '/api/v3/klines?symbol=' + sym + '&interval=' + iv + '&limit=' + n); return k.map((x) => ({ t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[7] })); }
+  async function klines(sym, iv, n) { const k = await getJSON(SPOT + '/api/v3/klines?symbol=' + sym + '&interval=' + iv + '&limit=' + n); return k.map((x) => ({ t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[7], tb: +x[10] })); } // v = quote volume, tb = taker-buy quote volume (for CVD)
   async function cmSeries(asset) {
     const u = CM + '?assets=' + asset + '&metrics=FlowInExNtv,FlowOutExNtv,SplyExNtv,CapMVRVCur,CapMrktCurUSD,PriceUSD&frequency=1d&page_size=10000&start_time=2010-01-01';
     const rows = []; let url = u, pages = 0;
@@ -589,6 +589,47 @@
     const sup = fin(below[0]) ? below[0] : p - 2 * a, res = fin(above[0]) ? above[0] : p + 2 * a;
     return { p, atr: a, sup, sup2: below.find((x) => x < sup - a), res, res2: above.find((x) => x > res + a) };
   }
+  // ---------- order-flow signals (same math as flow.html) ----------
+  // CVD: aggressive buys minus aggressive sells over the last n candles, against the price move
+  function sigCvd(k, n, w, tfk, lbl) {
+    if (!k || k.length < n + 1 || !k.some((x) => x.tb > 0)) return null;
+    const last = k.slice(-n), d = last.reduce((p, x) => p + (2 * x.tb - x.v), 0), vol = last.reduce((p, x) => p + x.v, 0), sh = vol ? d / vol : 0, chg = k[k.length - 1].c / k[k.length - 1 - n].c - 1;
+    let s, txt;
+    if (chg > 0.005 && sh < -0.02) { s = -1; txt = L(`ב-${n} הנרות האחרונים (${lbl[0]}) המחיר עלה ${pct(chg)} אבל המוכרים האגרסיביים היו חזקים יותר (דלתא ${pct(sh)} מהנפח): סטייה דובית — עלייה בלי קונים אמיתיים.`, `Over the last ${n} candles (${lbl[1]}) price rose ${pct(chg)} but aggressive sellers were stronger (delta ${pct(sh)} of volume): bearish divergence — a rise without real buyers.`); }
+    else if (chg < -0.005 && sh > 0.02) { s = 1; txt = L(`המחיר ירד ${pct(chg)} למרות שהקונים האגרסיביים היו חזקים יותר (דלתא ${pct(sh)}): ספיגה — מישהו גדול קונה בפקודות ממתינות. סימן צבירה אם המחיר מפסיק לרדת.`, `Price fell ${pct(chg)} although aggressive buyers were stronger (delta ${pct(sh)}): absorption — a large buyer soaks up selling. An accumulation sign if price stops falling.`); }
+    else { s = sh > 0.03 ? 1 : sh < -0.03 ? -1 : 0; txt = L(`דלתא נטו ${pct(sh)} מהנפח ב-${n} הנרות האחרונים, המחיר ${pct(chg)}: ${s > 0 ? 'הקונים האגרסיביים שולטים' : s < 0 ? 'המוכרים האגרסיביים שולטים' : 'אין צד שולט'}.`, `Net delta ${pct(sh)} of volume over ${n} candles, price ${pct(chg)}: ${s > 0 ? 'aggressive buyers in control' : s < 0 ? 'aggressive sellers in control' : 'no side in control'}.`); }
+    let cum = 0; const sp = k.slice(-60).map((x) => (cum += 2 * x.tb - x.v));
+    return S({ id: 'cvd', name: L('CVD — זרימת קונים/מוכרים', 'CVD — buyer/seller flow'), val: pct(sh), s, w, txt, spark: sp, sparkRef: [0], link: 'flow:' + tfk });
+  }
+  // Volume profile of the last n candles: is price above, inside or below the 70% value area?
+  function vprof(k, rows) {
+    let lo = Infinity, hi = -Infinity; k.forEach((b) => { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); });
+    const st = (hi - lo) / rows || 1, t = new Array(rows).fill(0);
+    k.forEach((b) => { const a = Math.max(0, Math.min(rows - 1, Math.floor((b.l - lo) / st))), z = Math.max(0, Math.min(rows - 1, Math.floor((b.h - lo) / st))); for (let r = a; r <= z; r++) t[r] += b.v / (z - a + 1); });
+    let poc = 0; t.forEach((v, i) => { if (v > t[poc]) poc = i; }); const all = t.reduce((p, q) => p + q, 0); let a = poc, z = poc, ins = t[poc];
+    while (ins < all * 0.7 && (a > 0 || z < rows - 1)) { const dn = a > 0 ? t[a - 1] : -1, up = z < rows - 1 ? t[z + 1] : -1; if (up >= dn) ins += t[++z]; else ins += t[--a]; }
+    return { poc: lo + (poc + 0.5) * st, vah: lo + (z + 1) * st, val: lo + a * st };
+  }
+  function sigVProfile(k, n, w, tfk, lbl) {
+    if (!k || k.length < n) return null;
+    const V = vprof(k.slice(-n), 50), p = k[k.length - 1].c, s = p > V.vah ? 1 : p < V.val ? -1 : 0;
+    const txt = s > 0 ? L(`המחיר מעל אזור הערך של ${n} הנרות האחרונים (${lbl[0]}; VAH ${usd0(V.vah)}): השוק מקבל מחירים גבוהים יותר. כל עוד הוא נשאר מעל — חוזק; חזרה מתחת ל-VAH = פריצה שנכשלה, ויעד ה-POC ${usd0(V.poc)}.`, `Price is above the ${n}-candle value area (${lbl[1]}; VAH ${usd0(V.vah)}): the market accepts higher prices. Holding above = strength; back below VAH = failed breakout, POC ${usd0(V.poc)} the target.`)
+      : s < 0 ? L(`המחיר מתחת לאזור הערך (VAL ${usd0(V.val)}): חולשה. חזרה מהירה מעל VAL היא לרוב Spring, ויעד ה-POC ${usd0(V.poc)}.`, `Price is below the value area (VAL ${usd0(V.val)}): weakness. A quick reclaim of VAL is often a Spring, with the POC ${usd0(V.poc)} as target.`)
+        : L(`המחיר בתוך אזור הערך (${usd0(V.val)}–${usd0(V.vah)}), ה-POC ב-${usd0(V.poc)}: שיווי משקל. הקצוות הם התמיכה וההתנגדות של הטווח.`, `Price is inside the value area (${usd0(V.val)}–${usd0(V.vah)}), POC at ${usd0(V.poc)}: balance. The edges are the range's support and resistance.`);
+    return S({ id: 'vprof', name: L('פרופיל נפח: מיקום מול אזור הערך', 'Volume profile: price vs value area'), val: pct(p / V.poc - 1), s, w, txt, lv: [V.poc, V.vah, V.val], link: 'flow:' + tfk });
+  }
+  // Anchored VWAP from the range low and the range high (the last `look` candles): where is price vs the buyers' average cost?
+  function avw(k, i0) { let v = 0, pv = 0, p2 = 0; for (let i = i0; i < k.length; i++) { const p = (k[i].h + k[i].l + k[i].c) / 3; v += k[i].v; pv += p * k[i].v; p2 += p * p * k[i].v; } const m = pv / v; return { m, sd: Math.sqrt(Math.max(0, p2 / v - m * m)) }; }
+  function sigAvwap(k, look, w, tfk, lbl) {
+    if (!k || k.length < 20) return null;
+    const st = Math.max(0, k.length - look); let iL = st, iH = st; for (let i = st; i < k.length; i++) { if (k[i].l < k[iL].l) iL = i; if (k[i].h > k[iH].h) iH = i; }
+    const p = k[k.length - 1].c, A = avw(k, iL), B = avw(k, iH), zA = A.sd ? (p - A.m) / A.sd : 0;
+    const aboveL = p > A.m, aboveH = p > B.m, s = aboveL && aboveH ? (zA > 2 ? 1 : 2) : aboveL ? 1 : aboveH ? 0 : -2;
+    const dL = new Date(k[iL].t * 1000).toLocaleDateString('he-IL'), dH = new Date(k[iH].t * 1000).toLocaleDateString('he-IL');
+    const txt = L(`VWAP מהשפל (${dL}) ב-${usd0(A.m)} — המחיר ${aboveL ? 'מעליו' : 'מתחתיו'} (${zA >= 0 ? '+' : ''}${zA.toFixed(1)}σ); VWAP מהשיא (${dH}) ב-${usd0(B.m)} — המחיר ${aboveH ? 'מעליו' : 'מתחתיו'}. ${aboveL && aboveH ? 'גם הקונים מהשפל וגם מהשיא ברווח: השוק חזק' + (zA > 2 ? ', אבל מתוח מעל +2σ.' : '.') : aboveL ? 'הקונים מהשפל ברווח אבל מי שקנה מהשיא עוד בהפסד: VWAP מהשיא הוא ההתנגדות הבאה.' : aboveH ? 'מצב חריג: מתחת ל-VWAP מהשפל.' : 'גם הקונים מהשפל בהפסד: חולשה, ה-VWAP מהשפל הוא התנגדות.'}`,
+      `VWAP from the low (${dL}) at ${usd0(A.m)} — price ${aboveL ? 'above' : 'below'} (${zA >= 0 ? '+' : ''}${zA.toFixed(1)}σ); VWAP from the high (${dH}) at ${usd0(B.m)} — price ${aboveH ? 'above' : 'below'}. ${aboveL && aboveH ? 'Buyers from both the low and the high are in profit: strong' + (zA > 2 ? ', but stretched above +2σ.' : '.') : aboveL ? 'Buyers from the low are in profit, those from the high still at a loss: the VWAP from the high is the next resistance.' : aboveH ? 'Unusual: below the VWAP from the low.' : 'Even buyers from the low are under water: weakness; the VWAP from the low is resistance.'}`);
+    return S({ id: 'avwap', name: L('VWAP מעוגן (משפל ומשיא הטווח, ' + lbl[0] + ')', 'Anchored VWAP (from range low and high, ' + lbl[1] + ')'), val: pct(p / A.m - 1), s, w, txt, lv: [A.m, B.m], link: 'flow:' + tfk });
+  }
   function evaluate(tf, sigs, lv) {
     sigs = sigs.filter(Boolean);
     const W = sigs.reduce((p, x) => p + x.w * 2, 0), sc = sigs.reduce((p, x) => p + x.w * x.s, 0) / (W || 1);
@@ -719,18 +760,18 @@
     const D = await gather(A, force);
     const zx = D.liq ? [D.liq.above[0] && D.liq.above[0].p, D.liq.below[0] && D.liq.below[0].p] : [];
     const m4 = sigMaStack(D.k4, [['e', 20], ['e', 50], ['e', 200]], TF.h4.lbl, 2);
-    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1), sigWyckoff(D.k4, TF.h4.lbl, 1.5)],
+    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1), sigWyckoff(D.k4, TF.h4.lbl, 1.5), sigCvd(D.k4, 30, 1, '4h', TF.h4.lbl), sigVProfile(D.k4, 180, 1, '4h', TF.h4.lbl), sigAvwap(D.k4, 180, 1, '4h', TF.h4.lbl)],
       levelsFor(D.k4, 3, m4.lv.concat(zx), 120));
     const md = sigMaStack(D.k1, [['s', 50], ['s', 200]], TF.d1.lbl, 2);
     const cl1 = D.k1.map((k) => k.c), ma50 = sma(cl1, 50), ma200 = sma(cl1, 200), gc = lastF(ma50) > lastF(ma200);
     md.txt = [md.txt[0] + (gc ? ' ממוצע 50 מעל ממוצע 200 (Golden Cross).' : ' ממוצע 50 מתחת לממוצע 200 (Death Cross).'), md.txt[1] + (gc ? ' The 50-day is above the 200-day (golden cross).' : ' The 50-day is below the 200-day (death cross).')];
     if (md.s === 2 && !gc) md.s = 1; if (md.s === -2 && gc) md.s = -1;
     const bb = sigBoll(D.k1, 1, 'boll');
-    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5), sigWyckoff(D.k1, TF.d1.lbl, 1.5)],
+    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5), sigWyckoff(D.k1, TF.d1.lbl, 1.5), sigCvd(D.k1, 30, 1, '1d', TF.d1.lbl), sigVProfile(D.k1, 120, 1, '1d', TF.d1.lbl), sigAvwap(D.k1, 365, 1.25, '1d', TF.d1.lbl)],
       levelsFor(D.k1, 5, md.lv.concat(bb.lv), 200));
     const bm = sigBullBand(D.kw, 2);
     const w50 = sigWma(D.kw, 50, 1, null), w200 = sigWma(D.kw, 200, 1, D.A === 'BTC' ? 'wma200' : null);
-    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1), sigRiskSum(D, 1.25), sigFloors(D, 1.25), sigCapVol(D, 0.75)],
+    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1), sigRiskSum(D, 1.25), sigFloors(D, 1.25), sigCapVol(D, 0.75), sigAvwap(D.kw, 208, 1.25, '1w', TF.w1.lbl)],
       levelsFor(D.kw, 3, bm.lv.concat(w50 ? w50.lv : [], w200 ? w200.lv : []), 150));
     const out = { A, D, tfs: [h4, d1, w1], at: D.at };
     try { out.cowen = cowenBoard(D); } catch (e) { console.warn('cowen', e); out.cowen = null; }
@@ -787,7 +828,7 @@
     { displayModeBar: false, responsive: true });
   }
   const NEUTRAL = new Set(['fng', 'tetheryoy', 'gliq', 'dxy', 'liqheat', 'dominance', 'halvingprog']); // charts that are not BTC-specific
-  function chartLink(id, A) { return id && (A === 'BTC' || NEUTRAL.has(id)) ? 'index.html#c-' + id : ''; }
+  function chartLink(id, A) { if (id && id.startsWith('flow:')) return 'flow.html?s=' + A + 'USDT&tf=' + id.slice(5); return id && (A === 'BTC' || NEUTRAL.has(id)) ? 'index.html#c-' + id : ''; }
   function plainSummary(res) {
     const he = lang() === 'he', lines = [(he ? 'תמונת מצב ' : 'Snapshot ') + res.A + ' · ' + res.at.toLocaleString(he ? 'he-IL' : 'en-GB')];
     res.tfs.forEach((R) => { lines.push(''); lines.push('■ ' + tr(R.tf.name) + ': ' + tr(BIAS[R.bias]) + ' (' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + ')'); lines.push(summary(R, res.A)); });
@@ -907,6 +948,10 @@
   };
   const site = (id, he0, en0) => [L(he0, en0), 'index.html#c-' + id];
   const ALMETA = {
+    avwap: { t: 2, info: L('המחיר חוצה את ה-VWAP המעוגן משיא 4 השנים או משפל 4 השנים (נרות שבועיים).\nלמה: VWAP מעוגן הוא מחיר העלות הממוצע של כל מי שקנה מאז השיא או השפל. מעליו הקונים האלה ברווח ומגינים עליו (תמיכה), מתחתיו הם בהפסד ומוכרים כשהמחיר חוזר אליו (התנגדות).\nמה זה מסמן: ↑ חזרה מעל ה-VWAP מהשיא = מי שקנה בשיא כבר לא בהפסד, אחד הסימנים החזקים שהשוק הדובי נגמר. ↓ ירידה מתחת ל-VWAP מהשפל = גם הקונים מהתחתית בהפסד: חולשה.', 'Price crosses the anchored VWAP from the 4-year high or the 4-year low (weekly candles).\nWhy: an anchored VWAP is the average cost of everyone who bought since that high or low. Above it those buyers are in profit and defend it (support); below it they are at a loss and sell into it (resistance).\nWhat it signals: ↑ reclaiming the VWAP from the high = top buyers are no longer at a loss, one of the strongest signs a bear market is over. ↓ losing the VWAP from the low = even bottom buyers are under water: weakness.'),
+      src: [[L('נפח וזרימה · VWAP מעוגן', 'Volume & flow · anchored VWAP'), 'flow.html?tf=1w'], SRC.bn || ['Binance', 'https://www.binance.com/']] },
+    cvdflow: { t: 3, info: L('סטייה בין המחיר ל-CVD היומי (30 ימים): המחיר עלה אבל המוכרים האגרסיביים חזקים יותר, או המחיר ירד אבל הקונים האגרסיביים חזקים יותר.\nלמה: CVD מראה מי באמת דוחף את המחיר. עלייה בלי קונים אגרסיביים נוטה להיכשל; ירידה שהקונים "סופגים" היא ספיגה בסגנון וויקוף.\nמה זה מסמן: ↓ סטייה דובית = אזהרה שהעלייה חלשה. ↑ ספיגה = סימן לצבירה אם המחיר מפסיק לרדת.', 'A divergence between price and the daily CVD (30 days): price rose but aggressive sellers were stronger, or price fell but aggressive buyers were stronger.\nWhy: CVD shows who really pushes price. A rise without aggressive buyers tends to fail; a fall that buyers absorb is Wyckoff-style absorption.\nWhat it signals: ↓ bearish divergence = a warning the rise is weak. ↑ absorption = an accumulation sign if price stops falling.'),
+      src: [[L('נפח וזרימה · CVD', 'Volume & flow · CVD'), 'flow.html?tf=1d'], SRC.bn || ['Binance', 'https://www.binance.com/']] },
     stage: { t: 1, info: L('מונה 12 תנאי התחתית של בנג\'מין כהן (סיכון און-צ\'יין, מדד סיכון, ממומש/מאוזן, מחזור, נזילות, כניעה, הפסד ממומש, ETF, דולר, סטייבלקוינים, ביטקוין/זהב, רוחב) עובר שלב: 0–3 / 4–6 / 7–9 / 10–12.\nלמה: זו ההחלטה המרכזית בשיטה שלו, והיא קובעת את גודל הפוזיציה.\nמה זה מסמן: 7–9 = "תהליך תחתית", צבירה הדרגתית. 10–12 = תחתית מתקדמת, ו-12 החודשים שאחרי היו היסטורית חיוביים. ירידה מ-7+ ל-4–6 אחרי עלייה במחיר = ↑ התאוששות.', 'The count of Benjamin Cowen\'s 12 bottom conditions moves stage: 0–3 / 4–6 / 7–9 / 10–12.\nWhy: it is the central decision of his method and sets position size.\nWhat it signals: 7–9 = "bottoming process", accumulate gradually. 10–12 = an advanced bottom; the next 12 months were historically positive. A drop from 7+ to 4–6 after a price rise = ↑ recovery.'),
       src: [[L('תמונת מצב · המדדים של כהן', 'Snapshot · Cowen\'s indicators'), 'snapshot.html#cowen'], SRC.yt] },
     riskstep: { t: 1, info: L('מדד הסיכון המשוקלל חוצה 0.20, 0.25, 0.30, 0.40, 0.50 או 0.60; סיכון און-צ\'יין חוצה 0.10.\nלמה: שיטת ה-DCA הדינמי של כהן מגדירה כמה לקנות בכל מדרגה.\nמה זה מסמן: מתחת ל-0.4 קונים, ובכל מדרגה למטה מגדילים. 0.5–0.6 לא עושים כלום. מעל 0.6 מממשים בהדרגה. סיכון און-צ\'יין מתחת ל-0.10 = אזור תחתית מחזור; חזרה מעליו = סוף תהליך התחתית.', 'Summary risk crosses 0.20, 0.25, 0.30, 0.40, 0.50 or 0.60; on-chain risk crosses 0.10.\nWhy: Cowen\'s dynamic DCA sets how much to buy at each step.\nWhat it signals: below 0.4 buy, more at each lower step; 0.5–0.6 do nothing; above 0.6 sell gradually. On-chain risk below 0.10 = cycle-bottom zone; back above = the bottoming process is over.'),
@@ -947,6 +992,10 @@
   // Every alert now carries four sections: what this indicator is and why it matters (ALMETA.info), the wider picture right
   // now (Cowen's board), what to watch from here (what confirms / what cancels), and what to do in practice.
   const ALNEXT = {
+    avwap: [L('מה לעקוב: חצייה שבועית אחת יכולה להיות מלכודת. אישור: שתי סגירות שבועיות ברציפות מעבר לקו, ובדיקה חוזרת שלו מהצד השני (Retest). ככל שהקו משתטח, החצייה משמעותית יותר.', 'What to watch: one weekly cross can be a trap. Confirmation: two weekly closes in a row beyond the line and a retest from the other side. The flatter the line, the more meaningful the cross.'),
+      L('בפועל: מעל ה-VWAP מהשיא — אפשר לעבור מצבירה להחזקה, עם הקו כרמת סטופ. מתחת ל-VWAP מהשפל — להקטין סיכון ולחכות לחזרה מעליו. בעמוד "נפח וזרימה" רואים את כל העוגנים והרצועות.', 'In practice: above the VWAP from the high — move from accumulating to holding, with the line as a stop level. Below the VWAP from the low — reduce risk and wait for a reclaim. The "Volume & flow" page shows every anchor and band.')],
+    cvdflow: [L('מה לעקוב: האם המחיר מאשר את הסטייה. בסטייה דובית — שבירה של השפל האחרון מאשרת. בספיגה — הפסקת הירידה ושבירה של שיא מקומי מאשרת (במונחי וויקוף: Spring ואז SOS).', 'What to watch: whether price confirms. Bearish divergence — a break of the last low confirms. Absorption — the decline stopping and a local high breaking confirms (Wyckoff: Spring then SOS).'),
+      L('בפועל: סטייה היא אזהרה, לא איתות כניסה. להדק סטופים בסטייה דובית; בספיגה לחכות לאישור לפני כניסה.', 'In practice: a divergence is a warning, not an entry. Tighten stops on bearish divergence; on absorption wait for confirmation before entering.')],
     stage: [L('מה לעקוב: אם המונה ממשיך לעלות לכיוון 10–12, התחתית מתבססת ואפשר להגדיל את הצבירה. אם הוא חוזר למטה אחרי עלייה במחיר, זה בדרך כלל אומר שהתחתית כבר מאחורינו והמחיר עלה מעל הרצפות. מה שמבטל את התמונה: שבירה של המחיר המאוזן עם נפח גבוה, שמאריכה את תהליך התחתית.', 'What to watch: if the count keeps rising toward 10–12 the low is setting in and accumulation can grow. If it falls back after a price rise, the low is usually behind us and price has lifted above the floors. What cancels it: a break of the balanced price on heavy volume, which extends the bottoming process.'),
       L('בפועל: 0–3 = לא קונים בכוח. 4–6 = קנייה קטנה והדרגתית. 7–9 = צבירה הדרגתית (DCA) בגודל רגיל. 10–12 = הצבירה הגדולה ביותר בשיטה. אף פעם לא הכל בבת אחת: כהן מחלק את הקנייה לאורך חודשים.', 'In practice: 0–3 = no forced buying. 4–6 = small gradual buys. 7–9 = regular-size gradual accumulation (DCA). 10–12 = the method\'s largest accumulation. Never all at once: Cowen spreads buying over months.')],
     riskstep: [L('מה לעקוב: מדד הסיכון זז לאט, ולכן מעבר מדרגה הוא שינוי אמיתי ולא רעש יומי. כדאי לבדוק שהמדרגה מחזיקה כמה ימים. בכיוון מטה: כל מדרגה נמוכה יותר מגדילה את הקנייה. בכיוון מעלה: מעבר של 0.5 מסיים את שלב הקנייה, ו-0.6 מתחיל את שלב המימוש.', 'What to watch: the risk metric moves slowly, so a step crossing is a real change, not daily noise. Check that the step holds for a few days. Downward: each lower step increases buying. Upward: crossing 0.5 ends the buying phase and 0.6 starts the selling phase.'),
@@ -1010,12 +1059,14 @@
     ['macro', L('M4 · רוח מאקרו: דולר, M2 גלובלי, ביטקוין/זהב', 'M4 · Macro wind: dollar, global M2, BTC/gold')],
     ['breadth', L('M5 · רוחב שוק ואלטים: 20% / 40% / 80%, דומיננטיות מעל 60%', 'M5 · Breadth and alts: 20% / 40% / 80%, dominance above 60%')],
     ['biasd', L('M6 · כיוון יומי ושבועי של תמונת המצב', 'M6 · Daily and weekly snapshot direction')],
+    ['avwap', L('M7 · VWAP מעוגן: המחיר חוצה את ה-VWAP משיא או משפל 4 השנים', 'M7 · Anchored VWAP: price crosses the VWAP from the 4-year high or low')],
     ['#', L('טווח קצר (ימים): ניהול סיכון', 'Short term (days): risk management')],
     ['inv', L('S1 · שבירת רמת הביטול של המסקנה', 'S1 · Invalidation level broken')],
     ['squeeze', L('S2 · סכנת חיסולים: 2 מתוך 3 (Funding, מינוף, עומס)', 'S2 · Liquidation risk: 2 of 3 (funding, leverage, crowding)')],
     ['fng', L('S3 · קיצון רגשי: פחד ותאוות בצע מתחת ל-20 / מעל 80', 'S3 · Emotional extreme: Fear & Greed below 20 / above 80')],
     ['macrocal', L('S4 · אירועי מאקרו: ריבית, CPI, תעסוקה', 'S4 · Macro events: rates, CPI, jobs')],
     ['bias4h', L('S5 · כיוון 4 שעות של תמונת המצב', 'S5 · 4-hour snapshot direction')],
+    ['cvdflow', L('S6 · CVD יומי: סטייה דובית או ספיגה', 'S6 · Daily CVD: bearish divergence or absorption')],
     ['#', L('אחר', 'Other')],
     ['videos', L('סיכום חדש של סרטון', 'New video summary')],
     ['weekly', L('הסיכום השבועי', 'The weekly summary')]];
@@ -1191,6 +1242,20 @@
     alCheck('M4-macro', ms, 'macro', (a, b) => A_(b === 'tail' ? W('⬆ רוח מאקרו: רוח גבית', '⬆ Macro wind: tailwind') : b === 'head' ? W('⬇ רוח מאקרו: רוח נגדית', '⬇ Macro wind: headwind') : W('רוח מאקרו: מעורבת', 'Macro wind: mixed'),
       'DXY ' + (fin(dl) ? dl.toFixed(1) : '—') + ' · M2 ' + (fin(c3) ? pct(c3) : '—') + W(' · ביטקוין/זהב ', ' · BTC/gold ') + (fin(bgr) ? bgr.toFixed(1) : '—'),
       b === 'tail' ? W('↑ הדולר, הנזילות והיחס לזהב תומכים: תנאים לעלייה.', '↑ The dollar, liquidity and the gold ratio are supportive: conditions for a rally.') : b === 'head' ? W('↓ דולר חזק ונזילות הדוקה: לפי כהן צפוי בסיס ארוך לפני שוק שורי.', '↓ A strong dollar and tight liquidity: per Cowen a long base is likely before a bull market.') : W('↔ המאקרו לא מכריע לשום כיוון.', '↔ Macro is not decisive either way.'), W('מדד הדולר', 'Dollar index'), 'index.html#c-dxy'));
+    // M7 anchored VWAP from the 4-year high / low (weekly candles, same math as flow.html)
+    if (D.kw && D.kw.length > 30) { const k = D.kw, st = Math.max(0, k.length - 208); let iL = st, iH = st; for (let i = st; i < k.length; i++) { if (k[i].l < k[iL].l) iL = i; if (k[i].h > k[iH].h) iH = i; }
+      const A = avw(k, iL).m, Bh = avw(k, iH).m, pw = k[k.length - 1].c, sa = pw > Bh && pw > A ? 'both' : pw > A ? 'low' : 'below';
+      alCheck('M7-avwap', sa, 'avwap', (a, b) => A_(b === 'both' ? W('⬆ המחיר חזר מעל ה-VWAP משיא 4 השנים', '⬆ Price reclaimed the VWAP from the 4-year high') : b === 'below' ? W('⬇ המחיר ירד מתחת ל-VWAP משפל 4 השנים', '⬇ Price fell below the VWAP from the 4-year low') : (a === 'both' ? W('⬇ המחיר ירד מתחת ל-VWAP משיא 4 השנים', '⬇ Price fell below the VWAP from the 4-year high') : W('⬆ המחיר חזר מעל ה-VWAP משפל 4 השנים', '⬆ Price reclaimed the VWAP from the 4-year low')),
+        u + W(' · VWAP מהשיא ', ' · VWAP from the high ') + usd(Bh) + W(' · VWAP מהשפל ', ' · VWAP from the low ') + usd(A),
+        b === 'both' ? W('↑ גם מי שקנה בשיא כבר לא בהפסד בממוצע: אחד הסימנים החזקים שהשוק הדובי מאחורינו.', '↑ Even top buyers are no longer at a loss on average: one of the strongest signs the bear market is behind us.') : b === 'below' ? W('↓ גם הקונים מהתחתית בהפסד בממוצע: חולשה, ה-VWAP מהשפל הופך להתנגדות.', '↓ Even bottom buyers are under water on average: weakness; the VWAP from the low becomes resistance.') : W('↔ בין שני הקווים: הקונים מהשפל ברווח, מי שקנה בשיא עוד בהפסד. ה-VWAP מהשיא הוא ההתנגדות הבאה.', '↔ Between the lines: bottom buyers in profit, top buyers still at a loss. The VWAP from the high is the next resistance.'),
+        W('נפח וזרימה · VWAP מעוגן', 'Volume & flow · anchored VWAP'), 'flow.html?tf=1w')); }
+    // S6 daily CVD divergence (30 days)
+    if (D.k1 && D.k1.length > 31 && D.k1.some((x) => x.tb > 0)) { const k = D.k1.slice(-30), dd = k.reduce((p, x) => p + (2 * x.tb - x.v), 0), vv = k.reduce((p, x) => p + x.v, 0), sh = vv ? dd / vv : 0, ch = D.k1[D.k1.length - 1].c / D.k1[D.k1.length - 31].c - 1;
+      const sc = ch > 0.03 && sh < -0.02 ? 'bear' : ch < -0.03 && sh > 0.02 ? 'abs' : 'n';
+      alCheck('S6-cvd', sc, 'cvdflow', (a, b) => (b === 'n' ? null : A_(b === 'bear' ? W('⚠ סטייה דובית ב-CVD היומי', '⚠ Bearish divergence in the daily CVD') : W('⬆ ספיגה: המחיר יורד אבל הקונים האגרסיביים חזקים יותר', '⬆ Absorption: price falls but aggressive buyers are stronger'),
+        u + W(' · מחיר 30 יום ', ' · price 30d ') + pct(ch) + W(' · דלתא ', ' · delta ') + pct(sh) + W(' מהנפח', ' of volume'),
+        b === 'bear' ? W('↓ העלייה של החודש האחרון נעשתה בלי קונים אגרסיביים: לרוב סגירת שורטים או קנייה פסיבית. אזהרה.', '↓ The last month\'s rise came without aggressive buyers: usually short covering or passive buying. A warning.') : W('↑ מישהו גדול סופג את המכירות. אם המחיר מפסיק לרדת, זה סימן צבירה (וויקוף).', '↑ Someone large absorbs the selling. If price stops falling, it is an accumulation sign (Wyckoff).'),
+        W('נפח וזרימה · CVD', 'Volume & flow · CVD'), 'flow.html?tf=1d'))); }
     // M5 breadth + dominance
     const br = D.breadth && D.breadth.series ? D.breadth.series[D.breadth.series.length - 1][1] : NaN;
     if (fin(br)) alCheck('M5-breadth', br <= 20 ? 'lo' : br >= 80 ? 'hi' : br >= 40 ? 'up' : 'n', 'breadth', (a, b) => (b === 'n' && a !== 'lo' ? null : A_((b === 'lo' ? '⬇ ' : '⬆ ') + W('רוחב שוק: ', 'Market breadth: ') + Math.round(br) + '%', b === 'lo' ? W('כמעט כל השוק מתחת לממוצע 200 יום', 'almost the whole market is below its 200-day') : b === 'hi' ? W('כמעט הכל מעל הממוצע', 'almost everything above the average') : b === 'up' ? W('חזרה מעל 40%', 'back above 40%') : W('יציאה ממכירת יתר', 'leaving oversold'),
