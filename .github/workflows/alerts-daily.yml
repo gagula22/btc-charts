@@ -33,6 +33,7 @@ jobs:
       - name: Run the alerts
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUES_ADMIN_TOKEN: ${{ secrets.ISSUES_ADMIN_TOKEN }}   # optional: lets the script delete alert issues beyond the newest 50
           FORCE: ${{ github.event.inputs.force }}
         run: python scripts/alerts_run.py $FORCE
       - name: Save the state

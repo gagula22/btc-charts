@@ -161,6 +161,60 @@ def summary_md(summ):
     return "\n".join(lines)
 
 
+def weekly_conclusion(wk, summ):
+    """Moshe 2026-12-09: before the week's alerts, a reasoned conclusion built from ALL the week's alerts + the current board,
+    with a direction for the short (days), medium (weeks) and long (months) term. Returns a list of markdown lines."""
+    import re as _re
+    up = dn = 0; turns = []
+    for q in wk:  # direction of each alert = where it moved TO ('עבר מ"X" ל"Y"'), else words in its title
+        t = q.get("title", ""); m = _re.search(r'ל"([^"]+)"\s*$', t); w = m.group(1) if m else t
+        if "שורי" in w or "↑" in w or "עלייה" in w: up += 1; turns.append(("▲", t))
+        elif "דובי" in w or "↓" in w or "ירידה" in w: dn += 1; turns.append(("▼", t))
+    crit = sum(1 for q in wk if TIER.get(q.get("item"), 2) == 1)
+    B = {b["tf"]: b for b in (summ or {}).get("bias", [])}
+    def d(v): return "למעלה ↗" if v > 0 else "למטה ↘" if v < 0 else "ללא כיוון ברור ↔"
+    sh = B.get("h4", {}).get("bias", 0); md = B.get("d1", {}).get("bias", 0); lg = B.get("w1", {}).get("bias", 0)
+    nm = lambda k: B.get(k, {}).get("name", "—")
+    met, al, rs = (summ or {}).get("met", 0), (summ or {}).get("all", 1) or 1, (summ or {}).get("rs", 0.5)
+    p, rp, bal = (summ or {}).get("p", 0), (summ or {}).get("rp", 0), (summ or {}).get("bal", 0)
+    cow = met / al
+    lg_score = lg + (1 if cow >= 0.6 else -1 if cow < 0.3 else 0) + (1 if rs <= 0.2 else -1 if rs >= 0.7 else 0)
+    L = ["## 🧭 המסקנה של השבוע", ""]
+    L.append(f"**על סמך מה:** {len(wk)} התראות ב-7 הימים האחרונים ({crit} קריטיות). {up} מהן הצביעו על עלייה ו-{dn} על ירידה"
+             + (", והשאר היו מידע (לוח שנה, רמות) בלי כיוון." if len(wk) - up - dn > 0 else ".")
+             + f" בנוסף נבדקו המצב הנוכחי של תמונת המצב בשלושה טווחים, {met} מתוך {al} תנאי התחתית של בנג'מין כהן ומדד הסיכון ({rs:.2f}).")
+    L.append("")
+    if up > dn: L.append(f"**מה ההתראות אומרות יחד:** רוב השינויים השבוע היו לכיוון עלייה ({up} מול {dn}) — המומנטום השתפר במהלך השבוע.")
+    elif dn > up: L.append(f"**מה ההתראות אומרות יחד:** רוב השינויים השבוע היו לכיוון ירידה ({dn} מול {up}) — המומנטום נחלש במהלך השבוע.")
+    else: L.append("**מה ההתראות אומרות יחד:** השינויים השבוע התקזזו (או שלא היו שינויי כיוון) — השוק לא בחר צד ברור.")
+    L.append("")
+    L.append(f"- **⏱ טווח קצר (הימים הקרובים): {d(sh)}** — תמונת 4 השעות עכשיו \"{nm('h4')}\". "
+             + ("זה הטווח הרועש ביותר; מתאים רק לסוחרים יומיים, עם סטופ צמוד." if sh else "אין יתרון לאף צד; עדיף לחכות לשבירה של התמיכה או ההתנגדות הקרובה."))
+    L.append(f"- **📅 טווח בינוני (השבועות הקרובים): {d(md)}** — התמונה היומית \"{nm('d1')}\". "
+             + ("כל עוד היומי לא מתהפך, עליות קצרות הן תיקון בתוך ירידה." if md < 0 else "כל עוד היומי לא מתהפך, ירידות קצרות הן תיקון בתוך עלייה." if md > 0 else "היומי מאוזן — הכיוון ייקבע לפי סגירה יומית מעל ההתנגדות או מתחת לתמיכה."))
+    lgtxt = (f"{met}/{al} תנאי תחתית של כהן מתקיימים ומדד הסיכון {rs:.2f} ({'נמוך מאוד — היסטורית אזור צבירה' if rs <= 0.2 else 'גבוה — היסטורית אזור זהירות' if rs >= 0.7 else 'בינוני'})"
+             + (f"; המחיר ${p:,.0f} {'מתחת' if p < rp else 'מעל'} למחיר הממומש ${rp:,.0f} ו{'מתחת' if p < bal else 'מעל'} למחיר המאוזן ${bal:,.0f}" if rp else "") + ".")
+    L.append(f"- **🗓 טווח ארוך (החודשים הקרובים): {d(lg_score)}** — התמונה השבועית \"{nm('w1')}\", ו-{lgtxt} "
+             + ("השילוב הזה מזכיר אזורי תחתית היסטוריים: מתאים לצבירה הדרגתית (DCA), לא לכניסה בבת אחת." if lg_score > 0 else "הטווח הארוך עדיין לא מאשר תחתית: עדיף סבלנות." if lg_score < 0 else "התמונה הארוכה מעורבת: חלק מהתנאים מתקיימים וחלק לא."))
+    if turns:
+        L += ["", "**השינויים העיקריים השבוע:** " + " · ".join(f"{a} {t}" for a, t in turns[-6:])]
+    L += ["", "_המסקנה מחושבת אוטומטית מההתראות ומהמדדים; היא לא אות כניסה ולא ייעוץ השקעות._", ""]
+    return L
+
+
+def concl_html(wk, summ):
+    """The weekly conclusion (markdown lines) as a simple HTML box for weekly.html."""
+    import html as H, re as _re
+    out = []
+    for ln in weekly_conclusion(wk, summ)[1:]:
+        if not ln.strip():
+            continue
+        t = H.escape(ln.lstrip("- "))
+        t = _re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t); t = _re.sub(r"_(.+)_$", r"<i>\1</i>", t)
+        out.append(("<li>" if ln.startswith("- ") else "<p>") + t + ("</li>" if ln.startswith("- ") else "</p>"))
+    return '<div class="box" style="background:#fde7ef"><h2>🧭 המסקנה של השבוע</h2>' + "".join(out).replace("</p><li>", "</p><ul><li>").replace("</li><p>", "</li></ul><p>") + "</div>"
+
+
 def weekly_page(entries, summ, now, kind="weekly"):
     """weekly.html / alerts/<date>.html: the alerts (newest first) + the Cowen board summary, as a readable HTML page."""
     import html as H
@@ -176,8 +230,48 @@ def weekly_page(entries, summ, now, kind="weekly"):
 .box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}li{{margin:8px 0}}li.t1 b::before{{content:"⭐ "}}.m{{color:#6b7280;font-size:13px}}.e{{color:#4b5563;font-size:13.5px}}
 table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;padding:6px 8px;text-align:right}}th{{background:#9a3412;color:#fff}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}</style></head>
 <body><main><div class="top"><a href="{"../" if kind != "weekly" else ""}index.html">גרפי ביטקוין</a><a href="{"../" if kind != "weekly" else ""}snapshot.html#cowen">תמונת מצב</a><a href="{"../" if kind != "weekly" else ""}videos/">סיכומי סרטונים</a></div>
-<h1>{'הסיכום השבועי' if kind == 'weekly' else '🔔 התראות היום'} · {now:%d.%m.%Y}</h1><div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
+<h1>{'הסיכום השבועי' if kind == 'weekly' else '🔔 התראות היום'} · {now:%d.%m.%Y}</h1>{concl_html(entries, summ) if kind == 'weekly' else ''}<div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
 <div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום שני ב-07:00.' if kind == 'weekly' else 'נוצר אוטומטית כל בוקר ב-07:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
+
+
+KEEP = 50  # Moshe 2026-12-09: keep only the 50 newest alert e-mails (issues) and daily pages; older ones are deleted
+
+
+def is_alert_issue(t):
+    return t.startswith("🔔") or t.startswith("סיכום אחרון של קריפטו") or t.startswith("סיכום קריפטו שבועי")
+
+
+def prune():
+    """Delete the oldest alert pages (alerts/<date>.html) and alert issues beyond the newest KEEP.
+    Deleting an issue needs a token of a repo ADMIN (GraphQL deleteIssue); the workflow's GITHUB_TOKEN is not one, so the
+    secret ISSUES_ADMIN_TOKEN (a fine-grained token Moshe creates himself) is used when present."""
+    d = os.path.join(ROOT, "alerts")
+    if os.path.isdir(d):
+        pages = sorted(f for f in os.listdir(d) if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.html", f))
+        for f in pages[:-KEEP] if len(pages) > KEEP else []:
+            os.remove(os.path.join(d, f)); print("removed old page", f)
+    tok = os.environ.get("ISSUES_ADMIN_TOKEN")
+    repo = os.environ.get("GITHUB_REPOSITORY", "gagula22/btc-charts")
+    if not tok:
+        print("prune: no ISSUES_ADMIN_TOKEN secret, old alert issues are kept", file=sys.stderr)
+        return
+    def api(url, body=None):
+        req = urllib.request.Request(url, data=json.dumps(body).encode() if body is not None else None, method="POST" if body is not None else "GET",
+                                     headers={"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "User-Agent": "btc-charts-alerts"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return json.loads(r.read().decode() or "null")
+    try:
+        items = []
+        for pg in range(1, 11):
+            j = api(f"https://api.github.com/repos/{repo}/issues?state=all&per_page=100&sort=created&direction=desc&page={pg}") or []
+            items += [x for x in j if "pull_request" not in x and is_alert_issue(x.get("title", ""))]
+            if len(j) < 100:
+                break
+        for x in items[KEEP:]:  # newest first, so everything after the first KEEP is older
+            r = api("https://api.github.com/graphql", {"query": "mutation($id:ID!){deleteIssue(input:{issueId:$id}){clientMutationId}}", "variables": {"id": x["node_id"]}})
+            print("deleted issue", x["number"], "" if not (r or {}).get("errors") else r["errors"])
+    except Exception as e:  # noqa: BLE001
+        print(f"prune failed: {e}", file=sys.stderr)
 
 
 def alerts_index():
@@ -261,7 +355,7 @@ def main(argv):
             jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
             wc = [q for q in wk if TIER.get(q.get("item"), 2) == 1]
             wr = [q for q in wk if TIER.get(q.get("item"), 2) != 1]
-            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
+            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *weekly_conclusion(wk, summ), f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
             if not wk:
                 wb.append("לא היו התראות השבוע.")
             if wc:
@@ -276,6 +370,8 @@ def main(argv):
                     print("weekly e-mail sent")
             except Exception as e:  # noqa: BLE001
                 print(f"weekly e-mail failed: {e}", file=sys.stderr)
+        prune()  # after sending, so the newest 50 include today's
+        alerts_index()
     jsave(META, meta)
     return 0
 

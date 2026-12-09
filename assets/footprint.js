@@ -97,11 +97,12 @@
 
   function ladder(F) {
     const mx = Math.max(...F.tot) || 1, mb = Math.max(...F.buy, ...F.sell) || 1, k = F.k;
-    const rows = [];
+    const rows = [], ri = (v) => Math.max(0, Math.min(F.R - 1, Math.floor((v - F.base) / F.step))), iO = ri(k.o), iC = ri(k.c);
+    const tag = (i) => (i === iC ? '<span class="fp-oc c ' + (k.c >= k.o ? 'up' : 'dn') + '">' + W('סגירה ', 'Close ') + fmtP(k.c) + '</span>' : '') + (i === iO ? '<span class="fp-oc o">' + W('פתיחה ', 'Open ') + fmtP(k.o) + '</span>' : '');
     for (let i = F.R - 1; i >= 0; i--) {
       const p = F.px(i), inVA = i >= F.a && i <= F.z, d = F.buy[i] - F.sell[i], body = p + F.step > Math.min(k.o, k.c) && p <= Math.max(k.o, k.c);
       const sA = Math.min(0.85, 0.08 + F.sell[i] / mb * 0.8), bA = Math.min(0.85, 0.08 + F.buy[i] / mb * 0.8);
-      rows.push('<tr data-i="' + i + '" class="' + (i === F.poc ? 'poc ' : '') + (inVA ? 'va' : '') + '"><td class="fp-p">' + fmtP(p) + '</td><td class="fp-c' + (body ? (k.c >= k.o ? ' bu' : ' bd') : (p + F.step > k.l && p <= k.h ? ' wk' : '')) + '"></td>' +
+      rows.push('<tr data-i="' + i + '" class="' + (i === F.poc ? 'poc ' : '') + (inVA ? 'va' : '') + '"><td class="fp-p">' + tag(i) + fmtP(p) + '</td><td class="fp-c' + (body ? (k.c >= k.o ? ' bu' : ' bd') : (p + F.step > k.l && p <= k.h ? ' wk' : '')) + '"></td>' +
         '<td class="fp-s' + (F.si[i] ? ' imb' : '') + '" style="background:rgba(242,54,69,' + sA.toFixed(2) + ')">' + fmtV(F.sell[i]) + '</td><td class="fp-x">×</td>' +
         '<td class="fp-b' + (F.bi[i] ? ' imb' : '') + '" style="background:rgba(8,153,129,' + bA.toFixed(2) + ')">' + fmtV(F.buy[i]) + '</td>' +
         '<td class="fp-d ' + (d >= 0 ? 'up' : 'dn') + '">' + fmtV(d) + '</td><td class="fp-bar"><i style="width:' + (F.tot[i] / mx * 100).toFixed(1) + '%"></i></td></tr>');
@@ -138,6 +139,8 @@
     if (F.si[i]) out.push(W(`<span>🟥 <b>חוסר איזון מוכרים:</b> המכירה כאן (${ltr(fmtV(s0))}) גדולה פי ${(s0 / Math.max(F.buy[i + 1], 1e-9)).toFixed(1)} מהקנייה ברמה שמעל (${ltr(fmtV(F.buy[i + 1]))}). המוכרים "דרסו" את הקונים במחיר הזה.</span>`, `<span>🟥 <b>Sell imbalance:</b> selling here (${fmtV(s0)}) is ${(s0 / Math.max(F.buy[i + 1], 1e-9)).toFixed(1)}× the buying one level above (${fmtV(F.buy[i + 1])}). Sellers overran buyers here.</span>`));
     if (i === F.R - 1) out.push(F.ufHi ? W('<span>⚠ <b>השיא של הנר — מכירה פומבית לא גמורה:</b> גם קונים וגם מוכרים פעלו כאן, הקרב לא הוכרע — לרוב המחיר יחזור לכאן.</span>', '<span>⚠ <b>The candle\'s high — unfinished auction:</b> both sides traded here, the fight was not decided — price usually returns.</span>') : W('<span><b>השיא של הנר — "גמור":</b> המסחר כאן דליל/חד-צדדי — הקונים פשוט נגמרו.</span>', '<span><b>The candle\'s high — "finished":</b> thin, one-sided trade — buyers simply ran out.</span>'));
     if (i === 0) out.push(F.ufLo ? W('<span>⚠ <b>השפל של הנר — מכירה פומבית לא גמורה:</b> הקרב בשפל לא הוכרע — לרוב המחיר יחזור לבדוק אותו.</span>', '<span>⚠ <b>The candle\'s low — unfinished auction:</b> the fight at the low was not decided — price usually returns to test it.</span>') : W('<span><b>השפל של הנר — "גמור":</b> המוכרים פשוט נגמרו כאן.</span>', '<span><b>The candle\'s low — "finished":</b> sellers simply ran out here.</span>'));
+    if (k.o >= lo && k.o < hi) out.push(W(`<span>🔹 <b>כאן נפתח הנר:</b> מחיר הפתיחה ${ltr(fmtP(k.o))}.</span>`, `<span>🔹 <b>The candle opened here:</b> open price ${fmtP(k.o)}.</span>`));
+    if (k.c >= lo && k.c < hi) out.push(W(`<span>🔸 <b>כאן נסגר הנר:</b> מחיר הסגירה ${ltr(fmtP(k.c))} (${ltr(pct(k.c / k.o - 1))} מהפתיחה).</span>`, `<span>🔸 <b>The candle closed here:</b> close price ${fmtP(k.c)} (${pct(k.c / k.o - 1)} from the open).</span>`));
     const inBody = hi > Math.min(k.o, k.c) && lo <= Math.max(k.o, k.c);
     out.push(inBody ? W(`<span>ברמה הזו נמצא <b>גוף הנר</b> (בין הפתיחה ${ltr(fmtP(k.o))} לסגירה ${ltr(fmtP(k.c))}).</span>`, `<span>This level is in the <b>candle body</b> (between the open ${fmtP(k.o)} and close ${fmtP(k.c)}).</span>`) : W('<span>ברמה הזו רק <b>הפתיל</b> של הנר: המחיר הגיע לכאן אבל לא נשאר.</span>', '<span>Only the candle\'s <b>wick</b> is here: price reached this level but did not stay.</span>'));
     showTip(ev, out.join(''));
@@ -161,7 +164,7 @@
       box.querySelector('.fp-when').innerHTML = (n === 0 ? W('🔴 חי · נר שעוד לא נסגר · ', '🔴 Live · candle still open · ') : n === 1 ? W('האחרון שנסגר · ', 'Last closed · ') : W(n - 1 + ' נרות אחורה · ', n - 1 + ' candles back · ')) + ltr(dt(open, sec) + ' → ' + dt(close, sec));
       box.querySelector('.fp-body').innerHTML =
         '<div class="fp-head"><span class="fp-dir ' + Rd.dir[2] + '">' + Rd.dir[1] + '</span>' +
-        '<span>O ' + ltr(fmtP(k.o)) + ' · H ' + ltr(fmtP(k.h)) + ' · L ' + ltr(fmtP(k.l)) + ' · C ' + ltr(fmtP(k.c)) + ' (' + ltr(pct(k.c / k.o - 1)) + ')</span>' +
+        '<span>' + W('פתיחה ', 'Open ') + '<b>' + ltr(fmtP(k.o)) + '</b> · ' + W('סגירה ', 'Close ') + '<b class="' + (k.c >= k.o ? 'up' : 'dn') + '">' + ltr(fmtP(k.c)) + '</b> (' + ltr(pct(k.c / k.o - 1)) + ') · ' + W('שיא ', 'High ') + ltr(fmtP(k.h)) + ' · ' + W('שפל ', 'Low ') + ltr(fmtP(k.l)) + '</span>' +
         '<span>' + W('נפח ', 'Volume ') + ltr(fmtV(F.all)) + ' · ' + W('דלתא ', 'Delta ') + '<b class="' + (F.D >= 0 ? 'up' : 'dn') + '">' + ltr(fmtV(F.D) + ' (' + pct(Rd.dp) + ')') + '</b> · POC ' + ltr(fmtP(Rd.pocP)) + ' · VA ' + ltr(fmtP(F.px(F.a)) + '–' + fmtP(F.px(F.z) + F.step)) + ' · ' + W('שורה = ', 'row = ') + ltr('$' + fmtP(F.step)) + '</span></div>' +
         '<div class="fp-grid"><div class="fp-ladder">' + ladder(F) + '</div><div class="fp-read"><h4>' + W('מה הנר אומר', 'What the candle says') + '</h4><ul>' + Rd.R.map(([sc, t]) => '<li class="' + (sc > 0 ? 'up' : sc < 0 ? 'dn' : '') + '">' + (sc > 0 ? '▲ ' : sc < 0 ? '▼ ' : '• ') + t + '</li>').join('') + '</ul><p class="fp-how">' + Rd.how + '</p><p class="fp-next">' + Rd.next + '</p>' + (n === 0 ? '<p class="muted">' + W('הנר עוד פתוח: הקריאה משתנה עד שהוא נסגר.', 'The candle is still open: the read changes until it closes.') + '</p>' : '') + '</div></div>';
     } catch (e) { box.querySelector('.fp-body').innerHTML = '<p class="muted">' + W('לא ניתן לטעון כרגע (', 'Could not load right now (') + e.message + W('). ייתכן שלזוג הזה אין נתוני שנייה ב-Binance.', '). This pair may have no 1-second data at Binance.') + '</p>'; }
