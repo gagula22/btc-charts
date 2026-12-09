@@ -304,19 +304,59 @@ def prune():
 
 
 def alerts_index():
-    """alerts/index.html: list of every daily alerts page, newest first (reachable from the site's top menu)."""
+    """alerts/index.html (Moshe 2026-12-09): compact archive. On top two big cards: the newest daily page and the newest weekly
+    summary (no scrolling to reach the latest). Below, two tabs (daily / weekly); inside each, one collapsible block per month
+    (only the newest month open), entries as small date chips with the weekday, so a long history never becomes a long list."""
     d = os.path.join(ROOT, "alerts")
     days = sorted((f[:-5] for f in os.listdir(d) if re.fullmatch(r"\d{4}-\d{2}-\d{2}\.html", f)), reverse=True)
-    li = "".join(f"<li><a href='{x}.html'>🔔 התראות {x[8:10]}.{x[5:7]}.{x[:4]}</a></li>" for x in days) or "<li>עוד אין דפים.</li>"
     weeks = sorted((f[7:-5] for f in os.listdir(d) if re.fullmatch(r"weekly-\d{4}-\d{2}-\d{2}\.html", f)), reverse=True)
-    wl = "".join(f"<li><a href='weekly-{x}.html'>📅 סיכום שבועי {x[8:10]}.{x[5:7]}.{x[:4]}</a></li>" for x in weeks)
-    if not wl and os.path.exists(os.path.join(ROOT, "weekly.html")):
-        wl = "<li><a href='../weekly.html'>📅 הסיכום השבועי האחרון</a></li>"
-    wk = "<h2>📅 סיכומים שבועיים (כל יום שני ב-07:00)</h2><ol>" + (wl or "<li>הסיכום השבועי הראשון ייווצר ביום שני הקרוב ב-07:00.</li>") + "</ol><h2>🔔 התראות יומיות (כל בוקר ב-07:00)</h2>"
-    html = f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ארכיון ההתראות היומיות</title>
-<style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.7}}main{{max-width:980px;margin:24px auto;padding:0 14px}}.box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}a{{color:#9a3412}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;margin-left:8px}}</style></head>
+    WD = ["שני", "שלישי", "רביעי", "חמישי", "שישי", "שבת", "ראשון"]
+    MO = ["ינואר", "פברואר", "מרץ", "אפריל", "מאי", "יוני", "יולי", "אוגוסט", "ספטמבר", "אוקטובר", "נובמבר", "דצמבר"]
+    def wd(x): return WD[dt.date.fromisoformat(x).weekday()]
+    def nice(x): return f"{x[8:10]}.{x[5:7]}.{x[:4]}"
+    def months(items, href, empty):
+        if not items:
+            return f"<p class='empty'>{empty}</p>"
+        out, cur, first = [], None, True
+        for x in items:
+            if x[:7] != cur:
+                if cur:
+                    out.append("</div></details>")
+                cur = x[:7]; n = sum(1 for y in items if y[:7] == cur)
+                out.append(f"<details{' open' if first else ''}><summary>{MO[int(x[5:7]) - 1]} {x[:4]} <span>({n})</span></summary><div class='chips'>")
+                first = False
+            out.append(f"<a class='chip' href='{href(x)}'><b>{x[8:10]}.{x[5:7]}</b><span>{wd(x)}</span></a>")
+        out.append("</div></details>")
+        return "".join(out)
+    if days:
+        latest_d = f"<a class='card' href='{days[0]}.html'><span class='k'>🔔 ההתראות האחרונות</span><b>{nice(days[0])}</b><span>יום {wd(days[0])} · נשלח ב-07:00</span><span class='go'>לפתיחה ›</span></a>"
+    else:
+        latest_d = "<div class='card off'><span class='k'>🔔 ההתראות האחרונות</span><b>—</b><span>עוד אין</span></div>"
+    if weeks:
+        latest_w = f"<a class='card w' href='weekly-{weeks[0]}.html'><span class='k'>📅 הסיכום השבועי האחרון</span><b>{nice(weeks[0])}</b><span>יום {wd(weeks[0])} · מסקנה לטווח קצר, בינוני וארוך</span><span class='go'>לפתיחה ›</span></a>"
+    elif os.path.exists(os.path.join(ROOT, "weekly.html")):
+        latest_w = "<a class='card w' href='../weekly.html'><span class='k'>📅 הסיכום השבועי האחרון</span><b>לפתיחה</b><span class='go'>›</span></a>"
+    else:
+        latest_w = "<div class='card w off'><span class='k'>📅 הסיכום השבועי האחרון</span><b>יום שני, 07:00</b><span>הסיכום הראשון ייווצר ביום שני הקרוב</span></div>"
+    html = f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ארכיון ההתראות והסיכומים</title>
+<style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.6}}main{{max-width:980px;margin:24px auto;padding:0 14px}}
+.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}h1{{margin:18px 0 12px}}
+.cards{{display:grid;grid-template-columns:1fr 1fr;gap:12px}}@media(max-width:640px){{.cards{{grid-template-columns:1fr}}}}
+.card{{display:flex;flex-direction:column;gap:2px;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 6px rgba(0,0,0,.07);text-decoration:none;color:#1f2937;border-right:6px solid #9a3412}}
+.card.w{{border-right-color:#be185d;background:#fff7fa}}.card .k{{font-size:13px;color:#6b7280}}.card b{{font-size:26px;color:#9a3412}}.card.w b{{color:#be185d}}.card .go{{margin-top:6px;font-weight:600;color:#9a3412}}.card.w .go{{color:#be185d}}.card:hover{{box-shadow:0 4px 14px rgba(0,0,0,.12)}}.card.off{{opacity:.75}}
+.tabs{{display:flex;gap:6px;margin:22px 0 0}}.tabs button{{font:inherit;border:1px solid #e5e7eb;border-bottom:none;background:#e5e7eb;border-radius:10px 10px 0 0;padding:7px 16px;cursor:pointer;color:#4b5563}}.tabs button.on{{background:#fff;color:#9a3412;font-weight:600}}
+.pane{{background:#fff;border-radius:0 12px 12px 12px;padding:10px 16px 14px;box-shadow:0 1px 6px rgba(0,0,0,.06)}}.pane[hidden]{{display:none}}
+details{{border-bottom:1px solid #f1f5f9;padding:6px 0}}summary{{cursor:pointer;font-weight:600;padding:4px 0}}summary span{{color:#9ca3af;font-weight:400}}
+.chips{{display:flex;flex-wrap:wrap;gap:6px;padding:6px 0 4px}}.chip{{display:flex;flex-direction:column;align-items:center;min-width:62px;padding:5px 8px;border:1px solid #e5e7eb;border-radius:8px;text-decoration:none;color:#1f2937;background:#fafafa}}.chip b{{font-size:14px}}.chip span{{font-size:11.5px;color:#6b7280}}.chip:hover{{border-color:#9a3412;background:#fff7ed}}
+.empty{{color:#6b7280}}.m{{color:#6b7280;font-size:13px}}</style></head>
 <body><main><div class="top"><a href="../index.html">ראשי</a><a href="../snapshot.html#cowen">תמונת מצב</a><a href="../videos/">סיכומי סרטונים</a></div>
-<h1>🔔 ארכיון ההתראות והסיכומים</h1><div class="box">{wk}<ol>{li}</ol></div><p style="color:#6b7280;font-size:13px">דף חדש נוצר אוטומטית כל בוקר ב-07:00 (אותו תוכן שנשלח במייל). לא ייעוץ השקעות.</p></main></body></html>"""
+<h1>🔔 ארכיון ההתראות והסיכומים</h1>
+<div class="cards">{latest_d}{latest_w}</div>
+<div class="tabs"><button class="on" data-p="pd">🔔 התראות יומיות ({len(days)})</button><button data-p="pw">📅 סיכומים שבועיים ({len(weeks)})</button></div>
+<div class="pane" id="pd">{months(days, lambda x: x + ".html", "עוד אין דפים.")}</div>
+<div class="pane" id="pw" hidden>{months(weeks, lambda x: "weekly-" + x + ".html", "הסיכום השבועי הראשון ייווצר ביום שני הקרוב ב-07:00.")}</div>
+<p class="m">דף התראות חדש נוצר כל בוקר ב-07:00 וסיכום שבועי כל יום שני ב-07:00 (אותו תוכן שנשלח במייל). נשמרים 50 האחרונים מכל סוג. לא ייעוץ השקעות.</p></main>
+<script>document.querySelectorAll('.tabs button').forEach(function(b){{b.onclick=function(){{document.querySelectorAll('.tabs button').forEach(function(x){{x.classList.toggle('on',x===b)}});document.querySelectorAll('.pane').forEach(function(p){{p.hidden=p.id!==b.dataset.p}})}}}});</script></body></html>"""
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
 
