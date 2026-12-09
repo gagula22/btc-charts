@@ -237,6 +237,7 @@
     try {
       const b = await history(S.sym, S.tf, S.tf === '1w' ? 1 : 2); if (my !== loadSeq) return;
       bars = b; lower = { tf: '', bars: [] }; selA = null;
+      if (window.__fpSym !== S.sym) { window.__fpSym = S.sym; window.dispatchEvent(new Event('flowsym')); } // the footprint section follows the symbol
       candles.setData(bars.map((x) => ({ time: x.t, open: x.o, high: x.h, low: x.l, close: x.c })));
       volS.setData(S.vol ? bars.map((x) => ({ time: x.t, value: x.v, color: x.c >= x.o ? COL.vUp : COL.vDn })) : []);
       const C = cvdData(); cvdS.setData(C.data.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
@@ -397,6 +398,7 @@
     ].join('');
   }
 
+  window.__flowSym = () => S.sym;
   function start() {
     const q = new URLSearchParams(location.search); // links from the snapshot / alerts: flow.html?s=BTCUSDT&tf=1d
     if (/^[A-Z0-9]{5,20}$/.test(q.get('s') || '')) S.sym = q.get('s'); if (TF[q.get('tf')]) S.tf = q.get('tf');
