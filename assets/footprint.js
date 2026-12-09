@@ -47,8 +47,13 @@
     const si = sell.map((s, i) => i < R - 1 && s > 0 && s >= RATIO * Math.max(buy[i + 1], 1e-12) && (buy[i + 1] > 0 || s > all / R * 0.2));
     const stacks = (arr) => { const o = []; let st = -1; for (let i = 0; i <= R; i++) { if (i < R && arr[i]) { if (st < 0) st = i; } else if (st >= 0) { if (i - st >= STACK) o.push([st, i - 1]); st = -1; } } return o; };
     const B = buy.reduce((p, q) => p + q, 0), S = sell.reduce((p, q) => p + q, 0);
+    // unfinished auction: real two-sided trade at the extreme row (both sides ≥ 25% of each other and the row is not a thin tail).
+    // A thin, one-sided extreme = the auction "finished" there (TradingView marks both-sides-non-zero at the exact tick;
+    // our rows are wider than a tick, so a minimum size keeps it meaningful)
+    const med = tot.slice().sort((x, y) => x - y)[Math.floor(R / 2)] || 0;
+    const uf = (i) => { const mn = Math.min(buy[i], sell[i]), mxx = Math.max(buy[i], sell[i]); return mxx > 0 && mn / mxx >= 0.25 && tot[i] >= 0.3 * med; };
     return { sec, k, step, base, R, buy, sell, tot, poc, a, z, bi, si, bStack: stacks(bi), sStack: stacks(si), B, S, D: B - S, all,
-      ufHi: buy[R - 1] > 0 && sell[R - 1] > 0, ufLo: buy[0] > 0 && sell[0] > 0, px: (i) => base + i * step };
+      ufHi: uf(R - 1), ufLo: uf(0), px: (i) => base + i * step };
   }
 
   function read(F, prevD) {
