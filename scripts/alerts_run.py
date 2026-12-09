@@ -161,7 +161,7 @@ def summary_md(summ):
     return "\n".join(lines)
 
 
-def weekly_conclusion(wk, summ):
+def weekly_conclusion(wk, summ, daily=False):
     """Moshe 2026-12-09: before the week's alerts, a reasoned conclusion built from ALL the week's alerts + the current board,
     with a direction for the short (days), medium (weeks) and long (months) term. Returns a list of markdown lines."""
     import re as _re
@@ -225,14 +225,17 @@ def weekly_conclusion(wk, summ):
     if turns:
         L += ["", "**השינויים העיקריים השבוע:** " + " · ".join(f"{a} {t}" for a, t in turns[-6:])]
     L += ["", "_המסקנה מחושבת אוטומטית מההתראות ומהמדדים; היא לא אות כניסה ולא ייעוץ השקעות._", ""]
+    if daily:  # the same conclusion for the daily e-mail (Moshe 2026-12-09: "אין כאן סיכום יומי")
+        L = [x.replace("ב-7 הימים האחרונים", "מאז המייל הקודם (כ-24 שעות)") for x in L]
+        L = [re.sub(r"השבוע(?!ות|י)", "היום", x) for x in L]
     return L
 
 
-def concl_html(wk, summ):
+def concl_html(wk, summ, daily=False):
     """The weekly conclusion (markdown lines) as a simple HTML box for weekly.html."""
     import html as H, re as _re
     out = []
-    for ln in weekly_conclusion(wk, summ)[1:]:
+    for ln in weekly_conclusion(wk, summ, daily)[1:]:
         if not ln.strip():
             continue
         if ln.startswith("### "):
@@ -240,7 +243,7 @@ def concl_html(wk, summ):
         t = H.escape(ln.lstrip("- "))
         t = _re.sub(r"\*\*(.+?)\*\*", r"<b>\1</b>", t); t = _re.sub(r"_(.+)_$", r"<i>\1</i>", t)
         out.append(("<li>" if ln.startswith("- ") else "<p>") + t + ("</li>" if ln.startswith("- ") else "</p>"))
-    return '<div class="box" style="background:#fde7ef"><h2>🧭 המסקנה של השבוע</h2>' + "".join(out).replace("</p><li>", "</p><ul><li>").replace("</li><p>", "</li></ul><p>") + "</div>"
+    return '<div class="box" style="background:#fde7ef"><h2>🧭 המסקנה של ' + ('היום' if daily else 'השבוע') + '</h2>' + "".join(out).replace("</p><li>", "</p><ul><li>").replace("</li><p>", "</li></ul><p>") + "</div>"
 
 
 def weekly_page(entries, summ, now, kind="weekly"):
@@ -253,12 +256,12 @@ def weekly_page(entries, summ, now, kind="weekly"):
         tr = "".join(f"<tr><td>{H.escape(r['name'])}</td><td>{H.escape(r['now'])}</td><td>{'✔ כן' if r['met'] else '✘ עוד לא'}</td></tr>" for r in summ.get("rows", []) if r.get("met") is not None)
         sm = (f"<p><b>מחיר:</b> ${summ['p']:,.0f} · <b>מדד הסיכון:</b> {summ['rs']:.2f} · <b>תנאי התחתית של כהן:</b> {summ['met']}/{summ['all']}</p>"
               f"<table><thead><tr><th>מדד</th><th>עכשיו</th><th>תנאי תחתית</th></tr></thead><tbody>{tr}</tbody></table>")
-    return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{'הסיכום השבועי' if kind == 'weekly' else 'התראות היום'} · {now:%d.%m.%Y}</title>
+    return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{'הסיכום השבועי' if kind == 'weekly' else 'הסיכום היומי'} · {now:%d.%m.%Y}</title>
 <style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.6}}main{{max-width:980px;margin:24px auto;padding:0 14px}}
 .box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}li{{margin:8px 0}}li.t1 b::before{{content:"⭐ "}}.m{{color:#6b7280;font-size:13px}}.e{{color:#4b5563;font-size:13.5px}}
 table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;padding:6px 8px;text-align:right}}th{{background:#9a3412;color:#fff}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}</style></head>
 <body><main><div class="top"><a href="{"../" if kind != "weekly" else ""}index.html">גרפי ביטקוין</a><a href="{"../" if kind != "weekly" else ""}snapshot.html#cowen">תמונת מצב</a><a href="{"../" if kind != "weekly" else ""}videos/">סיכומי סרטונים</a></div>
-<h1>{'הסיכום השבועי' if kind == 'weekly' else '🔔 התראות היום'} · {now:%d.%m.%Y}</h1>{concl_html(entries, summ) if kind == 'weekly' else ''}<div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
+<h1>{'📅 הסיכום השבועי' if kind == 'weekly' else '📊 הסיכום היומי'} · {now:%d.%m.%Y}</h1>{concl_html(entries, summ, kind != 'weekly')}<div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
 <div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום שני ב-07:00.' if kind == 'weekly' else 'נוצר אוטומטית כל בוקר ב-07:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
 
 
@@ -329,9 +332,9 @@ def alerts_index():
         out.append("</div></details>")
         return "".join(out)
     if days:
-        latest_d = f"<a class='card' href='{days[0]}.html'><span class='k'>🔔 ההתראות האחרונות</span><b>{nice(days[0])}</b><span>יום {wd(days[0])} · נשלח ב-07:00</span><span class='go'>לפתיחה ›</span></a>"
+        latest_d = f"<a class='card' href='{days[0]}.html'><span class='k'>📊 הסיכום היומי האחרון</span><b>{nice(days[0])}</b><span>יום {wd(days[0])} · מסקנה + כל ההתראות מאז אתמול</span><span class='go'>לפתיחה ›</span></a>"
     else:
-        latest_d = "<div class='card off'><span class='k'>🔔 ההתראות האחרונות</span><b>—</b><span>עוד אין</span></div>"
+        latest_d = "<div class='card off'><span class='k'>📊 הסיכום היומי האחרון</span><b>—</b><span>עוד אין</span></div>"
     if weeks:
         latest_w = f"<a class='card w' href='weekly-{weeks[0]}.html'><span class='k'>📅 הסיכום השבועי האחרון</span><b>{nice(weeks[0])}</b><span>יום {wd(weeks[0])} · מסקנה לטווח קצר, בינוני וארוך</span><span class='go'>לפתיחה ›</span></a>"
     elif os.path.exists(os.path.join(ROOT, "weekly.html")):
@@ -352,7 +355,7 @@ details{{border-bottom:1px solid #f1f5f9;padding:6px 0}}summary{{cursor:pointer;
 <body><main><div class="top"><a href="../index.html">ראשי</a><a href="../snapshot.html#cowen">תמונת מצב</a><a href="../videos/">סיכומי סרטונים</a></div>
 <h1>🔔 ארכיון ההתראות והסיכומים</h1>
 <div class="cards">{latest_d}{latest_w}</div>
-<div class="tabs"><button class="on" data-p="pd">🔔 התראות יומיות ({len(days)})</button><button data-p="pw">📅 סיכומים שבועיים ({len(weeks)})</button></div>
+<div class="tabs"><button class="on" data-p="pd">📊 סיכומים יומיים ({len(days)})</button><button data-p="pw">📅 סיכומים שבועיים ({len(weeks)})</button></div>
 <div class="pane" id="pd">{months(days, lambda x: x + ".html", "עוד אין דפים.")}</div>
 <div class="pane" id="pw" hidden>{months(weeks, lambda x: "weekly-" + x + ".html", "הסיכום השבועי הראשון ייווצר ביום שני הקרוב ב-07:00.")}</div>
 <p class="m">דף התראות חדש נוצר כל בוקר ב-07:00 וסיכום שבועי כל יום שני ב-07:00 (אותו תוכן שנשלח במייל). נשמרים 50 האחרונים מכל סוג. לא ייעוץ השקעות.</p></main>
@@ -395,7 +398,7 @@ def main(argv):
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
             f.write(weekly_page(list(reversed(day)), summ, now, kind="daily"))
         alerts_index()
-        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", "## 🔔 ההתראות מאז המייל הקודם"]
+        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *weekly_conclusion(list(reversed(day)), summ, True), "## 🔔 ההתראות מאז המייל הקודם"]
         if not day:
             body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
         if crit:
