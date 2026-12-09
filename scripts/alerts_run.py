@@ -4,9 +4,10 @@ Every run (GitHub Actions, every 3 hours + 17:00/18:00 UTC):
   1. serves the repo locally, injects the last saved alert state (data/alerts/state.json) into localStorage,
   2. opens index.html, which computes the snapshot + Cowen board + cycle values and runs every alert check,
   3. reads the alerts that fired (localStorage alerts-log-v1) and the new state, saves both under data/alerts/.
-At 20:00 Israel time (first run at or after 20:00 that has not sent today) it e-mails ONE summary of all alerts since the
-previous e-mail, by opening a GitHub issue (GitHub e-mails the repo owner) and closing it. On Sunday the e-mail also
-carries the weekly summary, also written to weekly.html on the site and announced in the site's bell.
+At 07:00 Israel time (first run at or after 07:00 that has not sent today; Moshe 2026-12-09, was 20:00) it e-mails ONE
+summary of all alerts since the previous e-mail, titled "סיכום אחרון של קריפטו מאתר שלי", by opening a GitHub issue that
+@mentions the owner. On Monday at 07:00 a SECOND, separate e-mail "סיכום קריפטו שבועי מאתר שלי" carries the weekly
+summary (also written to weekly.html on the site and announced in the site's bell).
 
 Usage: python scripts/alerts_run.py [--force-email] [--force-weekly]
 """
@@ -176,7 +177,7 @@ def weekly_page(entries, summ, now, kind="weekly"):
 table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;padding:6px 8px;text-align:right}}th{{background:#9a3412;color:#fff}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}</style></head>
 <body><main><div class="top"><a href="{"../" if kind != "weekly" else ""}index.html">גרפי ביטקוין</a><a href="{"../" if kind != "weekly" else ""}snapshot.html#cowen">תמונת מצב</a><a href="{"../" if kind != "weekly" else ""}videos/">סיכומי סרטונים</a></div>
 <h1>{'הסיכום השבועי' if kind == 'weekly' else '🔔 התראות היום'} · {now:%d.%m.%Y}</h1><div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
-<div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום ראשון בערב.' if kind == 'weekly' else 'נוצר אוטומטית כל ערב ב-20:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
+<div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום שני ב-07:00.' if kind == 'weekly' else 'נוצר אוטומטית כל בוקר ב-07:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
 
 
 def alerts_index():
@@ -188,7 +189,7 @@ def alerts_index():
     html = f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ארכיון ההתראות היומיות</title>
 <style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.7}}main{{max-width:980px;margin:24px auto;padding:0 14px}}.box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}a{{color:#9a3412}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;margin-left:8px}}</style></head>
 <body><main><div class="top"><a href="../index.html">ראשי</a><a href="../snapshot.html#cowen">תמונת מצב</a><a href="../videos/">סיכומי סרטונים</a></div>
-<h1>🔔 ארכיון ההתראות היומיות</h1><div class="box">{wk}<ol>{li}</ol></div><p style="color:#6b7280;font-size:13px">דף חדש נוצר אוטומטית כל ערב ב-20:00 (אותו תוכן שנשלח במייל). לא ייעוץ השקעות.</p></main></body></html>"""
+<h1>🔔 ארכיון ההתראות היומיות</h1><div class="box">{wk}<ol>{li}</ol></div><p style="color:#6b7280;font-size:13px">דף חדש נוצר אוטומטית כל בוקר ב-07:00 (אותו תוכן שנשלח במייל). לא ייעוץ השקעות.</p></main></body></html>"""
     with open(os.path.join(d, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
 
@@ -214,8 +215,8 @@ def main(argv):
     print(f"{len(fired)} alerts this run ({'baseline' if first_run else 'logged'}), {len(log)} in the 8-day log")
 
     today = now.strftime("%Y-%m-%d")
-    want_mail = "--force-email" in argv or (now.hour >= 20 and meta.get("mailed") != today)
-    weekly = "--force-weekly" in argv or (now.weekday() == 6 and want_mail)  # Sunday
+    want_mail = "--force-email" in argv or (now.hour >= 7 and meta.get("mailed") != today)
+    weekly = "--force-weekly" in argv or (now.weekday() == 0 and want_mail)  # Monday 07:00
     if want_mail:
         since = meta.get("mailed_ts", (now - dt.timedelta(days=1)).timestamp() * 1000)
         day = [q for q in log if q["t"] > since]
@@ -236,26 +237,45 @@ def main(argv):
             body += ["### רגילות ומידע", *(fmt_alert(q) for q in reversed(rest))]
         body += ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
                  "", f"[תמונת המצב המלאה ›]({SITE}snapshot.html#cowen) · [הגדרות ההתראות באתר ›]({SITE}index.html)"]
-        if weekly:
-            wk = [q for q in log if q["t"] >= (now - dt.timedelta(days=7)).timestamp() * 1000]
-            with open(os.path.join(ROOT, "weekly.html"), "w", encoding="utf-8") as f:
-                f.write(weekly_page(list(reversed(wk)), summ, now))
-            jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
-            body += ["", f"## 📅 הסיכום השבועי\n{len(wk)} התראות השבוע. [לסיכום השבועי המלא ›]({SITE}weekly.html)"]
-        body.append("\n_נשלח אוטומטית פעם ביום ב-20:00. לא ייעוץ השקעות._")
-        title = f"🔔 {'הסיכום השבועי וההתראות' if weekly else 'התראות היום'} · {now:%d.%m.%Y} · {len(crit)} קריטיות, {len(rest)} נוספות"
-        if not os.environ.get("GITHUB_TOKEN"):  # local dry run
-            print(title + "\n" + "\n".join(body))
-        try:
+        body.append("\n_נשלח אוטומטית כל בוקר ב-07:00. לא ייעוץ השקעות._")
+        title = "סיכום אחרון של קריפטו מאתר שלי"
+        owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"
+
+        def send(title, body):
+            if not os.environ.get("GITHUB_TOKEN"):  # local dry run
+                print(title + "\n" + "\n".join(body))
+                return None
             # an @mention makes GitHub e-mail the FULL text to the owner (an assignment e-mail only says "Assigned #N");
             # the issue is left open: closing it would send a second, empty "Closed" e-mail
-            owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"
-            j = gh("POST", "/issues", {"title": title, "body": "\n".join(body) + f"\n\n<sub>@{owner}</sub>"})
-            if j:
+            return gh("POST", "/issues", {"title": title, "body": "\n".join(body) + f"\n\n<sub>@{owner}</sub>"})
+        try:
+            if send(title, body):
                 meta["mailed"], meta["mailed_ts"] = today, now.timestamp() * 1000
                 print("e-mail sent:", title)
         except Exception as e:  # noqa: BLE001
             print(f"e-mail failed: {e}", file=sys.stderr)
+        if weekly:  # Monday: a separate weekly e-mail
+            wk = [q for q in log if q["t"] >= (now - dt.timedelta(days=7)).timestamp() * 1000]
+            with open(os.path.join(ROOT, "weekly.html"), "w", encoding="utf-8") as f:
+                f.write(weekly_page(list(reversed(wk)), summ, now))
+            jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
+            wc = [q for q in wk if TIER.get(q.get("item"), 2) == 1]
+            wr = [q for q in wk if TIER.get(q.get("item"), 2) != 1]
+            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
+            if not wk:
+                wb.append("לא היו התראות השבוע.")
+            if wc:
+                wb += ["### ⭐ קריטיות", *(fmt_alert(q) for q in reversed(wc))]
+            if wr:
+                wb += ["### רגילות ומידע", *(fmt_alert(q) for q in reversed(wr))]
+            wb += ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
+                   "", f"[ארכיון ההתראות היומיות ›]({SITE}alerts/) · [תמונת המצב המלאה ›]({SITE}snapshot.html#cowen)",
+                   "\n_נשלח אוטומטית כל יום שני ב-07:00. לא ייעוץ השקעות._"]
+            try:
+                if send("סיכום קריפטו שבועי מאתר שלי", wb):
+                    print("weekly e-mail sent")
+            except Exception as e:  # noqa: BLE001
+                print(f"weekly e-mail failed: {e}", file=sys.stderr)
     jsave(META, meta)
     return 0
 

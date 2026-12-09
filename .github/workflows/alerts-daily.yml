@@ -1,12 +1,12 @@
-name: Alerts (daily e-mail at 20:00 Israel)
+name: Alerts (daily e-mail at 07:00 Israel, weekly on Monday)
 # Moshe, 2026-12-08: the site's alerts also run when the site is closed. Every 3 hours the site's own alert logic runs
-# headless (scripts/alerts_run.py) and logs what changed; the first run at/after 20:00 Israel time e-mails one summary
-# (a GitHub issue, opened and closed). Sundays add the weekly summary (weekly.html).
+# headless (scripts/alerts_run.py) and logs what changed; the first run at/after 07:00 Israel time (was 20:00 until 2026-12-09) e-mails one summary
+# (a GitHub issue, opened and closed). Mondays also send a separate weekly e-mail (weekly.html).
 on:
   schedule:
-    - cron: "17 * * * *"   # hourly backup: GitHub often delays or skips scheduled runs; the first run after 20:00 that has not mailed today sends
-    - cron: "2 17 * * *"   # 20:02 Israel in summer (UTC+3)
-    - cron: "2 18 * * *"   # 20:02 Israel in winter (UTC+2)
+    - cron: "17 * * * *"   # hourly backup: GitHub often delays or skips scheduled runs; the first run after 07:00 that has not mailed today sends
+    - cron: "2 4 * * *"    # 07:02 Israel in summer (UTC+3)
+    - cron: "2 5 * * *"    # 07:02 Israel in winter (UTC+2)
   workflow_dispatch:
     inputs:
       force:

@@ -161,21 +161,21 @@ def alert(out):
 
 def kick_alert_mail():
     """GitHub often skips the alerts-daily cron (2026-12-08/09: none for 12 hours). The data loop calls this script every
-    15 minutes, so after 20:00 Israel time, if today's alert e-mail was not sent yet, start alerts-daily once."""
+    15 minutes, so after 07:00 Israel time, if today's alert e-mail was not sent yet, start alerts-daily once."""
     try:
         import datetime, zoneinfo
         n = datetime.datetime.now(zoneinfo.ZoneInfo("Asia/Jerusalem")); d = n.strftime("%Y-%m-%d")
         meta_p = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "data", "alerts", "meta.json")
         mailed = json.load(open(meta_p, encoding="utf-8")).get("mailed") if os.path.exists(meta_p) else None
         mark = "/tmp/alerts-kick-" + d
-        if n.hour < 20 or mailed == d or os.path.exists(mark):
+        if n.hour < 7 or mailed == d or os.path.exists(mark):
             return
         runs = gh("GET", "/actions/workflows/alerts-daily.yml/runs?per_page=5") or {}
         if any(r.get("status") in ("queued", "in_progress", "waiting", "pending") for r in runs.get("workflow_runs", [])):
             return
         gh("POST", "/actions/workflows/alerts-daily.yml/dispatches", {"ref": "main"})
         open(mark, "w").close()
-        print("started alerts-daily (20:00 e-mail backup)")
+        print("started alerts-daily (07:00 e-mail backup)")
     except Exception as e:  # noqa: BLE001
         print(f"alert-mail kick failed: {e}", file=sys.stderr)
 
