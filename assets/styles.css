@@ -980,3 +980,8 @@ a.seg { text-decoration: none; }
 .fl-ind-s { border-inline-start: 4px solid #c9cfdc; padding: 4px 10px; background: #fafbfc; border-radius: 6px; } .fl-ind-s.up { border-color: #089981; } .fl-ind-s.dn { border-color: #f23645; }
 .fl-ind[hidden] { display: none; } .fl-ind .explain { margin-top: 8px; } .fl-ind .explain li { margin: 4px 0; line-height: 1.6; } .fl-note { font-size: 12.5px; }
 .fl-verdict { background: #fff5f6 !important; }
+/* footprint hover tips + score explanation (v145) */
+.fp-tip { max-width: 360px; } .fp-tip span { display: block; margin-top: 4px; } .fp-tip b.up { color: #5fd4b8; display: inline; } .fp-tip b.dn { color: #ff8a95; display: inline; } .fp-tip span b { display: inline; color: #fff; }
+.fp-t tbody tr:hover td { box-shadow: inset 0 1px 0 #2962ff, inset 0 -1px 0 #2962ff; cursor: help; } .fp-t th[data-k] { cursor: help; }
+.fp-how { background: #f6f7f9; border-radius: 8px; padding: 8px 10px; font-size: 13px; line-height: 1.6; color: #3d3f46; margin: 8px 0; }
+.fl-noind { background: #fff4d6; border: 1px solid #f0c36d; border-radius: 8px; padding: 8px 11px; line-height: 1.65; }
