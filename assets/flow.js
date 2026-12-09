@@ -249,7 +249,7 @@
       volS.setData(S.vol ? bars.map((x) => ({ time: x.t, value: x.v, color: x.c >= x.o ? COL.vUp : COL.vDn })) : []);
       const C = cvdData(); cvdS.setData(C.data.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
       $('fl-cvd-h').innerHTML = '<b>CVD</b> · ' + W('נפח מצטבר נטו (קונים אגרסיביים פחות מוכרים אגרסיביים)', 'cumulative volume delta (aggressive buyers minus aggressive sellers)') + ' · ' + W('איפוס: ', 'reset: ') + { D: W('כל יום', 'daily'), W: W('כל שבוע', 'weekly'), M: W('כל חודש', 'monthly'), N: W('ללא', 'none') }[C.mode];
-      $('fl-cvd-h').hidden = cvdEl.hidden = !S.cvd;
+      $('fl-cvd-h').hidden = cvdEl.hidden = !S.cvd; if ($('ind-cvd')) $('ind-cvd').hidden = !S.cvd; if (S.cvd) setTimeout(() => cvdChart.applyOptions({ width: cvdEl.clientWidth }), 0);
       const n = bars.length, show = { '15m': 200, '1h': 240, '4h': 220, '1d': 300, '1w': 260 }[S.tf];
       chart.timeScale().setVisibleLogicalRange({ from: n - show, to: n + 5 });
       $('fl-load').hidden = true;
@@ -326,11 +326,13 @@
   }
 
   // ---------- the bottom line: what all of it says right now, and the likely direction (Moshe: "what does it tell me NOW") ----------
-  function cvdNote() {
+  let VT = null;
+  const dirOf = (v) => (v >= 1.5 ? [W('שורי', 'bullish'), 'up', '▲'] : v > 0 ? [W('נוטה לשורי', 'leaning bullish'), 'up', '↗'] : v <= -1.5 ? [W('דובי', 'bearish'), 'dn', '▼'] : v < 0 ? [W('נוטה לדובי', 'leaning bearish'), 'dn', '↘'] : [W('ניטרלי', 'neutral'), '', '↔']);
+  function cvdNote(howOnly) {
     const C = cvdData(), n = Math.min(30, bars.length - 1); if (n < 5) return ''; let d = 0, v = 0; for (let i = bars.length - n; i < bars.length; i++) { d += 2 * bars[i].tb - bars[i].v; v += bars[i].v; }
     const p = bars[bars.length - 1].c, pc = (p / bars[bars.length - 1 - n].c - 1) * 100, sh = v ? d / v * 100 : 0, last = C.data[C.data.length - 1];
     const msg = pc > 0.5 && sh < -2 ? ['dn', W('סטייה דובית — המחיר עלה בלי קונים אגרסיביים. אזהרה.', 'Bearish divergence — price rose without aggressive buyers. A warning.')] : pc < -0.5 && sh > 2 ? ['up', W('ספיגה — המחיר ירד אבל הקונים האגרסיביים חזקים יותר. סימן צבירה אם המחיר מפסיק לרדת.', 'Absorption — price fell but aggressive buyers are stronger. An accumulation sign if price stops falling.')] : sh >= 0 ? ['up', W('הקונים האגרסיביים מובילים ותומכים בתנועה.', 'Aggressive buyers lead and support the move.')] : ['dn', W('המוכרים האגרסיביים מובילים ותומכים בתנועה.', 'Aggressive sellers lead and support the move.')];
-    return '<p><b>〽 ' + W('מה ה-CVD אומר עכשיו: ', 'What CVD says now: ') + '</b><span class="' + msg[0] + '">' + msg[1] + '</span> ' + W(`ב-${n} הנרות האחרונים המחיר ${pct(pc)} והדלתא נטו ${pct(sh, 1)} מהנפח; הנר הנוכחי ${last.close >= last.open ? 'ירוק (קונים)' : 'אדום (מוכרים)'}.`, `Over the last ${n} candles price ${pct(pc)}, net delta ${pct(sh, 1)} of volume; the current candle is ${last.close >= last.open ? 'green (buyers)' : 'red (sellers)'}.`) + '</p>' +
+    return (howOnly ? '' : '<p><b>〽 ' + W('מה ה-CVD אומר עכשיו: ', 'What CVD says now: ') + '</b><span class="' + msg[0] + '">' + msg[1] + '</span> ' + W(`ב-${n} הנרות האחרונים המחיר ${pct(pc)} והדלתא נטו ${pct(sh, 1)} מהנפח; הנר הנוכחי ${last.close >= last.open ? 'ירוק (קונים)' : 'אדום (מוכרים)'}.`, `Over the last ${n} candles price ${pct(pc)}, net delta ${pct(sh, 1)} of volume; the current candle is ${last.close >= last.open ? 'green (buyers)' : 'red (sellers)'}.`) + '</p>') +
       '<p class="muted">' + W('<b>איך לקרוא:</b> כל נר בחלונית = כמה קנו בשוק פחות כמה מכרו בשוק באותו נר (ירוק = קונים חזקים יותר, אדום = מוכרים). הקו מתאפס בתחילת כל ' + { D: 'יום', W: 'שבוע', M: 'חודש', N: '—' }[C.mode] + '. מחיר ו-CVD באותו כיוון = תנועה בריאה; בכיוונים הפוכים = סטייה (אזהרה) או ספיגה (צבירה). הסבר מלא למטה, בחלק "CVD — נפח מצטבר נטו".', '<b>How to read:</b> each candle in the pane = market buys minus market sells in that candle (green = buyers stronger, red = sellers). It resets at the start of every ' + { D: 'day', W: 'week', M: 'month', N: '—' }[C.mode] + '. Price and CVD in the same direction = a healthy move; opposite = divergence (warning) or absorption (accumulation). Full explanation below, under "CVD".') + '</p>';
   }
   function verdict() {
@@ -346,7 +348,7 @@
       else if (p < VP.val) { s0 = -1; t = W('המחיר מתחת לאזור הערך: חולשה; חזרה מהירה מעל VAL תהיה Spring.', 'price is below the value area: weakness; a quick return above VAL would be a Spring.'); }
       else if (p >= VP.pocP) { s0 = 0.5; t = W('המחיר בתוך אזור הערך ומעל ה-POC: יתרון קל לקונים, בתוך טווח.', 'price is inside the value area, above the POC: a slight buyer edge within a range.'); }
       else { s0 = -0.5; t = W('המחיר בתוך אזור הערך ומתחת ל-POC: יתרון קל למוכרים, בתוך טווח.', 'price is inside the value area, below the POC: a slight seller edge within a range.'); }
-      sc += s0; tools.push(['▤', W('פרופיל נפח', 'Volume profile'), s0, t]);
+      sc += s0; tools.push(['▤', W('פרופיל נפח', 'Volume profile'), s0, t, 'vp']);
     }
     if (AV.length && S.av) {
       let up = 0, dn = 0, ext = 0;
@@ -356,7 +358,7 @@
           : W(`המחיר מעל ${up} ומתחת ל-${dn} מקווי ה-VWAP: מצב מעורב, בין מחירי העלות.`, `price is above ${up} and below ${dn} of the VWAPs: mixed, between cost levels.`);
       if (ext > 0) { s0 -= 0.5; t += W(' המחיר מתוח מעל +2σ — מקום למימוש, לא לרדיפה.', ' Price is stretched above +2σ — a place to take profit, not chase.'); }
       if (ext < 0) { s0 += 0.5; t += W(' המחיר מתוח מתחת ל-2σ− — קיצון של מכירה, לרוב יש קפיצה חזרה.', ' Price is stretched below −2σ — a selling extreme, usually followed by a bounce.'); }
-      sc += s0; tools.push(['⚓', W('VWAP מעוגן', 'Anchored VWAP'), s0, t]);
+      sc += s0; tools.push(['⚓', W('VWAP מעוגן', 'Anchored VWAP'), s0, t, 'av']);
     }
     let cvdS = 0;
     if (S.cvd) {
@@ -367,10 +369,10 @@
       else if (sh > 0.03) { cvdS = 0.5; t = W('הקונים האגרסיביים שולטים: ה-CVD עולה.', 'aggressive buyers in control: CVD is rising.'); }
       else if (sh < -0.03) { cvdS = -0.5; t = W('המוכרים האגרסיביים שולטים: ה-CVD יורד.', 'aggressive sellers in control: CVD is falling.'); }
       else t = W('אין צד אגרסיבי שולט: ה-CVD שטוח.', 'no aggressive side in control: CVD is flat.');
-      sc += cvdS; tools.push(['〽', 'CVD', cvdS, t + W(` (${n} הנרות האחרונים: מחיר ${pct(pc * 100)}, דלתא ${pct(sh * 100, 1)} מהנפח)`, ` (last ${n} candles: price ${pct(pc * 100)}, delta ${pct(sh * 100, 1)} of volume)`)]);
+      sc += cvdS; tools.push(['〽', 'CVD', cvdS, t + W(` (${n} הנרות האחרונים: מחיר ${pct(pc * 100)}, דלתא ${pct(sh * 100, 1)} מהנפח)`, ` (last ${n} candles: price ${pct(pc * 100)}, delta ${pct(sh * 100, 1)} of volume)`), 'cvd']);
     }
     const c50 = bars.slice(-50).reduce((x, b) => x + b.c, 0) / Math.min(50, bars.length), ts = p > c50 * 1.002 ? 0.5 : p < c50 * 0.998 ? -0.5 : 0;
-    sc += ts; tools.push(['📈', W('מגמה (ממוצע 50 נרות)', 'Trend (50-candle average)'), ts, ts > 0 ? W('המחיר מעל הממוצע: המגמה הקצרה למעלה.', 'price is above the average: the short trend is up.') : ts < 0 ? W('המחיר מתחת לממוצע: המגמה הקצרה למטה.', 'price is below the average: the short trend is down.') : W('המחיר על הממוצע: אין מגמה קצרה ברורה.', 'price is on the average: no clear short trend.')]);
+    sc += ts; tools.push(['📈', W('מגמה (ממוצע 50 נרות)', 'Trend (50-candle average)'), ts, ts > 0 ? W('המחיר מעל הממוצע: המגמה הקצרה למעלה.', 'price is above the average: the short trend is up.') : ts < 0 ? W('המחיר מתחת לממוצע: המגמה הקצרה למטה.', 'price is below the average: the short trend is down.') : W('המחיר על הממוצע: אין מגמה קצרה ברורה.', 'price is on the average: no clear short trend.'), 'tr']);
     const dir = sc >= 2 ? [W('שורי', 'Bullish'), 'up', '▲'] : sc >= 0.75 ? [W('נוטה לשורי', 'Leaning bullish'), 'up', '↗'] : sc <= -2 ? [W('דובי', 'Bearish'), 'dn', '▼'] : sc <= -0.75 ? [W('נוטה לדובי', 'Leaning bearish'), 'dn', '↘'] : [W('ניטרלי / דשדוש', 'Neutral / range'), '', '↔'];
     lv.sort((a, b) => a[0] - b[0]);
     const below = lv.filter((x) => x[0] < p * 0.999).pop(), above = lv.find((x) => x[0] > p * 1.001);
@@ -392,30 +394,34 @@
     } else if (act0.length === 1) combo = W(`בחרת כלי אחד (${names}) + המגמה. להחלטה טובה יותר הוסף עוד כלי למעלה: כל כלי מודד משהו אחר, וההסכמה ביניהם היא מה שנותן ביטחון.`, `You chose one tool (${names}) + trend. For a better decision add another tool above: each measures something different, and their agreement is what gives confidence.`);
     else combo = W('לא נבחר אף כלי. הסיכום מבוסס רק על המגמה; הפעל את פרופיל הנפח, VWAP מעוגן או CVD למעלה.', 'No tool is selected. The summary uses the trend only; turn on the volume profile, anchored VWAP or CVD above.');
     const rows = tools.map((x) => '<li class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><b>' + x[0] + ' ' + x[1] + ' ' + (x[2] > 0 ? '▲' : x[2] < 0 ? '▼' : '•') + '</b> ' + x[3] + '</li>').join('');
-    return '<div class="fl-verdict ' + dir[1] + '"><div class="fl-vh"><span class="fl-vd">' + dir[2] + ' ' + dir[0] + '</span><span>' + W('בגרף ', 'On the ') + tfName + W(' של ', ' chart of ') + S.sym + W(' · מחיר עכשיו ', ' · price now ') + ltr(fmtP(p)) + W(' · ציון ', ' · score ') + ltr((sc >= 0 ? '+' : '') + sc.toFixed(1)) + '</span></div>' +
+    VT = { tools, sc, tfName };
+    const sup = lv.filter((x) => x[0] < p * 0.999).slice(-3).reverse(), res = lv.filter((x) => x[0] > p * 1.001).slice(0, 3);
+    const lvl = '<div class="fl-lv"><div><b>' + W('🟢 תמיכות מתחת למחיר', '🟢 Supports below') + '</b>' + (sup.map((x) => '<span>' + ltr(fmtP(x[0])) + ' · ' + x[1] + ' · ' + ltr(pct((x[0] / p - 1) * 100)) + '</span>').join('') || '<span>—</span>') + '</div><div><b>' + W('🔴 התנגדויות מעל המחיר', '🔴 Resistances above') + '</b>' + (res.map((x) => '<span>' + ltr(fmtP(x[0])) + ' · ' + x[1] + ' · ' + ltr(pct((x[0] / p - 1) * 100)) + '</span>').join('') || '<span>—</span>') + '</div></div>';
+    const scen = '<div class="fl-scen"><p><b>' + W('📈 תרחיש עלייה: ', '📈 Up scenario: ') + '</b>' + W(`נר שנסגר מעל ${lvS(above)}${S.cvd ? ' עם CVD עולה' : ''} פותח את הדרך ל-${lvS(res[1] || res[0])}.`, `a candle closing above ${lvS(above)}${S.cvd ? ' with rising CVD' : ''} opens the way to ${lvS(res[1] || res[0])}.`) + '</p><p><b>' + W('📉 תרחיש ירידה: ', '📉 Down scenario: ') + '</b>' + W(`נר שנסגר מתחת ל-${lvS(below)}${S.cvd ? ' עם CVD יורד' : ''} פותח את הדרך ל-${lvS(sup[1] || sup[0])}.`, `a candle closing below ${lvS(below)}${S.cvd ? ' with falling CVD' : ''} opens the way to ${lvS(sup[1] || sup[0])}.`) + '</p></div>';
+    return '<div class="fl-verdict ' + dir[1] + '"><div class="fl-vt">🧭 ' + W('המסקנה הסופית', 'The bottom line') + '</div><div class="fl-vh"><span class="fl-vd">' + dir[2] + ' ' + dir[0] + '</span><span>' + W('בגרף ', 'On the ') + tfName + W(' של ', ' chart of ') + S.sym + W(' · מחיר עכשיו ', ' · price now ') + ltr(fmtP(p)) + W(' · ציון ', ' · score ') + ltr((sc >= 0 ? '+' : '') + sc.toFixed(1)) + '</span></div>' +
       '<p class="fl-based"><b>' + W('מבוסס על הכלים שבחרת למעלה: ', 'Based on the tools selected above: ') + '</b>' + (tools.map((x) => x[0] + ' ' + x[1]).join(' · ')) + '</p>' +
       '<p><b>' + W('מה זה אומר לך עכשיו: ', 'What it means for you now: ') + '</b>' + act + '</p>' +
       '<ul class="fl-tools">' + rows + '</ul>' +
-      '<p class="fl-combo"><b>' + W('מה המשמעות של השילוב: ', 'What the combination means: ') + '</b>' + combo + '</p>' +
+      '<p class="fl-combo"><b>' + W('מה המשמעות של השילוב: ', 'What the combination means: ') + '</b>' + combo + '</p>' + lvl + scen +
       '<p class="muted">' + W('מתעדכן בזמן אמת. כל טווח זמן (שעה / 4 שעות / יום) נותן תמונה אחרת — החלף טווח למעלה. לא ייעוץ השקעות.', 'Updates live. Each timeframe (1h / 4h / 1D) gives a different picture — switch above. Not investment advice.') + '</p></div>';
   }
 
   // ---------- "what it says now" ----------
   function readouts() {
-    const box = $('fl-now'); if (!bars.length) return; const L = bars[bars.length - 1], p = L.c; const parts = [];
-    $('fl-now-h').textContent = W('מה זה אומר עכשיו', 'What it says now') + ' · ' + S.sym + ' · ' + S.tf;
+    if (!bars.length) return; const L = bars[bars.length - 1], p = L.c; const parts = {};
+    const top = $('fl-verdict-top'); if (top) top.innerHTML = verdict(); // first: the bottom line above the chart (also fills VT)
     if (VP && S.vp) {
       const where = p > VP.vah ? ['up', W('מעל אזור הערך', 'above the value area'), W('השוק "קיבל" מחירים גבוהים יותר מהאזור שבו נסחר רוב הנפח. אם המחיר נשאר מעל VAH, זה סימן לחוזק ולהמשך; חזרה פנימה מתחת ל-VAH היא לרוב סימן לפריצה שנכשלה (במונחי וויקוף: UT / UTAD), ואז היעד הטבעי הוא ה-POC.', 'The market accepted prices above where most volume traded. Holding above VAH signals strength; a move back inside often marks a failed breakout (Wyckoff: UT / UTAD), and the natural target is the POC.')]
         : p < VP.val ? ['dn', W('מתחת לאזור הערך', 'below the value area'), W('המחיר מתחת לאזור שבו נסחר רוב הנפח. אם הוא נשאר שם, זו חולשה; חזרה מהירה מעל VAL היא לרוב "Spring" (שבירה שנכשלה) ואז היעד הוא ה-POC ואחריו VAH.', 'Price is below where most volume traded. Staying there is weakness; a quick return above VAL is often a Spring (failed breakdown), with the POC and then VAH as targets.')]
           : ['', W('בתוך אזור הערך', 'inside the value area'), W('המחיר בתוך האזור שבו נסחר 70% מהנפח: שיווי משקל ודשדוש. הקצוות (VAH למעלה ו-VAL למטה) הם התמיכה וההתנגדות של הטווח, וה-POC הוא "מגנט" שהמחיר חוזר אליו.', 'Price is inside the area where 70% of the volume traded: balance and range trading. The edges (VAH above, VAL below) are the range\'s support and resistance, and the POC is a magnet price returns to.')];
       const bs = VP.total ? VP.buyT / VP.total * 100 : NaN;
-      parts.push('<div class="fl-r"><h3>▤ ' + W('פרופיל נפח (הטווח שעל המסך)', 'Volume profile (range on screen)') + '</h3><p><b>POC</b> ' + ltr(fmtP(VP.pocP)) + ' · <b>VAH</b> ' + ltr(fmtP(VP.vah)) + ' · <b>VAL</b> ' + ltr(fmtP(VP.val)) + ' · ' + W('מחיר', 'price') + ' ' + ltr(fmtP(p)) + ' (' + ltr(pct((p / VP.pocP - 1) * 100)) + W(' מה-POC', ' from the POC') + ')</p><p class="' + where[0] + '"><b>' + where[1] + '.</b> ' + where[2] + '</p><p class="muted">' + W('חלק הקונים האגרסיביים בנפח בטווח: ', 'Aggressive buyers\' share of the range volume: ') + ltr(bs.toFixed(1) + '%') + (VP.fine ? W(' · מחושב מנרות של ', ' · computed from ') + LOWER[S.tf] + W('', ' candles') : W(' · מחושב מנרות הגרף עצמו', ' · computed from the chart\'s own candles')) + '</p></div>');
+      parts.vp = ('<div class="fl-r"><p><b>POC</b> ' + ltr(fmtP(VP.pocP)) + ' · <b>VAH</b> ' + ltr(fmtP(VP.vah)) + ' · <b>VAL</b> ' + ltr(fmtP(VP.val)) + ' · ' + W('מחיר', 'price') + ' ' + ltr(fmtP(p)) + ' (' + ltr(pct((p / VP.pocP - 1) * 100)) + W(' מה-POC', ' from the POC') + ')</p><p class="' + where[0] + '"><b>' + where[1] + '.</b> ' + where[2] + '</p><p class="muted">' + W('חלק הקונים האגרסיביים בנפח בטווח: ', 'Aggressive buyers\' share of the range volume: ') + ltr(bs.toFixed(1) + '%') + (VP.fine ? W(' · מחושב מנרות של ', ' · computed from ') + LOWER[S.tf] + W('', ' candles') : W(' · מחושב מנרות הגרף עצמו', ' · computed from the chart\'s own candles')) + '</p></div>');
     }
     if (AV.length && S.av) {
       const rows = AV.map((r) => { const n = anchors().indexOf(r.a), z = r.sd ? (p - r.last) / r.sd : NaN;
         const st = z > 2 ? W('מתוח מאוד למעלה (מעל +2σ): המחיר רחוק מאוד מהמחיר הממוצע של הקונים; היסטורית אזור של מימוש רווחים', 'very stretched up (above +2σ): far above the buyers\' average; historically a profit-taking zone') : z > 1 ? W('מעל +1σ: מגמה חזקה, הקונים מהעוגן ברווח יפה', 'above +1σ: a strong trend, buyers since the anchor are well in profit') : z > 0 ? W('מעל ה-VWAP: מי שקנה מאז העוגן ברווח בממוצע — הקו הוא תמיכה', 'above the VWAP: buyers since the anchor are in profit on average — the line is support') : z > -1 ? W('מתחת ל-VWAP: מי שקנה מאז העוגן בהפסד בממוצע — הקו הוא התנגדות', 'below the VWAP: buyers since the anchor are at a loss on average — the line is resistance') : z > -2 ? W('מתחת ל-1σ−: מגמת ירידה חזקה', 'below −1σ: a strong down trend') : W('מתוח מאוד למטה (מתחת ל-2σ−): קיצון של מכירה; היסטורית אזור של ריבאונד', 'very stretched down (below −2σ): selling extreme; historically a bounce zone');
         return '<tr><td><i class="fl-dot" style="background:' + AVC[n % AVC.length] + '"></i>⚓' + (n + 1) + ' ' + W(PRE[r.a.k][0], PRE[r.a.k][1]) + '</td><td>' + ltr(dstr(r.at)) + (r.approx ? ' *' : '') + '</td><td><b>' + ltr(fmtP(r.last)) + '</b></td><td class="' + (p >= r.last ? 'up' : 'dn') + '">' + ltr(pct((p / r.last - 1) * 100)) + '</td><td>' + ltr((fin(z) ? (z >= 0 ? '+' : '') + z.toFixed(2) : '—') + 'σ') + '</td><td class="' + (r.slope >= 0 ? 'up' : 'dn') + '">' + (fin(r.slope) ? (r.slope >= 0 ? W('עולה', 'rising') : W('יורד', 'falling')) : '—') + '</td><td class="fl-st">' + st + '</td></tr>'; }).join('');
-      parts.push('<div class="fl-r"><h3>⚓ ' + W('VWAP מעוגן', 'Anchored VWAP') + '</h3><div class="lq-scroll"><table class="lq-table"><thead><tr><th>' + W('עוגן', 'Anchor') + '</th><th>' + W('מתאריך', 'Since') + '</th><th>VWAP</th><th>' + W('מרחק המחיר', 'Price distance') + '</th><th>' + W('בסטיות תקן', 'In σ') + '</th><th>' + W('כיוון הקו', 'Slope') + '</th><th>' + W('מה זה אומר', 'What it means') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      parts.av = ('<div class="fl-r"><div class="lq-scroll"><table class="lq-table"><thead><tr><th>' + W('עוגן', 'Anchor') + '</th><th>' + W('מתאריך', 'Since') + '</th><th>VWAP</th><th>' + W('מרחק המחיר', 'Price distance') + '</th><th>' + W('בסטיות תקן', 'In σ') + '</th><th>' + W('כיוון הקו', 'Slope') + '</th><th>' + W('מה זה אומר', 'What it means') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' +
         (AV.some((r) => r.approx) ? '<p class="muted">* ' + W('העוגן ישן מהנתונים היומיים הזמינים: הערך מקורב.', 'The anchor is older than the available daily data: the value is approximate.') + '</p>' : '') + '</div>');
     }
     if (S.cvd) {
@@ -425,17 +431,22 @@
       const msg = pc > 0.5 && share < -2 ? ['dn', W('סטייה דובית: המחיר עלה אבל המוכרים האגרסיביים היו חזקים יותר. העלייה נעשתה בלי קונים אמיתיים (לרוב סגירת שורטים או היצע שנספג). סימן אזהרה.', 'Bearish divergence: price rose but aggressive sellers were stronger. The rise lacked real buyers (often short covering or passive buying). A warning sign.')]
         : pc < -0.5 && share > 2 ? ['up', W('סטייה שורית / ספיגה: המחיר ירד למרות שהקונים האגרסיביים היו חזקים יותר. מישהו גדול מוכר בפקודות ממתינות ואת המכירה "בולעים". אם המחיר מפסיק לרדת, זה סימן לצבירה (וויקוף).', 'Bullish divergence / absorption: price fell although aggressive buyers were stronger. Someone large sells with resting orders and the selling is absorbed. If price stops falling, it signals accumulation (Wyckoff).')]
           : share >= 0 ? ['up', W('הקונים האגרסיביים שולטים ותומכים בתנועה.', 'Aggressive buyers are in control and support the move.')] : ['dn', W('המוכרים האגרסיביים שולטים ותומכים בתנועה.', 'Aggressive sellers are in control and support the move.')];
-      parts.push('<div class="fl-r"><h3>〽 CVD</h3><p>' + W('ב-' + n + ' הנרות האחרונים: מחיר ', 'Last ' + n + ' candles: price ') + ltr(pct(pc)) + W(' · דלתא נטו ', ' · net delta ') + ltr(fmtV(dsum)) + ' ' + S.sym.replace(/USDT$|BTC$/, '') + ' (' + ltr(pct(share, 1)) + W(' מהנפח', ' of volume') + ')' + W(' · CVD עכשיו ', ' · CVD now ') + ltr(fmtV(C[C.length - 1].close)) + '</p><p class="' + msg[0] + '"><b>' + msg[1] + '</b></p></div>');
+      parts.cvd = ('<div class="fl-r"><p>' + W('ב-' + n + ' הנרות האחרונים: מחיר ', 'Last ' + n + ' candles: price ') + ltr(pct(pc)) + W(' · דלתא נטו ', ' · net delta ') + ltr(fmtV(dsum)) + ' ' + S.sym.replace(/USDT$|BTC$/, '') + ' (' + ltr(pct(share, 1)) + W(' מהנפח', ' of volume') + ')' + W(' · CVD עכשיו ', ' · CVD now ') + ltr(fmtV(C[C.length - 1].close)) + '</p><p class="' + msg[0] + '"><b>' + msg[1] + '</b></p>' + cvdNote(true) + '</div>');
     }
-    box.innerHTML = (verdict() + parts.join('')) || '<p class="muted">' + W('הפעל לפחות כלי אחד.', 'Turn on at least one tool.') + '</p>';
-    const top = $('fl-verdict-top'); if (top) top.innerHTML = verdict();
-    const cx = $('fl-cvd-x'); if (cx) cx.innerHTML = S.cvd ? cvdNote() : '';
+    // headings start with the indicator's name, then the timeframe and what it says (Moshe's request)
+    [['vp', '▤', W('פרופיל נפח', 'Volume profile'), S.vp], ['av', '⚓', W('VWAP מעוגן', 'Anchored VWAP'), S.av], ['cvd', '〽', 'CVD', S.cvd]].forEach(([k, ic, nm, on]) => {
+      const sec = $('ind-' + k); if (!sec) return; sec.hidden = !on; if (!on) return;
+      const t = VT && VT.tools.find((x) => x[4] === k), d = dirOf(t ? t[2] : 0);
+      $('ind-' + k + '-h').innerHTML = ic + ' ' + nm + W(' בגרף ', ' on the ') + (VT ? VT.tfName : '') + W(' של ', ' chart of ') + S.sym + ': <span class="fl-ind-d ' + d[1] + '">' + d[2] + ' ' + d[0] + '</span>';
+      $('ind-' + k + '-now').innerHTML = (t ? '<p class="fl-ind-s ' + d[1] + '"><b>' + W('מה הוא אומר עכשיו: ', 'What it says now: ') + '</b>' + t[3] + '</p>' : '') + (parts[k] || (k === 'cvd' ? cvdNote() : '<p class="muted">' + W('מחשב…', 'Computing…') + '</p>'));
+    });
+    $('fl-note').textContent = W('כל הכלים בעמוד מחושבים אצלך בדפדפן מנתוני Binance, לפי הנוסחאות המקובלות והפומביות, ומוצגים בסגנון TradingView (זה לא הקוד של TradingView). לא ייעוץ השקעות.', 'Every tool here is computed in your browser from Binance data with the standard public formulas, shown TradingView-style (not TradingView\'s code). Not investment advice.');
   }
 
   // ---------- explanation ----------
   function help() {
     const P = (t) => '<p>' + t + '</p>', H = (t) => '<h3>' + t + '</h3>', L = (a) => '<ul>' + a.map((x) => '<li>' + x + '</li>').join('') + '</ul>';
-    $('fl-help').innerHTML = he() ? [
+    const HE = he() ? [
       H('⚓ VWAP מעוגן (Anchored VWAP) — המדריך המלא'),
       P('<b>מה זה:</b> VWAP הוא "המחיר הממוצע המשוקלל לפי נפח". כלומר, המחיר הממוצע שבו נסחרו כל המטבעות מאז נקודת התחלה מסוימת, כשכל עסקה נספרת לפי הגודל שלה. "מעוגן" אומר שאתה בוחר את נקודת ההתחלה: שפל, שיא, יום של חדשות, תחילת שבוע. מאותו נר ואילך הקו מראה את המחיר הממוצע של <b>כל מי שקנה מאז</b>.'),
       P('<b>הנוסחה:</b> VWAP = סכום(מחיר × נפח) ÷ סכום(נפח), מנקודת העוגן ועד הנר הנוכחי. המחיר של כל נר הוא (גבוה + נמוך + סגירה) ÷ 3, כמו ב-TradingView. הרצועות הן סטיית התקן המשוקללת לפי נפח: σ = √(סכום(נפח × מחיר²) ÷ סכום(נפח) − VWAP²), והקווים הם VWAP ± 1σ, ± 2σ, ± 3σ.'),
@@ -459,7 +470,7 @@
       L(['<b>מחיר ו-CVD עולים יחד:</b> עלייה בריאה, הקונים דוחפים באמת.', '<b>מחיר עולה, CVD יורד:</b> סטייה דובית. העלייה בלי קונים אגרסיביים, ולרוב לא מחזיקה.', '<b>מחיר יורד, CVD עולה או לא יורד:</b> ספיגה. קונה גדול סופג את המכירות בפקודות ממתינות. זו בדיוק "ספיגה" של וויקוף בתחתית טווח צבירה.', '<b>קפיצה חדה ב-CVD בלי תזוזת מחיר:</b> מישהו גדול עומד מול הלחץ, למשל קיר מכירה. שווה לבדוק אם הוא נשבר.']),
       P('<b>מקור הנתונים:</b> הדלתא מדויקת: Binance מדווחים לכל נר את נפח הקונים האגרסיביים (taker buy), והמוכרים הם השאר. בגלל זה זה CVD של Binance בלבד, לא של כל הבורסות.'),
       P('<b>הערה:</b> הכלים בעמוד הזה מחושבים אצלך בדפדפן לפי הנוסחאות המקובלות והפומביות, ומוצגים בסגנון של TradingView. זה לא הקוד של TradingView. לא ייעוץ השקעות.'),
-    ].join('') : [
+    ] : [
       H('⚓ Anchored VWAP — the full guide'),
       P('<b>What it is:</b> VWAP is the volume-weighted average price: the average price at which everything traded since a starting point, each trade counted by its size. "Anchored" means you choose the start: a low, a high, a news day, the start of a week. From that candle on, the line shows the average cost of <b>everyone who bought since</b>.'),
       P('<b>Formula:</b> VWAP = Σ(price × volume) ÷ Σ(volume) from the anchor to the current candle, with each candle\'s price = (high + low + close) ÷ 3, as on TradingView. Bands use the volume-weighted standard deviation: σ = √(Σ(volume × price²) ÷ Σ(volume) − VWAP²); lines at VWAP ± 1σ, 2σ, 3σ.'),
@@ -479,7 +490,11 @@
       L(['<b>Price and CVD rise together:</b> a healthy rise, buyers really push.', '<b>Price up, CVD down:</b> bearish divergence — the rise lacks aggressive buyers and often fails.', '<b>Price down, CVD up or flat:</b> absorption — a large buyer soaks up selling with resting orders; exactly Wyckoff\'s absorption at the bottom of an accumulation range.', '<b>A CVD spike with no price move:</b> someone large is standing against the pressure (e.g. a sell wall); watch whether it breaks.']),
       P('<b>Data:</b> the delta is exact: Binance reports each candle\'s taker-buy volume, and sellers are the rest. Binance only, not all exchanges.'),
       P('<b>Note:</b> the tools here are computed in your browser from the standard public formulas and shown in TradingView\'s style; this is not TradingView\'s code. Not investment advice.'),
-    ].join('');
+    ];
+    // split the guide by tool: each card gets its own part (the h3 headings are the split points)
+    const parts = { av: [], vp: [], cvd: [] }; let cur = 'av';
+    HE.forEach((x) => { if (/^<h3>⚓/.test(x)) cur = 'av'; else if (/^<h3>▤/.test(x)) cur = 'vp'; else if (/^<h3>〽/.test(x)) cur = 'cvd'; if (/<b>(הערה|Note):<\/b>/.test(x)) return; if (!/^<h3>/.test(x)) parts[cur].push(x); });
+    ['vp', 'av', 'cvd'].forEach((k) => { const e = $('ind-' + k + '-help'); if (e) e.innerHTML = parts[k].join(''); });
   }
 
   window.__flowSym = () => S.sym;

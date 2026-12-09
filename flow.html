@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=143">
+<link rel="stylesheet" href="assets/styles.css?v=144">
 </head>
 <body>
 <header class="top">
@@ -38,10 +38,25 @@
     <div class="fl-charts">
       <div class="fl-main" id="fl-main"><canvas class="fl-vp" id="fl-vp"></canvas><div class="fl-hint" id="fl-hint" hidden></div><div class="fl-load" id="fl-load"></div></div>
       <div class="fl-anchors" id="fl-anchors" dir="rtl"></div>
-      <div class="fl-sub-h" id="fl-cvd-h"></div>
-      <div class="fl-cvd" id="fl-cvd"></div>
-      <div class="fl-cvd-x" id="fl-cvd-x" dir="rtl"></div>
     </div>
+  </section>
+
+  <!-- one card per selected tool, in this order: volume profile, anchored VWAP, CVD — each with what it says now + its explanation -->
+  <section class="fl-card fl-ind" id="ind-vp" hidden>
+    <h2 class="fl-ind-h" id="ind-vp-h"></h2>
+    <div id="ind-vp-now"></div>
+    <details class="explain"><summary>📖 מה זה פרופיל נפח ואיך קוראים אותו</summary><div id="ind-vp-help"></div></details>
+  </section>
+  <section class="fl-card fl-ind" id="ind-av" hidden>
+    <h2 class="fl-ind-h" id="ind-av-h"></h2>
+    <div id="ind-av-now"></div>
+    <details class="explain"><summary>📖 מה זה VWAP מעוגן ואיך קוראים אותו — המדריך המלא</summary><div id="ind-av-help"></div></details>
+  </section>
+  <section class="fl-card fl-ind" id="ind-cvd" hidden>
+    <h2 class="fl-ind-h" id="ind-cvd-h"></h2>
+    <div class="fl-charts"><div class="fl-sub-h" id="fl-cvd-h"></div><div class="fl-cvd" id="fl-cvd"></div></div>
+    <div id="ind-cvd-now"></div>
+    <details class="explain"><summary>📖 מה זה CVD ואיך קוראים אותו</summary><div id="ind-cvd-help"></div></details>
   </section>
 
   <section class="fl-card" id="footprint">
@@ -51,15 +66,7 @@
     <details class="explain fp-explain"><summary>📖 מה זה פוטפרינט ואיך קוראים אותו</summary><div id="fp-help"></div></details>
   </section>
 
-  <section class="fl-card" id="fl-now-card">
-    <h2 id="fl-now-h"></h2>
-    <div class="fl-now" id="fl-now"></div>
-  </section>
-
-  <details class="explain fl-explain" open>
-    <summary data-t="explain"></summary>
-    <div id="fl-help"></div>
-  </details>
+  <p class="muted fl-note" id="fl-note"></p>
 </main>
 
 <footer class="wrap foot">
@@ -69,7 +76,7 @@
 
 <script src="assets/vendor/lightweight-charts.standalone.production.js"></script>
 <script src="assets/i18n.js?v=106"></script>
-<script src="assets/flow.js?v=7"></script>
+<script src="assets/flow.js?v=9"></script>
 <script src="assets/footprint.js?v=2"></script>
 <script src="assets/ticker.js?v=92"></script>
 </body>
