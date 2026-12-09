@@ -232,7 +232,7 @@
     const rows = [];
     let search = null;
     if (items.filter((x) => x[0][0] !== '#').length > 14) {
-      search = el('input', 'hm-dd-search'); search.type = 'search'; search.placeholder = W('חיפוש: מדינה, מדד, קטגוריה…', 'Search: country, index, category…');
+      search = el('input', 'hm-dd-search'); search.type = 'search'; search.placeholder = W('חיפוש מדינה או מדד…', 'Search country or index…');
       search.addEventListener('click', (e) => e.stopPropagation());
       search.addEventListener('input', () => { const q = search.value.trim().toLowerCase(); let H = null, h = null;
         rows.forEach((r) => { if (r.lvl === 1) { H = r; r.any = false; h = null; } else if (r.lvl === 2) { h = r; r.any = false; } });
@@ -279,13 +279,11 @@
     const r2 = el('div', 'hm-row hm-tools'), Mn = M.menus;
     const add = (key, icon) => { if (!Mn[key]) return; const cur = key === 'blockSize' && c.blockSize === 'mono' ? 'mono' : c[key];
       r2.append(dropdown(icon, '<b class="hm-cap">' + W(MENU_NAME[key][0], MENU_NAME[key][1]) + ':</b> ' + label(Mn[key], cur), [W(MENU_NAME[key][0], MENU_NAME[key][1]), W(MENU_NAME[key][2], MENU_NAME[key][3]), W(MENU_NAME[key][0] + ' לפי', MENU_NAME[key][1] + ' by')], Mn[key], cur, (v) => { c[key] = v; save(); build(); widget(); })); };
-    // Source menu covers all three maps: crypto categories, every stock exchange/index, every ETF country. Picking from another map switches to it.
-    const srcIt = Mn.dataSource.find((x) => x[0] === c.dataSource), allSrc = [];
-    [['crypto', '🪙'], ['stocks', '🏢'], ['etf', '📊']].forEach(([k, ic]) => { allSrc.push(['#H', ic + ' ' + MAPS[k].title[0], ic + ' ' + MAPS[k].title[1]]);
-      MAPS[k].menus.dataSource.forEach((it) => allSrc.push(it[0] === '#h' ? it : [k + ':' + it[0]].concat(it.slice(1)))); });
+    // Source menu: only the current map's own list (crypto categories / stock exchanges and indexes / ETF countries), as on TradingView
+    const srcIt = Mn.dataSource.find((x) => x[0] === c.dataSource);
     r2.append(dropdown(m === 'crypto' ? '🪙' : (srcIt && srcIt[5]) || '🌐', label(Mn.dataSource, c.dataSource),
-      [W('מדד / קבוצה', 'Index / group'), W('מאיזה שוק, מדד או קבוצה לקחת את הנכסים שבמפה: קריפטו, כל הבורסות בעולם, או קרנות סל לפי מדינה. בחירה משוק אחר מחליפה את המפה.', 'Which market, index or group the assets come from: crypto, every stock exchange, or ETFs by country. Picking another market switches the map.'), W('מקור לפי', 'Source by')],
-      allSrc, m + ':' + c.dataSource, (v) => { const i = v.indexOf(':'), k = v.slice(0, i); cfg.market = k; cfg[k].dataSource = v.slice(i + 1); save(); build(); widget(); })); add('blockSize', '⤢'); add('blockColor', '🟩'); add('grouping', '◎');
+      [W('מדד / קבוצה', 'Index / group'), m === 'crypto' ? W('איזו קבוצת מטבעות להציג: כל המטבעות, בלי ביטקוין, בלי מטבעות יציבים, או קטגוריה.', 'Which coins to show: all, without bitcoin, without stablecoins, or a category.') : m === 'stocks' ? W('מאיזו בורסה ומדד לקחת את המניות. יש תיבת חיפוש.', 'Which exchange and index the stocks come from. Has a search box.') : W('קרנות הסל של איזו מדינה להציג.', 'Which country\'s ETFs to show.'), W(MAPS[m].title[0], MAPS[m].title[1])],
+      Mn.dataSource, c.dataSource, (v) => { c.dataSource = v; save(); build(); widget(); })); add('blockSize', '⤢'); add('blockColor', '🟩'); add('grouping', '◎');
     r2.append(el('span', 'hm-grow'));
     const sc = el('a', 'hm-scr', W('◎ פתח בסורק', '◎ Open in screener')); sc.href = M.screener; sc.target = '_blank'; sc.rel = 'noopener';
     tip(sc, W('פתח בסורק', 'Open in screener'), W('הסורק של TradingView: טבלה של כל הנכסים במפה, עם סינון ומיון לפי עשרות נתונים.', 'TradingView\'s screener: a table of every asset on the map, filterable and sortable by dozens of fields.'));
