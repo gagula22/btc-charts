@@ -1,7 +1,7 @@
 /* flow.js — "נפח וזרימה" page (flow.html), v1 (2026-12-09, Moshe).
  * A TradingView-style candlestick chart (Lightweight Charts) with three order-flow tools, computed in the browser from
  * Binance spot klines (free, no key; every kline carries its volume AND the taker-buy volume):
- *   1) Volume Profile, Visible Range (like TradingView's VPVR): volume per price row for the candles on screen, split into
+ *   1) Volume Profile, Visible Range (like TradingView's VPVR): DOLLAR volume per price row for the candles on screen, split into
  *      buy / sell (taker-buy share), drawn from the right edge — blue = buy, yellow = sell, darker inside the 70% Value Area,
  *      red POC line, dashed VAH / VAL. Rows are filled from a LOWER timeframe (1h chart → 5m, 4h → 15m, 1d → 1h …), each
  *      lower candle's volume spread evenly over its high–low range (TradingView does the same with intrabar data).
@@ -55,7 +55,7 @@
       try {
         const r = await fetch(h + '/api/v3/klines?symbol=' + sym + '&interval=' + iv + (/limit=/.test(q || '') ? '' : '&limit=1000') + (q || ''));
         if (!r.ok) throw new Error(r.status);
-        return (await r.json()).map((x) => ({ t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[5], tb: +x[9] }));
+        return (await r.json()).map((x) => ({ t: x[0] / 1000, o: +x[1], h: +x[2], l: +x[3], c: +x[4], v: +x[5], tb: +x[9], q: +x[7], tq: +x[10] }));
       } catch (e) { err = e; }
     }
     throw err;
@@ -151,25 +151,38 @@
     const last = vw[vw.length - 1].value, sd = up[0][up[0].length - 1].value - last;
     return { a, at, vw, up, dn, last, sd, approx, slope: vw.length > 10 ? last / vw[vw.length - 11].value - 1 : NaN };
   }
-  let AV = [];
+  let AV = [], selA = null; // sel = the anchor selected on the chart (TradingView-style: click a line, then Delete)
+  const clean = (d) => { const o = []; let last = -Infinity; d.forEach((x) => { if (fin(x.value) && x.time > last) { o.push(x); last = x.time; } }); return o; };
+  function clearAV() { avLines.forEach((l) => { try { chart.removeSeries(l.s || l); } catch (_) { /* already gone */ } }); avLines = []; }
   async function drawAV() {
-    avLines.forEach((l) => chart.removeSeries(l)); avLines = []; AV = [];
-    if (!S.av || !bars.length) { candles.setMarkers([]); return; }
     const my = ++seq;
+    if (!S.av || !bars.length) { clearAV(); AV = []; candles.setMarkers([]); anchorList(); readouts(); return; }
     const res = await Promise.all(anchors().map((a) => avwap(a).catch(() => null)));
-    if (my !== seq) return;
+    if (my !== seq) return; // a newer redraw started meanwhile: only the newest one draws
+    clearAV(); AV = [];
     const markers = [];
     res.forEach((r, n) => {
-      if (!r) return; AV.push(r); const c = AVC[n % AVC.length];
-      const l = chart.addLineSeries({ color: c, lineWidth: 2, priceLineVisible: false, lastValueVisible: true, crosshairMarkerVisible: false, title: 'AVWAP ' + (n + 1) }); l.setData(r.vw); avLines.push(l);
-      for (let k = 0; k < S.bands; k++) { [r.up[k], r.dn[k]].forEach((d) => { const b = chart.addLineSeries({ color: c, lineWidth: 1, lineStyle: 2, priceLineVisible: false, lastValueVisible: false, crosshairMarkerVisible: false }); b.setData(d); avLines.push(b); }); }
+      if (!r) return; AV.push(r); const c = AVC[n % AVC.length], on = selA === r.a;
+      const add = (opt, data) => { const l = chart.addLineSeries(Object.assign({ color: c, priceLineVisible: false, crosshairMarkerVisible: false }, opt)); avLines.push({ s: l, a: r.a }); try { l.setData(clean(data)); } catch (e) { console.warn('avwap', e); } return l; };
+      add({ lineWidth: on ? 4 : 2, lastValueVisible: true, title: 'AVWAP ' + (n + 1) }, r.vw);
+      for (let k = 0; k < S.bands; k++) { add({ lineWidth: on ? 2 : 1, lineStyle: 2, lastValueVisible: false }, r.up[k]); add({ lineWidth: on ? 2 : 1, lineStyle: 2, lastValueVisible: false }, r.dn[k]); }
       const mb = bars.find((b) => b.t + TF[S.tf] > r.at);
       if (mb && r.at >= bars[0].t) markers.push({ time: mb.t, position: 'belowBar', color: c, shape: 'arrowUp', text: '⚓' + (n + 1) });
     });
-    candles.setMarkers(markers.sort((x, y) => x.time - y.time));
-    anchorList(); readouts();
+    try { candles.setMarkers(markers.sort((x, y) => x.time - y.time)); } catch (_) { /* ignore */ }
+    anchorList(); readouts(); selBox();
   }
-
+  function removeAnchor(a) { ANCH[S.sym] = anchors().filter((y) => y !== a); if (selA === a) selA = null; save(); drawAV(); }
+  // a small TradingView-like box for the selected anchor: name + remove
+  const selEl = el('div', 'fl-sel'); selEl.hidden = true; mainEl.append(selEl);
+  function selBox() {
+    if (!selA || !anchors().includes(selA)) { selA = null; selEl.hidden = true; return; }
+    const n = anchors().indexOf(selA), r = AV.find((x) => x.a === selA);
+    selEl.innerHTML = '<i style="background:' + AVC[n % AVC.length] + '"></i><b>⚓' + (n + 1) + '</b> ' + W(PRE[selA.k][0], PRE[selA.k][1]) + (r ? ' · ' + ltr(fmtP(r.last)) : '') + ' ';
+    const del = el('button', 'fl-del', '🗑 ' + W('הסר', 'Remove')); del.type = 'button'; del.addEventListener('click', (e) => { e.stopPropagation(); removeAnchor(selA); });
+    const x = el('button', 'fl-x', '✕'); x.type = 'button'; x.title = W('בטל בחירה', 'Deselect'); x.addEventListener('click', (e) => { e.stopPropagation(); selA = null; drawAV(); });
+    selEl.append(del, x); selEl.hidden = false;
+  }
   // ---------- Volume Profile (visible range) ----------
   let vpT = 0, VP = null;
   const scheduleVP = () => { clearTimeout(vpT); vpT = setTimeout(computeVP, 120); };
@@ -190,7 +203,7 @@
     if (lb && lb.length) { src = lb.filter((b) => b.t >= from && b.t < to + TF[S.tf]); fine = true; }
     let lo = Infinity, hi = -Infinity; vis.forEach((b) => { lo = Math.min(lo, b.l); hi = Math.max(hi, b.h); });
     const R = S.rows, step = (hi - lo) / R || 1, buy = new Array(R).fill(0), sell = new Array(R).fill(0);
-    src.forEach((b) => { const a = Math.max(0, Math.min(R - 1, Math.floor((b.l - lo) / step))), z = Math.max(0, Math.min(R - 1, Math.floor((b.h - lo) / step))), n = z - a + 1, bv = b.tb / n, sv = (b.v - b.tb) / n; for (let r = a; r <= z; r++) { buy[r] += bv; sell[r] += sv; } });
+    src.forEach((b) => { const a = Math.max(0, Math.min(R - 1, Math.floor((b.l - lo) / step))), z = Math.max(0, Math.min(R - 1, Math.floor((b.h - lo) / step))), n = z - a + 1, bv = b.tq / n, sv = (b.q - b.tq) / n; /* dollar volume: coin volume lets cheap years dwarf everything on long ranges */ for (let r = a; r <= z; r++) { buy[r] += bv; sell[r] += sv; } });
     const tot = buy.map((x, i) => x + sell[i]); let poc = 0; tot.forEach((v, i) => { if (v > tot[poc]) poc = i; });
     // value area: grow from the POC toward the bigger neighbour until VA% of the volume is inside (TradingView's method)
     const all = tot.reduce((x, y) => x + y, 0); let a = poc, z = poc, inside = tot[poc];
@@ -223,7 +236,7 @@
     const my = ++loadSeq; $('fl-load').textContent = W('טוען נתונים…', 'Loading…'); $('fl-load').hidden = false;
     try {
       const b = await history(S.sym, S.tf, S.tf === '1w' ? 1 : 2); if (my !== loadSeq) return;
-      bars = b; lower = { tf: '', bars: [] };
+      bars = b; lower = { tf: '', bars: [] }; selA = null;
       candles.setData(bars.map((x) => ({ time: x.t, open: x.o, high: x.h, low: x.l, close: x.c })));
       volS.setData(S.vol ? bars.map((x) => ({ time: x.t, value: x.v, color: x.c >= x.o ? COL.vUp : COL.vDn })) : []);
       const C = cvdData(); cvdS.setData(C.data.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
@@ -239,7 +252,7 @@
   async function live() { // refresh the last two candles
     if (!bars.length || document.hidden) return;
     try {
-      const k = await kl(S.sym, S.tf, '&limit=2'); let grew = false;
+      const sym0 = S.sym, tf0 = S.tf, n0 = loadSeq; const k = await kl(sym0, tf0, '&limit=2'); if (sym0 !== S.sym || tf0 !== S.tf || n0 !== loadSeq) return; let grew = false;
       k.forEach((x) => { const i = bars.findIndex((b) => b.t === x.t); if (i >= 0) bars[i] = x; else if (x.t > bars[bars.length - 1].t) { bars.push(x); grew = true; } });
       const L = bars[bars.length - 1]; candles.update({ time: L.t, open: L.o, high: L.h, low: L.l, close: L.c }); if (S.vol) volS.update({ time: L.t, value: L.v, color: L.c >= L.o ? COL.vUp : COL.vDn });
       const C = cvdData().data; const c = C[C.length - 1]; cvdS.update({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close });
@@ -267,7 +280,7 @@
     [['15m', '15 דק׳', '15m'], ['1h', 'שעה', '1h'], ['4h', '4 שעות', '4h'], ['1d', 'יום', '1D'], ['1w', 'שבוע', '1W']].forEach(([k, h, e]) => tfs.append(btn(W(h, e), S.tf === k, k === '1h' || k === '4h' || k === '1d' ? 'fl-main-tf' : '', [W('טווח זמן', 'Timeframe'), W('כל נר = ' + h + '.', 'Each candle = ' + e + '.')], () => { S.tf = k; save(); bar(); loadAll(); })));
     B.append(tfs);
     const B2 = $('fl-bar2'); B2.replaceChildren();
-    B2.append(btn('▤ ' + W('פרופיל נפח', 'Volume profile'), S.vp, '', [W('פרופיל נפח (VPVR)', 'Volume profile (VPVR)'), W('כמה נפח נסחר בכל רמת מחיר, לנרות שעל המסך. כחול = קנייה, צהוב = מכירה. הקו האדום (POC) = המחיר עם הכי הרבה מסחר. בין הקווים המקווקווים (VAH ו-VAL) נסחר 70% מהנפח: "אזור הערך".', 'How much volume traded at each price, for the candles on screen. Blue = buying, yellow = selling. The red line (POC) = the price with the most trading. Between the dashed lines (VAH, VAL) 70% of the volume traded: the "value area".')], () => { S.vp = !S.vp; save(); bar(); scheduleVP(); }));
+    B2.append(btn('▤ ' + W('פרופיל נפח', 'Volume profile'), S.vp, '', [W('פרופיל נפח (VPVR)', 'Volume profile (VPVR)'), W('כמה כסף (בדולרים) נסחר בכל רמת מחיר, לנרות שעל המסך. כחול = קנייה, צהוב = מכירה. הקו האדום (POC) = המחיר עם הכי הרבה מסחר. בין הקווים המקווקווים (VAH ו-VAL) נסחר 70% מהנפח: "אזור הערך".', 'How much money (in dollars) traded at each price, for the candles on screen. Blue = buying, yellow = selling. The red line (POC) = the price with the most trading. Between the dashed lines (VAH, VAL) 70% of the volume traded: the "value area".')], () => { S.vp = !S.vp; save(); bar(); scheduleVP(); }));
     B2.append(btn('⚓ ' + W('VWAP מעוגן', 'Anchored VWAP'), S.av, '', [W('VWAP מעוגן', 'Anchored VWAP'), W('המחיר הממוצע (משוקלל לפי נפח) שבו נסחר כל מי שקנה מאז נקודת העוגן. רצועות = סטיות תקן.', 'The average (volume-weighted) price everyone paid since the anchor point. Bands = standard deviations.')], () => { S.av = !S.av; save(); bar(); drawAV(); }));
     B2.append(btn('📍 ' + W('עיגון בלחיצה', 'Click to anchor'), pickMode, 'fl-pick', [W('עיגון בלחיצה', 'Click to anchor'), W('לחץ ואז לחץ על נר בגרף: VWAP חדש יתחיל ממנו, בדיוק כמו בכלי Anchored VWAP של TradingView.', 'Press, then click a candle: a new VWAP starts from it, just like TradingView\'s Anchored VWAP tool.')], () => { pickMode = !pickMode; S.av = true; bar(); hint(); }));
     B2.append(sel(W('עוגן מוכן', 'Preset anchor'), W('מוסיף VWAP מעוגן מנקודה חשובה.', 'Adds an anchored VWAP from a key point.'), [['', W('+ הוסף…', '+ add…')]].concat(Object.keys(PRE).filter((k) => k !== 't').map((k) => [k, W(PRE[k][0], PRE[k][1])])), '', (v) => { if (v) { anchors().push({ k: v, id: Date.now() }); save(); bar(); drawAV(); } }));
@@ -279,18 +292,29 @@
     $('fl-legend').innerHTML = '<span><i style="background:rgba(41,98,255,.55)"></i>' + W('קנייה', 'Buy') + '</span><span><i style="background:rgba(251,192,45,.6)"></i>' + W('מכירה', 'Sell') + '</span><span><i style="background:#f00;height:2px"></i>POC</span><span><i class="dash"></i>VAH / VAL</span><span>⚓ ' + W('עוגני VWAP', 'VWAP anchors') + '</span>';
   }
   function hint() { const h = $('fl-hint'); h.hidden = !pickMode; h.textContent = W('📍 לחץ על נר כדי לעגן VWAP חדש (Esc לביטול)', '📍 Click a candle to anchor a new VWAP (Esc to cancel)'); mainEl.classList.toggle('picking', pickMode); }
-  chart.subscribeClick((p) => { if (!pickMode || !p || p.time == null) return; anchors().push({ k: 't', t: p.time, id: Date.now() }); pickMode = false; S.av = true; save(); bar(); hint(); drawAV(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && pickMode) { pickMode = false; bar(); hint(); } });
+  chart.subscribeClick((p) => {
+    if (!p || p.time == null) return;
+    if (pickMode) { if (!anchors().some((a) => a.k === 't' && a.t === p.time)) anchors().push({ k: 't', t: p.time, id: Date.now() }); pickMode = false; S.av = true; save(); bar(); hint(); drawAV(); return; }
+    const hit = p.hoveredSeries && avLines.find((l) => l.s === p.hoveredSeries);
+    const nsel = hit ? hit.a : null; if (nsel !== selA) { selA = nsel; drawAV(); }
+  });
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') { if (pickMode) { pickMode = false; bar(); hint(); } else if (selA) { selA = null; drawAV(); } }
+    if ((e.key === 'Delete' || e.key === 'Backspace') && selA && !/INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); removeAnchor(selA); }
+  });
 
   function anchorList() {
     const box = $('fl-anchors'); box.replaceChildren(); if (!S.av) return;
     box.append(el('b', '', W('עוגני VWAP:', 'VWAP anchors:')));
     anchors().forEach((a, n) => {
       const r = AV.find((x) => x.a === a), c = AVC[n % AVC.length];
-      const chip = el('span', 'fl-chip', '<i style="background:' + c + '"></i>⚓' + (n + 1) + ' ' + W(PRE[a.k][0], PRE[a.k][1]) + (r ? ' · ' + ltr(dstr(r.at)) + ' · ' + ltr(fmtP(r.last)) : ' · ' + W('אין נתונים', 'no data')));
-      const x = el('button', 'fl-x', '✕'); x.type = 'button'; x.title = W('הסר', 'Remove'); x.addEventListener('click', () => { ANCH[S.sym] = anchors().filter((y) => y !== a); save(); drawAV(); });
+      const chip = el('span', 'fl-chip' + (selA === a ? ' on' : ''), '<i style="background:' + c + '"></i>⚓' + (n + 1) + ' ' + W(PRE[a.k][0], PRE[a.k][1]) + (r ? ' · ' + ltr(dstr(r.at)) + ' · ' + ltr(fmtP(r.last)) : ' · ' + W('אין נתונים', 'no data')));
+      chip.title = W('לחיצה: בחירת הקו בגרף', 'Click: select the line on the chart'); chip.addEventListener('click', () => { selA = selA === a ? null : a; drawAV(); });
+      const x = el('button', 'fl-x', '🗑'); x.type = 'button'; x.title = W('הסר את העוגן', 'Remove the anchor'); x.addEventListener('click', (e) => { e.stopPropagation(); removeAnchor(a); });
       chip.append(x); box.append(chip);
     });
+    if (anchors().length) { const all = el('button', 'seg fl-clear', '🗑 ' + W('הסר את כל העוגנים', 'Remove all anchors')); all.type = 'button'; all.addEventListener('click', () => { ANCH[S.sym] = []; selA = null; save(); drawAV(); }); box.append(all); }
+    box.append(el('span', 'muted fl-tipline', W('טיפ: לחיצה על קו VWAP בגרף בוחרת אותו, ואז Delete או 🗑 מוחקים — כמו ב-TradingView.', 'Tip: click a VWAP line on the chart to select it, then press Delete or 🗑 — like TradingView.')));
   }
 
   // ---------- "what it says now" ----------
@@ -344,7 +368,7 @@
       H('▤ פרופיל נפח (Volume Profile, טווח נראה)'),
       P('<b>מה זה:</b> במקום נפח לפי זמן (העמודות למטה), הפרופיל מראה נפח לפי <b>מחיר</b>: באילו מחירים נסחר הכי הרבה, עבור כל הנרות שעל המסך. זה מתעדכן כשמזיזים או מגדילים את הגרף, כמו VPVR ב-TradingView. כחול = נפח של קונים אגרסיביים, צהוב = נפח של מוכרים אגרסיביים. הפס כהה יותר בתוך אזור הערך.'),
       L(['<b>POC (קו אדום):</b> המחיר שבו נסחר הכי הרבה. שם השוק "הסכים" על המחיר, והמחיר חוזר אליו שוב ושוב כמו מגנט.', '<b>אזור הערך (VAH–VAL):</b> הטווח שבו נסחר 70% מהנפח. מחושב כמו ב-TradingView: מתחילים מה-POC ומוסיפים כל פעם את השורה הסמוכה הגדולה יותר, עד שמגיעים ל-70%.', '<b>צמתים עבים (HVN):</b> מחירים עם הרבה נפח, שבהם המחיר נוטה לעצור ולדשדש. <b>צמתים דקים (LVN):</b> מחירים עם מעט נפח, שהמחיר עובר דרכם מהר. יעד טבעי אחרי פריצה הוא הצומת העבה הבא.', '<b>בשיטת וויקוף:</b> טווח צבירה או חלוקה נראה בפרופיל כ"פעמון" עבה. ה-POC שלו הוא מרכז הטווח. Spring מתחת ל-VAL וחזרה מהירה פנימה היא כניסה קלאסית, ופריצה עם קבלה מעל VAH היא SOS.']),
-      P('<b>איך מחושב:</b> כל נר מתפצל לנרות קטנים יותר (בגרף של 4 שעות, נרות של 15 דקות), והנפח של כל נר קטן מתחלק שווה בשווה בין הגבוה לנמוך שלו. חלק הקונים נלקח מ"נפח הקונים האגרסיביים" ש-Binance מדווחים לכל נר.'),
+      P('<b>בדולרים:</b> הנפח נמדד בדולרים ולא במספר המטבעות. בטווחים ארוכים זה חשוב: כשביטקוין עלה 5,000 דולר נסחרו הרבה יותר מטבעות, ובמספר מטבעות השנים הזולות היו "מנפחות" את הפרופיל ומעלימות את השאר.') + P('<b>איך מחושב:</b> כל נר מתפצל לנרות קטנים יותר (בגרף של 4 שעות, נרות של 15 דקות), והנפח של כל נר קטן מתחלק שווה בשווה בין הגבוה לנמוך שלו. חלק הקונים נלקח מ"נפח הקונים האגרסיביים" ש-Binance מדווחים לכל נר.'),
       H('〽 CVD — נפח מצטבר נטו'),
       P('<b>מה זה:</b> בכל עסקה יש קונה ומוכר, אבל רק אחד מהם "אגרסיבי": מי שלוחץ על "קנה בשוק" או "מכור בשוק" ולוקח את ההצעה שחיכתה בספר. הדלתא של נר = כמה נקנה בשוק פחות כמה נמכר בשוק. ה-CVD הוא הסכום המצטבר של הדלתא, ומתאפס כל יום, שבוע או חודש כמו ב-TradingView. כל נר בחלונית הוא תנועת ה-CVD באותו נר: ירוק = קונים חזקים יותר, אדום = מוכרים חזקים יותר.'),
       L(['<b>מחיר ו-CVD עולים יחד:</b> עלייה בריאה, הקונים דוחפים באמת.', '<b>מחיר עולה, CVD יורד:</b> סטייה דובית. העלייה בלי קונים אגרסיביים, ולרוב לא מחזיקה.', '<b>מחיר יורד, CVD עולה או לא יורד:</b> ספיגה. קונה גדול סופג את המכירות בפקודות ממתינות. זו בדיוק "ספיגה" של וויקוף בתחתית טווח צבירה.', '<b>קפיצה חדה ב-CVD בלי תזוזת מחיר:</b> מישהו גדול עומד מול הלחץ, למשל קיר מכירה. שווה לבדוק אם הוא נשבר.']),
@@ -364,7 +388,7 @@
       H('▤ Volume profile (visible range)'),
       P('<b>What it is:</b> instead of volume by time (the bars below), the profile shows volume by <b>price</b> for all candles on screen, updating as you scroll or zoom, like TradingView\'s VPVR. Blue = aggressive buy volume, yellow = aggressive sell volume; darker inside the value area.'),
       L(['<b>POC (red):</b> the price with the most trading — where the market agreed on price; price returns to it like a magnet.', '<b>Value area (VAH–VAL):</b> where 70% of the volume traded. Computed as on TradingView: start at the POC and keep adding the larger adjacent row until 70% is reached.', '<b>High-volume nodes:</b> prices where price tends to stall and range. <b>Low-volume nodes:</b> prices it moves through fast. After a breakout, the next high-volume node is a natural target.', '<b>Wyckoff:</b> an accumulation or distribution range shows as a thick "bell"; its POC is the range centre. A Spring below VAL with a quick return inside is a classic entry; a breakout with acceptance above VAH is the SOS.']),
-      P('<b>How it is computed:</b> each candle is split into smaller candles (15-minute candles on a 4h chart), and each small candle\'s volume is spread evenly between its high and low. The buy share comes from the aggressive-buyer volume Binance reports for every candle.'),
+      P('<b>In dollars:</b> volume is measured in dollars, not coins. On long ranges this matters: when bitcoin cost $5,000 far more coins traded, so a coin-count profile would let the cheap years dwarf everything else.') + P('<b>How it is computed:</b> each candle is split into smaller candles (15-minute candles on a 4h chart), and each small candle\'s volume is spread evenly between its high and low. The buy share comes from the aggressive-buyer volume Binance reports for every candle.'),
       H('〽 CVD — cumulative volume delta'),
       P('<b>What it is:</b> every trade has a buyer and a seller, but only one is aggressive — the one hitting "market buy" or "market sell" against a resting order. A candle\'s delta = market buys minus market sells. CVD is the running total, reset each day / week / month like TradingView. Each candle in the pane is the CVD move in that candle: green = buyers stronger, red = sellers stronger.'),
       L(['<b>Price and CVD rise together:</b> a healthy rise, buyers really push.', '<b>Price up, CVD down:</b> bearish divergence — the rise lacks aggressive buyers and often fails.', '<b>Price down, CVD up or flat:</b> absorption — a large buyer soaks up selling with resting orders; exactly Wyckoff\'s absorption at the bottom of an accumulation range.', '<b>A CVD spike with no price move:</b> someone large is standing against the pressure (e.g. a sell wall); watch whether it breaks.']),
