@@ -326,46 +326,78 @@
   }
 
   // ---------- the bottom line: what all of it says right now, and the likely direction (Moshe: "what does it tell me NOW") ----------
+  function cvdNote() {
+    const C = cvdData(), n = Math.min(30, bars.length - 1); if (n < 5) return ''; let d = 0, v = 0; for (let i = bars.length - n; i < bars.length; i++) { d += 2 * bars[i].tb - bars[i].v; v += bars[i].v; }
+    const p = bars[bars.length - 1].c, pc = (p / bars[bars.length - 1 - n].c - 1) * 100, sh = v ? d / v * 100 : 0, last = C.data[C.data.length - 1];
+    const msg = pc > 0.5 && sh < -2 ? ['dn', W('סטייה דובית — המחיר עלה בלי קונים אגרסיביים. אזהרה.', 'Bearish divergence — price rose without aggressive buyers. A warning.')] : pc < -0.5 && sh > 2 ? ['up', W('ספיגה — המחיר ירד אבל הקונים האגרסיביים חזקים יותר. סימן צבירה אם המחיר מפסיק לרדת.', 'Absorption — price fell but aggressive buyers are stronger. An accumulation sign if price stops falling.')] : sh >= 0 ? ['up', W('הקונים האגרסיביים מובילים ותומכים בתנועה.', 'Aggressive buyers lead and support the move.')] : ['dn', W('המוכרים האגרסיביים מובילים ותומכים בתנועה.', 'Aggressive sellers lead and support the move.')];
+    return '<p><b>〽 ' + W('מה ה-CVD אומר עכשיו: ', 'What CVD says now: ') + '</b><span class="' + msg[0] + '">' + msg[1] + '</span> ' + W(`ב-${n} הנרות האחרונים המחיר ${pct(pc)} והדלתא נטו ${pct(sh, 1)} מהנפח; הנר הנוכחי ${last.close >= last.open ? 'ירוק (קונים)' : 'אדום (מוכרים)'}.`, `Over the last ${n} candles price ${pct(pc)}, net delta ${pct(sh, 1)} of volume; the current candle is ${last.close >= last.open ? 'green (buyers)' : 'red (sellers)'}.`) + '</p>' +
+      '<p class="muted">' + W('<b>איך לקרוא:</b> כל נר בחלונית = כמה קנו בשוק פחות כמה מכרו בשוק באותו נר (ירוק = קונים חזקים יותר, אדום = מוכרים). הקו מתאפס בתחילת כל ' + { D: 'יום', W: 'שבוע', M: 'חודש', N: '—' }[C.mode] + '. מחיר ו-CVD באותו כיוון = תנועה בריאה; בכיוונים הפוכים = סטייה (אזהרה) או ספיגה (צבירה). הסבר מלא למטה, בחלק "CVD — נפח מצטבר נטו".', '<b>How to read:</b> each candle in the pane = market buys minus market sells in that candle (green = buyers stronger, red = sellers). It resets at the start of every ' + { D: 'day', W: 'week', M: 'month', N: '—' }[C.mode] + '. Price and CVD in the same direction = a healthy move; opposite = divergence (warning) or absorption (accumulation). Full explanation below, under "CVD".') + '</p>';
+  }
   function verdict() {
     if (bars.length < 30) return '';
-    const L = bars[bars.length - 1], p = L.c, why = [], lv = []; let sc = 0;
-    const tfName = { '15m': W('15 דקות', '15-minute'), '1h': W('השעתי', '1-hour'), '4h': W('4 השעות', '4-hour'), '1d': W('היומי', 'daily'), '1w': W('השבועי', 'weekly') }[S.tf];
+    const L = bars[bars.length - 1], p = L.c, lv = [], tools = []; let sc = 0;
+    const tfName = { '15m': W('15 הדקות', '15-minute'), '1h': W('השעתי', '1-hour'), '4h': W('4 השעות', '4-hour'), '1d': W('היומי', 'daily'), '1w': W('השבועי', 'weekly') }[S.tf];
+    const [i0, i1] = visRange(), vis = bars.slice(i0, i1 + 1);
+    if (vis.length) { lv.push([Math.min(...vis.map((b) => b.l)), W('השפל בטווח שעל המסך', 'range low on screen')], [Math.max(...vis.map((b) => b.h)), W('השיא בטווח שעל המסך', 'range high on screen')]); }
+    // each active tool: its own reading now (score sign) in one plain sentence
     if (VP && S.vp) {
-      lv.push([VP.pocP, 'POC'], [VP.vah, 'VAH'], [VP.val, 'VAL']);
-      if (p > VP.vah) { sc += 1; why.push(W('המחיר <b>מעל אזור הערך</b> — השוק מקבל מחירים גבוהים יותר', 'price is <b>above the value area</b> — the market accepts higher prices')); }
-      else if (p < VP.val) { sc -= 1; why.push(W('המחיר <b>מתחת לאזור הערך</b> — חולשה', 'price is <b>below the value area</b> — weakness')); }
-      else if (p >= VP.pocP) { sc += 0.5; why.push(W('המחיר בתוך אזור הערך, <b>מעל ה-POC</b> — הקונים בעמדת יתרון קלה', 'price is inside the value area, <b>above the POC</b> — buyers have a slight edge')); }
-      else { sc -= 0.5; why.push(W('המחיר בתוך אזור הערך, <b>מתחת ל-POC</b> — המוכרים בעמדת יתרון קלה', 'price is inside the value area, <b>below the POC</b> — sellers have a slight edge')); }
+      lv.push([VP.pocP, 'POC'], [VP.vah, 'VAH'], [VP.val, 'VAL']); let s0, t;
+      if (p > VP.vah) { s0 = 1; t = W('המחיר מעל אזור הערך: השוק מקבל מחירים גבוהים יותר — חוזק.', 'price is above the value area: the market accepts higher prices — strength.'); }
+      else if (p < VP.val) { s0 = -1; t = W('המחיר מתחת לאזור הערך: חולשה; חזרה מהירה מעל VAL תהיה Spring.', 'price is below the value area: weakness; a quick return above VAL would be a Spring.'); }
+      else if (p >= VP.pocP) { s0 = 0.5; t = W('המחיר בתוך אזור הערך ומעל ה-POC: יתרון קל לקונים, בתוך טווח.', 'price is inside the value area, above the POC: a slight buyer edge within a range.'); }
+      else { s0 = -0.5; t = W('המחיר בתוך אזור הערך ומתחת ל-POC: יתרון קל למוכרים, בתוך טווח.', 'price is inside the value area, below the POC: a slight seller edge within a range.'); }
+      sc += s0; tools.push(['▤', W('פרופיל נפח', 'Volume profile'), s0, t]);
     }
     if (AV.length && S.av) {
       let up = 0, dn = 0, ext = 0;
       AV.forEach((r) => { const n = anchors().indexOf(r.a) + 1; lv.push([r.last, '⚓' + n + ' VWAP']); const z = r.sd ? (p - r.last) / r.sd : 0; if (p > r.last) up++; else dn++; if (z > 2) ext++; if (z < -2) ext--; });
-      sc += Math.max(-1.5, Math.min(1.5, (up - dn) * 0.5));
-      why.push(up && !dn ? W('המחיר <b>מעל כל קווי ה-VWAP</b> — כל מי שקנה מהעוגנים ברווח, והם תומכים', 'price is <b>above every VWAP</b> — all buyers since the anchors are in profit and support it') : dn && !up ? W('המחיר <b>מתחת לכל קווי ה-VWAP</b> — הקונים מהעוגנים בהפסד, והקווים הם התנגדות', 'price is <b>below every VWAP</b> — buyers since the anchors are at a loss; the lines are resistance') : W(`המחיר מעל ${up} ומתחת ל-${dn} מקווי ה-VWAP — מצב מעורב`, `price is above ${up} and below ${dn} of the VWAPs — mixed`));
-      if (ext > 0) { sc -= 0.5; why.push(W('המחיר <b>מתוח מעל +2σ</b> — מקום שבו בדרך כלל מממשים רווחים, לא רודפים', 'price is <b>stretched above +2σ</b> — usually a profit-taking area, not a chase')); }
-      if (ext < 0) { sc += 0.5; why.push(W('המחיר <b>מתוח מתחת ל-2σ−</b> — קיצון של מכירה, לרוב מגיעה קפיצה חזרה', 'price is <b>stretched below −2σ</b> — a selling extreme, usually followed by a bounce')); }
+      let s0 = Math.max(-1.5, Math.min(1.5, (up - dn) * 0.5)), t = up && !dn ? W(`המחיר מעל ${AV.length > 1 ? 'כל ' + AV.length + ' קווי' : 'קו'} ה-VWAP: מי שקנה מהעוגן ברווח בממוצע, והקו תומך.`, `price is above ${AV.length > 1 ? 'all ' + AV.length + ' VWAPs' : 'the VWAP'}: buyers since the anchor are in profit on average; the line supports.`)
+        : dn && !up ? W(`המחיר מתחת ל${AV.length > 1 ? 'כל ' + AV.length + ' קווי' : 'קו'} ה-VWAP: מי שקנה מהעוגן בהפסד בממוצע, והקו הוא התנגדות.`, `price is below ${AV.length > 1 ? 'all ' + AV.length + ' VWAPs' : 'the VWAP'}: buyers since the anchor are at a loss on average; the line is resistance.`)
+          : W(`המחיר מעל ${up} ומתחת ל-${dn} מקווי ה-VWAP: מצב מעורב, בין מחירי העלות.`, `price is above ${up} and below ${dn} of the VWAPs: mixed, between cost levels.`);
+      if (ext > 0) { s0 -= 0.5; t += W(' המחיר מתוח מעל +2σ — מקום למימוש, לא לרדיפה.', ' Price is stretched above +2σ — a place to take profit, not chase.'); }
+      if (ext < 0) { s0 += 0.5; t += W(' המחיר מתוח מתחת ל-2σ− — קיצון של מכירה, לרוב יש קפיצה חזרה.', ' Price is stretched below −2σ — a selling extreme, usually followed by a bounce.'); }
+      sc += s0; tools.push(['⚓', W('VWAP מעוגן', 'Anchored VWAP'), s0, t]);
     }
+    let cvdS = 0;
     if (S.cvd) {
       const n = Math.min(30, bars.length - 1); let d = 0, v = 0; for (let i = bars.length - n; i < bars.length; i++) { d += 2 * bars[i].tb - bars[i].v; v += bars[i].v; }
-      const sh = v ? d / v : 0, pc = p / bars[bars.length - 1 - n].c - 1;
-      if (pc > 0.005 && sh < -0.02) { sc -= 1; why.push(W('<b>סטייה דובית ב-CVD</b> — המחיר עלה בלי קונים אגרסיביים', '<b>bearish CVD divergence</b> — price rose without aggressive buyers')); }
-      else if (pc < -0.005 && sh > 0.02) { sc += 1; why.push(W('<b>ספיגה ב-CVD</b> — המחיר ירד אבל הקונים האגרסיביים חזקים יותר', '<b>CVD absorption</b> — price fell but aggressive buyers are stronger')); }
-      else if (sh > 0.03) { sc += 0.5; why.push(W('הקונים האגרסיביים שולטים (CVD עולה)', 'aggressive buyers in control (CVD rising)')); }
-      else if (sh < -0.03) { sc -= 0.5; why.push(W('המוכרים האגרסיביים שולטים (CVD יורד)', 'aggressive sellers in control (CVD falling)')); }
+      const sh = v ? d / v : 0, pc = p / bars[bars.length - 1 - n].c - 1; let t;
+      if (pc > 0.005 && sh < -0.02) { cvdS = -1; t = W('סטייה דובית: המחיר עלה, אבל המוכרים האגרסיביים היו חזקים יותר — עלייה בלי קונים אמיתיים.', 'bearish divergence: price rose but aggressive sellers were stronger — a rise without real buyers.'); }
+      else if (pc < -0.005 && sh > 0.02) { cvdS = 1; t = W('ספיגה: המחיר ירד, אבל הקונים האגרסיביים היו חזקים יותר — מישהו גדול קונה בשקט.', 'absorption: price fell but aggressive buyers were stronger — someone large is quietly buying.'); }
+      else if (sh > 0.03) { cvdS = 0.5; t = W('הקונים האגרסיביים שולטים: ה-CVD עולה.', 'aggressive buyers in control: CVD is rising.'); }
+      else if (sh < -0.03) { cvdS = -0.5; t = W('המוכרים האגרסיביים שולטים: ה-CVD יורד.', 'aggressive sellers in control: CVD is falling.'); }
+      else t = W('אין צד אגרסיבי שולט: ה-CVD שטוח.', 'no aggressive side in control: CVD is flat.');
+      sc += cvdS; tools.push(['〽', 'CVD', cvdS, t + W(` (${n} הנרות האחרונים: מחיר ${pct(pc * 100)}, דלתא ${pct(sh * 100, 1)} מהנפח)`, ` (last ${n} candles: price ${pct(pc * 100)}, delta ${pct(sh * 100, 1)} of volume)`)]);
     }
-    const c50 = bars.slice(-50).reduce((x, b) => x + b.c, 0) / Math.min(50, bars.length);
-    if (p > c50 * 1.002) { sc += 0.5; why.push(W('המחיר מעל הממוצע של 50 הנרות האחרונים — המגמה הקצרה למעלה', 'price is above the 50-candle average — the short trend is up')); }
-    else if (p < c50 * 0.998) { sc -= 0.5; why.push(W('המחיר מתחת לממוצע של 50 הנרות — המגמה הקצרה למטה', 'price is below the 50-candle average — the short trend is down')); }
+    const c50 = bars.slice(-50).reduce((x, b) => x + b.c, 0) / Math.min(50, bars.length), ts = p > c50 * 1.002 ? 0.5 : p < c50 * 0.998 ? -0.5 : 0;
+    sc += ts; tools.push(['📈', W('מגמה (ממוצע 50 נרות)', 'Trend (50-candle average)'), ts, ts > 0 ? W('המחיר מעל הממוצע: המגמה הקצרה למעלה.', 'price is above the average: the short trend is up.') : ts < 0 ? W('המחיר מתחת לממוצע: המגמה הקצרה למטה.', 'price is below the average: the short trend is down.') : W('המחיר על הממוצע: אין מגמה קצרה ברורה.', 'price is on the average: no clear short trend.')]);
     const dir = sc >= 2 ? [W('שורי', 'Bullish'), 'up', '▲'] : sc >= 0.75 ? [W('נוטה לשורי', 'Leaning bullish'), 'up', '↗'] : sc <= -2 ? [W('דובי', 'Bearish'), 'dn', '▼'] : sc <= -0.75 ? [W('נוטה לדובי', 'Leaning bearish'), 'dn', '↘'] : [W('ניטרלי / דשדוש', 'Neutral / range'), '', '↔'];
     lv.sort((a, b) => a[0] - b[0]);
     const below = lv.filter((x) => x[0] < p * 0.999).pop(), above = lv.find((x) => x[0] > p * 1.001);
-    const lvS = (x) => x ? '<b>' + ltr(fmtP(x[0])) + '</b> (' + x[1] + ')' : '—';
-    const act = dir[1] === 'up' ? W(`<b>מה זה אומר לך:</b> כל עוד המחיר מחזיק מעל ${lvS(below)}, הצד של הקונים חזק יותר והיעד הקרוב הוא ${lvS(above)}. ירידה ונעילה של נר מתחת ל-${lvS(below)} מבטלת את התמונה השורית.`, `<b>What it means for you:</b> while price holds above ${lvS(below)}, buyers have the edge and the next target is ${lvS(above)}. A candle closing below ${lvS(below)} cancels the bullish picture.`)
-      : dir[1] === 'dn' ? W(`<b>מה זה אומר לך:</b> כל עוד המחיר נשאר מתחת ל-${lvS(above)}, הצד של המוכרים חזק יותר והיעד הקרוב למטה הוא ${lvS(below)}. נר שנסגר מעל ${lvS(above)} מבטל את התמונה הדובית.`, `<b>What it means for you:</b> while price stays below ${lvS(above)}, sellers have the edge and the next target down is ${lvS(below)}. A candle closing above ${lvS(above)} cancels the bearish picture.`)
-        : W(`<b>מה זה אומר לך:</b> אין יתרון ברור — המחיר בין התמיכה ${lvS(below)} להתנגדות ${lvS(above)}. עדיף לחכות לשבירה של אחד מהם, עם CVD באותו כיוון, לפני שפועלים.`, `<b>What it means for you:</b> no clear edge — price sits between support ${lvS(below)} and resistance ${lvS(above)}. Better to wait for a break of one, with CVD in the same direction, before acting.`);
+    const lvS = (x) => x ? '<b>' + ltr(fmtP(x[0])) + '</b> (' + x[1] + ')' : W('אין רמה בטווח שעל המסך', 'no level in the range on screen');
+    const act = dir[1] === 'up' ? W(`כל עוד המחיר מחזיק מעל ${lvS(below)}, לקונים יש יתרון, והיעד הקרוב הוא ${lvS(above)}. נר שנסגר מתחת ל-${lvS(below)} מבטל את התמונה השורית.`, `While price holds above ${lvS(below)}, buyers have the edge and the next target is ${lvS(above)}. A candle closing below ${lvS(below)} cancels the bullish picture.`)
+      : dir[1] === 'dn' ? W(`כל עוד המחיר נשאר מתחת ל-${lvS(above)}, למוכרים יש יתרון, והיעד הקרוב למטה הוא ${lvS(below)}. נר שנסגר מעל ${lvS(above)} מבטל את התמונה הדובית.`, `While price stays below ${lvS(above)}, sellers have the edge and the next target down is ${lvS(below)}. A candle closing above ${lvS(above)} cancels the bearish picture.`)
+        : W(`אין יתרון ברור: המחיר בין התמיכה ${lvS(below)} להתנגדות ${lvS(above)}. עדיף לחכות לשבירה של אחת מהן, עם CVD באותו כיוון.`, `No clear edge: price sits between support ${lvS(below)} and resistance ${lvS(above)}. Better to wait for a break of one, with CVD in the same direction.`);
+    // what the COMBINATION of the selected tools means (agree / conflict), in plain words
+    const act0 = tools.filter((x) => x[0] !== '📈'), pos = act0.filter((x) => x[2] > 0).length, neg = act0.filter((x) => x[2] < 0).length;
+    const names = act0.map((x) => x[1]).join(W(' + ', ' + '));
+    let combo = '';
+    if (act0.length >= 2) {
+      combo = pos === act0.length ? W(`כל הכלים שבחרת (${names}) מצביעים למעלה: מחיר העלות, הנפח והזרימה מסכימים — זו התמונה החזקה ביותר, כי כל כלי מודד משהו אחר.`, `All the tools you chose (${names}) point up: cost, volume and flow agree — the strongest picture, because each measures something different.`)
+        : neg === act0.length ? W(`כל הכלים שבחרת (${names}) מצביעים למטה: מחיר העלות, הנפח והזרימה מסכימים — תמונה דובית חזקה.`, `All the tools you chose (${names}) point down: cost, volume and flow agree — a strong bearish picture.`)
+          : W(`הכלים שבחרת (${names}) לא מסכימים: ${pos} מצביעים למעלה ו-${neg} למטה. כשיש סתירה, הכלי שמודד <b>זרימה</b> (CVD) מראה מה קורה עכשיו, והכלים שמודדים <b>מחיר עלות</b> (VWAP) ו<b>אזורי נפח</b> (פרופיל) מראים איפה המחיר צפוי להיעצר. לכן: פעל רק כשהזרימה תשבור את הרמה בכיוון שלה.`, `The tools you chose (${names}) disagree: ${pos} point up and ${neg} down. On a conflict, the <b>flow</b> tool (CVD) shows what is happening now, while <b>cost</b> (VWAP) and <b>volume zones</b> (profile) show where price is likely to stop. So act only when flow breaks a level in its own direction.`);
+      if (S.av && S.cvd && act0.length === 2) combo += W(' <b>VWAP + CVD יחד:</b> ה-VWAP אומר איפה מחיר העלות של הקונים (תמיכה/התנגדות), ה-CVD אומר אם יש קונים או מוכרים אגרסיביים שדוחפים עכשיו. שבירה של קו VWAP עם CVD באותו כיוון = תנועה אמיתית; שבירה בלי CVD = לרוב מלכודת.', ' <b>VWAP + CVD together:</b> VWAP says where buyers\' cost is (support/resistance); CVD says whether aggressive buyers or sellers push now. A VWAP break with CVD in the same direction = a real move; a break without CVD = usually a trap.');
+      if (S.vp && S.av && !S.cvd) combo += W(' <b>פרופיל + VWAP יחד:</b> כשקו VWAP נמצא ליד ה-POC או ליד קצה אזור הערך, נוצרת רמה כפולה וחזקה במיוחד.', ' <b>Profile + VWAP together:</b> when a VWAP sits near the POC or a value-area edge, the level is doubly strong.');
+      if (S.vp && S.cvd && !S.av) combo += W(' <b>פרופיל + CVD יחד:</b> הפרופיל מראה את הקצוות של הטווח (VAH/VAL), וה-CVD מראה אם פריצה שלהם אמיתית (יש זרימה) או שתיכשל.', ' <b>Profile + CVD together:</b> the profile marks the range edges (VAH/VAL) and CVD shows whether a break of them is real (flow behind it) or will fail.');
+    } else if (act0.length === 1) combo = W(`בחרת כלי אחד (${names}) + המגמה. להחלטה טובה יותר הוסף עוד כלי למעלה: כל כלי מודד משהו אחר, וההסכמה ביניהם היא מה שנותן ביטחון.`, `You chose one tool (${names}) + trend. For a better decision add another tool above: each measures something different, and their agreement is what gives confidence.`);
+    else combo = W('לא נבחר אף כלי. הסיכום מבוסס רק על המגמה; הפעל את פרופיל הנפח, VWAP מעוגן או CVD למעלה.', 'No tool is selected. The summary uses the trend only; turn on the volume profile, anchored VWAP or CVD above.');
+    const rows = tools.map((x) => '<li class="' + (x[2] > 0 ? 'up' : x[2] < 0 ? 'dn' : '') + '"><b>' + x[0] + ' ' + x[1] + ' ' + (x[2] > 0 ? '▲' : x[2] < 0 ? '▼' : '•') + '</b> ' + x[3] + '</li>').join('');
     return '<div class="fl-verdict ' + dir[1] + '"><div class="fl-vh"><span class="fl-vd">' + dir[2] + ' ' + dir[0] + '</span><span>' + W('בגרף ', 'On the ') + tfName + W(' של ', ' chart of ') + S.sym + W(' · מחיר עכשיו ', ' · price now ') + ltr(fmtP(p)) + W(' · ציון ', ' · score ') + ltr((sc >= 0 ? '+' : '') + sc.toFixed(1)) + '</span></div>' +
-      '<p>' + act + '</p><p class="fl-why"><b>' + W('למה: ', 'Why: ') + '</b>' + why.join(' · ') + '.</p>' +
-      '<p class="muted">' + W('הסיכום משלב את כל הכלים שבעמוד (פרופיל נפח, VWAP מעוגן, CVD ומגמה) לטווח הזמן שנבחר, ומתעדכן בכל שינוי. החלף טווח (שעה / 4 שעות / יום) כדי לראות את התמונה בכל אחד מהם. לא ייעוץ השקעות.', 'The summary combines every tool on the page (volume profile, anchored VWAP, CVD and trend) for the chosen timeframe and updates live. Switch timeframe (1h / 4h / 1D) to see each one. Not investment advice.') + '</p></div>';
+      '<p class="fl-based"><b>' + W('מבוסס על הכלים שבחרת למעלה: ', 'Based on the tools selected above: ') + '</b>' + (tools.map((x) => x[0] + ' ' + x[1]).join(' · ')) + '</p>' +
+      '<p><b>' + W('מה זה אומר לך עכשיו: ', 'What it means for you now: ') + '</b>' + act + '</p>' +
+      '<ul class="fl-tools">' + rows + '</ul>' +
+      '<p class="fl-combo"><b>' + W('מה המשמעות של השילוב: ', 'What the combination means: ') + '</b>' + combo + '</p>' +
+      '<p class="muted">' + W('מתעדכן בזמן אמת. כל טווח זמן (שעה / 4 שעות / יום) נותן תמונה אחרת — החלף טווח למעלה. לא ייעוץ השקעות.', 'Updates live. Each timeframe (1h / 4h / 1D) gives a different picture — switch above. Not investment advice.') + '</p></div>';
   }
 
   // ---------- "what it says now" ----------
@@ -397,6 +429,7 @@
     }
     box.innerHTML = (verdict() + parts.join('')) || '<p class="muted">' + W('הפעל לפחות כלי אחד.', 'Turn on at least one tool.') + '</p>';
     const top = $('fl-verdict-top'); if (top) top.innerHTML = verdict();
+    const cx = $('fl-cvd-x'); if (cx) cx.innerHTML = S.cvd ? cvdNote() : '';
   }
 
   // ---------- explanation ----------

@@ -966,3 +966,8 @@ a.seg { text-decoration: none; }
 .fl-verdict p { margin: 6px 0; line-height: 1.65; } .fl-why { font-size: 13.5px; }
 .fl-lg-x { flex-basis: 100%; color: #5d606b; line-height: 1.55; }
 .fl-lg-x { flex-basis: 100%; color: #5d606b; line-height: 1.55; }
+.fl-based { font-size: 13.5px; } .fl-tools { margin: 4px 0; padding-inline-start: 18px; font-size: 13.5px; line-height: 1.6; }
+.fl-tools li.up b { color: #067a63; } .fl-tools li.dn b { color: #c8102e; }
+.fl-combo { background: #fff; border: 1px dashed #c9cfdc; border-radius: 8px; padding: 6px 10px; font-size: 13.5px; }
+.fl-cvd-x { font-size: 13.5px; padding: 4px 2px 0; } .fl-cvd-x p { margin: 3px 0; line-height: 1.6; } .fl-cvd-x .up { color: #067a63; font-weight: 700; } .fl-cvd-x .dn { color: #c8102e; font-weight: 700; }
+.fl-charts .fl-anchors { margin: 6px 0 4px; }
