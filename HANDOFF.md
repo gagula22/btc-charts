@@ -4,7 +4,45 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-01 23:20 Israel time** (after the Electric Floor indicator, the bubbles page with Hebrew news, and the clearer bias alerts).
+> Last updated: **2026-12-09 22:45 Israel time** (after the analyst engine, the 07:00 daily / Monday weekly e-mails and the alerts archive). **Start with §00 below.**
+
+---
+
+## 00. ⏩ איפה עצרנו (9.12.2026, 22:45) — קרא קודם את זה
+
+**המצב בשורה אחת:** האתר חי ומתעדכן לבד. ב-9.12 נבנו: עמוד "נפח וזרימה" (פרופיל נפח, VWAP מעוגן, CVD, פוטפרינט), עמוד מינוף וחיסולים, מפת חום בסגנון TradingView, מיילים יומיים ושבועיים עם מנוע מסקנות, וארכיון התראות באתר. פירוט מלא לפי מספר ב-§14 (סעיפים 46–79).
+
+**עמודים שנוספו מאז 1.12 (לא ברשימה של §2):**
+
+| עמוד / קובץ | מה זה |
+|---|---|
+| `flow.html` + `assets/flow.js` (v10) + `assets/footprint.js` (v4) | "נפח וזרימה": גרף נרות של Binance עם פרופיל נפח (בדולרים), VWAP מעוגן (עוגנים ניתנים למחיקה), CVD. מעל הגרף "🧭 המסקנה הסופית" (רקע ורוד; בלי אינדיקטור מסומן מוצגת תיבה צהובה שמסבירה שהמסקנה רק לפי ממוצע 50 נרות). מתחת כרטיס לכל אינדיקטור, ואז פוטפרינט של הנרות האחרונים שנסגרו ב-1D/4H/1H מנתוני שנייה של Binance, עם תגיות פתיחה/סגירה, הסברים עם מחירים, "איך הגעתי למסקנה" וחלונית ריחוף לכל שורה ועמודה. |
+| `liq.html` + `assets/liq.js` | פיד חיסולים חי (Binance futures WS, נתיב /market/ws) וטבלת מינוף ל-40 החוזים הגדולים (רק underlyingType COIN). |
+| `heatmap.html` + `assets/heatmap.js` (v11) | מפת חום בסגנון TradingView: קריפטו / מניות (36 מדינות) / ETF, תפריט "מקור" לפי שוק, תצוגות מהירות; "מינוף פתוח" ו"חיסולים" עוברים ל-liq.html. |
+| `alerts/index.html` | ארכיון: כרטיסי "הסיכום היומי האחרון" ו"הסיכום השבועי האחרון" למעלה, לשוניות יומי/שבועי, חודשים מתקפלים עם כפתורי תאריך. נבנה ע"י `alerts_index()` בכל הרצה. קישור בתפריט: "🔔 התראות וסיכום שבועי". |
+| `alerts/<date>.html`, `alerts/weekly-<date>.html`, `weekly.html` | דף הסיכום היומי (כל בוקר 07:00) והשבועי (יום שני 07:00) — אותו תוכן כמו המייל. נשמרים 50 אחרונים מכל סוג. |
+| `scripts/analyst.py` + `ANALYST.md` | **מנוע המסקנות** של המיילים והדפים: מחזור וערך (כהן) → יומי (וויקוף) → 4 שעות (GO/WAIT/NO-GO), וטו מלמעלה למטה, התראות לפי שכבה, אירועי מאקרו רק כהערה, ובדיקת איכות עצמית ב-`data/alerts/conclusions.json`. **קרא את ANALYST.md לפני כל שינוי במסקנות.** |
+
+**המיילים (scripts/alerts_run.py, workflow alerts-daily):**
+- יומי ב-07:00 שעון ישראל, כותרת "סיכום אחרון של קריפטו מאתר שלי". שבועי נפרד ביום שני 07:00, כותרת "סיכום קריפטו שבועי מאתר שלי".
+- נשלחים כ-issue עם `@gagula22` בסוף (כך GitHub שולח את כל התוכן במייל). לא סוגרים את ה-issue (סגירה = מייל "Closed" ריק).
+- גיבוי: cron 04:02/05:02 UTC + הרצה שעתית + `kick_alert_mail()` ב-check_health (כל 15 דק' אחרי 07:00 אם לא נשלח היום).
+- `prune()` שומר 50 דפים ו-50 issues של מיילי התראות (המחיקה של issues מחכה לסוד, ראה למטה).
+
+**✅ לבדוק בתחילת הסשן הבא:**
+1. האם המייל היומי של 10.12 ב-07:00 נשלח (`gh issue list -L 3`) והאם המסקנה בו הגיונית (מנוע חדש, רץ לראשונה במייל אמיתי). הדף: `alerts/2026-12-10.html`.
+2. `data/alerts/conclusions.json` קיבל רשומה ראשונה.
+3. יום שני 14.12 07:00: המייל השבועי הראשון + `alerts/weekly-2026-12-14.html` + הלשונית "סיכומים שבועיים" בארכיון.
+
+**⏳ משימות פתוחות (לפי עדיפות):**
+1. **מחיקת מיילי התראות מעל 50 (משה ביקש לסגור את זה).** מחכה למשה: fine-grained token (רק btc-charts, Issues: Read and write) → סוד `ISSUES_ADMIN_TOKEN` → הוא אומר "הוספתי". אז לבדוק בלוג של alerts-daily "deleted issue" בלי errors; אם deleteIssue נכשל על הרשאה — להוסיף Administration. בלי הסוד: רק הדפים נמחקים, ה-issues מצטברים (לא שובר כלום).
+2. **כיול מנוע המסקנות** אחרי 2–4 שבועות לפי הציון ב-conclusions.json (הספים בשיטת כהן ובמחקר, לא נבדקו במנוע עצמו).
+3. **נתוני חוזים במייל:** בהרצה ב-GitHub Actions Binance futures חסום, ולכן אין מימון/OI/לונג-שורט במסקנה של המייל (באתר יש). אפשרות: מקור חלופי שלא חסום (Bybit/OKX/CoinGlass חינמי) — לשאול את משה.
+4. **אינדיקטורים נוספים מ-TradingView** (משה אישר עקרונית אחרי הפוטפרינט): OBV/CMF, ADX, Squeeze, Supertrend, איצ'ימוקו שבועי, מבנה שוק BOS/CHoCH — לשאול איזה קודם.
+5. לא נבדק מקצה לקצה: הזרימה "לסכם סרטון אחר" (issue) בסיכומי הסרטונים.
+6. שאר הפריטים בטבלה של §13 (BigQuery, טלגרם, ETF API, מצב כהה וכו').
+
+**כללים שנוספו בסשן הזה:** תמיד להקפיץ `?v=` ב-HTML (פעם אחת flow.js נתקע בגרסה ישנה כי שכחו); לבדוק מקומית עם Playwright ב-`tools/flow-tests/` (מוקים ל-Binance, ראה README שם) לפני push; לחכות לפריסה עם `gh run list --workflow pages-build-deployment -L 1`; github.io חסום מהסביבה הזו — לבדוק דרך `gh api .../contents` או בדפדפן של משה.
 
 ---
 
@@ -464,7 +502,7 @@
 | 9 | Bubbles: on-device check on a phone | Built a fast path (instant snapshot, lighter drawing); not verified on a real phone yet — ask Moshe how it feels |
 | 10 | Bubbles: stock 1H/4H for ranks 201–1000 | Only the top 200 have intraday data (Yahoo call budget). Extend if he asks |
 | 12 | Risk model next phases | FRED macro (§14 item 23) and cycles (item 24) done. Next: on-chain extras (5) → tools (7) |
-| 13 | **⚠ פתוח: מחיקת מיילי התראות מעל 50 (issues)** | **מחכה למשה:** ליצור fine-grained token (רק btc-charts, Issues: Read and write) ולשמור כסוד `ISSUES_ADMIN_TOKEN`, ואז לומר "הוספתי". אחרי ההרצה הבאה של alerts-daily לבדוק בלוג "deleted issue" בלי errors; אם deleteIssue נכשל על הרשאה — להוסיף הרשאת Administration. עד אז: הדפים באתר נמחקים מעל 50, ה-issues מצטברים (לא שובר כלום) |
+| 13 | **⚠ פתוח (משה ביקש לסגור): מחיקת מיילי התראות מעל 50 (issues)** | **מחכה למשה:** ליצור fine-grained token (רק btc-charts, Issues: Read and write) ולשמור כסוד `ISSUES_ADMIN_TOKEN`, ואז לומר "הוספתי". אחרי ההרצה הבאה של alerts-daily לבדוק בלוג "deleted issue" בלי errors; אם deleteIssue נכשל על הרשאה — להוסיף הרשאת Administration. עד אז: הדפים באתר נמחקים מעל 50, ה-issues מצטברים (לא שובר כלום) |
 | 11 | Bubbles: Banter's "Research"/"Alpha" news tabs, wallet swap, Spotlight | Intentionally not built |
 
 ---
