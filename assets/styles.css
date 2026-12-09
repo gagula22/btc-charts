@@ -959,3 +959,10 @@ a.seg { text-decoration: none; }
 .fp-read li { margin: 3px 0; } .fp-read li.up { color: #066a55; } .fp-read li.dn { color: #b00f28; }
 .fp-next { background: #fff8ec; border: 1px solid #f3e1c0; border-radius: 8px; padding: 6px 9px; font-size: 13px; margin: 8px 0 0; }
 .fp-explain { margin-top: 10px; } .fp-explain li { margin: 4px 0; line-height: 1.6; }
+.fl-verdict { border: 2px solid #e0e3eb; border-radius: 12px; padding: 10px 14px; margin: 10px 0; background: #fafbfc; }
+.fl-verdict.up { border-color: #089981; background: #f0faf7; } .fl-verdict.dn { border-color: #f23645; background: #fff5f6; }
+.fl-vh { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 13.5px; color: #5d606b; }
+.fl-vd { font-size: 20px; font-weight: 800; color: #131722; } .fl-verdict.up .fl-vd { color: #067a63; } .fl-verdict.dn .fl-vd { color: #c8102e; }
+.fl-verdict p { margin: 6px 0; line-height: 1.65; } .fl-why { font-size: 13.5px; }
+.fl-lg-x { flex-basis: 100%; color: #5d606b; line-height: 1.55; }
+.fl-lg-x { flex-basis: 100%; color: #5d606b; line-height: 1.55; }
