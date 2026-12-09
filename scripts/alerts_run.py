@@ -226,7 +226,7 @@ def main(argv):
         if not os.environ.get("GITHUB_TOKEN"):  # local dry run
             print(title + "\n" + "\n".join(body))
         try:
-            j = gh("POST", "/issues", {"title": title, "body": "\n".join(body)})
+            j = gh("POST", "/issues", {"title": title, "body": "\n".join(body), "assignees": [os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"]})
             if j:
                 gh("PATCH", f"/issues/{j['number']}", {"state": "closed"})
                 meta["mailed"], meta["mailed_ts"] = today, now.timestamp() * 1000

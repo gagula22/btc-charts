@@ -430,7 +430,7 @@ def notify(v, s):
     url = SITE + v["id"] + ".html"
     concl = "\n".join(f"- {c}" for c in (s.get("conclusions") or [])[:6])
     body = json.dumps({"title": f"🎬 סיכום חדש: {v['channel']} · {s.get('title_he') or v['title']}",
-                       "body": f"{s.get('one_line', '')}\n\n**לסיכום המלא (כ-8 עמודים, עם צילומים):** {url}\n\n**מסקנות:**\n{concl}\n\nהסרטון: https://www.youtube.com/watch?v={v['id']}\n\n(הקישור עובד אחרי כ-2 דקות, כשהאתר מתעדכן.)"}).encode()
+                       "body": f"{s.get('one_line', '')}\n\n**לסיכום המלא (כ-8 עמודים, עם צילומים):** {url}\n\n**מסקנות:**\n{concl}\n\nהסרטון: https://www.youtube.com/watch?v={v['id']}\n\n(הקישור עובד אחרי כ-2 דקות, כשהאתר מתעדכן.)", "assignees": [os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"]}).encode()
     hd = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json"}
     try:
         j = json.loads(get(f"https://api.github.com/repos/{repo}/issues", data=body, headers=hd))
