@@ -21,12 +21,15 @@ import socketserver
 import sys
 import threading
 import urllib.request
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import analyst  # noqa: E402
 from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
 ADIR = os.path.join(DATA, "alerts")
-STATE, LOG, META = (os.path.join(ADIR, n) for n in ("state.json", "log.json", "meta.json"))
+STATE, LOG, META, CLOG = (os.path.join(ADIR, n) for n in ("state.json", "log.json", "meta.json", "conclusions.json"))
 SITE = "https://gagula22.github.io/btc-charts/"
 PORT = 8799
 IL = ZoneInfo("Asia/Jerusalem")
@@ -161,81 +164,11 @@ def summary_md(summ):
     return "\n".join(lines)
 
 
-def weekly_conclusion(wk, summ, daily=False):
-    """Moshe 2026-12-09: before the week's alerts, a reasoned conclusion built from ALL the week's alerts + the current board,
-    with a direction for the short (days), medium (weeks) and long (months) term. Returns a list of markdown lines."""
-    import re as _re
-    up = dn = 0; turns = []
-    for q in wk:  # direction of each alert = where it moved TO ('עבר מ"X" ל"Y"'), else words in its title
-        t = q.get("title", ""); m = _re.search(r'ל"([^"]+)"\s*$', t); w = m.group(1) if m else t
-        if "שורי" in w or "↑" in w or "עלייה" in w: up += 1; turns.append(("▲", t))
-        elif "דובי" in w or "↓" in w or "ירידה" in w: dn += 1; turns.append(("▼", t))
-    crit = sum(1 for q in wk if TIER.get(q.get("item"), 2) == 1)
-    B = {b["tf"]: b for b in (summ or {}).get("bias", [])}
-    def d(v): return "למעלה ↗" if v > 0 else "למטה ↘" if v < 0 else "ללא כיוון ברור ↔"
-    sh = B.get("h4", {}).get("bias", 0); md = B.get("d1", {}).get("bias", 0); lg = B.get("w1", {}).get("bias", 0)
-    nm = lambda k: B.get(k, {}).get("name", "—")
-    met, al, rs = (summ or {}).get("met", 0), (summ or {}).get("all", 1) or 1, (summ or {}).get("rs", 0.5)
-    p, rp, bal = (summ or {}).get("p", 0), (summ or {}).get("rp", 0), (summ or {}).get("bal", 0)
-    cow = met / al
-    lg_score = lg + (1 if cow >= 0.6 else -1 if cow < 0.3 else 0) + (1 if rs <= 0.2 else -1 if rs >= 0.7 else 0)
-    L = ["## 🧭 המסקנה של השבוע", ""]
-    L.append(f"**על סמך מה:** {len(wk)} התראות ב-7 הימים האחרונים ({crit} קריטיות). {up} מהן הצביעו על עלייה ו-{dn} על ירידה"
-             + (", והשאר היו מידע (לוח שנה, רמות) בלי כיוון." if len(wk) - up - dn > 0 else ".")
-             + f" בנוסף נבדקו המצב הנוכחי של תמונת המצב בשלושה טווחים, {met} מתוך {al} תנאי התחתית של בנג'מין כהן ומדד הסיכון ({rs:.2f}).")
-    L.append("")
-    if up > dn: L.append(f"**מה ההתראות אומרות יחד:** רוב השינויים השבוע היו לכיוון עלייה ({up} מול {dn}) — המומנטום השתפר במהלך השבוע.")
-    elif dn > up: L.append(f"**מה ההתראות אומרות יחד:** רוב השינויים השבוע היו לכיוון ירידה ({dn} מול {up}) — המומנטום נחלש במהלך השבוע.")
-    else: L.append("**מה ההתראות אומרות יחד:** השינויים השבוע התקזזו (או שלא היו שינויי כיוון) — השוק לא בחר צד ברור.")
-    L.append("")
-    def cnt(word):  # the week's BTC direction-change alerts of one timeframe (items bias4h / biasd; the title names the timeframe)
-        return [q for q in wk if q.get("item") in ("bias4h", "biasd") and q.get("title", "").startswith("BTC") and word in q.get("title", "")]
-    a4, a1, aw = cnt("4 שעות"), cnt("יומי"), cnt("שבועי")
-    rows = (summ or {}).get("rows", [])
-    yes = [r["name"] for r in rows if r.get("met") is True]; no = [r["name"] for r in rows if r.get("met") is False]
-    # ---- short term ----
-    L += ["### ⏱ טווח קצר (הימים הקרובים): " + d(sh), "",
-          f"**מה נבדק:** תמונת המצב של גרף 4 השעות — ציון משוקלל של 6 סימנים (מגמה, מומנטום, נפח, מימון ועוד). עכשיו היא \"{nm('h4')}\"."
-          + (f" השבוע היא החליפה כיוון {len(a4)} פעמים" + (" — הרבה תזוזות, כלומר השוק בטווח הקצר עצבני ולא יציב." if len(a4) >= 3 else ".") if a4 else " השבוע היא לא החליפה כיוון."), "",
-          "**מה זה אומר:** " + ("הקונים מחזיקים יתרון קטן בימים הקרובים. " if sh > 0 else "המוכרים מחזיקים יתרון קטן בימים הקרובים. " if sh < 0 else "אין יתרון לאף צד בימים הקרובים — השוק מדשדש. ")
-          + ("אבל זה הכיוון החלש והרועש ביותר: הוא מתהפך בקלות, ולכן הוא מתאים רק לעסקאות קצרות, עם סטופ צמוד." if sh else "במצב כזה פריצה של התמיכה או ההתנגדות הקרובה היא שתקבע את הכיוון."), "",
-          "**על מה לשים לב:** " + ("כשהטווח הקצר והבינוני מסכימים, התנועה חזקה יותר. כשהם סותרים (כמו עכשיו), הטווח הקצר הוא לרוב תיקון זמני נגד הכיוון הגדול." if sh * md < 0 else "הטווח הקצר מסכים עם הטווח הבינוני — זה מחזק את הכיוון." if sh * md > 0 else "חכה שהטווח הקצר יבחר צד לפני פעולה."), ""]
-    # ---- medium term ----
-    L += ["### 📅 טווח בינוני (השבועות הקרובים): " + d(md), "",
-          f"**מה נבדק:** אותם סימנים בגרף היומי. עכשיו הוא \"{nm('d1')}\"." + (f" השבוע הוא החליף כיוון {len(a1)} פעמים." if a1 else " השבוע הוא לא החליף כיוון — הכיוון הבינוני יציב."), "",
-          "**מה זה אומר:** " + ("המגמה של השבועות הקרובים למטה. כל עוד הגרף היומי לא מתהפך, עליות קצרות הן לרוב תיקון בתוך הירידה ולא תחילת עלייה חדשה — שם המוכרים נוטים למכור שוב." if md < 0
-                               else "המגמה של השבועות הקרובים למעלה. כל עוד הגרף היומי לא מתהפך, ירידות קצרות הן לרוב תיקון בתוך העלייה — שם הקונים נוטים להיכנס שוב." if md > 0
-                               else "הגרף היומי מאוזן: אין מגמה בינונית. הכיוון ייקבע לפי סגירה יומית מעל ההתנגדות או מתחת לתמיכה."), "",
-          "**על מה לשים לב:** " + ("סימן לשינוי יהיה מעבר של היומי ל\"ניטרלי\" ואחר כך ל\"נוטה לשורי\" — תקבל על זה התראה." if md < 0 else "סימן להיחלשות יהיה מעבר של היומי ל\"ניטרלי\" — תקבל על זה התראה." if md > 0 else "ההתראה הבאה על שינוי ביומי תהיה הסימן לכיוון."), ""]
-    # ---- long term ----
-    L += ["### 🗓 טווח ארוך (החודשים הקרובים): " + d(lg_score), "",
-          f"**מה נבדק:** הגרף השבועי (\"{nm('w1')}\"), {met} מתוך {al} תנאי התחתית של בנג'מין כהן, ומדד הסיכון ({rs:.2f}, בסולם 0 עד 1)."
-          + (f" המחיר ${p:,.0f} {'מתחת' if p < rp else 'מעל'} למחיר הממומש (${rp:,.0f} — מחיר הקנייה הממוצע של כל מחזיקי הביטקוין) ו{'מתחת' if p < bal else 'מעל'} למחיר המאוזן (${bal:,.0f} — רצפה היסטורית)." if rp else ""), "",
-          "**מה זה אומר:** " + (f"מדד הסיכון {rs:.2f} נמוך מאוד — היסטורית אלה היו אזורים זולים ביחס למחזור. " if rs <= 0.2 else f"מדד הסיכון {rs:.2f} גבוה — היסטורית אלה היו אזורים יקרים ביחס למחזור. " if rs >= 0.7 else f"מדד הסיכון {rs:.2f} בינוני. ")
-          + ("רוב תנאי התחתית מתקיימים, והשילוב מזכיר אזורי תחתית של מחזורים קודמים. זה לא אומר שזו התחתית המדויקת — המחיר יכול לרדת עוד — אבל לטווח של חודשים, הסיכוי עדיף למעלה. מתאים לצבירה הדרגתית (DCA), לא לכניסה בבת אחת." if lg_score > 0
-             else "רוב תנאי התחתית עוד לא מתקיימים: הטווח הארוך לא מאשר תחתית, ועדיף סבלנות." if lg_score < 0 else "התמונה מעורבת: חלק מהתנאים מתקיימים וחלק לא — אין עדיין אישור לכיוון ארוך."), ""]
-    if yes or no:
-        L += ["**מה כבר מתקיים:** " + (", ".join(yes) or "—"), "", "**מה עוד חסר:** " + (", ".join(no) or "—"), ""]
-    # ---- the whole picture ----
-    L += ["### 🔗 התמונה המלאה", "",
-          ("שלושת הטווחים מסכימים — זו התמונה החזקה ביותר." if (sh > 0 and md > 0 and lg_score > 0) or (sh < 0 and md < 0 and lg_score < 0)
-           else "הטווח הארוך חיובי אבל הבינוני שלילי: זה המצב הקלאסי של \"אזור צבירה בתוך מגמת ירידה\" — לבנות פוזיציה לאט, בלי למהר, ולא לרדוף אחרי עליות קצרות." if lg_score > 0 and md < 0
-           else "הטווח הארוך שלילי אבל הבינוני חיובי: עלייה בתוך שוק חלש — להיזהר ממלכודת שוורים." if lg_score < 0 and md > 0
-           else "הטווחים לא מסכימים לגמרי: לפעול לפי הטווח שמתאים לך (מסחר קצר או השקעה ארוכה) ולא לערבב."), ""]
-    if turns:
-        L += ["", "**השינויים העיקריים השבוע:** " + " · ".join(f"{a} {t}" for a, t in turns[-6:])]
-    L += ["", "_המסקנה מחושבת אוטומטית מההתראות ומהמדדים; היא לא אות כניסה ולא ייעוץ השקעות._", ""]
-    if daily:  # the same conclusion for the daily e-mail (Moshe 2026-12-09: "אין כאן סיכום יומי")
-        L = [x.replace("ב-7 הימים האחרונים", "מאז המייל הקודם (כ-24 שעות)") for x in L]
-        L = [re.sub(r"השבוע(?!ות|י)", "היום", x) for x in L]
-    return L
-
-
-def concl_html(wk, summ, daily=False):
+def concl_html(lines, daily=False):
     """The weekly conclusion (markdown lines) as a simple HTML box for weekly.html."""
     import html as H, re as _re
     out = []
-    for ln in weekly_conclusion(wk, summ, daily)[1:]:
+    for ln in (lines or [])[1:]:
         if not ln.strip():
             continue
         if ln.startswith("### "):
@@ -246,7 +179,7 @@ def concl_html(wk, summ, daily=False):
     return '<div class="box" style="background:#fde7ef"><h2>🧭 המסקנה של ' + ('היום' if daily else 'השבוע') + '</h2>' + "".join(out).replace("</p><li>", "</p><ul><li>").replace("</li><p>", "</li></ul><p>") + "</div>"
 
 
-def weekly_page(entries, summ, now, kind="weekly"):
+def weekly_page(entries, summ, now, kind="weekly", concl=None):
     """weekly.html / alerts/<date>.html: the alerts (newest first) + the Cowen board summary, as a readable HTML page."""
     import html as H
     rows = "".join(f"<li class='t{TIER.get(q.get('item'), 2)}'><b>{H.escape(q.get('title', ''))}</b> <span class='m'>{HZ.get(q.get('item'), '')} · {il(q['t'])}</span><br>{H.escape(q.get('body', ''))}"
@@ -261,7 +194,7 @@ def weekly_page(entries, summ, now, kind="weekly"):
 .box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}li{{margin:8px 0}}li.t1 b::before{{content:"⭐ "}}.m{{color:#6b7280;font-size:13px}}.e{{color:#4b5563;font-size:13.5px}}
 table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;padding:6px 8px;text-align:right}}th{{background:#9a3412;color:#fff}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}</style></head>
 <body><main><div class="top"><a href="{"../" if kind != "weekly" else ""}index.html">גרפי ביטקוין</a><a href="{"../" if kind != "weekly" else ""}snapshot.html#cowen">תמונת מצב</a><a href="{"../" if kind != "weekly" else ""}videos/">סיכומי סרטונים</a></div>
-<h1>{'📅 הסיכום השבועי' if kind == 'weekly' else '📊 הסיכום היומי'} · {now:%d.%m.%Y}</h1>{concl_html(entries, summ, kind != 'weekly')}<div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
+<h1>{'📅 הסיכום השבועי' if kind == 'weekly' else '📊 הסיכום היומי'} · {now:%d.%m.%Y}</h1>{concl_html(concl, kind != 'weekly') if concl else ''}<div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
 <div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום שני ב-07:00.' if kind == 'weekly' else 'נוצר אוטומטית כל בוקר ב-07:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
 
 
@@ -395,10 +328,13 @@ def main(argv):
         # the same content as a readable HTML page on the site (Moshe: show it in HTML, not on GitHub)
         os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)
         page = f"alerts/{today}.html"
+        clog = jload(CLOG, [])  # the analyst engine logs each daily conclusion and scores it later (scripts/analyst.py)
+        dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000)
+        jsave(CLOG, clog)
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
-            f.write(weekly_page(list(reversed(day)), summ, now, kind="daily"))
+            f.write(weekly_page(list(reversed(day)), summ, now, kind="daily", concl=dl))
         alerts_index()
-        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *weekly_conclusion(list(reversed(day)), summ, True), "## 🔔 ההתראות מאז המייל הקודם"]
+        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, "## 🔔 ההתראות מאז המייל הקודם"]
         if not day:
             body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
         if crit:
@@ -426,7 +362,8 @@ def main(argv):
             print(f"e-mail failed: {e}", file=sys.stderr)
         if weekly:  # Monday: a separate weekly e-mail
             wk = [q for q in log if q["t"] >= (now - dt.timedelta(days=7)).timestamp() * 1000]
-            wpage = weekly_page(list(reversed(wk)), summ, now)
+            wl, _ = analyst.conclusion("weekly", wk, summ, TIER, jload(CLOG, []), now.timestamp() * 1000)
+            wpage = weekly_page(list(reversed(wk)), summ, now, concl=wl)
             with open(os.path.join(ROOT, "weekly.html"), "w", encoding="utf-8") as f:
                 f.write(wpage)
             os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)  # archived copy, listed in alerts/index.html
@@ -435,7 +372,7 @@ def main(argv):
             jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
             wc = [q for q in wk if TIER.get(q.get("item"), 2) == 1]
             wr = [q for q in wk if TIER.get(q.get("item"), 2) != 1]
-            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *weekly_conclusion(wk, summ), f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
+            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *wl, f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
             if not wk:
                 wb.append("לא היו התראות השבוע.")
             if wc:

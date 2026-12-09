@@ -1,0 +1,303 @@
+"""analyst.py — the conclusion engine of the daily and weekly e-mails (Moshe, 2026-12-09).
+
+It works like an analyst who combines three schools, each on the horizon where it has shown value:
+  1. CYCLE & VALUE (Benjamin Cowen): where we are in the cycle and how cheap or expensive bitcoin is. Decides WHAT to do
+     with long-term money (how much to accumulate or trim), not the next move. Inputs: risk metric, realized / balanced price,
+     Cowen's bottom conditions (each counted once), weekly regime (Bull Market Support Band, 200-week MA), sentiment, funding.
+  2. STRUCTURE (Wyckoff, daily chart): the range, the phase and the latest event; it sets the direction of the coming weeks
+     and the levels that invalidate it. The weekly regime has a veto (top-down / Elder: the higher timeframe leads).
+  3. EXECUTION (4-hour chart + derivatives): only for timing. A 4H setup counts only when it agrees with the daily view;
+     otherwise it is a counter-trend move. Verdict GO / WAIT / NO-GO like the Wyckoff analyzer.
+Alerts are mapped to the layer they belong to; critical alerts weigh double; they show what changed and whether it agrees.
+Macro events (CPI, FOMC, jobs) are only NOTED: expect volatility, the direction is not predictable from them.
+Every daily conclusion is logged (data/alerts/conclusions.json) and scored later (1 day for 4H, 7 days for daily, 30 days
+for the cycle view), and the weekly e-mail shows how the engine did. Not investment advice.
+"""
+import re
+
+TFN = {"h4": "4 שעות", "d1": "יומי", "w1": "שבועי"}
+DIRN = {1: "למעלה ↗", -1: "למטה ↘", 0: "ללא כיוון ברור ↔"}
+CONFN = {2: "גבוה", 1: "בינוני", 0: "נמוך"}
+
+
+def usd(v):
+    try:
+        return f"${float(v):,.0f}"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def pct(a, b):
+    try:
+        return f"{(float(a) / float(b) - 1) * 100:+.1f}%"
+    except (TypeError, ValueError, ZeroDivisionError):
+        return "—"
+
+
+def T(S, k):
+    return next((t for t in (S or {}).get("tfx", []) if t.get("tf") == k), None)
+
+
+def sig(t, i):
+    return next((x for x in (t or {}).get("sigs", []) if x.get("id") == i), None)
+
+
+def sgn(v):
+    return 1 if v > 0 else -1 if v < 0 else 0
+
+
+# ---------------------------------------------------------------- 1. cycle & value (Cowen)
+def cycle_view(S):
+    p, rs, rp, bal = S.get("p", 0), S.get("rs", 0.5), S.get("rp", 0), S.get("bal", 0)
+    w = T(S, "w1") or {}
+    rows = {r["id"]: r for r in S.get("rows", [])}
+    hz = {c["id"]: c.get("hz") for c in S.get("cw", [])}
+    # Cowen's DCA tiers on the risk metric (he buys more the lower the risk, nothing between 0.4/0.5 and 0.6, trims above 0.6)
+    tiers = [(0.1, 5, "קנייה כבדה (פי 5 מהסכום הרגיל)"), (0.2, 4, "קנייה מוגברת (פי 4)"), (0.3, 3, "קנייה מוגברת (פי 3)"),
+             (0.4, 2, "קנייה רגילה-פלוס (פי 2)"), (0.5, 1, "קנייה קטנה (פי 1)"), (0.6, 0, "לא קונים ולא מוכרים (אזור אפור)")]
+    dca = next(((n, t) for lim, n, t in tiers if rs < lim), (-1, "מימוש הדרגתי של רווחים"))
+    # weekly regime from the weekly signals: Bull Market Support Band + 200-week MA
+    bm, w200 = sig(w, "bmsb"), sig(w, "wma200")
+    above = [x for x in (bm, w200) if x and x.get("s", 0) > 0]
+    below = [x for x in (bm, w200) if x and x.get("s", 0) < 0]
+    reg = "שורי" if len(above) == 2 else "דובי" if len(below) == 2 else "מעבר"
+    regd = 1 if reg == "שורי" else -1 if reg == "דובי" else 0
+    # Cowen's conditions, each counted once; ETF flows shown but not weighted (they follow price, research: DWF Labs 2026)
+    used = [r for r in S.get("rows", []) if r.get("met") is not None and r["id"] != "etf"]
+    met = [r for r in used if r["met"]]
+    longm = sum(1 for r in met if hz.get(r["id"]) == "long")
+    fng = rows.get("fng", {}).get("now", "")
+    try:
+        fv = int(re.findall(r"\d+", str(fng))[0])
+    except (IndexError, ValueError):
+        fv = None
+    f7 = sig(T(S, "d1"), "fund7")
+    L = []
+    L.append(f"**שלב המחזור והערך:** המחיר {usd(p)}. מדד הסיכון של כהן {rs:.2f} (0 = זול היסטורית, 1 = יקר היסטורית). "
+             + (f"המחיר {pct(p, rp)} מהמחיר הממומש ({usd(rp)} — העלות הממוצעת של כל המחזיקים) ו-{pct(p, bal)} מהמחיר המאוזן ({usd(bal)})." if rp else ""))
+    floor = ("המחיר מתחת למחיר הממומש — זה קרה רק באזורי תחתית של מחזורים קודמים. בתחתיות עבר ביטקוין ירד בדרך כלל 10%–30% מתחתיו, כך שייתכן עוד מקום לירידה לפני תחתית סופית."
+             if rp and p < rp else "המחיר מעל המחיר הממומש — עוד לא באזור התחתיות ההיסטורי." if rp else "")
+    if bal and p < bal:
+        floor = "המחיר מתחת למחיר המאוזן — אזור קיצוני שהיה כמעט תמיד קרוב מאוד לתחתית המחזור."
+    if floor:
+        L.append(floor)
+    L.append(f"**המגמה השבועית (משטר השוק):** {reg}. "
+             + " · ".join(f"{x['name']}: {x.get('val', '')}" for x in (bm, w200) if x)
+             + ". לפי כהן: שתי סגירות שבועיות מעל ממוצע 20 השבועות = אופטימי; סגירה שבועית מתחת לממוצע 21 השבועות = סיכון לשפל חדש.")
+    L.append(f"**תנאי התחתית של כהן:** {len(met)} מתוך {len(used)} מתקיימים ({longm} מהם בטווח הארוך). "
+             + "תנועות קרנות ה-ETF מוצגות אבל לא נספרות: מחקר מראה שהן מגיבות למחיר ולא מקדימות אותו.")
+    sent = []
+    if fv is not None:
+        sent.append(f"מדד פחד ותאוות בצע {fv}" + (" — פחד קיצוני. היסטורית כל קריאה כזו הקדימה עלייה גדולה, אבל לפעמים רק אחרי חודשים; לא אומר כלום על השבועות הקרובים." if fv <= 15 else " — פחד." if fv < 30 else " — חמדנות קיצונית, היסטורית אזור זהירות." if fv >= 80 else "."))
+    if f7:
+        sent.append(f"מימון ממוצע 7 ימים בחוזים: {f7.get('val', '')}" + (" — שלילי: השורטיסטים משלמים. מימון שלילי מתמשך היה ברוב המקרים סימן טוב לטווח של חודשים." if f7.get("s", 0) > 0 else " — חיובי גבוה: הלונגים צפופים, סיכון לניעור." if f7.get("s", 0) < 0 else "."))
+    if sent:
+        L.append("**סנטימנט ומינוף:** " + " ".join(sent))
+    verdict = (f"**מה עושים עם כסף לטווח ארוך:** {dca[1]} — לפי שיטת הקנייה ההדרגתית של כהן במדרגות מדד הסיכון. "
+               + ("המגמה השבועית עדיין דובית, ולכן לפזר את הקנייה לאורך שבועות ולא להיכנס בבת אחת: תחתית היא תהליך, לא נקודה." if regd < 0 and dca[0] > 0
+                  else "המגמה השבועית שורית ומדד הסיכון נמוך — השילוב הטוב ביותר לצבירה." if regd > 0 and dca[0] > 0
+                  else "המגמה השבועית במעבר: לצבור בהדרגה ולחכות לאישור סגירה שבועית מעל רצועת התמיכה." if dca[0] > 0
+                  else "מדד הסיכון לא נמוך: לא להגדיל חשיפה ארוכה עכשיו."))
+    L.append(verdict)
+    bml = [v for v in (bm or {}).get("lv") or [] if isinstance(v, (int, float))]
+    trig = []
+    if bml:
+        trig.append(f"סגירה שבועית מעל {usd(max(bml))} (רצועת התמיכה) תהפוך את המגמה השבועית לחיובית")
+    if bal:
+        trig.append(f"ירידה מתחת למחיר המאוזן {usd(bal)} = אזור קיצוני (בעבר קרוב לתחתית)")
+    if trig:
+        L.append("**מה ישנה את התמונה:** " + "; ".join(trig) + ".")
+    return {"lines": L, "regime": regd, "dca": dca[0], "rs": rs, "verdict": verdict}
+
+
+# ---------------------------------------------------------------- 2. structure (Wyckoff, daily) with weekly veto
+def wy_line(t, lbl):
+    wy = (t or {}).get("wy")
+    if not wy:
+        return ""
+    return (f"**וויקוף ({lbl}):** {wy.get('kind', '')} · שלב {wy.get('phase', '')} · {wy.get('name', '')}. טווח המסחר {usd(wy.get('sup'))}–{usd(wy.get('res'))}, "
+            f"המחיר ב-{round((wy.get('pos') or 0) * 100)}% מהטווח. {wy.get('txt', '')}")
+
+
+def daily_view(S, regime):
+    t = T(S, "d1") or {}
+    b, c = t.get("bias", 0), t.get("conf", 0)
+    d = sgn(b) if c > 0 or abs(b) == 2 else 0
+    lv = t.get("lv") or {}
+    veto = ""
+    if d and regime and d != regime:
+        veto = ("הגרף השבועי בכיוון ההפוך, ולפי ניתוח מלמעלה למטה הטווח הגבוה מוביל: "
+                + ("זו עלייה בתוך מגמת ירידה — לרוב תיקון שנעצר בהתנגדות, לא תחילת שוק שורי." if d > 0 else "זו ירידה בתוך מגמת עלייה — לרוב תיקון שנקנה בתמיכה."))
+        c = max(0, c - 1)
+    L = [f"### 📅 הטווח היומי (השבועות הקרובים): {DIRN[d]} · ביטחון {CONFN[c]}", ""]
+    L.append(f"**מה רואים:** תמונת המצב היומית \"{TFN['d1']}\" = {['דובי', 'נוטה לדובי', 'ניטרלי', 'נוטה לשורי', 'שורי'][b + 2]} (ציון {t.get('score', 0) * 100:+.0f} מתוך ±100). "
+             f"{t.get('pos', 0)} סימנים לעלייה, {t.get('neg', 0)} לירידה, {t.get('neu', 0)} ניטרליים; {round(t.get('agree', 0) * 100)}% מהסימנים הפעילים מסכימים עם הכיוון.")
+    w = wy_line(t, "יומי")
+    if w:
+        L += ["", w]
+    top = sorted([x for x in t.get("sigs", []) if x.get("s")], key=lambda x: -abs(x["s"] * x.get("w", 1)))[:4]
+    if top:
+        L += ["", "**הסימנים החזקים ביותר:** " + " · ".join(f"{'▲' if x['s'] > 0 else '▼'} {x['name']} ({x.get('val', '')})" for x in top)]
+    if veto:
+        L += ["", "**הגרף השבועי:** " + veto]
+    if lv:
+        L += ["", f"**רמות:** תמיכה {usd(lv.get('sup'))}" + (f" ואחריה {usd(lv.get('sup2'))}" if lv.get("sup2") else "") + f" · התנגדות {usd(lv.get('res'))}" + (f" ואחריה {usd(lv.get('res2'))}" if lv.get("res2") else "") + "."]
+        L += ["", "**מה מבטל את המסקנה:** " + (f"סגירה יומית מעל {usd(lv.get('res'))}." if d < 0 else f"סגירה יומית מתחת ל-{usd(lv.get('sup'))}." if d > 0 else f"פריצה בסגירה יומית של {usd(lv.get('sup'))} או {usd(lv.get('res'))} תקבע את הכיוון.")]
+    wy = t.get("wy") or {}
+    scen = ""
+    if wy.get("phase") == "B":
+        scen = f"המחיר בתוך הטווח (שלב B): לא לרדוף. התרחיש השורי — Spring: שבירה רגעית של {usd(wy.get('sup'))} וחזרה פנימה, ואז Test בנפח נמוך. התרחיש הדובי — Upthrust: פריצת שווא מעל {usd(wy.get('res'))} וחזרה מתחת."
+    elif wy.get("ev") in ("spring", "sos", "lps"):
+        scen = "האירוע האחרון שורי לפי וויקוף. הכניסה הקלאסית היא בתיקון (Test/LPS) שמחזיק מעל השפל או מעל נקודת הפריצה."
+    elif wy.get("ev") in ("ut", "sow", "lpsy"):
+        scen = "האירוע האחרון דובי לפי וויקוף. עליות חזרה לנקודת השבירה (LPSY) הן לרוב הזדמנות מכירה, לא קנייה."
+    if scen:
+        L += ["", "**התרחיש לפי וויקוף:** " + scen]
+    L.append("")
+    return {"lines": L, "dir": d, "conf": c, "lv": lv}
+
+
+# ---------------------------------------------------------------- 3. execution (4H) with daily veto, GO / WAIT / NO-GO
+DERIV = ("fund", "oi", "taker", "lsr", "liq", "netflow")
+
+
+def h4_view(S, dd):
+    t = T(S, "h4") or {}
+    b, c = t.get("bias", 0), t.get("conf", 0)
+    d = sgn(b) if c > 0 or abs(b) == 2 else 0
+    lv, wy = t.get("lv") or {}, t.get("wy") or {}
+    aligned = d != 0 and d == dd
+    against = d != 0 and dd != 0 and d != dd
+    ev = wy.get("ev")
+    setup_long = aligned and d > 0 and (ev in ("spring", "sos", "lps") or wy.get("phase") in ("C", "D"))
+    setup_short = aligned and d < 0 and (ev in ("ut", "sow", "lpsy") or wy.get("phase") in ("C", "D"))
+    if setup_long or setup_short:
+        verdict = "GO — יש הסכמה בין 4 השעות ליומי ואירוע וויקוף שתומך"
+    elif aligned:
+        verdict = "WAIT — הכיוון מסכים עם היומי, אבל אין עדיין אירוע כניסה (Spring/LPS או UT/LPSY)"
+    else:
+        verdict = "NO-GO — אין הסכמה בין 4 השעות ליומי" if against else "NO-GO — אין כיוון ברור ב-4 שעות"
+    L = [f"### ⏱ 4 שעות (הימים הקרובים, לתזמון בלבד): {DIRN[d] if not against else 'תיקון נגד היומי'} · ביטחון {CONFN[c]}", ""]
+    L.append(f"**מה רואים:** תמונת 4 השעות = {['דובי', 'נוטה לדובי', 'ניטרלי', 'נוטה לשורי', 'שורי'][b + 2]} (ציון {t.get('score', 0) * 100:+.0f}), "
+             f"{t.get('pos', 0)} סימנים לעלייה, {t.get('neg', 0)} לירידה.")
+    w = wy_line(t, "4 שעות")
+    if w:
+        L += ["", w]
+    der = [x for x in t.get("sigs", []) if x.get("id", "").startswith(DERIV)]
+    if der:
+        L += ["", "**חוזים ומינוף:** " + " · ".join(f"{'▲' if x['s'] > 0 else '▼' if x['s'] < 0 else '•'} {x['name']}: {x.get('val', '')}" for x in der)]
+    if against:
+        L += ["", f"**היחס ליומי:** 4 השעות {('עולה' if d > 0 else 'יורד')} בזמן שהיומי {('יורד' if dd < 0 else 'עולה')}. "
+              + ("זה תיקון בתוך מגמת ירידה: מקום שבו מוכרים נוטים לחזור, בדרך כלל ליד ההתנגדות " + usd(lv.get('res')) + "." if dd < 0 else "זו ירידה בתוך מגמת עלייה: לרוב מחפשים קנייה ליד התמיכה " + usd(lv.get('sup')) + ".")]
+    L += ["", f"**פסיקה: {verdict}.**"]
+    if setup_long or setup_short:
+        a = lv.get("atr") or 0
+        if setup_long:
+            stop, entry, tgt = (wy.get("sup") or lv.get("sup", 0)) - 0.5 * a, lv.get("sup"), lv.get("res")
+        else:
+            stop, entry, tgt = (wy.get("res") or lv.get("res", 0)) + 0.5 * a, lv.get("res"), lv.get("sup")
+        L += ["", f"**תוכנית לדוגמה:** אזור כניסה ליד {usd(entry)}, סטופ מעבר לקצה הטווח ב-{usd(stop)}, יעד ראשון {usd(tgt)}. "
+              "גודל פוזיציה כך שההפסד בסטופ יהיה עד 1% מהתיק."]
+    elif lv:
+        L += ["", f"**הרמות של 4 השעות:** תמיכה {usd(lv.get('sup'))} · התנגדות {usd(lv.get('res'))}. "
+              + ("מה יהפוך את זה ל-GO: " + ("Spring או Test מעל " + usd(lv.get('sup')) + " עם CVD עולה." if dd > 0 else "Upthrust או LPSY מתחת ל-" + usd(lv.get('res')) + " עם CVD יורד." if dd < 0 else "קודם שהיומי יבחר כיוון."))]
+    L += ["", "_תזכורת: בבדיקה לאחור, הכיוון של 4 השעות לבדו לא נתן יתרון — לכן הוא משמש רק לתזמון בתוך הכיוון היומי._", ""]
+    return {"lines": L, "dir": d if not against else 0, "verdict": verdict.split(" ")[0]}
+
+
+# ---------------------------------------------------------------- alerts: map to layer, weigh, detect direction
+LONG_ITEMS = {"risk", "floors", "ronchain", "risksum", "cycle", "nupl", "mvrv", "puell", "hash", "capvol", "rloss", "etf", "dom", "wclose", "liq", "m2", "dxy", "stables", "btcgold"}
+
+
+def alert_dir(t):
+    m = re.search(r'ל"([^"]+)"\s*$', t)
+    w = m.group(1) if m else t
+    if re.search(r"שורי|↑|⬆|עלייה|חזר מעל|פרץ מעל|מעל", w):
+        return 1
+    if re.search(r"דובי|↓|⬇|ירידה|ירד מתחת|נשבר|מתחת", w):
+        return -1
+    return 0
+
+
+def alerts_view(al, TIER, layers):
+    rows = {"short": [], "mid": [], "long": [], "macro": []}
+    for q in al:
+        t, it = q.get("title", ""), q.get("item", "")
+        if it == "macrocal":
+            rows["macro"].append(q)
+            continue
+        if t and not t.startswith(("BTC", "⭐", "סיכון ביטקוין", "המחיר", "ביטקוין")) and re.match(r"^[A-Z]{2,6} ·", t):
+            continue  # another coin
+        lay = "short" if it == "bias4h" or "4 שעות" in t else "mid" if it == "biasd" and "יומי" in t else "long"
+        rows[lay].append(q)
+    L = []
+    for k, name in (("long", "מחזור וערך"), ("mid", "יומי"), ("short", "4 שעות")):
+        if not rows[k]:
+            continue
+        sc = sum(alert_dir(q.get("title", "")) * (2 if TIER.get(q.get("item"), 2) == 1 else 1) for q in rows[k])
+        cur = layers.get(k, 0)
+        agree = "מסכימות עם המסקנה" if sgn(sc) == cur and sc else "סותרות את המסקנה — שים לב" if sc and cur and sgn(sc) != cur else "מעורבות"
+        L.append(f"- **{name}:** {len(rows[k])} התראות ({agree}). " + " · ".join(("⭐ " if TIER.get(q.get('item'), 2) == 1 else "") + ("▲ " if alert_dir(q.get('title', '')) > 0 else "▼ " if alert_dir(q.get('title', '')) < 0 else "• ") + q.get("title", "") for q in rows[k][-4:]))
+    return L, rows["macro"]
+
+
+def macro_view(mac):
+    if not mac:
+        return []
+    L = ["**📆 אירועי מאקרו להתחשבות:**"]
+    for q in mac[-3:]:
+        L.append(f"- {q.get('title', '')} — {q.get('body', '').splitlines()[0] if q.get('body') else ''}")
+    L.append("ביום פרסום של CPI, החלטת ריבית או דוח תעסוקה צפויה תנודתיות חדה. המחקר מראה שהכיוון של התגובה לא צפוי מראש, ולכן זה לא משנה את המסקנה — רק מומלץ להקטין סיכון בעסקאות קצרות סביב שעת הפרסום, ולבדוק אחריו אם המחיר פרץ רמה מהרמות שלמעלה.")
+    return L + [""]
+
+
+# ---------------------------------------------------------------- track record of the engine itself
+def log_and_score(clog, now_ms, p, short, mid, longd):
+    clog.append({"t": now_ms, "p": p, "s": short, "m": mid, "l": longd})
+    del clog[:-400]
+    res = {}
+    for k, days in (("s", 1), ("m", 7), ("l", 30)):
+        ok = n = 0
+        for i, c in enumerate(clog):
+            if not c.get(k):
+                continue
+            later = next((x for x in clog[i + 1:] if x["t"] >= c["t"] + days * 86400000), None)
+            if not later:
+                continue
+            n += 1
+            ok += 1 if sgn(later["p"] - c["p"]) == c[k] else 0
+        res[k] = (ok, n)
+    return res
+
+
+def track_lines(res):
+    nm = {"s": "4 שעות (נבדק אחרי יום)", "m": "יומי (נבדק אחרי 7 ימים)", "l": "מחזור (נבדק אחרי 30 יום)"}
+    parts = [f"{nm[k]}: {ok}/{n} ({ok / n * 100:.0f}%)" if n else f"{nm[k]}: עוד אין מספיק היסטוריה" for k, (ok, n) in res.items()]
+    return ["**📈 כמה המסקנות צדקו עד עכשיו:** " + " · ".join(parts) + ". (מסקנות \"ללא כיוון\" לא נספרות.)", ""]
+
+
+# ---------------------------------------------------------------- the whole conclusion
+def conclusion(kind, al, S, TIER, clog, now_ms):
+    if not S or not S.get("tfx"):
+        return ["## 🧭 המסקנה", "", "לא התקבלו נתונים מלאים מהאתר בהרצה הזו — המסקנה לא חושבה.", ""], None
+    cy = cycle_view(S)
+    dv = daily_view(S, cy["regime"])
+    hv = h4_view(S, dv["dir"])
+    longd = 1 if cy["dca"] >= 2 else -1 if cy["dca"] < 0 else 0
+    al_lines, mac = alerts_view(al, TIER, {"long": longd, "mid": dv["dir"], "short": hv["dir"]})
+    res = log_and_score(clog, now_ms, S.get("p"), hv["dir"], dv["dir"], longd) if kind == "daily" else log_and_score(clog[:], now_ms, S.get("p"), 0, 0, 0)
+    head = "המסקנה של היום" if kind == "daily" else "המסקנה של השבוע"
+    one = (f"**בשורה אחת:** מחזור — {['מימוש הדרגתי', 'אזור אפור', 'צבירה קטנה', 'צבירה', 'צבירה מוגברת', 'צבירה מוגברת', 'צבירה כבדה'][cy['dca'] + 1]}; "
+           f"יומי — {DIRN[dv['dir']]} (ביטחון {CONFN[dv['conf']]}); 4 שעות — {hv['verdict']}.")
+    L = [f"## 🧭 {head}", "", one, "",
+         "_איך מגיעים למסקנה: המחזור והערך (שיטת כהן) קובעים מה עושים עם כסף לטווח ארוך; המבנה היומי (וויקוף) קובע את הכיוון לשבועות; 4 השעות רק מתזמנות — וכל טווח גבוה יכול לבטל את מה שמתחתיו._", ""]
+    if kind == "weekly":
+        L += ["### 🌍 מחזור וערך (החודשים הקרובים)", ""] + sum(([x, ""] for x in cy["lines"]), []) + dv["lines"] + hv["lines"]
+    else:
+        L += hv["lines"] + dv["lines"] + ["### 🌍 מחזור וערך (בקצרה)", "", cy["verdict"], ""]
+    if al_lines:
+        L += ["### 🔔 מה ההתראות אומרות" + (" היום" if kind == "daily" else " השבוע"), ""] + al_lines + [""]
+    L += macro_view(mac)
+    L += track_lines(res)
+    L += ["_המסקנה מחושבת אוטומטית מהנתונים באתר בזמן אמת (און-צ'יין, חוזים, מבנה המחיר והתראות). זה כלי עזר ולא ייעוץ השקעות._", ""]
+    return L, res

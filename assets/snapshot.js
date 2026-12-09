@@ -1346,7 +1346,13 @@
   window.SiteAlerts = { cycle: (v) => { try { alertsCycle(v); } catch (e) { console.warn(e); } } };
   // for the daily e-mail run (scripts/alerts_run.py): a short state summary of the Cowen board
   window.SiteAlertsSummary = () => { const B = lastCowen; if (!B) return null; return { p: B.p, rs: B.rs, ro: B.ro, rp: B.rp, bal: B.bal, met: B.longMet + B.midMet, all: B.longN + B.midN,
-    rows: B.list.map((c) => ({ id: c.id, name: c.name, now: c.now, met: c.met })), bias: lastBtcRes ? lastBtcRes.tfs.map((R) => ({ tf: R.tf.key, bias: R.bias, name: tr(BIAS[R.bias]) })) : [] }; };
+    rows: B.list.map((c) => ({ id: c.id, name: c.name, now: c.now, met: c.met })), bias: lastBtcRes ? lastBtcRes.tfs.map((R) => ({ tf: R.tf.key, bias: R.bias, name: tr(BIAS[R.bias]) })) : [],
+    // 2026-12-09: the full per-timeframe picture for the analyst engine (scripts/analyst.py): score, confidence, levels, Wyckoff, every signal
+    tfx: lastBtcRes ? lastBtcRes.tfs.map((R) => { const wy = (R.sigs.find((x) => x.id === 'wyck') || {}).wy; const he0 = (t) => (Array.isArray(t) ? t[0] : String(t || ''));
+      return { tf: R.tf.key, bias: R.bias, conf: R.conf, score: +R.score.toFixed(3), agree: +R.agree.toFixed(2), pos: R.pos, neg: R.neg, neu: R.neu, lv: R.lv,
+        sigs: R.sigs.map((x) => ({ id: x.id, name: he0(x.name), s: x.s, w: x.w, val: he0(x.val), txt: he0(x.txt).slice(0, 400), lv: x.lv })),
+        wy: wy ? { phase: wy.phase, name: wy.name, kind: he0(wy.kind), ev: wy.ev ? wy.ev.e : null, sup: wy.sup, res: wy.res, pos: wy.pos, s: wy.s, txt: he0(wy.txt) } : null }; }) : [],
+    cw: B.list.map((c) => ({ id: c.id, hz: c.hz, met: c.met })) }; };
   const tierMark = (k) => { const t = (ALMETA[k] || {}).t; return t === 1 ? '<span class="al-t1" title="קריטית">⭐</span> ' : t === 3 ? '<span class="al-t3">ℹ</span> ' : ''; };
   // the hover window of an alert: criterion / why / what it signals, plus links to the site chart and the original data source
   function alInfoHTML(k) {
