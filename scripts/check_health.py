@@ -147,7 +147,7 @@ def alert(out):
             if st.get("issue"):
                 gh("POST", f"/issues/{st['issue']}/comments", {"body": body})
             else:
-                j = gh("POST", "/issues", {"title": "⚠ התראת נתונים: מקור לא מתעדכן / data source stale", "body": body, "assignees": [os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"]})
+                j = gh("POST", "/issues", {"title": "⚠ התראת נתונים: מקור לא מתעדכן / data source stale", "body": body + "\n\n<sub>@" + (os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22") + "</sub>"})
                 if j:
                     st["issue"] = j.get("number")
             st["sig"] = sig

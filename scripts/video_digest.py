@@ -8,7 +8,7 @@ How it works
   3. Pictures: YouTube's own published frames of the video (cover + three frames taken inside the video at
      about 25% / 50% / 75%, 1280x720, i.ytimg.com). They are passed to Gemini too, so each gets a caption.
   4. Writes videos/<id>.html (A4 print layout, RTL) + videos/index.html, commits, and opens a GitHub issue
-     with the link (GitHub emails the owner), closed right away so issues do not pile up.
+     with the link; the body @mentions the owner so GitHub e-mails the full text (left open: closing would e-mail again).
 
 Run: python scripts/video_digest.py                 # check the channels for new videos
      python scripts/video_digest.py VIDEO_ID [...]  # summarise specific videos (even if seen)
@@ -430,12 +430,11 @@ def notify(v, s):
     url = SITE + v["id"] + ".html"
     concl = "\n".join(f"- {c}" for c in (s.get("conclusions") or [])[:6])
     body = json.dumps({"title": f"🎬 סיכום חדש: {v['channel']} · {s.get('title_he') or v['title']}",
-                       "body": f"{s.get('one_line', '')}\n\n**לסיכום המלא (כ-8 עמודים, עם צילומים):** {url}\n\n**מסקנות:**\n{concl}\n\nהסרטון: https://www.youtube.com/watch?v={v['id']}\n\n(הקישור עובד אחרי כ-2 דקות, כשהאתר מתעדכן.)", "assignees": [os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"]}).encode()
+                       "body": f"### 📄 [לסיכום המלא באתר (HTML, כ-8 עמודים עם צילומים) ›]({url})\n\n{s.get('one_line', '')}\n\n**לסיכום המלא (כ-8 עמודים, עם צילומים):** {url}\n\n**מסקנות:**\n{concl}\n\nהסרטון: https://www.youtube.com/watch?v={v['id']}\n\n(הקישור עובד אחרי כ-2 דקות, כשהאתר מתעדכן.)\n\n<sub>@" + (os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22") + "</sub>"}).encode()
     hd = {"Authorization": "Bearer " + tok, "Accept": "application/vnd.github+json", "Content-Type": "application/json"}
     try:
         j = json.loads(get(f"https://api.github.com/repos/{repo}/issues", data=body, headers=hd))
-        req = urllib.request.Request(f"https://api.github.com/repos/{repo}/issues/{j['number']}", data=json.dumps({"state": "closed"}).encode(), headers={**UA, **hd}, method="PATCH")
-        urllib.request.urlopen(req, timeout=30)
+        print("notified: issue", j.get("number"))  # left open: closing would send a second, empty "Closed" e-mail
     except Exception as e:  # noqa: BLE001
         print(f"notify failed: {e}", file=sys.stderr)
 

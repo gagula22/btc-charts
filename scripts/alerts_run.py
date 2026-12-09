@@ -159,23 +159,23 @@ def summary_md(summ):
     return "\n".join(lines)
 
 
-def weekly_page(entries, summ, now):
-    """weekly.html: the week's alerts (newest first) + the Cowen board summary."""
+def weekly_page(entries, summ, now, kind="weekly"):
+    """weekly.html / alerts/<date>.html: the alerts (newest first) + the Cowen board summary, as a readable HTML page."""
     import html as H
     rows = "".join(f"<li class='t{TIER.get(q.get('item'), 2)}'><b>{H.escape(q.get('title', ''))}</b> <span class='m'>{HZ.get(q.get('item'), '')} · {il(q['t'])}</span><br>{H.escape(q.get('body', ''))}"
-                   + (f"<div class='e'>{H.escape(q.get('expl', ''))}</div>" if q.get("expl") else "") + "</li>" for q in entries) or "<li>לא היו התראות השבוע.</li>"
+                   + (f"<div class='e'>{H.escape(q.get('expl', ''))}</div>" if q.get("expl") else "") + "</li>" for q in entries) or ("<li>לא היו התראות השבוע.</li>" if kind == "weekly" else "<li>לא היו שינויים במצב היום: אף תנאי לא השתנה.</li>")
     sm = ""
     if summ:
         tr = "".join(f"<tr><td>{H.escape(r['name'])}</td><td>{H.escape(r['now'])}</td><td>{'✔ כן' if r['met'] else '✘ עוד לא'}</td></tr>" for r in summ.get("rows", []) if r.get("met") is not None)
         sm = (f"<p><b>מחיר:</b> ${summ['p']:,.0f} · <b>מדד הסיכון:</b> {summ['rs']:.2f} · <b>תנאי התחתית של כהן:</b> {summ['met']}/{summ['all']}</p>"
               f"<table><thead><tr><th>מדד</th><th>עכשיו</th><th>תנאי תחתית</th></tr></thead><tbody>{tr}</tbody></table>")
-    return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>הסיכום השבועי · {now:%d.%m.%Y}</title>
+    return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{'הסיכום השבועי' if kind == 'weekly' else 'התראות היום'} · {now:%d.%m.%Y}</title>
 <style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.6}}main{{max-width:980px;margin:24px auto;padding:0 14px}}
 .box{{background:#fff;border-radius:12px;padding:14px 18px;box-shadow:0 1px 6px rgba(0,0,0,.06);margin:12px 0}}li{{margin:8px 0}}li.t1 b::before{{content:"⭐ "}}.m{{color:#6b7280;font-size:13px}}.e{{color:#4b5563;font-size:13.5px}}
 table{{width:100%;border-collapse:collapse}}td,th{{border-top:1px solid #f1f5f9;padding:6px 8px;text-align:right}}th{{background:#9a3412;color:#fff}}.top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}</style></head>
-<body><main><div class="top"><a href="index.html">גרפי ביטקוין</a><a href="snapshot.html#cowen">תמונת מצב</a><a href="videos/">סיכומי סרטונים</a></div>
-<h1>הסיכום השבועי · {now:%d.%m.%Y}</h1><div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
-<div class="box"><h2>ההתראות של השבוע</h2><ol>{rows}</ol></div><p class="m">נוצר אוטומטית כל יום ראשון בערב. לא ייעוץ השקעות.</p></main></body></html>"""
+<body><main><div class="top"><a href="{"../" if kind != "weekly" else ""}index.html">גרפי ביטקוין</a><a href="{"../" if kind != "weekly" else ""}snapshot.html#cowen">תמונת מצב</a><a href="{"../" if kind != "weekly" else ""}videos/">סיכומי סרטונים</a></div>
+<h1>{'הסיכום השבועי' if kind == 'weekly' else '🔔 התראות היום'} · {now:%d.%m.%Y}</h1><div class="box"><h2>איפה אנחנו עכשיו</h2>{sm}</div>
+<div class="box"><h2>{'ההתראות של השבוע' if kind == 'weekly' else 'ההתראות מאז המייל הקודם'}</h2><ol>{rows}</ol></div><p class="m">{'נוצר אוטומטית כל יום ראשון בערב.' if kind == 'weekly' else 'נוצר אוטומטית כל ערב ב-20:00.'} לא ייעוץ השקעות.</p></main></body></html>"""
 
 
 def main(argv):
@@ -206,7 +206,12 @@ def main(argv):
         day = [q for q in log if q["t"] > since]
         crit = [q for q in day if TIER.get(q.get("item"), 2) == 1]
         rest = [q for q in day if TIER.get(q.get("item"), 2) != 1]
-        body = ["## 🔔 ההתראות מאז המייל הקודם"]
+        # the same content as a readable HTML page on the site (Moshe: show it in HTML, not on GitHub)
+        os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)
+        page = f"alerts/{today}.html"
+        with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
+            f.write(weekly_page(list(reversed(day)), summ, now, kind="daily"))
+        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", "## 🔔 ההתראות מאז המייל הקודם"]
         if not day:
             body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
         if crit:
@@ -226,9 +231,11 @@ def main(argv):
         if not os.environ.get("GITHUB_TOKEN"):  # local dry run
             print(title + "\n" + "\n".join(body))
         try:
-            j = gh("POST", "/issues", {"title": title, "body": "\n".join(body), "assignees": [os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"]})
+            # an @mention makes GitHub e-mail the FULL text to the owner (an assignment e-mail only says "Assigned #N");
+            # the issue is left open: closing it would send a second, empty "Closed" e-mail
+            owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"
+            j = gh("POST", "/issues", {"title": title, "body": "\n".join(body) + f"\n\n<sub>@{owner}</sub>"})
             if j:
-                gh("PATCH", f"/issues/{j['number']}", {"state": "closed"})
                 meta["mailed"], meta["mailed_ts"] = today, now.timestamp() * 1000
                 print("e-mail sent:", title)
         except Exception as e:  # noqa: BLE001
