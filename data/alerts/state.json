@@ -1,6 +1,6 @@
 {
  "fng": "fear",
- "BTC-bias-h4": 0,
+ "BTC-bias-h4": -1,
  "BTC-bias-d1": -2,
  "BTC-inv-d1": "ok",
  "BTC-bias-w1": 0,
@@ -20,5 +20,7 @@
  "L3-valx": "cheap",
  "M1-capit": "cap",
  "M2-ribbons": "cap",
- "M2-efloor": "below"
+ "M2-efloor": "below",
+ "BTC-inv-h4": "ok",
+ "S4-cpi-2026-12-10": "soon"
 }
