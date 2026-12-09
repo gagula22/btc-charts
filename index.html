@@ -10,7 +10,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=138">
+<link rel="stylesheet" href="assets/styles.css?v=139">
 </head>
 <body>
 <header class="top">
@@ -22,6 +22,7 @@
     <nav class="sitenav" aria-label="Site">
       <a href="index.html" aria-current="page" data-t="navBtc">ראשי</a>
       <a href="heatmap.html" data-t="navHeat"></a>
+      <a href="flow.html" data-t="navFlow"></a>
       <a href="bubbles.html" data-t="navBubbles"></a>
       <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
       <button type="button" class="lang-btn">English</button>
@@ -121,15 +122,15 @@
 <script src="assets/vendor/plotly.min.js"></script>
 <script src="assets/vendor/xlsx.mini.min.js"></script>
 <script src="assets/plotly-adapter.js?v=59"></script>
-<script src="assets/i18n.js?v=105"></script>
+<script src="assets/i18n.js?v=106"></script>
 <script src="assets/texts-btc-1.js?v=47"></script>
 <script src="assets/texts-btc-2.js?v=47"></script>
 <script src="assets/texts-btc-3.js?v=47"></script>
-<script src="assets/texts-btc-4.js?v=101"></script>
+<script src="assets/texts-btc-4.js?v=102"></script>
 <script src="assets/liqheat.js?v=86"></script>
 <script src="assets/snapshot.js?v=114"></script>
 <script src="assets/live.js?v=5"></script>
-<script src="assets/app.js?v=149"></script>
+<script src="assets/app.js?v=150"></script>
 <script src="assets/ticker.js?v=92"></script>
 <script>window.Snap && window.Snap.renderDash(); (function () { var lc = function () { window.LiqHeat && window.LiqHeat.card(document.querySelector('[data-card="liqcard"]'), window.I18N.lang); }; lc(); document.querySelectorAll('.lang-btn').forEach(function (b) { b.addEventListener('click', function () { setTimeout(lc, 0); }); }); })();</script>
 </body>

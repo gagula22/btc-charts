@@ -5,7 +5,7 @@
     siteTitle: ['גרפי ביטקוין', 'Bitcoin Charts'],
     tagline: ['מודלים, On-chain, כרייה, מאקרו ואלטקוינים. מתעדכן אוטומטית, חינם וללא הגבלה.', 'Models, on-chain, mining, macro and altcoins. Updates itself, free and unlimited.'],
     navBtc: ['ראשי', 'Home'],
-    navAlts: ['אלטקוינים', 'Altcoins'], navBubbles: ['בועות', 'Bubbles'], navHeat: ['מפת חום', 'Heatmap'], navVideos: ['🎬 סיכומי סרטונים', '🎬 Video summaries'],
+    navAlts: ['אלטקוינים', 'Altcoins'], navBubbles: ['בועות', 'Bubbles'], navHeat: ['מפת חום', 'Heatmap'], navFlow: ['נפח וזרימה', 'Volume & flow'], navVideos: ['🎬 סיכומי סרטונים', '🎬 Video summaries'],
     navSnap: ['תמונת מצב', 'Snapshot'],
     snTitle: ['תמונת מצב · BTC ו-ETH', 'Market snapshot · BTC and ETH'],
     snTagline: ['לאן המחיר נוטה ב-4 שעות, ביומי ובשבועי: אינדיקטורים טכניים, נגזרים, On-chain ומאקרו, עם הסבר מלא.', 'Where price leans on the 4-hour, daily and weekly charts: technicals, derivatives, on-chain and macro, fully explained.'],

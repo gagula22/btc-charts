@@ -1220,17 +1220,22 @@
       const HR = d.c.hash_rate; if (!HR) return null;
       const eh = (arr) => mapS(ser(HR, arr, toT('2010-01-01')), (v) => v / 1e6);
       const h30 = eh(d.hr30), h60 = eh(d.hr60);
-      const shapes = [], rx = [], ry = []; let st = -1;
+      const shapes = [], rx = [], ry = [], rl = []; let st = -1;
       h30.x.forEach((tm, i) => {
         const cap = h30.y[i] < at({ t0: HR.t0, v: d.hr60.map((v) => v / 1e6) }, tm);
         if (cap && st < 0) st = i;
         if ((!cap || i === h30.x.length - 1) && st >= 0) {
           shapes.push({ type: 'rect', xref: 'x', yref: 'paper', x0: isoD(h30.x[st]), x1: isoD(tm), y0: 0, y1: 1, opacity: 0.16, fillcolor: '#ff5050', line: { width: 0 }, layer: 'below' });
-          if (!cap) { const p = at(P, tm); if (fin(p)) { rx.push(tm); ry.push(p); } }
+          if (!cap) { const p = at(P, tm); if (fin(p)) { rx.push(tm); ry.push(p); rl.push((tm - h30.x[st]) / DAY); } }
           st = -1;
         }
       });
+      // Capriole's full buy signal (public definition): after miner capitulation ends (30-day hashrate back above the 60-day),
+      // wait for price momentum to turn up — the 10-day price average crossing above the 20-day — then "Buy"
+      const bx = [], by = [], p10 = sma(P.v, 10), p20 = sma(P.v, 20);
+      rx.forEach((tm, n) => { if (rl[n] < 14) return; const i = Math.round((tm - P.t0) / DAY); for (let j = i; j < Math.min(P.v.length, i + 120); j++) { if (p10[j] > p20[j]) { bx.push(P.t0 + j * DAY); by.push(P.v[j]); break; } } });
       return { traces: [ln(nm('מחיר ביטקוין', 'Bitcoin price'), sp(P), '#7d8ea3', { w: 1.2, ht: priceHT }),
+        { type: 'scatter', mode: 'markers', name: nm('איתות קנייה (כניעה של 14+ יום הסתיימה + מומנטום)', 'Buy signal (14+ day capitulation over + momentum)'), x: bx, y: by.map((v) => v * 0.8), marker: { symbol: 'triangle-up', size: 13, color: '#0a8f3c' }, hovertemplate: nm('איתות קנייה', 'Buy signal') + '<extra></extra>' },
         ln(nm('האשרייט 30 יום', '30-day hashrate'), h30, '#3399ff', { w: 2.5, y2: true, ht: '%{y:,.1f} EH/s' }),
         ln(nm('האשרייט 60 יום', '60-day hashrate'), h60, '#cc00ff', { w: 2.5, y2: true, ht: '%{y:,.1f} EH/s' }),
         { type: 'scatter', mode: 'markers', name: nm('אות חצייה חוזרת', 'Re-cross signal'), x: rx, y: ry, marker: { symbol: 'triangle-up', size: 11, color: '#00e676', line: { width: 0.5, color: '#003d1f' } }, hovertemplate: priceHT }],

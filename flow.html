@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>נפח וזרימה · Volume & flow</title>
+<meta name="description" content="גרף נרות חי עם פרופיל נפח (POC, אזור ערך), VWAP מעוגן עם רצועות סטיית תקן, ו-CVD (נפח מצטבר נטו) — בסגנון TradingView, מנתוני Binance.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=139">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="flTitle"></h1>
+      <p class="tagline" data-t="flTagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="snapshot.html" data-t="navSnap"></a>
+      <a href="heatmap.html" data-t="navHeat"></a>
+      <a href="flow.html" data-t="navFlow" aria-current="page"></a>
+      <a href="bubbles.html" data-t="navBubbles"></a>
+      <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap fl-page">
+  <section class="fl-card">
+    <div class="fl-bar" id="fl-bar"></div>
+    <div class="fl-bar fl-bar2" id="fl-bar2"></div>
+    <div class="fl-legend" id="fl-legend"></div>
+    <div class="fl-charts">
+      <div class="fl-main" id="fl-main"><canvas class="fl-vp" id="fl-vp"></canvas><div class="fl-hint" id="fl-hint" hidden></div><div class="fl-load" id="fl-load"></div></div>
+      <div class="fl-sub-h" id="fl-cvd-h"></div>
+      <div class="fl-cvd" id="fl-cvd"></div>
+    </div>
+    <div class="fl-anchors" id="fl-anchors"></div>
+  </section>
+
+  <section class="fl-card" id="fl-now-card">
+    <h2 id="fl-now-h"></h2>
+    <div class="fl-now" id="fl-now"></div>
+  </section>
+
+  <details class="explain fl-explain" open>
+    <summary data-t="explain"></summary>
+    <div id="fl-help"></div>
+  </details>
+</main>
+
+<footer class="wrap foot">
+  <span><span data-t="flSrc"></span> <a href="https://www.binance.com/" target="_blank" rel="noopener">Binance ↗</a> · <span data-t="builtWith"></span> <a href="https://www.tradingview.com/lightweight-charts/" target="_blank" rel="noopener">TradingView Lightweight Charts</a></span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/vendor/lightweight-charts.standalone.production.js"></script>
+<script src="assets/i18n.js?v=106"></script>
+<script src="assets/flow.js?v=1"></script>
+<script src="assets/ticker.js?v=92"></script>
+</body>
+</html>
