@@ -259,7 +259,7 @@
     bar.replaceChildren(); pre.replaceChildren();
     // row 1: title menu (switch map) + icons, like TradingView
     const r1 = el('div', 'hm-row hm-head');
-    r1.append(dropdown('', '<b class="hm-cap">' + W('מקור', 'Source') + ':</b> ' + W(M.title[0], M.title[1]), [W('מקור', 'Source'), W('בחירת השוק: בורסה (מניות), קרנות סל (ETF) או קריפטו.', 'Choose the market: stocks, ETFs or crypto.'), W('מקור', 'Source')],
+    r1.append(dropdown('', '<b class="hm-cap">' + W('מקור', 'Source') + '</b>', [W('מקור', 'Source'), W('בחירת השוק: בורסה (מניות), קרנות סל (ETF) או קריפטו.', 'Choose the market: stocks, ETFs or crypto.'), W('מקור', 'Source')],
       ['stocks', 'etf', 'crypto'].map((k) => [k, MAPS[k].title[0], MAPS[k].title[1], MAPS[k].tip[0], MAPS[k].tip[1]]), m, (v) => { cfg.market = v; save(); build(); widget(); }, 'hm-title-dd'));
     // the three maps also as always-visible tabs
     const tabs = el('div', 'seg-row hm-tabs');
