@@ -1,0 +1,26 @@
+name: Probe futures APIs (manual)
+# Which public futures-data APIs answer from GitHub's runners (Binance fapi does not: HTTP 451 for US IPs).
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          for u in \
+            "https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT" \
+            "https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP" \
+            "https://www.okx.com/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=3" \
+            "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1H" \
+            "https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H" \
+            "https://www.okx.com/api/v5/rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1H" \
+            "https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=3" \
+            "https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=3" \
+            "https://www.deribit.com/api/v2/public/get_funding_rate_value?instrument_name=BTC-PERPETUAL&start_timestamp=1765000000000&end_timestamp=1765300000000" \
+            "https://futures.kraken.com/derivatives/api/v3/tickers" \
+            "https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=3" \
+            ; do
+            code=$(curl -s -o /tmp/r -w "%{http_code}" -m 15 "$u"); echo "$code $u"; head -c 300 /tmp/r; echo; echo; done
+          echo HYPERLIQUID; curl -s -m 15 -X POST https://api.hyperliquid.xyz/info -H 'Content-Type: application/json' -d '{"type":"metaAndAssetCtxs"}' | head -c 400
