@@ -87,7 +87,7 @@
     return pos.map((x) => ({ t: +x.timestamp, pos: +x.longAccount, acc: A.get(+x.timestamp), all: G.get(+x.timestamp), p: pr.get(+x.timestamp) || pr.get(+x.timestamp - 144e5) })).filter((x) => x.acc != null && x.all != null).sort((a, b) => a.t - b.t);
   }
 
-  const HELP_TOP = ['<details class="explain lm-help" open><summary>📖 איך קוראים את "הסוחרים הגדולים מול הקהל" — ועל מה לשים לב</summary>'
+  const HELP_TOP = ['<details class="explain lm-help"><summary>📖 איך קוראים את "הסוחרים הגדולים מול הקהל" — ועל מה לשים לב</summary>'
     + '<p><b>מה זה:</b> Binance מפרסמת כל 4 שעות שלושה מדדים של אחוז הלונג (מהמרים על עלייה) בחוזה:</p><ul>'
     + '<li><b>🐋 הסוחרים הגדולים לפי פוזיציות (הקו הסגול העבה)</b> — מתוך <b>הכסף</b> של ' + ISO('20%') + ' החשבונות הגדולים (לפי יתרת ביטחונות): כמה ממנו בלונג. זה המדד החשוב: הוא שוקל כל דולר, ולא כל חשבון.</li>'
     + '<li><b>הסוחרים הגדולים לפי חשבונות (הקו הסגול הדק)</b> — מתוך אותם חשבונות גדולים: כמה <b>חשבונות</b> בלונג, בלי קשר לגודל הפוזיציה.</li>'
@@ -99,7 +99,7 @@
     + '<li><b>הסוחרים הגדולים לא תמיד צודקים:</b> חלק מהם מגדרים (למשל שורט בחוזה מול ביטקוין שהם מחזיקים), ולכן "שורט" שלהם לא תמיד הימור על ירידה.</li></ul>'
     + '<p class="muted"><b>מגבלות:</b> רק Binance (הבורסה היחידה שמפרסמת את זה לדפדפן); הגדרת "סוחר גדול" היא של Binance. לא ייעוץ השקעות.</p></details>',
   '<details class="explain lm-help"><summary>📖 How to read top traders vs the crowd</summary><p>Binance, every 4 h: share long among top traders by positions (their money), by accounts, and among all accounts (the crowd). The gap is the signal: big money more long than the crowd is usually constructive; the crowd more long than big money is a warning. Binance only. Not advice.</p></details>'];
-  const HELP_FUND = ['<details class="explain lm-help" open><summary>📖 איך קוראים את המימון (Funding) — ועל מה לשים לב</summary>'
+  const HELP_FUND = ['<details class="explain lm-help"><summary>📖 איך קוראים את המימון (Funding) — ועל מה לשים לב</summary>'
     + '<p><b>מה זה מימון:</b> בחוזה עתידי בלי תאריך פקיעה (Perpetual), כל כמה שעות צד אחד משלם לצד השני כדי שמחיר החוזה יישאר צמוד למחיר הביטקוין. <b>מימון חיובי</b> = הלונגים משלמים לשורטים (יש יותר ביקוש ללונג); <b>מימון שלילי</b> = השורטים משלמים ללונגים (הצפיפות בשורט).</p>'
     + '<p><b>מה רואים:</b></p><ul>'
     + '<li><b>הטבלה</b> — המימון עכשיו בכל בורסה. כל בורסה גובה בתדירות אחרת (Hyperliquid כל שעה, Binance/Bybit/OKX/Gate.io בדרך כלל כל 8 שעות), ולכן הכול מתורגם ל<b>אחוז ל-8 שעות</b> כדי שיהיה אפשר להשוות. ליד זה התשואה השנתית (כמה הייתם משלמים או מקבלים בשנה בקצב הזה) וה-Open Interest — כמה כסף פתוח בחוזה בכל בורסה.</li>'

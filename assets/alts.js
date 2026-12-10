@@ -122,7 +122,7 @@
     document.querySelectorAll('[data-x]').forEach((card) => {
       const old = card.querySelector('.explain'); if (old) old.remove();
       const x = I.pick((window.TXA || {})[card.dataset.x]); if (!x) return;
-      const det = el('details', 'explain'); det.open = true; det.append(el('summary', null, t('explain')));
+      const det = el('details', 'explain'); det.append(el('summary', null, t('explain')));
       String(x).split(/\n\n+/).forEach((p) => det.append(el('p', null, p)));
       card.append(det);
     });

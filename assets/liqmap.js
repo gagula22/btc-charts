@@ -30,7 +30,7 @@
   const EXC = { Binance: '#F0B90B', Bybit: '#7EC8E3', OKX: '#F7931A' };
   const ROUND = [5e6, 1e7, 2.5e7, 5e7, 1e8, 2.5e8, 5e8, 1e9, 2e9, 5e9, 1e10, 2e10, 5e10];
 
-  const HELP_MAP = ['<details class="explain lm-help" open><summary>📖 איך קוראים את מפת החיסולים — ועל מה לשים לב</summary>'
+  const HELP_MAP = ['<details class="explain lm-help"><summary>📖 איך קוראים את מפת החיסולים — ועל מה לשים לב</summary>'
     + '<p><b>מה זה חיסול:</b> מי שפותח פוזיציה עם מינוף (למשל לונג במינוף פי 25) מפסיד את כל הביטחונות שלו אם המחיר זז נגדו בערך ⁦4%⁩. בנקודה הזו הבורסה סוגרת לו את הפוזיציה בכוח, בפקודת שוק. חיסול של לונג = מכירה כפויה; חיסול של שורט = קנייה כפויה.</p>'
     + '<p><b>מה רואים בגרף:</b></p><ul>'
     + '<li><b>ציר X (למטה)</b> — המחיר. הקו המקווקו הוא המחיר עכשיו.</li>'
@@ -47,7 +47,7 @@
     + '<p><b>חלונית הריחוף:</b> העבר את העכבר על כל מחיר: כמה יחוסל שם בכל בורסה, כמה בסך הכול עד לשם, תמהיל המינוף (פי 100, פי 50, פי 25 או פי 10), מתי נפתחו הפוזיציות ובאיזה מחיר כניסה, ומתי המחיר נסחר שם לאחרונה.</p>'
     + '<p class="muted"><b>מגבלות:</b> הערכת מודל — הבורסות לא מפרסמות איפה כל פוזיציה תחוסל. המודל לוקח את הגידול ב-Open Interest בכל נר ומניח פיזור מינוף מקובל. הסכומים לא מדויקים; מה שחשוב הוא <b>איפה</b> האשכולות ומה <b>היחס</b> בין הצדדים. לא ייעוץ השקעות.</p></details>',
   '<details class="explain lm-help"><summary>📖 How to read the liquidation map</summary><p>Bars = estimated leveraged positions liquidated at each price, stacked by exchange; left of the price are longs (liquidated on a drop), right are shorts (on a rise). The green / red curves add them up from the current price outward: read "how much is liquidated if price reaches X" from the curve height at X. Tall bars near price act as magnets; the bigger side is the bigger squeeze risk. A model estimate, not real positions.</p></details>'];
-  const HELP_LS = ['<details class="explain lm-help" open><summary>📖 איך קוראים את הלונג/שורט לפי חשבונות — ועל מה לשים לב</summary>'
+  const HELP_LS = ['<details class="explain lm-help"><summary>📖 איך קוראים את הלונג/שורט לפי חשבונות — ועל מה לשים לב</summary>'
     + '<p><b>מה זה:</b> מכל החשבונות שיש להם פוזיציה פתוחה בחוזה של הבורסה — כמה אחוז בלונג (מהמרים על עלייה) וכמה בשורט (מהמרים על ירידה). מתעדכן כל 4 שעות.</p><ul>'
     + '<li><b>הקו האדום</b> — אחוז החשבונות בשורט. <b>הקו השחור</b> — המחיר (הציר הימני).</li>'
     + '<li><b>הסימונים</b> — השפל של אחוז השורטים ב-30 יום ("רק X% הימרו על ירידה"), השיא והמצב עכשיו. כמו בסרטון: ב-4 בדצמבר רק ⁦19%⁩ הימרו על ירידה, וב-10 בדצמבר כבר ⁦40%⁩.</li>'
