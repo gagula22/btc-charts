@@ -1045,3 +1045,10 @@ a.seg { text-decoration: none; }
 .od-row.up .od-bar i { background: #089981; } .od-row.dn .od-bar i { background: #F23645; }
 .od-p { text-align: center; } .od-ch { font-size: 11.5px; color: #6b7280; text-align: center; } .od-ch.up { color: #089981; } .od-ch.dn { color: #F23645; }
 .od-read { background: #f6f7f9; border-radius: 8px; padding: 6px 10px; font-size: 13px; line-height: 1.7; margin: 8px 0 2px; }
+/* liq.html: the site menu and the page menu stay on screen while scrolling (Moshe 10.12) */
+body.sticky-nav .top { position: sticky; top: 30px; z-index: 900; box-shadow: 0 2px 8px rgba(16,24,40,.06); }
+body.sticky-nav.scrolled .top .brand { display: none; }
+body.sticky-nav.scrolled .top-inner { padding-top: 6px; padding-bottom: 6px; }
+body.sticky-nav .lq-jump { position: sticky; top: var(--hdr, 100px); z-index: 850; background: #fff; padding: 8px 0; margin: 0 0 10px; border-bottom: 1px solid #eef0f4; }
+body.sticky-nav .lq-card, body.sticky-nav [id] { scroll-margin-top: calc(var(--hdr, 100px) + 70px); }
+body.sticky-nav .lq-jump a.on { background: #2962ff; border-color: #2962ff; color: #fff; }

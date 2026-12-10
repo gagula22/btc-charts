@@ -236,6 +236,18 @@
 
   function start() {
     I.apply(); texts(); controls(); status(); drawFeed(); connect(); loadLev();
+    // menus stay on screen (Moshe 2026-12-10): the header sticks under the price ticker, the page menu under the header;
+    // when scrolled the title is hidden so they take less room; the section in view is highlighted in the page menu
+    document.body.classList.add('sticky-nav');
+    const top = document.querySelector('header.top'), jump = $('lq-jump');
+    const fit = () => { document.body.style.setProperty('--hdr', (30 + (top ? top.offsetHeight : 70)) + 'px'); };
+    const onScroll = () => {
+      document.body.classList.toggle('scrolled', window.scrollY > 120); fit();
+      const links = [...jump.querySelectorAll('a[href^="#"]')], y = (top ? top.offsetHeight : 70) + jump.offsetHeight + 60;
+      let cur = null; links.forEach((a) => { const s = document.querySelector(a.getAttribute('href')); if (s && s.getBoundingClientRect().top <= y) cur = a; });
+      links.forEach((a) => a.classList.toggle('on', a === cur));
+    };
+    window.addEventListener('scroll', onScroll, { passive: true }); window.addEventListener('resize', fit); fit(); onScroll();
     setInterval(loadLev, 120000); setInterval(() => { if (!st.paused) drawFeed(); }, 15000);
     document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); I.apply(); texts(); controls(); status(); drawFeed(); if (lev.rows.length) drawLev(); }));
     if (location.hash) setTimeout(() => { const t = document.querySelector(location.hash); if (t) t.scrollIntoView(); }, 300);
