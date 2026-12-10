@@ -123,7 +123,10 @@ def ext_line(t):
     xs = [x for x in (t or {}).get("sigs", []) if x.get("id") in EXT]
     if not xs:
         return ""
-    return "**אינדיקטורים טכניים נוספים (משקל נמוך עד שהבדיקה לאחור תראה יתרון):** " + " · ".join(
+    tf = (t or {}).get("tf")
+    note = ("בבדיקה לאחור על נרות 4 שעות מ-2017 אף אחד מהם לא נתן יתרון (כ-50%), ולכן הם רק הקשר" if tf == "h4" else
+            "בבדיקה לאחור על נרות יומיים מ-2017: סחיטה, איצ'ימוקו ו-OBV הראו יתרון קטן רק כשהם מצביעים למעלה (55%–56% מול בסיס 51.5%); כשהם מצביעים למטה — בלי יתרון. לכן משקל נמוך")
+    return f"**אינדיקטורים טכניים נוספים ({note}):** " + " · ".join(
         f"{'▲' if x['s'] > 0 else '▼' if x['s'] < 0 else '•'} {x['name']} ({x.get('val', '')})" for x in xs) + "\n\n" + " ".join(
         x.get("txt", "") for x in xs if x.get("id") in ("sqz", "ms", "adx") and x.get("txt"))
 
@@ -206,8 +209,11 @@ def h4_view(S, dd):
         ranging = ad is not None and float(ad.get("val")) < 20
     except (TypeError, ValueError):
         ranging = False
-    setup_long = aligned and d > 0 and (ev in ("spring", "sos", "lps") or wy.get("phase") in ("C", "D") or trig_up)
-    setup_short = aligned and d < 0 and (ev in ("ut", "sow", "lpsy") or wy.get("phase") in ("C", "D") or trig_dn)
+    # back-test 2026-12-10 (tools/backtest_ind_report.txt): on 4H a fired squeeze, a CHoCH and the ADX had NO edge (≈50%),
+    # so they are shown as context only and do not turn a verdict into GO or WAIT
+    trig_up = trig_dn = ranging = False
+    setup_long = aligned and d > 0 and (ev in ("spring", "sos", "lps") or wy.get("phase") in ("C", "D"))
+    setup_short = aligned and d < 0 and (ev in ("ut", "sow", "lpsy") or wy.get("phase") in ("C", "D"))
     if (setup_long or setup_short) and ranging and not (trig_up or trig_dn):
         setup_long = setup_short = False
         verdict = "WAIT — יש הסכמה עם היומי, אבל ADX מתחת ל-20 (דשדוש): פריצות נוטות להיכשל, מחכים לשבירת מבנה או לשחרור סחיטה"
