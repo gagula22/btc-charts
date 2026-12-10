@@ -372,7 +372,7 @@ def polymarket_py():
     end = lambda e: dt.datetime.fromisoformat(e["endDate"].replace("Z", "+00:00"))  # noqa: E731
     out = {"banks": [], "btc": None, "at": int(time.time() * 1000)}
     seen = set()
-    for tag in ("economic-policy", "fed"):
+    for tag in ("economic-policy", "fed", "economy"):
         for e in ev(tag):
             if e["id"] in seen or end(e) < now:
                 continue

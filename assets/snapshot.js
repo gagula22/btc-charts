@@ -1741,7 +1741,7 @@
     document.querySelectorAll('.cards-main [data-sn] .v, .cards-main [data-card] .v').forEach((v) => { v.textContent = '…'; });
     const lc = document.querySelector('[data-card="liqcard"]'); if (lc && window.LiqHeat) { lc.dataset.sym = A + 'USDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = A; window.LiqHeat.card(lc, lang()); }
     if (A === 'BTC') document.querySelectorAll('.cards-main [data-card] h3').forEach((h) => { delete h.dataset.asset; });
-    paintMain(false); paintCbp(); paintLev(); paintOpt();
+    paintMain(false); paintCbp(); paintLev(); paintOpt(); paintOdds();
   }
   function gaugeSVG(v, min, max, bands, w = 120) {
     const h = w * 0.58, cx = w / 2, cy = w * 0.52, R = w * 0.42, sw = w * 0.1;
@@ -1905,6 +1905,29 @@
       dashCard('cbp', tr(DT.cbp), f(now), html, z, spark(prem.slice(-72), [0], true, 120, 30), A === 'BTC' ? 'index.html#c-cbprem' : null, A);
     } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, A); }
   }
+  // ---------- odds card (Polymarket, 2026-12-10): the next Fed decision and bitcoin's monthly range — full page odds.html ----------
+  let oddsCache = null;
+  async function paintOdds() {
+    const c = document.querySelector('[data-sn="odds"]'); if (!c) return;
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), I = (x) => '\u2066' + x + '\u2069';
+    try {
+      if (!oddsCache || Date.now() - oddsCache.at > 300e3) {
+        const ev = (t) => getJSON('https://gamma-api.polymarket.com/events?closed=false&limit=25&order=volume24hr&ascending=false&tag_slug=' + t);
+        const pr = (m) => { const b = +m.bestBid, a = +m.bestAsk; if (a > 0 && a - b < 0.2) return (a + b) / 2; try { return +JSON.parse(m.outcomePrices)[0]; } catch (_) { return NaN; } };
+        const [fed, btc] = await Promise.all([ev('fed'), ev('bitcoin')]), now = Date.now();
+        const f = fed.filter((e) => /^Fed Decision in \w+\?$/i.test(e.title) && Date.parse(e.endDate) > now).sort((a, b) => Date.parse(a.endDate) - Date.parse(b.endDate))[0];
+        let top = null; if (f) f.markets.filter((m) => m.active && !m.closed).forEach((m) => { const p = pr(m); if (isFinite(p) && (!top || p > top.p)) top = { g: m.groupItemTitle, p }; });
+        const b = btc.find((e) => /^What price will Bitcoin hit in (January|February|March|April|May|June|July|August|September|October|November|December)\?$/.test(e.title) && Date.parse(e.endDate) > now);
+        let up = null, dn = null; if (b) b.markets.filter((m) => m.active && !m.closed).forEach((m) => { const x = /^([↑↓])\s*\$?([\d,]+)$/.exec(m.groupItemTitle || ''), p = pr(m); if (!x || !(p >= 0.5)) return; const v = +x[2].replace(/,/g, ''); if (x[1] === '↑') up = Math.max(up || 0, v); else dn = Math.min(dn || Infinity, v); });
+        oddsCache = { at: now, f, top, up, dn };
+      }
+      const { f, top, up, dn } = oddsCache, lab = (g) => { const m = /^(\d+)(\+?) bps (decrease|increase)$/i.exec(g || ''); return m ? (m[3].toLowerCase() === 'decrease' ? W('הורדה ', 'cut ') : W('העלאה ', 'hike ')) + I((+m[1] / 100) + '%') + (m[2] ? '+' : '') : /no change/i.test(g || '') ? W('ללא שינוי', 'no change') : (g || '—'); };
+      const dt = f ? new Date(Date.parse(f.endDate)).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' }) : '';
+      dashCard('odds', W('🎲 סיכויי השוק: הפד הבא', '🎲 Odds: next Fed decision'), top ? lab(top.g) + ' ' + I(Math.round(top.p * 100) + '%') : '—',
+        W((f ? 'החלטה ב-' + I(dt) + ' (לפי Polymarket)' : '') + (up || dn ? ' · ביטקוין החודש, סיכוי מעל ' + I('50%') + ': ' + (dn ? 'ירידה עד ' + I('$' + dn.toLocaleString('en-US')) : '') + (up && dn ? ', ' : '') + (up ? 'עלייה עד ' + I('$' + up.toLocaleString('en-US')) : '') : ''),
+          (f ? 'Decision ' + dt : '') + (up || dn ? ' · BTC this month ≥50%: ' + (dn ? 'down to $' + dn : '') + (up ? ' up to $' + up : '') : '')), 0, '', 'odds.html');
+    } catch (e) { console.warn('odds card', e); dashCard('odds', W('🎲 סיכויי השוק', '🎲 Market odds'), '—', tr(DT.nodata), 0, '', 'odds.html'); }
+  }
   // ---------- options card (Deribit, 2026-12-10): the biggest expiry, its Max Pain and put/call — full view on liq.html#options ----------
   let optCache = null;
   async function paintOpt() {
@@ -2067,11 +2090,11 @@
     // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
     window.__cardAsset = mainA;
     const lc = document.querySelector('[data-card="liqcard"]'); if (lc && mainA === 'ETH') { lc.dataset.sym = 'ETHUSDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = 'ETH'; }
-    const go = () => { paintCbp(); paintMain(false); paintLev(); paintOpt(); };
+    const go = () => { paintCbp(); paintMain(false); paintLev(); paintOpt(); paintOdds(); };
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);
     let n = 0; // live cards every minute; the snapshot (Binance candles + CoinMetrics) every 5 minutes
-    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); paintOpt(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
+    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); paintOpt(); paintOdds(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
   }
 
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
@@ -2113,7 +2136,7 @@
       root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
       if (!panel.hidden) { paintDash(false); paintAlt(); mountHeat(); }
     }, 0)));
-    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); paintOpt(); }, 0)));
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); paintOpt(); paintOdds(); }, 0)));
     startMain();
     if (location.hash === '#snap') openDash();
   }
