@@ -225,5 +225,11 @@
     }
     draw();
   }
-  window.LiqHeat = { mount, zones, card };
+  // the Coinglass-style "exchange liquidation map" (assets/liqmap.js): live (not yet hit) levels by price, longs below and
+  // shorts above the price, with the cumulative amount from the price outward (Moshe 2026-12-10)
+  async function mapData(sym, range) {
+    const c = await load(sym, range || '1w'), last = c[c.length - 1].c, m = model(c);
+    return { last, live: m.live.map((L) => ({ p: L.p, amt: L.amt, long: L.long })), from: c[0].t, to: c[c.length - 1].t };
+  }
+  window.LiqHeat = { mount, zones, card, mapData };
 })();

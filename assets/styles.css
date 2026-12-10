@@ -994,3 +994,11 @@ a.seg { text-decoration: none; }
 .fl-bar2 .seg.on { background: #2962ff; border-color: #2962ff; color: #fff; font-weight: 700; box-shadow: 0 1px 4px rgba(41,98,255,.35); }
 .fl-bar2 .seg.on::before { content: '✓ '; }
 .fl-bar2 .seg.fl-pick.on { background: #E040FB; border-color: #E040FB; }
+/* liquidation map (liqmap.js) — v149 */
+.lm-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 6px 0 10px; }
+.lm-lab { font-size: 13px; color: #4b5563; }
+.lm-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; }
+@media (max-width: 700px) { .lm-sum { grid-template-columns: 1fr; } }
+.lm-box { border-radius: 10px; padding: 8px 12px; font-size: 13.5px; line-height: 1.7; }
+.lm-box.up { background: #e8f7f3; border: 1px solid #b6e3d6; } .lm-box.dn { background: #fdecee; border: 1px solid #f5c2c7; }
+.lm-plot { min-height: 460px; } .lm-intro, .lm-read p { line-height: 1.7; } .lm-read p { background: #f6f7f9; border-radius: 8px; padding: 8px 12px; }

@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="assets/styles.css?v=148">
+<link rel="stylesheet" href="assets/styles.css?v=149">
 </head>
 <body>
 <header class="top">
@@ -32,6 +32,12 @@
 
 <main class="wrap lq-page">
   <nav class="lq-jump" id="lq-jump"></nav>
+
+  <section class="lq-card" id="map">
+    <div class="lq-head"><h2 id="lq-map-h">🗺 מפת חיסולים (Liquidation Map)</h2></div>
+    <p class="lm-intro">כמה פוזיציות ממונפות צפויות להיות מחוסלות בכל מחיר: <b style="color:#089981">ירוק</b> = שורטים מעל המחיר (יחוסלו אם המחיר יעלה), <b style="color:#F23645">אדום</b> = לונגים מתחת למחיר (יחוסלו אם ירד). הקווים הם הסכום המצטבר מהמחיר הנוכחי והלאה — כך קוראים "כמה יחוסל עד מחיר X", כמו במפה של Coinglass. המחיר נוטה לנוע לכיוון ריכוזי החיסולים, כי חיסול הוא פקודת שוק כפויה שדוחפת אותו הלאה.</p>
+    <div id="lq-map"></div>
+  </section>
 
   <section class="lq-card" id="feed">
     <div class="lq-head"><h2 id="lq-feed-h"></h2><span class="lq-status" id="lq-status"></span></div>
@@ -63,7 +69,10 @@
 </footer>
 
 <script src="assets/i18n.js?v=108"></script>
-<script src="assets/liq.js?v=3"></script>
+<script src="assets/liq.js?v=4"></script>
+<script src="assets/vendor/plotly.min.js"></script>
+<script src="assets/liqheat.js?v=87"></script>
+<script src="assets/liqmap.js?v=1"></script>
 <script src="assets/ticker.js?v=92"></script>
 </body>
 </html>

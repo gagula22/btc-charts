@@ -213,7 +213,7 @@
 
   // =====================================================================================
   function texts() {
-    $('lq-jump').innerHTML = '<a href="#feed">💥 ' + W('פיד חיסולים חי', 'Live liquidation feed') + '</a><a href="#lev">🎯 ' + W('מינוף לכל מטבע', 'Leverage per coin') + '</a><a href="index.html#c-liqheat">🗺 ' + W('מפת אזורי חיסול (איפה צפויים חיסולים)', 'Liquidation zones map (where liquidations are expected)') + '</a><a href="heatmap.html">🟩 ' + W('חזרה למפת החום', 'Back to the heatmap') + '</a>';
+    $('lq-jump').innerHTML = '<a href="#map">🗺 ' + W('מפת חיסולים', 'Liquidation map') + '</a><a href="#feed">💥 ' + W('פיד חיסולים חי', 'Live liquidation feed') + '</a><a href="#lev">🎯 ' + W('מינוף לכל מטבע', 'Leverage per coin') + '</a><a href="index.html#c-liqheat">🗺 ' + W('מפת אזורי חיסול (איפה צפויים חיסולים)', 'Liquidation zones map (where liquidations are expected)') + '</a><a href="heatmap.html">🟩 ' + W('חזרה למפת החום', 'Back to the heatmap') + '</a>';
     $('lq-feed-h').textContent = W('💥 פיד חיסולים חי', '💥 Live liquidation feed');
     $('lq-sum-h').textContent = W('סיכום לפי מטבע: כמה חוסל, באיזה מחיר, ואיפה הריכוז', 'Per coin: how much was liquidated, at what price, and where it clustered');
     $('lq-list-h').textContent = W('כל חיסול ברגע שהוא קורה', 'Every liquidation as it happens');
