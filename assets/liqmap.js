@@ -104,10 +104,10 @@
       if (i >= 0) {
         const p = M.bins[i].b;
         sh.push({ type: 'rect', x0: M.last, x1: p, yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(255,193,7,.14)', line: { color: '#FFC107', width: 1.5 } });
-        A.push({ x: p, y: 0.82, yref: 'paper', text: '<b>' + usd(target) + W(' שורטים</b><br>יחוסלו עד ', ' OF SHORTS</b><br>WIPED BY ') + '<b>' + px(p) + '</b> (+' + pc(p, M.last).toFixed(1) + '%)', bordercolor: '#FFC107', ax: 80, ay: 0 });
+        A.push({ x: p, y: 0.82, yref: 'paper', text: '<b>' + usd(target) + W(' שורטים</b><br>יחוסלו עד ', ' OF SHORTS</b><br>WIPED BY ') + '<b>' + px(p) + '</b> (+' + pc(p, M.last).toFixed(1) + '%)', bordercolor: '#FFC107', ax: -110, ay: -20 });
       }
     }
-    if (M.totS > 0) A.push({ x: M.bins[M.cumS.length - 1].p, y: M.totS, yref: 'y2', text: W('שורטים מעל ', 'SHORTS ABOVE ') + px(M.last) + ': <b>' + usd(M.totS) + '</b>', bordercolor: '#089981', ax: -90, ay: -30 });
+    if (M.totS > 0) A.push({ x: M.bins[M.cumS.length - 1].p, y: M.totS, yref: 'y2', text: W('שורטים מעל ', 'SHORTS ABOVE ') + px(M.last) + ': <b>' + usd(M.totS) + '</b>', bordercolor: '#089981', ax: -150, ay: -60 });
     return { A: A.map((a) => Object.assign({ xref: 'x', showarrow: true, arrowhead: 2, arrowcolor: a.bordercolor, bgcolor: 'rgba(255,255,255,.92)', borderwidth: 2, borderpad: 4, font: { size: 12, color: '#131722' } }, a)), sh };
   }
 
@@ -142,7 +142,7 @@
     function save() { try { localStorage.setItem('lm-sym', sym); localStorage.setItem('lm-range', range); localStorage.setItem('lm-span', span); localStorage.setItem('lm-lsex', lsEx); } catch (_) { /* ignore */ } }
     const showTip = (tt, ev, html) => {
       tt.innerHTML = html; tt.hidden = false; const host = tt.parentNode.getBoundingClientRect(), w = Math.min(360, host.width - 16);
-      tt.style.width = w + 'px'; let x = ev.clientX - host.left + 14; if (x + w > host.width) x = ev.clientX - host.left - w - 14; tt.style.left = Math.max(4, x) + 'px'; tt.style.top = Math.max(4, ev.clientY - host.top - 20) + 'px';
+      tt.style.width = w + 'px'; let x = ev.clientX - host.left + 14; if (x + w > host.width) x = ev.clientX - host.left - w - 14; tt.style.left = Math.max(4, x) + 'px'; const h = tt.offsetHeight; let y = ev.clientY - host.top - 20; if (y + h > host.height) y = Math.max(4, host.height - h - 4); tt.style.top = Math.max(4, y) + 'px';
     };
 
     async function draw() {
