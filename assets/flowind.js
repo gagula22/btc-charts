@@ -11,7 +11,7 @@
   'use strict';
   const F = () => window.__flow;
   const EK = 'flow-ext-v1';
-  const E = (() => { const d = { obv: true, adx: true, sqz: true, st: true, ichi: false, ms: true }; try { return Object.assign(d, JSON.parse(localStorage.getItem(EK) || '{}')); } catch (_) { return d; } })();
+  const E = (() => { const d = { obv: false, adx: false, sqz: false, st: false, ichi: false, ms: false, def2: 1 }; try { const x = JSON.parse(localStorage.getItem(EK) || '{}'); return x.def2 ? Object.assign(d, x) : d; } catch (_) { return d; } /* all off by default (Moshe 2026-12-10) */ })();
   const saveE = () => { try { localStorage.setItem(EK, JSON.stringify(E)); } catch (_) { /* ignore */ } };
   const fin = Number.isFinite;
 

@@ -42,7 +42,9 @@
   // ---------- state ----------
   const SKEY = 'flow-cfg-v1', AKEY = 'flow-anchors-v1';
   const load = (k, d) => { try { return Object.assign(d, JSON.parse(localStorage.getItem(k) || '{}')); } catch (_) { return d; } };
-  const S = load(SKEY, { sym: 'BTCUSDT', tf: '4h', vp: true, av: true, cvd: true, vol: true, rows: 70, va: 70, bands: 1, cvdReset: 'auto' });
+  const S = load(SKEY, { sym: 'BTCUSDT', tf: '4h', vp: false, av: false, cvd: false, vol: true, rows: 70, va: 70, bands: 1, cvdReset: 'auto' });
+  // Moshe 2026-12-10: by default only "volume" is on; one-time reset of the tool toggles saved before this change
+  if (!S.def2) { S.vp = S.av = S.cvd = false; S.vol = true; S.def2 = 1; try { localStorage.setItem(SKEY, JSON.stringify(S)); } catch (_) { /* ignore */ } }
   let ANCH = load(AKEY, {});
   const save = () => { try { localStorage.setItem(SKEY, JSON.stringify(S)); localStorage.setItem(AKEY, JSON.stringify(ANCH)); } catch (_) { /* ignore */ } };
   const anchors = () => (ANCH[S.sym] || (ANCH[S.sym] = [{ k: 'lo', id: 1 }, { k: 'hi', id: 2 }]));

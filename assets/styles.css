@@ -988,3 +988,9 @@ a.seg { text-decoration: none; }
 .fp-oc { display: inline-block; font-size: 10.5px; font-weight: 700; border-radius: 4px; padding: 0 4px; margin-right: 4px; color: #fff; background: #2962ff; } .fp-oc.c.up { background: #089981; } .fp-oc.c.dn { background: #f23645; }
 /* flowind.js panes (v147) */
 .fl-ext-pane { height: 160px; width: 100%; }
+/* tool toggles on flow.html (Moshe 2026-12-10: must be obvious which are on) — v148 */
+.fl-bar2 .seg { border: 1px solid #c9cfdc; background: #f5f6f8; color: #6b7280; border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 13px; cursor: pointer; transition: background .15s, color .15s; }
+.fl-bar2 .seg:hover { border-color: #2962ff; color: #1f2937; }
+.fl-bar2 .seg.on { background: #2962ff; border-color: #2962ff; color: #fff; font-weight: 700; box-shadow: 0 1px 4px rgba(41,98,255,.35); }
+.fl-bar2 .seg.on::before { content: '✓ '; }
+.fl-bar2 .seg.fl-pick.on { background: #E040FB; border-color: #E040FB; }
