@@ -23,7 +23,7 @@
   const pct = (v, d) => ISO(v.toFixed(d == null ? 1 : d) + '%');
   const dd = (t) => ISO(new Date(t).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' }));
   const SYMS = ['BTC', 'ETH', 'SOL', 'XRP', 'BNB', 'DOGE'];
-  const EXC = { Binance: '#F0B90B', Bybit: '#7EC8E3', OKX: '#131722', Deribit: '#1f9f8f', Hyperliquid: '#97fce4', 'Gate.io': '#2354e6' };
+  const EXC = { Binance: '#F0B90B', Bybit: '#7EC8E3', OKX: '#131722', Deribit: '#9333ea', Hyperliquid: '#97fce4', 'Gate.io': '#2354e6' };
   const EXL = { Hyperliquid: '#0e9f86' }; // darker line for the pale Hyperliquid colour
   const get = async (u, o) => { const r = await fetch(u, Object.assign({ cache: 'no-store' }, o || {})); if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); };
   const hl = (body) => get('https://api.hyperliquid.xyz/info', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });

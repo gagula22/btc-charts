@@ -344,6 +344,7 @@ def main(argv):
         try:  # Deribit options: biggest expiry, Max Pain, walls, DVOL (noted in the conclusion, not scored)
             import market_py
             mk["opt"] = market_py.deribit_options()
+            mk["fund"] = market_py.funding_py()
         except Exception as e:  # noqa: BLE001
             print(f"deribit: {e}", file=sys.stderr)
         dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)

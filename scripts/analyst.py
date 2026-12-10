@@ -329,6 +329,18 @@ def macro_view(mac, now_ms=None):
             ["ביום פרסום של CPI, החלטת ריבית או דוח תעסוקה צפויה תנודתיות חדה. המחקר מראה שהכיוון של התגובה לא צפוי מראש, ולכן זה לא משנה את המסקנה — רק מומלץ להקטין סיכון בעסקאות קצרות סביב שעת הפרסום, ולבדוק אחריו אם המחיר פרץ רמה מהרמות שלמעלה.", ""])
 
 
+def funding_view(fd):
+    """Funding across the exchanges that answer GitHub (scripts/market_py.funding_py). Noted only. Moshe 2026-12-10."""
+    if not fd or not fd.get("rows") or fd.get("avg") is None:
+        return []
+    a = fd["avg"]
+    f = lambda v: f"{v:+.4f}%"  # noqa: E731
+    return ["**💰 מימון (Funding) בבורסות — להתחשבות:** " + " · ".join(f"{r['ex']} {f(r['r8'])}" for r in sorted(fd["rows"], key=lambda r: -r["oi"]))
+            + f" — משוקלל לפי Open Interest: **{f(a)} ל-8 שעות** ({a * 3 * 365:+.1f}% בשנה). "
+            + ("השורטים משלמים ללונגים — צפיפות בשורט, דלק לסחיטה אם המחיר מפסיק לרדת." if a < 0 else "הלונגים משלמים הרבה — שוק מחומם, סיכון לניעור לונגים." if a > 0.03 else "מימון נמוך מהרגיל — השוק זהיר." if a < 0.005 else "בטווח הרגיל (כ-+0.01%).")
+            + " _(Binance, Bybit ו-OKX חסומים בהרצה האוטומטית; התמונה המלאה, כולל הסוחרים הגדולים מול הקהל: [באתר](https://gagula22.github.io/btc-charts/liq.html#funding))_", ""]
+
+
 def options_view(opt, now_ms=None):
     """Deribit options (scripts/market_py.deribit_options): the biggest and the next expiry, Max Pain, the walls, put/call
     and DVOL. Only NOTED like the macro events: Max Pain is a tendency before a big expiry, not a signal; it is not in the
@@ -473,6 +485,7 @@ def conclusion(kind, al, S, TIER, clog, now_ms, mk=None):
         L += ["### 🔔 מה ההתראות אומרות" + (" היום" if kind == "daily" else " השבוע"), ""] + al_lines + [""]
     L += macro_view(mac, now_ms)
     L += options_view(mk.get("opt"), now_ms)
+    L += funding_view(mk.get("fund"))
     if fp:
         L += [FP_HELP, ""]
     elif kind == "daily":

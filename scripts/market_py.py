@@ -314,5 +314,39 @@ def deribit_options(cur="BTC"):
     return {"src": "Deribit", "cur": cur, "at": int(now), "price": price, "total": total, "next": exps[0] if exps else None, "big": big, "dvol": dvol}
 
 
+def funding_py(coin="BTC"):
+    """Funding now on the exchanges that answer GitHub's runners — Gate.io, Deribit, Hyperliquid (Binance, Bybit and OKX
+    refuse them) — each normalised to an 8-hour rate, with open interest and the OI-weighted average. The site's
+    liq.html#funding shows all six exchanges plus Binance top traders. Moshe 2026-12-10."""
+    def j(u, body=None):
+        req = urllib.request.Request(u, data=json.dumps(body).encode() if body else None, headers={"Content-Type": "application/json"} if body else {})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            return json.loads(r.read())
+    rows = []
+    try:
+        c = j(f"https://api.gateio.ws/api/v4/futures/usdt/contracts/{coin}_USDT")
+        st = j(f"https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract={coin}_USDT&interval=1h&limit=1")
+        iv = (c.get("funding_interval") or 28800) / 3600
+        rows.append({"ex": "Gate.io", "r8": float(c.get("funding_rate_indicative") or c["funding_rate"]) * 8 / iv * 100, "oi": float(st[0]["open_interest_usd"]) if st else 0})
+    except Exception as e:  # noqa: BLE001
+        print(f"funding gate: {e}", file=sys.stderr)
+    if coin in ("BTC", "ETH"):
+        try:
+            t = j(f"https://www.deribit.com/api/v2/public/ticker?instrument_name={coin}-PERPETUAL")["result"]
+            rows.append({"ex": "Deribit", "r8": t["funding_8h"] * 100, "oi": float(t["open_interest"])})
+        except Exception as e:  # noqa: BLE001
+            print(f"funding deribit: {e}", file=sys.stderr)
+    try:
+        m = j("https://api.hyperliquid.xyz/info", {"type": "metaAndAssetCtxs"})
+        i = next(k for k, u in enumerate(m[0]["universe"]) if u["name"] == coin)
+        x = m[1][i]
+        rows.append({"ex": "Hyperliquid", "r8": float(x["funding"]) * 8 * 100, "oi": float(x["openInterest"]) * float(x["markPx"])})
+    except Exception as e:  # noqa: BLE001
+        print(f"funding hyperliquid: {e}", file=sys.stderr)
+    w = sum(r["oi"] for r in rows)
+    avg = sum(r["r8"] * r["oi"] for r in rows) / w if w else (sum(r["r8"] for r in rows) / len(rows) if rows else None)
+    return {"rows": rows, "avg": avg, "oi": w, "at": int(time.time() * 1000)}
+
+
 if __name__ == "__main__":
     print(json.dumps({"gate": {k: (v[-2:] if isinstance(v, list) else v) for k, v in gate_futures().items()}, "hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))
