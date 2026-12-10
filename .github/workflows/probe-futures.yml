@@ -1,5 +1,6 @@
 name: Probe futures APIs (manual)
-# Which public futures-data APIs answer from GitHub's runners (Binance fapi does not: HTTP 451 for US IPs).
+# Which public futures-data APIs answer Python's default client from GitHub's runners (Binance fapi: 451, Bybit: 403,
+# OKX: 403 to Python). Used to choose the futures source of the daily e-mail.
 on:
   workflow_dispatch:
 permissions:
@@ -8,20 +9,27 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
       - run: |
-          for u in \
-            "https://fapi.binance.com/fapi/v1/premiumIndex?symbol=BTCUSDT" \
-            "https://www.okx.com/api/v5/public/funding-rate?instId=BTC-USDT-SWAP" \
-            "https://www.okx.com/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=3" \
-            "https://www.okx.com/api/v5/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1H" \
-            "https://www.okx.com/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H" \
-            "https://www.okx.com/api/v5/rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1H" \
-            "https://api.bybit.com/v5/market/funding/history?category=linear&symbol=BTCUSDT&limit=3" \
-            "https://api.bybit.com/v5/market/open-interest?category=linear&symbol=BTCUSDT&intervalTime=1h&limit=3" \
-            "https://www.deribit.com/api/v2/public/get_funding_rate_value?instrument_name=BTC-PERPETUAL&start_timestamp=1765000000000&end_timestamp=1765300000000" \
-            "https://futures.kraken.com/derivatives/api/v3/tickers" \
-            "https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=3" \
-            ; do
-            code=$(curl -s -o /tmp/r -w "%{http_code}" -m 15 "$u"); echo "$code $u"; head -c 300 /tmp/r; echo; echo; done
-          echo CORS; curl -s -m 15 -D - -o /dev/null -H "Origin: https://gagula22.github.io" "https://www.okx.com/api/v5/rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1H" | grep -i "access-control\|^HTTP"
-          echo HYPERLIQUID; curl -s -m 15 -X POST https://api.hyperliquid.xyz/info -H 'Content-Type: application/json' -d '{"type":"metaAndAssetCtxs"}' | head -c 400
+          python3 - <<'PY'
+          import urllib.request, json
+          U = ["https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=2",
+               "https://api.gateio.ws/api/v4/futures/usdt/funding_rate?contract=BTC_USDT&limit=2",
+               "https://api.gateio.ws/api/v4/futures/usdt/contracts/BTC_USDT",
+               "https://www.deribit.com/api/v2/public/get_funding_rate_history?instrument_name=BTC-PERPETUAL&start_timestamp=1796800000000&end_timestamp=1796900000000",
+               "https://futures.kraken.com/derivatives/api/v3/tickers/PF_XBTUSD"]
+          for u in U:
+              try:
+                  with urllib.request.urlopen(u, timeout=15) as r:
+                      print(r.status, u, r.read()[:250])
+              except Exception as e:
+                  print("ERR", u, e)
+          try:
+              req = urllib.request.Request("https://api.hyperliquid.xyz/info", data=json.dumps({"type": "fundingHistory", "coin": "BTC", "startTime": 1796800000000}).encode(), headers={"Content-Type": "application/json"})
+              with urllib.request.urlopen(req, timeout=15) as r:
+                  print(r.status, "hyperliquid", r.read()[:250])
+          except Exception as e:
+              print("ERR hyperliquid", e)
+          PY
