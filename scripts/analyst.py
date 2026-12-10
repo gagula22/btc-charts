@@ -249,9 +249,9 @@ def h4_view(S, dd):
               "גודל פוזיציה כך שההפסד בסטופ יהיה עד 1% מהתיק."]
     elif lv:
         L += ["", f"**הרמות של 4 השעות:** תמיכה {usd(lv.get('sup'))} · התנגדות {usd(lv.get('res'))}. "
-              + ("מה יהפוך את זה ל-GO: " + ("Spring או Test מעל " + usd(lv.get('sup')) + " עם CVD עולה, או שחרור סחיטה / CHoCH כלפי מעלה." if dd > 0 else "Upthrust או LPSY מתחת ל-" + usd(lv.get('res')) + " עם CVD יורד, או שחרור סחיטה / BOS כלפי מטה." if dd < 0 else "קודם שהיומי יבחר כיוון."))]
+              + ("מה יהפוך את זה ל-GO: " + ("Spring או Test מעל " + usd(lv.get('sup')) + " עם CVD עולה." if dd > 0 else "Upthrust או LPSY מתחת ל-" + usd(lv.get('res')) + " עם CVD יורד." if dd < 0 else "קודם שהיומי יבחר כיוון."))]
     L += ["", "_תזכורת: בבדיקה לאחור, הכיוון של 4 השעות לבדו לא נתן יתרון — לכן הוא משמש רק לתזמון בתוך הכיוון היומי._", ""]
-    return {"lines": L, "dir": d if not against else 0, "verdict": verdict.split(" ")[0]}
+    return {"lines": L, "dir": d if not against else 0, "verdict": verdict}
 
 
 # ---------------------------------------------------------------- alerts: map to layer, weigh, detect direction
@@ -330,11 +330,11 @@ def macro_view(mac, now_ms=None):
 
 
 # ---------------------------------------------------------------- track record of the engine itself
-def log_and_score(clog, now_ms, p, short, mid, longd):
-    clog.append({"t": now_ms, "p": p, "s": short, "m": mid, "l": longd})
+def log_and_score(clog, now_ms, p, short, mid, longd, hour=0):
+    clog.append({"t": now_ms, "p": p, "s": short, "m": mid, "l": longd, "h": hour})
     del clog[:-400]
     res = {}
-    for k, days in (("s", 1), ("m", 7), ("l", 30)):
+    for k, days in (("h", 0.25), ("s", 1), ("m", 7), ("l", 30)):
         ok = n = 0
         for i, c in enumerate(clog):
             if not c.get(k):
@@ -349,13 +349,67 @@ def log_and_score(clog, now_ms, p, short, mid, longd):
 
 
 def track_lines(res):
-    nm = {"s": "4 שעות (נבדק אחרי יום)", "m": "יומי (נבדק אחרי 7 ימים)", "l": "מחזור (נבדק אחרי 30 יום)"}
+    nm = {"h": "שעתי (נבדק אחרי 6 שעות)", "s": "4 שעות (נבדק אחרי יום)", "m": "יומי (נבדק אחרי 7 ימים)", "l": "מחזור (נבדק אחרי 30 יום)"}
     parts = [f"{nm[k]}: {ok}/{n} ({ok / n * 100:.0f}%)" if n else f"{nm[k]}: עוד אין מספיק היסטוריה" for k, (ok, n) in res.items()]
     return ["**📈 כמה המסקנות צדקו עד עכשיו:** " + " · ".join(parts) + ". (מסקנות \"ללא כיוון\" לא נספרות.)", ""]
 
 
+# ---------------------------------------------------------------- footprint of the last closed candle + the 1-hour layer
+FP_HELP = ("_מה זה פוטפרינט: הנר האחרון שנסגר מפורק לרמות מחיר, ובכל רמה רואים כמה נקנה \"בשוק\" (קונים שלחצו קנה עכשיו) וכמה נמכר בשוק, "
+           "מנתוני שנייה-שנייה של Binance. מזה רואים מי שלט בנר (דלתא), איפה נסחר הכי הרבה כסף (POC), איפה צד אחד \"דרס\" את השני (חוסר איזון פי 3), "
+           "ואם הקרב בקצוות הוכרע. כל סיבה מקבלת ניקוד ▲/▼; הסכום קובע את הכיוון (מעל +1.5 שורי, +0.5 עד +1.5 נוטה לשורי, בין −0.5 ל-+0.5 ניטרלי, "
+           "וכן הלאה למטה). הפוטפרינט מספר מה קרה בנר האחרון — הוא כלי תזמון לשעות הקרובות, לא תחזית לשבועות._")
+
+
+def fp_lines(fp, tf):
+    """The footprint of the last closed candle of one timeframe, with its reasons, what to expect and how it was scored."""
+    r = (fp or {}).get(tf)
+    if not r:
+        return []
+    import datetime as _dt
+    from zoneinfo import ZoneInfo
+    k = r["k"]
+    t0 = _dt.datetime.fromtimestamp(k["t"], ZoneInfo("Asia/Jerusalem"))
+    span = {"1h": "%d.%m %H:%M", "4h": "%d.%m %H:%M", "1d": "%d.%m"}[tf]
+    arrow = "▲" if r["dir"] > 0 else "▼" if r["dir"] < 0 else "↔"
+    L = [f"**👣 פוטפרינט של {r.get('label', 'הנר')} האחרון שנסגר ({t0.strftime(span)}): {arrow} {r['name']}** (ניקוד {r['score']:+.2f})", ""]
+    L += [f"- {x}" for x in r["R"]]
+    L += ["", f"**מה לצפות מהפוטפרינט:** {r['next']}", ""]
+    return L
+
+
+def hourly_view(h1, fp, d4, dd):
+    if not h1:
+        return ["### 🕐 שעתי (השעות הקרובות)", "", "_לא התקבלו נתוני הגרף השעתי מ-Binance בהרצה הזו._", ""], 0
+    b, c = h1["bias"], h1["conf"]
+    d = sgn(b) if c > 0 or abs(b) == 2 else 0
+    up_name = ["דובי", "נוטה לדובי", "ניטרלי", "נוטה לשורי", "שורי"][b + 2]
+    V = h1["votes"]
+    nm = {"ma": "ממוצעים 20/50/200", "rsi": "RSI", "macd": "MACD", "obv": "OBV+CMF", "adx": "ADX", "sqz": "סחיטה", "st": "Supertrend", "ms": "מבנה שוק"}
+    L = [f"### 🕐 שעתי (השעות הקרובות, לתזמון כניסה): {DIRN[d]} · ביטחון {CONFN[c]}", ""]
+    L.append(f"**מה רואים:** הגרף השעתי = {up_name} (ציון {h1['score'] * 100:+.0f} מתוך ±100). המחיר {usd(h1['p'])}, "
+             f"מעל {h1['ma']} מתוך 3 הממוצעים (EMA20 {usd(h1['e20'])}, EMA50 {usd(h1['e50'])}, EMA200 {usd(h1['e200'])}), RSI {h1['rsi']:.0f}. "
+             f"טווח 24 השעות האחרונות: {usd(h1['lo24'])}–{usd(h1['hi24'])}.")
+    L += ["", "**הסימנים:** " + " · ".join(f"{'▲' if v > 0 else '▼' if v < 0 else '•'} {nm[k]}" for k, v in V.items())]
+    if h1.get("ev"):
+        kind, u, ago = h1["ev"]
+        L += ["", f"**מבנה שוק שעתי:** {kind} {'לעלייה' if u > 0 else 'לירידה'} לפני {ago} שעות."]
+    rel = ("מסכים עם 4 השעות ועם היומי — התזמון בכיוון הגדול." if d and d == d4 == dd else
+           "נגד הכיוון היומי — מהלך שעתי נגד המגמה; לרוב תיקון קצר, לא סיבה להיכנס נגד היומי." if d and dd and d != dd else
+           "מסכים עם היומי אבל לא עם 4 השעות — לחכות שגם 4 השעות יתיישרו." if d and d == dd else
+           "אין כיוון שעתי ברור — אין תזמון כרגע.")
+    L += ["", f"**היחס לטווחים הגדולים:** {rel}"]
+    L += [""] + fp_lines(fp, "1h")
+    f1 = (fp or {}).get("1h") or {}
+    concl = ("לחפש כניסות לפי הכיוון היומי רק כשהשעתי והפוטפרינט השעתי מסכימים איתו" if d and d == dd and f1.get("dir", 0) * d > 0 else
+             "לא לפעול על השעתי לבד — הוא לא מסכים עם היומי או עם הפוטפרינט" if d else
+             "לחכות: אין כיוון שעתי, והתזמון יבוא משבירה של טווח 24 השעות " + f"({usd(h1['lo24'])}–{usd(h1['hi24'])}) עם פוטפרינט באותו כיוון")
+    L += [f"**🧭 המסקנה לשעתי:** {concl}.", "", "_הגרף השעתי לא נבדק לאחור בנפרד; בבדיקה של 4 שעות לאינדיקטורים לא היה יתרון — לכן הוא כלי תזמון בלבד._", ""]
+    return L, d
+
+
 # ---------------------------------------------------------------- the whole conclusion
-def conclusion(kind, al, S, TIER, clog, now_ms):
+def conclusion(kind, al, S, TIER, clog, now_ms, mk=None):
     if not S or not S.get("tfx"):
         return ["## 🧭 המסקנה", "", "לא התקבלו נתונים מלאים מהאתר בהרצה הזו — המסקנה לא חושבה.", ""], None
     cy = cycle_view(S)
@@ -363,19 +417,31 @@ def conclusion(kind, al, S, TIER, clog, now_ms):
     hv = h4_view(S, dv["dir"])
     longd = 1 if cy["dca"] >= 2 else -1 if cy["dca"] < 0 else 0
     al_lines, mac = alerts_view(al, TIER, {"long": longd, "mid": dv["dir"], "short": hv["dir"]})
-    res = log_and_score(clog, now_ms, S.get("p"), hv["dir"], dv["dir"], longd) if kind == "daily" else log_and_score(clog[:], now_ms, S.get("p"), 0, 0, 0)
+    mk = mk or {}
+    fp, h1 = mk.get("fp") or {}, mk.get("h1")
+    t4 = T(S, "h4") or {}
+    hl, hd = hourly_view(h1, fp, sgn(t4.get("bias", 0)) if t4.get("conf", 0) or abs(t4.get("bias", 0)) == 2 else 0, dv["dir"])
+    # per-term conclusion lines (Moshe 2026-12-10: a conclusion for every trading timeframe)
+    f4, fd = fp.get("4h") or {}, fp.get("1d") or {}
+    hv["lines"] = hv["lines"] + fp_lines(fp, "4h") + [f"**🧭 המסקנה ל-4 שעות:** {hv['verdict']}" + (f"; הפוטפרינט של הנר האחרון {f4['name']}" if f4 else "") + ".", ""]
+    dv["lines"] = dv["lines"] + fp_lines(fp, "1d") + [f"**🧭 המסקנה ליומי:** {DIRN[dv['dir']]} לשבועות הקרובים (ביטחון {CONFN[dv['conf']]})" + (f"; הנר היומי האחרון בפוטפרינט: {fd['name']}" + (" — מסכים" if fd.get('dir', 0) * dv['dir'] > 0 else " — לא מסכים, לשים לב" if fd.get('dir', 0) and dv['dir'] else "") if fd else "") + ".", ""]
+    res = log_and_score(clog, now_ms, S.get("p"), hv["dir"], dv["dir"], longd, hd) if kind == "daily" else log_and_score(clog[:], now_ms, S.get("p"), 0, 0, 0, 0)
     head = "המסקנה של היום" if kind == "daily" else "המסקנה של השבוע"
     one = (f"**בשורה אחת:** מחזור — {['מימוש הדרגתי', 'אזור אפור', 'צבירה קטנה', 'צבירה', 'צבירה מוגברת', 'צבירה מוגברת', 'צבירה כבדה'][cy['dca'] + 1]}; "
-           f"יומי — {DIRN[dv['dir']]} (ביטחון {CONFN[dv['conf']]}); 4 שעות — {hv['verdict']}.")
+           f"יומי — {DIRN[dv['dir']]} (ביטחון {CONFN[dv['conf']]}); 4 שעות — {hv['verdict'].split(' ')[0]}" + (f"; שעתי — {DIRN[hd]}" if mk and mk.get('h1') else "") + ".")
     L = [f"## 🧭 {head}", "", one, "",
          "_איך מגיעים למסקנה: המחזור והערך (שיטת כהן) קובעים מה עושים עם כסף לטווח ארוך; המבנה היומי (וויקוף) קובע את הכיוון לשבועות; 4 השעות רק מתזמנות. כל הכללים נבדקו לאחור על 2013–2026 (ראה ANALYST.md)._", ""]
     if kind == "weekly":
-        L += ["### 🌍 מחזור וערך (החודשים הקרובים)", ""] + sum(([x, ""] for x in cy["lines"]), []) + dv["lines"] + hv["lines"]
+        L += ["### 🌍 מחזור וערך (החודשים הקרובים)", ""] + sum(([x, ""] for x in cy["lines"]), []) + [f"**🧭 המסקנה למחזור:** {cy['verdict'].split('**', 2)[-1].strip()}", ""] + dv["lines"] + hv["lines"]
     else:
-        L += hv["lines"] + dv["lines"] + ["### 🌍 מחזור וערך (בקצרה)", "", cy["verdict"], ""]
+        L += hl + hv["lines"] + dv["lines"] + ["### 🌍 מחזור וערך (בקצרה)", "", cy["verdict"], ""]
     if al_lines:
         L += ["### 🔔 מה ההתראות אומרות" + (" היום" if kind == "daily" else " השבוע"), ""] + al_lines + [""]
     L += macro_view(mac, now_ms)
+    if fp:
+        L += [FP_HELP, ""]
+    elif kind == "daily":
+        L += ["_הפוטפרינט לא חושב בהרצה הזו (Binance לא ענה)._", ""]
     L += track_lines(res)
     L += ["_המסקנה מחושבת אוטומטית מהנתונים באתר בזמן אמת (און-צ'יין, חוזים, מבנה המחיר והתראות). זה כלי עזר ולא ייעוץ השקעות._", ""]
     return L, res

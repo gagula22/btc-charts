@@ -329,7 +329,14 @@ def main(argv):
         os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)
         page = f"alerts/{today}.html"
         clog = jload(CLOG, [])  # the analyst engine logs each daily conclusion and scores it later (scripts/analyst.py)
-        dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000)
+        mk = {}
+        try:  # 1-hour chart + footprints of the last closed 1H / 4H / 1D candles (scripts/market_py.py, Binance 1s candles)
+            import market_py
+            mk["h1"] = market_py.hourly()
+            mk["fp"] = market_py.footprint()
+        except Exception as e:  # noqa: BLE001
+            print(f"market_py: {e}", file=sys.stderr)
+        dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)
         jsave(CLOG, clog)
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
             f.write(weekly_page(list(reversed(day)), summ, now, kind="daily", concl=dl))
@@ -362,7 +369,7 @@ def main(argv):
             print(f"e-mail failed: {e}", file=sys.stderr)
         if weekly:  # Monday: a separate weekly e-mail
             wk = [q for q in log if q["t"] >= (now - dt.timedelta(days=7)).timestamp() * 1000]
-            wl, _ = analyst.conclusion("weekly", wk, summ, TIER, jload(CLOG, []), now.timestamp() * 1000)
+            wl, _ = analyst.conclusion("weekly", wk, summ, TIER, jload(CLOG, []), now.timestamp() * 1000, mk)
             wpage = weekly_page(list(reversed(wk)), summ, now, concl=wl)
             with open(os.path.join(ROOT, "weekly.html"), "w", encoding="utf-8") as f:
                 f.write(wpage)

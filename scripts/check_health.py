@@ -180,6 +180,24 @@ def kick_alert_mail():
         print(f"alert-mail kick failed: {e}", file=sys.stderr)
 
 
+def kick_alerts_hourly():
+    """Moshe 2026-12-10 ("so we don't miss anything"): GitHub skips most of the hourly alerts-daily cron runs, so the
+    data loop (every 15 min) starts alerts-daily itself whenever its last run is older than 55 minutes."""
+    try:
+        import datetime
+        runs = (gh("GET", "/actions/workflows/alerts-daily.yml/runs?per_page=5") or {}).get("workflow_runs", [])
+        if any(r.get("status") in ("queued", "in_progress", "waiting", "pending", "requested") for r in runs):
+            return
+        last = max((datetime.datetime.fromisoformat(r["created_at"].replace("Z", "+00:00")) for r in runs), default=None)
+        if last and (datetime.datetime.now(datetime.timezone.utc) - last).total_seconds() < 55 * 60:
+            return
+        gh("POST", "/actions/workflows/alerts-daily.yml/dispatches", {"ref": "main"})
+        print("started alerts-daily (hourly self-run)")
+    except Exception as e:  # noqa: BLE001
+        print(f"hourly alerts kick failed: {e}", file=sys.stderr)
+
+
 if __name__ == "__main__":
     main()
     kick_alert_mail()
+    kick_alerts_hourly()

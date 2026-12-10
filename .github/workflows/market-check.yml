@@ -1,0 +1,28 @@
+name: Market reads check (manual)
+# Manual test of scripts/market_py.py (the 1-hour reading and the footprints of the last closed 1H/4H/1D candles used by
+# the daily e-mail). Prints the result to the log; changes nothing.
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python3 scripts/market_py.py
+      - name: The conclusion as it would appear in the e-mail
+        run: |
+          python3 - <<'PY'
+          import sys, json, time
+          sys.path.insert(0, "scripts")
+          import analyst, alerts_run as a, market_py as M
+          m = json.load(open("data/alerts/meta.json"))
+          mk = {"h1": M.hourly(), "fp": M.footprint()}
+          L, _ = analyst.conclusion("daily", [], m["summary"], a.TIER, [], time.time() * 1000, mk)
+          print("\n".join(L))
+          PY
