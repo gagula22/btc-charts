@@ -30,7 +30,7 @@
     + '<li><b>ציר X (למטה)</b> — המחיר. הקו המקווקו הוא המחיר עכשיו.</li>'
     + '<li><b>העמודות</b> — כמה כסף ממונף משוער יחוסל בדיוק במחיר הזה. כל צבע הוא בורסה (Binance צהוב, Bybit תכלת, OKX כתום), והן נערמות זו על זו. משמאל למחיר הנוכחי אלה <b>לונגים</b> (יחוסלו בירידה), מימין — <b>שורטים</b> (יחוסלו בעלייה).</li>'
     + '<li><b>הקו הירוק</b> — הסכום המצטבר של השורטים מהמחיר הנוכחי והלאה למעלה. <b>הקו האדום</b> — הסכום המצטבר של הלונגים מהמחיר והלאה למטה. כך קוראים "כמה יחוסל אם המחיר יגיע עד X": גובה הקו ב-X, על הציר הימני.</li>'
-    + '<li><b>המסגרת הצהובה</b> — מהמחיר הנוכחי ועד המחיר שבו יחוסל הסכום העגול הראשון של שורטים (כמו "$1B שורטים יחוסלו עד $52.7K" בסרטון).</li>'
+    + '<li><b>המסגרת הצהובה</b> — לא קבועה: היא מחושבת מחדש בכל עדכון (כל 60 שניות). היא מתחילה במחיר הנוכחי ונגמרת במחיר שבו יחוסל סכום עגול של שורטים ($50M, $100M, $250M, $500M, $1B…) — הסכום העגול הגדול ביותר שהוא עד כמחצית (45%) מכל השורטים בטווח שבחרת. לכן הרוחב שלה תלוי ב: <b>המחיר עכשיו</b> (זז — היא זזה), <b>"נתוני"</b> (שבוע/חודש/שנה — כמה פוזיציות נכנסות לחישוב), <b>"טווח מחירים"</b> (±15% וכו׳ — משנה את סך השורטים ולכן את הסכום העגול), ו<b>איפה יושבים האשכולות</b>. מסגרת צרה = הרבה שורטים צפופים קרוב למחיר (דלק קרוב); מסגרת רחבה = השורטים מפוזרים ורחוקים.</li>'
     + '<li><b>התיבות על הגרף</b> — כמה לונגים מתחת למחיר וכמה שורטים מעליו בסך הכול, בטווח המחירים שבחרת.</li></ul>'
     + '<p><b>על מה לשים לב:</b></p><ul>'
     + '<li><b>עמודות גבוהות קרובות למחיר</b> הן "מגנטים": המחיר נוטה להימשך לשם, כי החיסולים שם הם פקודות שוק שמאיצות את התנועה (מפל חיסולים).</li>'
@@ -98,11 +98,13 @@
   function callouts(M) {
     const A = [], sh = [];
     if (M.totL > 0) { const i = M.cumL.findIndex((v) => v != null); A.push({ x: M.bins[Math.max(0, i)].p, y: M.totL, yref: 'y2', text: W('לונגים מתחת ל-', 'LONGS BELOW ') + px(M.last) + '<br><b>~' + usd(M.totL) + '</b>', bordercolor: '#F23645', ax: 70, ay: -40 }); }
+    M.box = null;
     const target = ROUND.filter((r) => r <= M.totS * 0.45).pop();
     if (target) {
       const i = M.cumS.findIndex((v) => v != null && v >= target);
       if (i >= 0) {
         const p = M.bins[i].b;
+        M.box = { p, t: target };
         sh.push({ type: 'rect', x0: M.last, x1: p, yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(255,193,7,.14)', line: { color: '#FFC107', width: 1.5 } });
         A.push({ x: p, y: 0.82, yref: 'paper', text: '<b>' + usd(target) + W(' שורטים</b><br>יחוסלו עד ', ' OF SHORTS</b><br>WIPED BY ') + '<b>' + px(p) + '</b> (+' + pc(p, M.last).toFixed(1) + '%)', bordercolor: '#FFC107', ax: -110, ay: -20 });
       }
@@ -219,12 +221,16 @@
 
     function final() {
       if (!lastM) return; const M = lastM, now = LS && LS[LS.length - 1], ratio = M.totS / (M.totL || 1);
-      $('.lm-final').innerHTML = '<h3>' + W('🧾 הסיכום', '🧾 Summary') + '</h3><ul>'
-        + '<li>' + W('אם המחיר יעלה עד ', 'If price rises to ') + '<b>' + px(M.hi) + '</b> (+' + Math.round(span * 100) + '%): ' + W('יחוסלו כ-', 'about ') + '<b>' + usd(M.totS) + W('</b> של שורטים.', '</b> of shorts get liquidated.') + '</li>'
-        + '<li>' + W('אם המחיר ירד עד ', 'If price falls to ') + '<b>' + px(M.lo) + '</b> (−' + Math.round(span * 100) + '%): ' + W('יחוסלו כ-', 'about ') + '<b>' + usd(M.totL) + W('</b> של לונגים.', '</b> of longs get liquidated.') + '</li>'
-        + '<li>' + W('היחס: ', 'Ratio: ') + '<b>' + (ratio >= 1 ? ratio.toFixed(1) + W(' דולר שורטים על כל דולר לונגים', ' $ of shorts per $ of longs') : (1 / ratio).toFixed(1) + W(' דולר לונגים על כל דולר שורטים', ' $ of longs per $ of shorts')) + '</b>.</li>'
-        + (now ? '<li>' + W('הקהל: ', 'The crowd: ') + Math.round(now.short * 100) + W('% מהחשבונות בשורט.', '% of accounts short.') + '</li>' : '')
-        + '<li><b>' + W('המשמעות: ', 'Meaning: ') + '</b>' + (ratio > 1.3 && (!now || now.short >= 0.3) ? W('גם המפה וגם הקהל מצביעים על דלק למעלה: מהלך לכיוון אשכולות השורטים סביר יותר לפני ירידה. אחרי ניקוי השורטים, אם לונגים מאוחרים נכנסים — הצד השני הופך לדלק.', 'Map and crowd both point to fuel above: a move into the short clusters is likelier first; once cleared and late longs pile in, the other side becomes the fuel.')
+      const rName = (RANGES.find((r) => r[0] === range) || [0, () => range])[1]();
+      $('.lm-final').innerHTML = '<h3>' + W('🧾 הסיכום — תמונת מצב של עכשיו, משני הגרפים למעלה', '🧾 Summary — a snapshot of now, from both charts above') + '</h3>'
+        + '<p class="lm-final-src">' + W(`<b>על מה הוא מבוסס:</b> (1) <b>מפת החיסולים</b> — פוזיציות ממונפות שנפתחו ב<b>${rName}</b> האחרון/ה ב-${(lastD && lastD.exs || []).join(' + ')}, בטווח מחירים <b>±${Math.round(span * 100)}%</b> מהמחיר עכשיו (${px(M.last)}); (2) <b>לונג/שורט לפי חשבונות</b> — הנר האחרון של 4 שעות ב-${lsEx}. `
+          + '<b>למה הוא לא מתייחס:</b> זו לא תחזית לטווח זמן (לא "מחר" ולא "השבוע"). הוא אומר <b>איפה</b> נמצא הדלק ולאיזה כיוון הסיכון גדול יותר — לא <b>מתי</b> המחיר יגיע לשם. שינוי של "נתוני" או "טווח מחירים" למעלה משנה את המספרים. מתעדכן כל 60 שניות.', `<b>Based on:</b> the liquidation map (positions opened in the last ${rName}, ±${Math.round(span * 100)}%) and the latest 4h long/short accounts on ${lsEx}. Not a time forecast: it says where the fuel is, not when price gets there.`) + '</p><ul>'
+        + '<li>📊 ' + W('אם המחיר יעלה עד ', 'If price rises to ') + '<b>' + px(M.hi) + '</b> (+' + Math.round(span * 100) + '%): ' + W('יחוסלו כ-', 'about ') + '<b>' + usd(M.totS) + W('</b> של שורטים.', '</b> of shorts get liquidated.') + '</li>'
+        + '<li>📊 ' + W('אם המחיר ירד עד ', 'If price falls to ') + '<b>' + px(M.lo) + '</b> (−' + Math.round(span * 100) + '%): ' + W('יחוסלו כ-', 'about ') + '<b>' + usd(M.totL) + W('</b> של לונגים.', '</b> of longs get liquidated.') + '</li>'
+        + '<li>📊 ' + W('היחס: ', 'Ratio: ') + '<b>' + (ratio >= 1 ? ratio.toFixed(1) + W(' דולר שורטים על כל דולר לונגים', ' $ of shorts per $ of longs') : (1 / ratio).toFixed(1) + W(' דולר לונגים על כל דולר שורטים', ' $ of longs per $ of shorts')) + '</b>.</li>'
+        + (M.box ? '<li>🟨 ' + W(`המסגרת הצהובה: מ-${px(M.last)} עד <b>${px(M.box.p)}</b> (+${pc(M.box.p, M.last).toFixed(1)}%) יחוסלו כ-<b>${usd(M.box.t)}</b> שורטים — בערך מחצית מהשורטים בטווח. היא משתנה עם המחיר ועם הבחירות למעלה.`, `Yellow frame: ${usd(M.box.t)} of shorts by ${px(M.box.p)}.`) + '</li>' : '')
+        + (now ? '<li>👥 ' + W('הקהל (לונג/שורט חשבונות): ', 'The crowd: ') + Math.round(now.short * 100) + W('% מהחשבונות בשורט' + (now.short >= 0.38 ? ' — הרבה, כלומר דלק לסחיטה למעלה.' : now.short <= 0.25 ? ' — מעט, כלומר הקהל צפוף בלונג.' : ' — לא קיצוני.'), '% of accounts short.') + '</li>' : '')
+        + '<li>🧭 <b>' + W('המשמעות (שני הגרפים יחד): ', 'Meaning: ') + '</b>' + (ratio > 1.3 && (!now || now.short >= 0.3) ? W('גם המפה וגם הקהל מצביעים על דלק למעלה: מהלך לכיוון אשכולות השורטים סביר יותר לפני ירידה. אחרי ניקוי השורטים, אם לונגים מאוחרים נכנסים — הצד השני הופך לדלק.', 'Map and crowd both point to fuel above: a move into the short clusters is likelier first; once cleared and late longs pile in, the other side becomes the fuel.')
           : ratio < 0.77 ? W('הדלק מתחת למחיר: הסיכון הגדול הוא ניעור לונגים לכיוון האשכולות למטה.', 'The fuel is below: the bigger risk is a flush into the long clusters.')
             : W('שני הצדדים ממונפים במידה דומה: צפויות תנועות חדות לשני הכיוונים; לחכות לשבירה ברורה.', 'Both sides similarly leveraged: expect sharp moves both ways; wait for a clear break.')) + '</li></ul>';
     }

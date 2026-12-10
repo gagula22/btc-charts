@@ -1012,3 +1012,4 @@ a.seg { text-decoration: none; }
 .lm-help summary { font-weight: 700; cursor: pointer; padding: 4px 0; }
 .lm-h3 { margin: 22px 0 6px; }
 .lm-final { background: #fde7ef; border-radius: 12px; padding: 8px 16px; margin-top: 14px; line-height: 1.8; } .lm-final h3 { margin: 6px 0; }
+.lm-final-src { background: #fff; border-right: 4px solid #2962ff; border-radius: 8px; padding: 8px 12px; margin: 6px 0 8px; font-size: 14px; line-height: 1.7; }
