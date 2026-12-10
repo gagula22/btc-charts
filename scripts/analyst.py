@@ -252,7 +252,13 @@ def h4_view(S, dd):
 LONG_ITEMS = {"risk", "floors", "ronchain", "risksum", "cycle", "nupl", "mvrv", "puell", "hash", "capvol", "rloss", "etf", "dom", "wclose", "liq", "m2", "dxy", "stables", "btcgold"}
 
 
+RANK = {"דובי": -2, "נוטה לדובי": -1, "ניטרלי": 0, "נוטה לשורי": 1, "שורי": 2}
+
+
 def alert_dir(t):
+    m2 = re.search(r'מ"([^"]+)" ל"([^"]+)"', t)  # a state change: direction = improving or worsening
+    if m2 and m2.group(1) in RANK and m2.group(2) in RANK:
+        return sgn(RANK[m2.group(2)] - RANK[m2.group(1)])
     m = re.search(r'ל"([^"]+)"\s*$', t)
     w = m.group(1) if m else t
     if re.search(r"שורי|↑|⬆|עלייה|חזר מעל|פרץ מעל|מעל", w):
@@ -284,14 +290,37 @@ def alerts_view(al, TIER, layers):
     return L, rows["macro"]
 
 
-def macro_view(mac):
-    if not mac:
+def macro_view(mac, now_ms=None):
+    """Macro events to keep in mind: from the official calendar (data/macro_calendar.json, Fed + BLS) for the next 2 days and
+    the last day, plus the macro alerts of the period (which carry the published value). Only NOTED — they do not change
+    the conclusion (volatility rises, direction is not predictable)."""
+    import datetime as _dt
+    import json as _json
+    import os as _os
+    NM = {"cpi": "מדד המחירים לצרכן בארה\"ב (CPI)", "fomc": "החלטת הריבית של הפד (FOMC)", "jobs": "דוח התעסוקה בארה\"ב"}
+    rows = []
+    try:
+        cal = _json.load(open(_os.path.join(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__))), "data", "macro_calendar.json"), encoding="utf-8"))
+        now = _dt.datetime.fromtimestamp((now_ms or 0) / 1000, _dt.timezone.utc) if now_ms else _dt.datetime.now(_dt.timezone.utc)
+        from zoneinfo import ZoneInfo
+        il = ZoneInfo("Asia/Jerusalem")
+        for e in cal.get("events", []):
+            at = _dt.datetime.fromisoformat(e["at"].replace("Z", "+00:00"))
+            h = (at - now).total_seconds() / 3600
+            if -24 <= h <= 48:
+                when = at.astimezone(il).strftime("%d.%m %H:%M")
+                rows.append(f"- {NM.get(e['type'], e['type'])} — {when} (שעון ישראל)" + (" — **היום**" if 0 <= h <= 18 else " — כבר פורסם; הנתון בדף תמונת המצב" if h < 0 else ""))
+    except Exception:  # noqa: BLE001
+        pass
+    for q in (mac or [])[-3:]:
+        t = q.get("title", "")
+        if not any(x in t for x in ("פורסם", "הנתון", "%")):
+            continue
+        rows.append(f"- {t} — {q.get('body', '').splitlines()[0] if q.get('body') else ''}")
+    if not rows:
         return []
-    L = ["**📆 אירועי מאקרו להתחשבות:**"]
-    for q in mac[-3:]:
-        L.append(f"- {q.get('title', '')} — {q.get('body', '').splitlines()[0] if q.get('body') else ''}")
-    L.append("ביום פרסום של CPI, החלטת ריבית או דוח תעסוקה צפויה תנודתיות חדה. המחקר מראה שהכיוון של התגובה לא צפוי מראש, ולכן זה לא משנה את המסקנה — רק מומלץ להקטין סיכון בעסקאות קצרות סביב שעת הפרסום, ולבדוק אחריו אם המחיר פרץ רמה מהרמות שלמעלה.")
-    return L + [""]
+    return (["**📆 אירועי מאקרו להתחשבות:**"] + rows +
+            ["ביום פרסום של CPI, החלטת ריבית או דוח תעסוקה צפויה תנודתיות חדה. המחקר מראה שהכיוון של התגובה לא צפוי מראש, ולכן זה לא משנה את המסקנה — רק מומלץ להקטין סיכון בעסקאות קצרות סביב שעת הפרסום, ולבדוק אחריו אם המחיר פרץ רמה מהרמות שלמעלה.", ""])
 
 
 # ---------------------------------------------------------------- track record of the engine itself
@@ -340,7 +369,7 @@ def conclusion(kind, al, S, TIER, clog, now_ms):
         L += hv["lines"] + dv["lines"] + ["### 🌍 מחזור וערך (בקצרה)", "", cy["verdict"], ""]
     if al_lines:
         L += ["### 🔔 מה ההתראות אומרות" + (" היום" if kind == "daily" else " השבוע"), ""] + al_lines + [""]
-    L += macro_view(mac)
+    L += macro_view(mac, now_ms)
     L += track_lines(res)
     L += ["_המסקנה מחושבת אוטומטית מהנתונים באתר בזמן אמת (און-צ'יין, חוזים, מבנה המחיר והתראות). זה כלי עזר ולא ייעוץ השקעות._", ""]
     return L, res
