@@ -104,7 +104,7 @@
 
   function callouts(M) {
     const A = [], sh = [];
-    if (M.totL > 0) { const i = M.cumL.findIndex((v) => v != null); A.push({ x: M.bins[Math.max(0, i)].p, y: M.totL, yref: 'y2', text: W('לונגים מתחת ל-', 'LONGS BELOW ') + px(M.last) + '<br><b>~' + usd(M.totL) + '</b>', bordercolor: '#F23645', ax: 70, ay: -40 }); }
+    if (M.totL > 0) { const i = M.cumL.findIndex((v) => v != null); A.push({ x: M.bins[Math.max(0, i)].p, y: M.totL, yref: 'y2', text: W('לונגים מתחת ל-', 'LONGS BELOW ') + px(M.last) + '<br><b>' + W('בסך כ-', '~') + usd(M.totL) + '</b>', bordercolor: '#F23645', ax: 70, ay: -40 }); }
     M.box = null;
     const target = ROUND.filter((r) => r <= M.totS * 0.45).pop();
     if (target) {
