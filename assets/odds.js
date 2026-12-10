@@ -20,7 +20,7 @@
   const API = 'https://gamma-api.polymarket.com/events?closed=false&limit=25&order=volume24hr&ascending=false&tag_slug=';
   const CAT = {
     crypto: { tags: ['crypto-prices'], keep: /bitcoin|ethereum|solana|xrp|bnb|dogecoin|btc|eth/i },
-    macro: { tags: ['economic-policy', 'fed', 'inflation', 'economy'], keep: /fed|bank of|ecb|boe|central bank|inflation|cpi|pce|rate|recession|gdp|unemploy|jobs|payroll|treasury|economic state/i },
+    macro: { tags: ['economic-policy', 'fed', 'inflation', 'economy'], keep: /^(?!.*(duty|tariff|aluminum|steel))(?=.*(fed |fed\b|bank of japan|bank of england|ecb|inflation|cpi|pce|recession|gdp|unemploy|jobs report|payroll|10-year treasury|economic state))/i },
     stocks: { tags: ['stocks', 'sp-500', 'equities'], keep: /./ },
   };
   const MON = { January: 'בינואר', February: 'בפברואר', March: 'במרץ', April: 'באפריל', May: 'במאי', June: 'ביוני', July: 'ביולי', August: 'באוגוסט', September: 'בספטמבר', October: 'באוקטובר', November: 'בנובמבר', December: 'בדצמבר' };
@@ -36,6 +36,10 @@
     }
     if ((m = /^(\w+) above ___ on (\w+) (\d+)\?$/.exec(t))) return (COIN[m[1]] || m[1]) + ' מעל ___ ב-' + ISO(m[3]) + ' ב' + MON[m[2]].slice(1) + '? (מחיר סגירה)';
     if ((m = /^Fed Decision in (\w+)\?$/i.exec(t))) return 'החלטת הריבית של הפד (FOMC) ' + (MON[m[1]] || m[1]);
+    if ((m = /^Fed decisions \(?(.+?)\)?\??$/i.exec(t))) return 'רצף החלטות הפד (' + monHe(m[1]).replace(/ to /, ' עד ').replace(/\b(Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/g, (x) => ({ Jan: 'ינואר', Feb: 'פברואר', Mar: 'מרץ', Apr: 'אפריל', Jun: 'יוני', Jul: 'יולי', Aug: 'אוגוסט', Sep: 'ספטמבר', Oct: 'אוקטובר', Nov: 'נובמבר', Dec: 'דצמבר' }[x])).replace('-', '–') + ')';
+    if ((m = /^China Annual Inflation (\d{4})$/.exec(t))) return 'אינפלציה שנתית בסין ב-' + ISO(m[1]);
+    if ((m = /^What will (.+?) hit Week of (\w+) (\d+) (\d{4})\?$/.exec(t))) return 'לאילו מחירים תגיע ' + m[1] + ' בשבוע של ' + ISO(m[3]) + ' ב' + (MON[m[2]] ? MON[m[2]].slice(1) : m[2]) + '?';
+    if ((m = /^(.+?) Up or Down on (\w+) (\d+)\?$/.exec(t))) return m[1] + ' — עלייה או ירידה ב-' + ISO(m[3]) + ' ב' + (MON[m[2]] ? MON[m[2]].slice(1) : m[2]) + '?';
     if ((m = /^How many Fed rate (cuts|hikes) in (\d{4})\?$/.exec(t))) return 'כמה ' + (m[1] === 'cuts' ? 'הורדות' : 'העלאות') + ' ריבית של הפד ב-' + ISO(m[2]) + '?';
     if ((m = /^Bank of Japan Decision in (\w+)\?$/i.exec(t))) return 'החלטת הריבית של בנק יפן (BOJ) ' + (MON[m[1]] || m[1]);
     if ((m = /^Bank of England decision in (\w+)\?$/i.exec(t))) return 'החלטת הריבית של בנק אנגליה (BoE) ' + (MON[m[1]] || m[1]);
@@ -54,7 +58,9 @@
     let m;
     if ((m = /^([↑↓])\s*\$?([\d,.]+)([kKmM]?)$/.exec(g))) return m[1] + ' ' + ISO('$' + m[2] + m[3]);
     if ((m = /^(\d+)(\+?) bps (decrease|increase)$/i.exec(g))) return (m[3].toLowerCase() === 'decrease' ? 'הורדה של ' : 'העלאה של ') + ISO((+m[1] / 100).toFixed(2).replace(/0$/, '') + '%') + (m[2] ? ' ומעלה' : '');
+    if (/^“(Up|Yes|Down|No)”$/.test(g)) return { '“Up”': 'עלייה', '“Yes”': 'כן', '“Down”': 'ירידה', '“No”': 'לא' }[g];
     if (/^no change$/i.test(g)) return 'ללא שינוי';
+    if (/^(hike|pause|cut)(-(hike|pause|cut))+$/i.test(g)) return g.split('-').map((x) => ({ hike: 'העלאה', pause: 'ללא שינוי', cut: 'הורדה' }[x.toLowerCase()])).join(' ← ');
     if ((m = /^(\d+)\s*\(?(\d+)?\)?$/.exec(g))) return ISO(g);
     if (/^\$?[\d,.]+\+?$|^[<>≥≤]/.test(g)) return ISO(g);
     return esc(g);
@@ -69,7 +75,8 @@
     lists.flat().forEach((e) => { if (!seen.has(e.id)) seen.set(e.id, e); });
     const now = Date.now();
     return [...seen.values()].filter((e) => C.keep.test(e.title) && Date.parse(e.endDate) > now && (e.markets || []).some((m) => m.active && !m.closed)).map((e) => {
-      const ms = e.markets.filter((m) => m.active && !m.closed).map((m) => ({ g: m.groupItemTitle || m.question, q: m.question, p: prob(m), ch: +m.oneDayPriceChange || 0, vol: +m.volumeNum || 0 })).filter((m) => isFinite(m.p));
+      const one = e.markets.filter((m) => m.active && !m.closed).length === 1, oc0 = (m) => { try { return JSON.parse(m.outcomes)[0]; } catch (_) { return 'Yes'; } };
+      const ms = e.markets.filter((m) => m.active && !m.closed).map((m) => ({ g: one ? '“' + oc0(m) + '”' : (m.groupItemTitle || m.question), q: m.question, p: prob(m), ch: +m.oneDayPriceChange || 0, vol: +m.volumeNum || 0 })).filter((m) => isFinite(m.p));
       return { id: e.id, slug: e.slug, title: e.title, he: titleHe(e.title), end: Date.parse(e.endDate), vol24: +e.volume24hr || 0, vol: +e.volume || 0, ms };
     }).filter((e) => e.ms.length).sort((a, b) => b.vol24 - a.vol24);
   }
@@ -80,7 +87,7 @@
       const up = L.filter((m) => m.up).sort((a, b) => a.v - b.v), dn = L.filter((m) => !m.up).sort((a, b) => b.v - a.v);
       const u50 = up.filter((m) => m.p >= 0.5).pop(), d50 = dn.filter((m) => m.p >= 0.5).pop(), u1 = up[0], d1 = dn[0];
       return W('<b>מה זה אומר:</b> ' + (u1 ? 'הסיכוי לגעת ב-' + ISO('$' + u1.v.toLocaleString('en-US')) + ' למעלה: <b>' + ISO(Math.round(u1.p * 100) + '%') + '</b>. ' : '') + (d1 ? 'הסיכוי לרדת ל-' + ISO('$' + d1.v.toLocaleString('en-US')) + ': <b>' + ISO(Math.round(d1.p * 100) + '%') + '</b>. ' : '')
-        + (u50 || d50 ? 'השוק נותן יותר מ-' + ISO('50%') + ' לטווח ' + (d50 ? 'מ-' + ISO('$' + d50.v.toLocaleString('en-US')) : '') + (u50 ? ' עד ' + ISO('$' + u50.v.toLocaleString('en-US')) : '') + ' — כלומר שהמחיר יגיע לשם במהלך התקופה.' : 'אף רמה לא מקבלת יותר מ-' + ISO('50%') + ' — השוק לא מצפה לתנועה גדולה בתקופה הזו.'), '');
+        + (u50 || d50 ? 'לפי השוק, סביר (סיכוי מעל ' + ISO('50%') + ') שעד סוף התקופה המחיר ' + [d50 ? 'ירד עד ' + ISO('$' + d50.v.toLocaleString('en-US')) : '', u50 ? 'יעלה עד ' + ISO('$' + u50.v.toLocaleString('en-US')) : ''].filter(Boolean).join(' וגם ') + ' (לפחות לרגע).' : 'אף רמה לא מקבלת יותר מ-' + ISO('50%') + ' — השוק לא מצפה לתנועה גדולה בתקופה הזו.'), '');
     }
     const A = e.ms.map((m) => ({ v: aboveVal(m.g), p: m.p })).filter((m) => m.v);
     if (A.length >= 3 && A.length === e.ms.length) { // "above X on date": cumulative — the median is where it crosses 50%

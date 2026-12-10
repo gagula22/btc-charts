@@ -348,5 +348,61 @@ def funding_py(coin="BTC"):
     return {"rows": rows, "avg": avg, "oi": w, "at": int(time.time() * 1000)}
 
 
+def polymarket_py():
+    """Polymarket odds for the e-mail (read-only, public Gamma API): the next Fed decision and the other central banks
+    deciding within 10 days (likeliest outcome), and Bitcoin's monthly price ladder (levels with ≥50%). Same logic as
+    assets/odds.js. Moshe 2026-12-10."""
+    import re
+    def ev(tag):
+        with urllib.request.urlopen("https://gamma-api.polymarket.com/events?closed=false&limit=25&order=volume24hr&ascending=false&tag_slug=" + tag, timeout=20) as r:
+            return json.loads(r.read())
+    def pr(m):
+        try:
+            b, a = float(m.get("bestBid")), float(m.get("bestAsk"))
+            if a > 0 and a - b < 0.2:
+                return (a + b) / 2
+        except Exception:  # noqa: BLE001
+            pass
+        try:
+            return float(json.loads(m["outcomePrices"])[0])
+        except Exception:  # noqa: BLE001
+            return None
+    import datetime as dt
+    now = dt.datetime.now(dt.timezone.utc)
+    end = lambda e: dt.datetime.fromisoformat(e["endDate"].replace("Z", "+00:00"))  # noqa: E731
+    out = {"banks": [], "btc": None, "at": int(time.time() * 1000)}
+    seen = set()
+    for tag in ("economic-policy", "fed"):
+        for e in ev(tag):
+            if e["id"] in seen or end(e) < now:
+                continue
+            seen.add(e["id"])
+            t = e["title"]
+            bank = "הפד (FOMC)" if re.match(r"^Fed Decision in \w+\?$", t, re.I) else "בנק יפן (BOJ)" if re.match(r"^Bank of Japan Decision", t, re.I) else "בנק אנגליה (BoE)" if re.match(r"^Bank of England decision", t, re.I) else "הבנק המרכזי האירופי (ECB)" if re.match(r"^ECB Interest Rates", t, re.I) else None
+            if not bank:
+                continue
+            ms = [(m.get("groupItemTitle") or m["question"], pr(m)) for m in e.get("markets", []) if m.get("active") and not m.get("closed")]
+            ms = [x for x in ms if x[1] is not None]
+            if not ms:
+                continue
+            g, p = max(ms, key=lambda x: x[1])
+            out["banks"].append({"bank": bank, "end": int(end(e).timestamp() * 1000), "top": g, "p": p, "slug": e["slug"]})
+    out["banks"].sort(key=lambda b: b["end"])
+    fed = [b for b in out["banks"] if b["bank"].startswith("הפד")][:1]
+    out["banks"] = fed + [b for b in out["banks"] if not b["bank"].startswith("הפד") and b["end"] - now.timestamp() * 1000 < 10 * 864e5]
+    for e in ev("bitcoin"):
+        if re.match(r"^What price will Bitcoin hit in (January|February|March|April|May|June|July|August|September|October|November|December)\?$", e["title"]) and end(e) > now:
+            lad = []
+            for m in e.get("markets", []):
+                mm = re.match(r"^([↑↓])\s*\$?([\d,]+)$", m.get("groupItemTitle") or "")
+                if mm and m.get("active") and not m.get("closed") and pr(m) is not None:
+                    lad.append((mm.group(1) == "↑", float(mm.group(2).replace(",", "")), pr(m)))
+            up = sorted([x for x in lad if x[0]], key=lambda x: x[1]); dn = sorted([x for x in lad if not x[0]], key=lambda x: -x[1])
+            out["btc"] = {"title": e["title"], "slug": e["slug"], "up50": max([x[1] for x in up if x[2] >= 0.5], default=None), "dn50": min([x[1] for x in dn if x[2] >= 0.5], default=None),
+                          "u1": up[0][1:] if up else None, "d1": dn[0][1:] if dn else None}
+            break
+    return out
+
+
 if __name__ == "__main__":
     print(json.dumps({"gate": {k: (v[-2:] if isinstance(v, list) else v) for k, v in gate_futures().items()}, "hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))

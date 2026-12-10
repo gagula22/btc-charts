@@ -345,6 +345,7 @@ def main(argv):
             import market_py
             mk["opt"] = market_py.deribit_options()
             mk["fund"] = market_py.funding_py()
+            mk["odds"] = market_py.polymarket_py()
         except Exception as e:  # noqa: BLE001
             print(f"deribit: {e}", file=sys.stderr)
         dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)

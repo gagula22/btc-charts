@@ -341,6 +341,37 @@ def funding_view(fd):
             + " _(Binance, Bybit ו-OKX חסומים בהרצה האוטומטית; התמונה המלאה, כולל הסוחרים הגדולים מול הקהל: [באתר](https://gagula22.github.io/btc-charts/liq.html#funding))_", ""]
 
 
+def odds_view(od):
+    """Polymarket odds (scripts/market_py.polymarket_py): central-bank decisions and Bitcoin's monthly ladder. Noted only —
+    a crowd forecast with real money, not a signal of ours. Moshe 2026-12-10."""
+    import datetime as _dt
+    import re as _re
+    if not od or (not od.get("banks") and not od.get("btc")):
+        return []
+    from zoneinfo import ZoneInfo
+    il = ZoneInfo("Asia/Jerusalem")
+    def lab(g):
+        m = _re.match(r"^(\d+)(\+?) bps (decrease|increase)$", g, _re.I)
+        if m:
+            return ("הורדה של " if m.group(3).lower() == "decrease" else "העלאה של ") + f"{int(m.group(1)) / 100:g}%" + (" ומעלה" if m.group(2) else "")
+        return "ללא שינוי" if g.lower() == "no change" else g
+    L = ["**🎲 סיכויי השוק (Polymarket) — להתחשבות:**"]
+    for b in od.get("banks", []):
+        L.append(f"- החלטת הריבית של {b['bank']} ({_dt.datetime.fromtimestamp(b['end'] / 1000, il).strftime('%d.%m')}): הסבירה ביותר — **{lab(b['top'])}** ({b['p'] * 100:.0f}%).")
+    c = od.get("btc")
+    if c:
+        per = {"January": "ינואר", "February": "פברואר", "March": "מרץ", "April": "אפריל", "May": "מאי", "June": "יוני", "July": "יולי", "August": "אוגוסט", "September": "ספטמבר", "October": "אוקטובר", "November": "נובמבר", "December": "דצמבר"}.get(c["title"].split()[-1].rstrip("?"), "")
+        parts = []
+        if c.get("u1"):
+            parts.append(f"לגעת ב-${c['u1'][0]:,.0f} למעלה: {c['u1'][1] * 100:.0f}%")
+        if c.get("d1"):
+            parts.append(f"לרדת ל-${c['d1'][0]:,.0f}: {c['d1'][1] * 100:.0f}%")
+        rng = " וגם ".join(x for x in [f"ירידה עד ${c['dn50']:,.0f}" if c.get("dn50") else "", f"עלייה עד ${c['up50']:,.0f}" if c.get("up50") else ""] if x)
+        L.append(f"- ביטקוין בחודש {per}: " + "; ".join(parts) + "." + (f" לפי השוק סביר (מעל 50%) שנראה {rng} לפחות לרגע." if rng else ""))
+    L.append("הסיכויים הם הימורים של כסף אמיתי ומגיבים מהר לחדשות, אבל גם הם טועים; מה שמזיז שוק הוא הפתעה מול הסיכוי. זה לא משנה את המסקנה. [כל הסיכויים באתר](https://gagula22.github.io/btc-charts/odds.html)")
+    return L + [""]
+
+
 def options_view(opt, now_ms=None):
     """Deribit options (scripts/market_py.deribit_options): the biggest and the next expiry, Max Pain, the walls, put/call
     and DVOL. Only NOTED like the macro events: Max Pain is a tendency before a big expiry, not a signal; it is not in the
@@ -486,6 +517,7 @@ def conclusion(kind, al, S, TIER, clog, now_ms, mk=None):
     L += macro_view(mac, now_ms)
     L += options_view(mk.get("opt"), now_ms)
     L += funding_view(mk.get("fund"))
+    L += odds_view(mk.get("odds"))
     if fp:
         L += [FP_HELP, ""]
     elif kind == "daily":

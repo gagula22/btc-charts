@@ -22,7 +22,7 @@ jobs:
           sys.path.insert(0, "scripts")
           import analyst, alerts_run as a, market_py as M
           m = json.load(open("data/alerts/meta.json"))
-          mk = {"h1": M.hourly(), "fp": M.footprint(), "opt": M.deribit_options(), "fund": M.funding_py()}
+          mk = {"h1": M.hourly(), "fp": M.footprint(), "opt": M.deribit_options(), "fund": M.funding_py(), "odds": M.polymarket_py()}
           L, _ = analyst.conclusion("daily", [], m["summary"], a.TIER, [], time.time() * 1000, mk)
           print("\n".join(L))
           PY
