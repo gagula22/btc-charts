@@ -3,9 +3,10 @@
  "sources": {
   "fomc": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
   "cpi": "https://www.bls.gov/schedule/news_release/cpi.htm",
-  "jobs": "https://www.bls.gov/schedule/news_release/empsit.htm"
+  "jobs": "https://www.bls.gov/schedule/news_release/empsit.htm",
+  "optexp": "https://www.deribit.com/statistics/BTC/options-open-interest"
  },
- "note": "FOMC decision 2:00 pm ET; CPI and jobs 8:30 am ET; 2027 FOMC dates tentative. Update yearly from the official pages.",
+ "note": "FOMC decision 2:00 pm ET; CPI and jobs 8:30 am ET; 2027 FOMC dates tentative. Update yearly from the official pages. optexp = Deribit quarterly options expiry (last Friday of Mar/Jun/Sep/Dec, 08:00 UTC).",
  "events": [
   {
    "id": "fomc-2026-01-28",
@@ -80,6 +81,12 @@
    "ref": "2026-11"
   },
   {
+   "id": "optexp-2026-12-25",
+   "type": "optexp",
+   "at": "2026-12-25T08:00Z",
+   "tentative": false
+  },
+  {
    "id": "jobs-2027-01-08",
    "type": "jobs",
    "at": "2027-01-08T13:30Z",
@@ -126,6 +133,12 @@
    "type": "fomc",
    "at": "2027-03-17T18:00Z",
    "tentative": true
+  },
+  {
+   "id": "optexp-2027-03-26",
+   "type": "optexp",
+   "at": "2027-03-26T08:00Z",
+   "tentative": false
   },
   {
    "id": "jobs-2027-04-02",
@@ -176,6 +189,12 @@
    "ref": "2027-05"
   },
   {
+   "id": "optexp-2027-06-25",
+   "type": "optexp",
+   "at": "2027-06-25T08:00Z",
+   "tentative": false
+  },
+  {
    "id": "jobs-2027-07-02",
    "type": "jobs",
    "at": "2027-07-02T12:30Z",
@@ -224,6 +243,12 @@
    "tentative": true
   },
   {
+   "id": "optexp-2027-09-24",
+   "type": "optexp",
+   "at": "2027-09-24T08:00Z",
+   "tentative": false
+  },
+  {
    "id": "jobs-2027-10-08",
    "type": "jobs",
    "at": "2027-10-08T12:30Z",
@@ -270,6 +295,12 @@
    "type": "cpi",
    "at": "2027-12-10T13:30Z",
    "ref": "2027-11"
+  },
+  {
+   "id": "optexp-2027-12-31",
+   "type": "optexp",
+   "at": "2027-12-31T08:00Z",
+   "tentative": false
   }
  ]
 }

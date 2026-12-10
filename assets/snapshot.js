@@ -558,14 +558,14 @@
   // upcoming macro events (data/macro_calendar.json: official Fed and BLS dates), shown on the snapshot page
   function macroCalHTML(res) {
     const E0 = res.D.macroCal && res.D.macroCal.events; if (!E0) return ''; const he = lang() === 'he', W = (a, b) => (he ? a : b), now = Date.now();
-    const NM = { fomc: W('החלטת הריבית של הפד (FOMC)', 'Fed rate decision (FOMC)'), cpi: W('מדד המחירים לצרכן (CPI)', 'US CPI'), jobs: W('דוח התעסוקה בארה"ב', 'US jobs report') };
-    const SR = { fomc: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', cpi: 'https://www.bls.gov/schedule/news_release/cpi.htm', jobs: 'https://www.bls.gov/schedule/news_release/empsit.htm' };
+    const NM = { fomc: W('החלטת הריבית של הפד (FOMC)', 'Fed rate decision (FOMC)'), cpi: W('מדד המחירים לצרכן (CPI)', 'US CPI'), jobs: W('דוח התעסוקה בארה"ב', 'US jobs report'), optexp: W('פקיעת אופציות רבעונית (Deribit)', 'Quarterly options expiry (Deribit)') };
+    const SR = { fomc: 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm', cpi: 'https://www.bls.gov/schedule/news_release/cpi.htm', jobs: 'https://www.bls.gov/schedule/news_release/empsit.htm', optexp: 'liq.html#options' };
     const up = E0.filter((e) => Date.parse(e.at) > now - 3 * 3600e3).slice(0, 6); if (!up.length) return '';
     const fmt = (t) => new Date(t).toLocaleString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit' });
     const inD = (t) => { const d0 = Math.round((Date.parse(t) - now) / 86400e3); return d0 <= 0 ? W('היום', 'today') : d0 === 1 ? W('מחר', 'tomorrow') : W('בעוד ' + d0 + ' ימים', 'in ' + d0 + ' days'); };
     return '<section class="sn-tfbox" id="macro-cal" style="--c:#2563eb"><header><h2>📅 ' + W('אירועי מאקרו קרובים', 'Upcoming macro events') + '</h2></header><p class="sn-sum">' + W('הימים עם התנודות החדות ביותר. יום לפני כל אירוע מגיעה התראה בפעמון (S4), ואחרי הפרסום הערך החדש. השעות בשעון ישראל.', 'The most volatile days. An alert comes in the bell the day before (S4), and the new value after it is published. Times in Israel time.') + '</p>' +
       '<table class="sn-tab"><thead><tr><th>' + W('אירוע', 'Event') + '</th><th>' + W('מתי (שעון ישראל)', 'When (Israel time)') + '</th><th></th><th>' + W('מקור', 'Source') + '</th></tr></thead><tbody>' +
-      up.map((e) => '<tr><td><b>' + NM[e.type] + '</b>' + (e.ref ? ' <span class="muted">(' + W('עבור ', 'for ') + e.ref + ')</span>' : '') + (e.tentative ? ' <span class="muted">' + W('· זמני', '· tentative') + '</span>' : '') + '</td><td class="num">' + fmt(e.at) + '</td><td>' + inD(e.at) + '</td><td><a href="' + SR[e.type] + '" target="_blank" rel="noopener">' + (e.type === 'fomc' ? 'Federal Reserve' : 'BLS') + ' ↗</a></td></tr>').join('') +
+      up.map((e) => '<tr><td><b>' + NM[e.type] + '</b>' + (e.ref ? ' <span class="muted">(' + W('עבור ', 'for ') + e.ref + ')</span>' : '') + (e.tentative ? ' <span class="muted">' + W('· זמני', '· tentative') + '</span>' : '') + '</td><td class="num">' + fmt(e.at) + '</td><td>' + inD(e.at) + '</td><td><a href="' + SR[e.type] + '" target="_blank" rel="noopener">' + (e.type === 'fomc' ? 'Federal Reserve' : e.type === 'optexp' ? 'Deribit' : 'BLS') + ' ↗</a></td></tr>').join('') +
       '</tbody></table></section>';
   }
   function cowenHTML(res) {
@@ -1315,7 +1315,7 @@
         b === 'avoid' ? W('↓ לאלטים: כסף עובר לביטקוין. לפי כהן אין עונת אלטים כשהנזילות הדוקה.', '↓ For alts: money moves to bitcoin. Per Cowen there is no altseason while liquidity is tight.') : W('↑ לאלטים: הלחץ עליהם נחלש.', '↑ For alts: the pressure on them eases.'), W('דומיננטיות', 'Dominance'), 'index.html#c-dominance')); }
     // S4 macro events (data/macro_calendar.json from the Fed and BLS calendars): a reminder ~1 day before, and the new value once published
     const MC = D.macroCal && D.macroCal.events ? D.macroCal.events : [], now = Date.now();
-    const EVN = { fomc: W('החלטת הריבית של הפד (FOMC)', 'Fed rate decision (FOMC)'), cpi: W('מדד המחירים לצרכן בארה"ב (CPI)', 'US CPI'), jobs: W('דוח התעסוקה בארה"ב', 'US jobs report') };
+    const EVN = { fomc: W('החלטת הריבית של הפד (FOMC)', 'Fed rate decision (FOMC)'), cpi: W('מדד המחירים לצרכן בארה"ב (CPI)', 'US CPI'), jobs: W('דוח התעסוקה בארה"ב', 'US jobs report'), optexp: W('פקיעת אופציות רבעונית (Deribit)', 'Quarterly options expiry (Deribit)') };
     const ilT = (t) => new Date(t).toLocaleString(he ? 'he-IL' : 'en-GB', { timeZone: 'Asia/Jerusalem', weekday: 'long', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
     MC.forEach((e) => {
       const t = Date.parse(e.at); if (!fin(t) || now > t + 10 * 86400e3 || now < t - 36 * 3600e3) return;
@@ -1328,7 +1328,7 @@
       const stS = done ? 'done' : now < t ? 'soon' : 'wait';
       if (stS === 'soon') { let st0 = {}; try { st0 = JSON.parse(localStorage.getItem(ALS) || '{}'); } catch (_) { /* none */ } if (!(('S4-' + e.id) in st0)) alCheck('S4-' + e.id, 'far', 'macrocal', () => null); } // a reminder must fire even on the first visit
       alCheck('S4-' + e.id, stS, 'macrocal', (a, b) => (b === 'soon' ? A_('📅 ' + W('מחר: ', 'Tomorrow: ') + EVN[e.type], ilT(t) + W(' (שעון ישראל)', ' (Israel time)') + (e.tentative ? W(' · מועד זמני', ' · tentative date') : ''),
-        W('↔ יום תנודתי צפוי: להקטין סיכון ולא לפתוח פוזיציה ממונפת לפני הפרסום. ', '↔ A volatile day is likely: reduce risk, no new leveraged positions before the release. ') + (e.type === 'fomc' ? W('לפי כהן הפד והנזילות קובעים מתי יתחיל שוק שורי.', 'Per Cowen the Fed and liquidity decide when a bull market starts.') : e.type === 'cpi' ? W('אינפלציה גבוהה מהצפוי מרחיקה הורדות ריבית (↓ לנכסי סיכון); נמוכה מהצפוי מקרבת אותן (↑).', 'Hotter inflation pushes rate cuts away (↓ for risk assets); cooler brings them closer (↑).') : W('שוק עבודה שנחלש מקרב הורדות ריבית, אבל גם מסמן סיכון למיתון.', 'A weakening job market brings rate cuts closer, but also signals recession risk.')),
+        W('↔ יום תנודתי צפוי: להקטין סיכון ולא לפתוח פוזיציה ממונפת לפני הפרסום. ', '↔ A volatile day is likely: reduce risk, no new leveraged positions before the release. ') + (e.type === 'fomc' ? W('לפי כהן הפד והנזילות קובעים מתי יתחיל שוק שורי.', 'Per Cowen the Fed and liquidity decide when a bull market starts.') : e.type === 'cpi' ? W('אינפלציה גבוהה מהצפוי מרחיקה הורדות ריבית (↓ לנכסי סיכון); נמוכה מהצפוי מקרבת אותן (↑).', 'Hotter inflation pushes rate cuts away (↓ for risk assets); cooler brings them closer (↑).') : e.type === 'optexp' ? W('פקיעת האופציות הגדולה של הרבעון: לפניה המחיר נוטה להימשך ל-Max Pain ולקירות; אחריה הגידורים נסגרים ולעיתים מגיעה תנועה חדה. פרטים בעמוד "חיסולים ומינוף" › אופציות.', 'The big quarterly options expiry: price tends to drift toward Max Pain and the walls before it and can move sharply after it.') : W('שוק עבודה שנחלש מקרב הורדות ריבית, אבל גם מסמן סיכון למיתון.', 'A weakening job market brings rate cuts closer, but also signals recession risk.')),
         W('לוח המאקרו', 'Macro board'), 'index.html#c-macroboard')
         : b === 'done' && a !== undefined ? A_('📊 ' + W('התפרסם: ', 'Published: ') + EVN[e.type], val, W('הערך החדש מהמקור הרשמי (FRED). השווה לציפיות בכלי החדשות; ההשפעה על השוק נקבעת לפי ההפתעה מול הציפיות.', 'The new value from the official source (FRED). Compare with expectations; the market reacts to the surprise versus expectations.'), W('לוח המאקרו', 'Macro board'), 'index.html#c-macroboard') : null));
     });
@@ -1741,7 +1741,7 @@
     document.querySelectorAll('.cards-main [data-sn] .v, .cards-main [data-card] .v').forEach((v) => { v.textContent = '…'; });
     const lc = document.querySelector('[data-card="liqcard"]'); if (lc && window.LiqHeat) { lc.dataset.sym = A + 'USDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = A; window.LiqHeat.card(lc, lang()); }
     if (A === 'BTC') document.querySelectorAll('.cards-main [data-card] h3').forEach((h) => { delete h.dataset.asset; });
-    paintMain(false); paintCbp(); paintLev();
+    paintMain(false); paintCbp(); paintLev(); paintOpt();
   }
   function gaugeSVG(v, min, max, bands, w = 120) {
     const h = w * 0.58, cx = w / 2, cy = w * 0.52, R = w * 0.42, sw = w * 0.1;
@@ -1905,6 +1905,29 @@
       dashCard('cbp', tr(DT.cbp), f(now), html, z, spark(prem.slice(-72), [0], true, 120, 30), A === 'BTC' ? 'index.html#c-cbprem' : null, A);
     } catch (e) { console.warn(e); dashCard('cbp', tr(DT.cbp), '—', tr(DT.nodata), 0, '', null, A); }
   }
+  // ---------- options card (Deribit, 2026-12-10): the biggest expiry, its Max Pain and put/call — full view on liq.html#options ----------
+  let optCache = null;
+  async function paintOpt() {
+    const c = document.querySelector('[data-sn="opt"]'); if (!c) return;
+    const he = lang() === 'he', A = mainA, W = (a, b) => (he ? a : b), I = (x) => '\u2066' + x + '\u2069';
+    if (A !== 'BTC' && A !== 'ETH') { dashCard('opt', W('🎯 אופציות (Deribit)', '🎯 Options (Deribit)'), '—', W('אופציות ב-Deribit יש רק ל-BTC ול-ETH', 'Deribit options: BTC and ETH only'), 0, '', 'liq.html#options', A); return; }
+    try {
+      if (!optCache || optCache.A !== A || Date.now() - optCache.at > 300e3) {
+        const API = 'https://www.deribit.com/api/v2/public/', MON = { JAN: 0, FEB: 1, MAR: 2, APR: 3, MAY: 4, JUN: 5, JUL: 6, AUG: 7, SEP: 8, OCT: 9, NOV: 10, DEC: 11 };
+        const [bk, ix] = await Promise.all([getJSON(API + 'get_book_summary_by_currency?currency=' + A + '&kind=option'), getJSON(API + 'get_index_price?index_name=' + A.toLowerCase() + '_usd')]);
+        const P = ix.result.index_price, by = new Map();
+        bk.result.forEach((o) => { const m = /^[A-Z]+-(\d{1,2})([A-Z]{3})(\d{2})-(\d+(?:d\d+)?)-([CP])$/.exec(o.instrument_name); if (!m || !(o.open_interest > 0)) return; const t = Date.UTC(2000 + +m[4], MON[m[3]], +m[2], 8); if (t < Date.now() - 36e5) return; if (!by.has(t)) by.set(t, []); by.get(t).push([+m[5].replace('d', '.'), m[6], o.open_interest]); });
+        const ex = [...by.entries()].map(([t, rows]) => { const ks = [...new Set(rows.map((r) => r[0]))]; let mp = ks[0], best = Infinity; ks.forEach((K) => { const v = rows.reduce((a, r) => a + r[2] * (r[1] === 'C' ? Math.max(0, K - r[0]) : Math.max(0, r[0] - K)), 0); if (v < best) { best = v; mp = K; } });
+          const cc = rows.filter((r) => r[1] === 'C').reduce((a, r) => a + r[2], 0), pp = rows.filter((r) => r[1] === 'P').reduce((a, r) => a + r[2], 0); return { t, usd: (cc + pp) * P, pc: cc ? pp / cc : 0, mp }; });
+        optCache = { A, at: Date.now(), P, big: ex.reduce((m, e) => (!m || e.usd > m.usd ? e : m), null), tot: ex.reduce((a, e) => a + e.usd, 0) };
+      }
+      const { P, big: b, tot } = optCache, d = Math.round((b.t - Date.now()) / 864e5), dv = (b.mp / P - 1) * 100;
+      const dt = new Date(b.t).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' });
+      dashCard('opt', W('🎯 אופציות: Max Pain של הפקיעה הגדולה', '🎯 Options: Max Pain of the biggest expiry'), I('$' + Math.round(b.mp).toLocaleString('en-US')),
+        W('פקיעה ' + I(dt) + ' (בעוד ' + I(d) + ' ימים) · ' + I('$' + (b.usd / 1e9).toFixed(2) + 'B') + ' מתוך ' + I('$' + (tot / 1e9).toFixed(1) + 'B') + ' · ' + I((dv >= 0 ? '+' : '−') + Math.abs(dv).toFixed(1) + '%') + ' מהמחיר · Put/Call ' + I(b.pc.toFixed(2)),
+          'Expiry ' + dt + ' (in ' + d + ' days) · $' + (b.usd / 1e9).toFixed(2) + 'B · ' + dv.toFixed(1) + '% from price · put/call ' + b.pc.toFixed(2)), 0, '', 'liq.html#options', A);
+    } catch (e) { console.warn('opt card', e); dashCard('opt', W('🎯 אופציות (Deribit)', '🎯 Options (Deribit)'), '—', tr(DT.nodata), 0, '', 'liq.html#options', A); }
+  }
   // ---------- market leverage card: estimated leverage ratio, open interest on 3 exchanges, long/short crowding needle ----------
   function needle(v, w = 130) { // v in [-100, 100]: left = crowded shorts, right = crowded longs
     const h = w * 0.56, cx = w / 2, cy = w * 0.5, R = w * 0.4, sw = w * 0.09, P = (a, r) => [cx + r * Math.cos(a), cy - r * Math.sin(a)];
@@ -2044,11 +2067,11 @@
     // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
     window.__cardAsset = mainA;
     const lc = document.querySelector('[data-card="liqcard"]'); if (lc && mainA === 'ETH') { lc.dataset.sym = 'ETHUSDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = 'ETH'; }
-    const go = () => { paintCbp(); paintMain(false); paintLev(); };
+    const go = () => { paintCbp(); paintMain(false); paintLev(); paintOpt(); };
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);
     let n = 0; // live cards every minute; the snapshot (Binance candles + CoinMetrics) every 5 minutes
-    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
+    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); paintOpt(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
   }
 
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
@@ -2090,7 +2113,7 @@
       root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
       if (!panel.hidden) { paintDash(false); paintAlt(); mountHeat(); }
     }, 0)));
-    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); }, 0)));
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); paintOpt(); }, 0)));
     startMain();
     if (location.hash === '#snap') openDash();
   }

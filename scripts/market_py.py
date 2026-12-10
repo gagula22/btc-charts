@@ -268,5 +268,51 @@ def gate_futures():
             "lsr": [{"timestamp": x["time"] * 1000, "longShortRatio": x["lsr_account"], "longAccount": x["lsr_account"] / (1 + x["lsr_account"])} for x in s1[-24:]],
             "taker": [{"timestamp": x["time"] * 1000, "buySellRatio": x["lsr_taker"]} for x in s1[-24:]]}
 
+
+def deribit_options(cur="BTC"):
+    """Deribit options summary for the e-mail (same maths as assets/options.js): per expiry open interest in dollars, calls vs
+    puts, put/call, Max Pain, and the two biggest put / call strikes within 35% of price; plus DVOL. Deribit's public API
+    answers GitHub's runners (probe-futures.yml, 2026-12-10). Moshe 2026-12-10."""
+    import re
+    def g(path):
+        with urllib.request.urlopen("https://www.deribit.com/api/v2/public/" + path, timeout=25) as r:
+            return json.loads(r.read())["result"]
+    book = g(f"get_book_summary_by_currency?currency={cur}&kind=option")
+    price = g(f"get_index_price?index_name={cur.lower()}_usd")["index_price"]
+    MON = {m: i + 1 for i, m in enumerate(["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"])}
+    by = {}
+    import datetime as dt
+    for o in book:
+        m = re.match(r"^[A-Z]+-(\d{1,2})([A-Z]{3})(\d{2})-(\d+(?:d\d+)?)-([CP])$", o["instrument_name"])
+        if not m or not (o.get("open_interest") or 0) > 0:
+            continue
+        t = int(dt.datetime(2000 + int(m.group(3)), MON[m.group(2)], int(m.group(1)), 8, tzinfo=dt.timezone.utc).timestamp() * 1000)
+        by.setdefault(t, []).append((float(m.group(4).replace("d", ".")), m.group(5), o["open_interest"]))
+    now = time.time() * 1000
+    exps = []
+    for t in sorted(k for k in by if k > now - 3600e3):
+        rows = by[t]
+        c = sum(r[2] for r in rows if r[1] == "C"); p = sum(r[2] for r in rows if r[1] == "P")
+        ks = sorted({r[0] for r in rows})
+        pain = [sum(r[2] * (max(0, K - r[0]) if r[1] == "C" else max(0, r[0] - K)) for r in rows) for K in ks]
+        mp = ks[pain.index(min(pain))]
+        agg = {}
+        for k, cp, oi in rows:
+            if price * 0.65 <= k <= price * 1.35:
+                a = agg.setdefault(k, [0, 0]); a[0 if cp == "C" else 1] += oi
+        calls = sorted(((k, v[0] * price) for k, v in agg.items() if k >= price and v[0] > 0), key=lambda x: -x[1])[:2]
+        puts = sorted(((k, v[1] * price) for k, v in agg.items() if k <= price and v[1] > 0), key=lambda x: -x[1])[:2]
+        exps.append({"t": t, "usd": (c + p) * price, "pc": p / c if c else 0, "mp": mp, "calls": calls, "puts": puts})
+    try:
+        d = g(f"get_volatility_index_data?currency={cur}&resolution=3600&start_timestamp={int(now - 30 * 864e5)}&end_timestamp={int(now)}")["data"]
+        dv = [x[4] for x in d]
+        dvol = {"now": dv[-1], "avg": sum(dv) / len(dv), "min": min(dv), "max": max(dv)} if dv else None
+    except Exception:  # noqa: BLE001
+        dvol = None
+    total = sum(e["usd"] for e in exps)
+    big = max(exps, key=lambda e: e["usd"]) if exps else None
+    return {"src": "Deribit", "cur": cur, "at": int(now), "price": price, "total": total, "next": exps[0] if exps else None, "big": big, "dvol": dvol}
+
+
 if __name__ == "__main__":
     print(json.dumps({"gate": {k: (v[-2:] if isinstance(v, list) else v) for k, v in gate_futures().items()}, "hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))

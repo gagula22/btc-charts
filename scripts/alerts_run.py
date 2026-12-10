@@ -341,6 +341,11 @@ def main(argv):
             mk["fp"] = market_py.footprint()
         except Exception as e:  # noqa: BLE001
             print(f"market_py: {e}", file=sys.stderr)
+        try:  # Deribit options: biggest expiry, Max Pain, walls, DVOL (noted in the conclusion, not scored)
+            import market_py
+            mk["opt"] = market_py.deribit_options()
+        except Exception as e:  # noqa: BLE001
+            print(f"deribit: {e}", file=sys.stderr)
         dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)
         jsave(CLOG, clog)
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:

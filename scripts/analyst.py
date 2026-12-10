@@ -329,6 +329,36 @@ def macro_view(mac, now_ms=None):
             ["ביום פרסום של CPI, החלטת ריבית או דוח תעסוקה צפויה תנודתיות חדה. המחקר מראה שהכיוון של התגובה לא צפוי מראש, ולכן זה לא משנה את המסקנה — רק מומלץ להקטין סיכון בעסקאות קצרות סביב שעת הפרסום, ולבדוק אחריו אם המחיר פרץ רמה מהרמות שלמעלה.", ""])
 
 
+def options_view(opt, now_ms=None):
+    """Deribit options (scripts/market_py.deribit_options): the biggest and the next expiry, Max Pain, the walls, put/call
+    and DVOL. Only NOTED like the macro events: Max Pain is a tendency before a big expiry, not a signal; it is not in the
+    back-tests. Moshe 2026-12-10."""
+    import datetime as _dt
+    if not opt or not opt.get("big"):
+        return []
+    from zoneinfo import ZoneInfo
+    il = ZoneInfo("Asia/Jerusalem")
+    now = (now_ms or _dt.datetime.now(_dt.timezone.utc).timestamp() * 1000)
+    P = opt["price"]
+    usd = lambda v: f"${v / 1e9:.2f}B" if v >= 1e9 else f"${v / 1e6:.0f}M"  # noqa: E731
+    px = lambda v: f"${v:,.0f}"  # noqa: E731
+    pc = lambda v: f"{(v / P - 1) * 100:+.1f}%"  # noqa: E731
+    day = lambda t: _dt.datetime.fromtimestamp(t / 1000, il).strftime("%d.%m %H:%M")  # noqa: E731
+    left = lambda t: (f"בעוד {round((t - now) / 3600e3)} שעות" if t - now < 172800e3 else f"בעוד {round((t - now) / 864e5)} ימים")  # noqa: E731
+    b, n, dv = opt["big"], opt["next"], opt.get("dvol")
+    days = (b["t"] - now) / 864e5
+    L = ["**🎯 אופציות (Deribit) — להתחשבות:**",
+         f"- הפקיעה הגדולה: **{day(b['t'])}** ({left(b['t'])}) — {usd(b['usd'])} מתוך {usd(opt['total'])} פתוחים. **Max Pain {px(b['mp'])}** ({pc(b['mp'])} מהמחיר), יחס Put/Call {b['pc']:.2f}.",
+         "- הקירות שלה (עד 35% מהמחיר): הימורים על ירידה (Put) ב-" + (" וב-".join(f"{px(k)} ({usd(v)})" for k, v in b["puts"]) or "—") + "; על עלייה (Call) ב-" + (" וב-".join(f"{px(k)} ({usd(v)})" for k, v in b["calls"]) or "—") + "."]
+    if n and n["t"] != b["t"]:
+        L.append(f"- הפקיעה הקרובה: {day(n['t'])} ({left(n['t'])}), {usd(n['usd'])}, Max Pain {px(n['mp'])}.")
+    if dv:
+        rel = dv["now"] / dv["avg"] if dv["avg"] else 1
+        L.append(f"- DVOL (מדד הפחד): {dv['now']:.1f} — תנועה יומית צפויה של כ-{dv['now'] / 365 ** 0.5:.1f}%; " + ("גבוה מהממוצע החודשי — פחד ומרוץ לביטוח." if rel > 1.15 else "נמוך מהממוצע החודשי — שקט שלעיתים מקדים תנועה גדולה." if rel < 0.87 else "קרוב לממוצע החודשי."))
+    L.append("לפני פקיעה גדולה המחיר נוטה (לא תמיד) להימשך ל-Max Pain ולהיות \"דביק\" בין הקירות, ואחריה לזוז בחדות. " + ("הפקיעה קרובה — הנטייה חזקה יותר עכשיו." if days <= 10 else "הפקיעה עוד רחוקה — כרגע זו בעיקר מפה של רמות.") + " זה לא משנה את המסקנה. [הגרף המלא באתר](https://gagula22.github.io/btc-charts/liq.html#options)")
+    return L + [""]
+
+
 # ---------------------------------------------------------------- track record of the engine itself
 def log_and_score(clog, now_ms, p, short, mid, longd, hour=0):
     clog.append({"t": now_ms, "p": p, "s": short, "m": mid, "l": longd, "h": hour})
@@ -442,6 +472,7 @@ def conclusion(kind, al, S, TIER, clog, now_ms, mk=None):
     if al_lines:
         L += ["### 🔔 מה ההתראות אומרות" + (" היום" if kind == "daily" else " השבוע"), ""] + al_lines + [""]
     L += macro_view(mac, now_ms)
+    L += options_view(mk.get("opt"), now_ms)
     if fp:
         L += [FP_HELP, ""]
     elif kind == "daily":
