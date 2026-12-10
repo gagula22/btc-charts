@@ -23,4 +23,5 @@ jobs:
             "https://api.gateio.ws/api/v4/futures/usdt/contract_stats?contract=BTC_USDT&interval=1h&limit=3" \
             ; do
             code=$(curl -s -o /tmp/r -w "%{http_code}" -m 15 "$u"); echo "$code $u"; head -c 300 /tmp/r; echo; echo; done
+          echo CORS; curl -s -m 15 -D - -o /dev/null -H "Origin: https://gagula22.github.io" "https://www.okx.com/api/v5/rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1H" | grep -i "access-control\|^HTTP"
           echo HYPERLIQUID; curl -s -m 15 -X POST https://api.hyperliquid.xyz/info -H 'Content-Type: application/json' -d '{"type":"metaAndAssetCtxs"}' | head -c 400
