@@ -1,0 +1,109 @@
+=== L1: risk-metric tiers (risk_sum), forward returns ===  (look-ahead bias: upper bound)
+risk 0.0-0.1  (166 days)
+    30d: n= 159  median   +7.1%  positive  76.7%
+    90d: n= 159  median  +31.6%  positive  78.6%
+   365d: n= 159  median +127.4%  positive 100.0%
+risk 0.1-0.2  (745 days)
+    30d: n= 724  median   +4.9%  positive  67.5%
+    90d: n= 724  median  +17.2%  positive  69.1%
+   365d: n= 581  median +101.9%  positive 100.0%
+risk 0.2-0.3  (814 days)
+    30d: n= 812  median   +4.7%  positive  59.7%
+    90d: n= 765  median  +12.8%  positive  61.3%
+   365d: n= 680  median +143.7%  positive  89.4%
+risk 0.3-0.4  (951 days)
+    30d: n= 951  median   +2.3%  positive  55.2%
+    90d: n= 938  median   +6.5%  positive  57.2%
+   365d: n= 891  median +126.7%  positive  90.0%
+risk 0.4-0.5  (880 days)
+    30d: n= 880  median   +3.8%  positive  57.5%
+    90d: n= 880  median  +23.2%  positive  62.2%
+   365d: n= 880  median  +15.5%  positive  54.5%
+risk 0.5-0.6  (758 days)
+    30d: n= 758  median   -0.7%  positive  47.9%
+    90d: n= 758  median   +2.5%  positive  53.6%
+   365d: n= 758  median  -19.3%  positive  41.2%
+risk 0.6-0.7  (354 days)
+    30d: n= 354  median   -2.7%  positive  43.8%
+    90d: n= 354  median   +2.5%  positive  53.1%
+   365d: n= 354  median   -1.3%  positive  49.7%
+risk 0.7-0.8  (222 days)
+    30d: n= 222  median   +5.3%  positive  52.3%
+    90d: n= 222  median  -14.0%  positive  43.2%
+   365d: n= 222  median  -28.3%  positive  40.1%
+risk 0.8-1.0  (201 days)
+    30d: n= 201  median   -5.1%  positive  36.3%
+    90d: n= 201  median  -38.1%  positive  13.9%
+   365d: n= 201  median  -38.1%  positive   7.5%
+
+=== L1: low risk (<0.2) split by weekly regime ===
+bear (below BMSB and 200W): 340 days
+    30d: n= 318  median   +5.3%  positive  73.3%
+    90d: n= 318  median  +34.7%  positive  73.9%
+   365d: n= 283  median +122.0%  positive 100.0%
+transition: 508 days
+    30d: n= 502  median   +6.1%  positive  68.3%
+    90d: n= 502  median  +13.1%  positive  68.5%
+   365d: n= 394  median  +93.3%  positive 100.0%
+bull: 63 days
+    30d: n=  63  median   +3.3%  positive  55.6%
+    90d: n=  63  median  +30.7%  positive  73.0%
+   365d: n=  63  median +134.9%  positive 100.0%
+
+=== L1: price vs realized price (price / MVRV) ===
+more than 10% below realized: 418 days
+    30d: n= 415  median   +6.1%  positive  73.0%
+    90d: n= 415  median  +22.5%  positive  78.1%
+   365d: n= 415  median +121.0%  positive 100.0%
+0-10% below realized: 211 days
+    30d: n= 208  median   -4.1%  positive  41.8%
+    90d: n= 208  median   -8.7%  positive  37.0%
+   365d: n= 208  median  +46.3%  positive  97.1%
+0-50% above: 1364 days
+    30d: n=1340  median   +2.4%  positive  56.3%
+    90d: n=1316  median   +3.6%  positive  53.6%
+   365d: n=1100  median  +93.9%  positive  81.5%
+more than 50% above: 3098 days
+    30d: n=3098  median   +2.5%  positive  54.5%
+    90d: n=3062  median   +9.4%  positive  58.4%
+   365d: n=3003  median  +31.1%  positive  56.9%
+deepest MVRV (price/realized) in each bear market: 2015: 0.56, 2019: 0.76, 2020: 0.88, 2022: 0.75
+
+=== L1: Fear & Greed ===
+<=15 extreme: 268 days
+    30d: n= 243  median   +4.4%  positive  66.3%
+    90d: n= 243  median   +1.0%  positive  51.9%
+   365d: n= 163  median  +32.0%  positive  58.3%
+16-25: 499 days
+    30d: n= 497  median   +0.6%  positive  52.5%
+    90d: n= 496  median   -5.9%  positive  43.3%
+   365d: n= 420  median  +29.6%  positive  57.6%
+26-74: 2132 days
+    30d: n=2129  median   +0.7%  positive  51.4%
+    90d: n=2071  median   +4.8%  positive  55.8%
+   365d: n=1952  median  +55.0%  positive  66.0%
+>=75 greed: 331 days
+    30d: n= 331  median   +3.5%  positive  56.2%
+    90d: n= 330  median   +9.6%  positive  58.8%
+   365d: n= 330  median  +17.4%  positive  63.0%
+
+=== L1: DCA variants, $100 a week since 2014 (final value of the bought BTC at today's price, per $ invested) ===
+plain DCA                                                              invested $67,600  value $2,314,929 (cash $0)  x34.24
+Cowen tiers (sell above 0.6)                                           invested $125,300  value $5,114,351 (cash $2,295,938)  x40.82
+tiers, sell only above 0.7                                             invested $125,300  value $5,692,265 (cash $1,461,374)  x45.43
+tiers, no selling                                                      invested $125,300  value $6,427,491 (cash $0)  x51.30
+Cowen tiers, bear regime spread x0.5 + catch-up when regime turns      invested $125,300  value $5,089,965 (cash $2,285,460)  x40.62
+
+=== L2: daily technical direction (trackRecord formula), 7-day horizon ===
+baseline: price higher after 7 days on 53.9% of 5084 days
+|score| >= 0.15:  bull  57.8% of 2661   bear  50.5% of 1478
+   with weekly veto (only with regime):  bull  57.3% of 2576   bear  50.0% of 1245
+   against the regime (vetoed cases):     bull  71.8% of 85   bear  53.2% of 233
+|score| >= 0.3:  bull  58.5% of 2171   bear  49.0% of 909
+   with weekly veto (only with regime):  bull  58.1% of 2091   bear  48.6% of 872
+   against the regime (vetoed cases):     bull  70.0% of 80   bear  56.8% of 37
+|score| >= 0.5:  bull  61.4% of 1770   bear  49.7% of 735
+   with weekly veto (only with regime):  bull  61.0% of 1703   bear  49.4% of 699
+   against the regime (vetoed cases):     bull  70.1% of 67   bear  55.6% of 36
+regime alone as the daily direction:  bull  56.2% of 2885   bear  39.3% of 428
+baseline inside the bear regime: price higher after 7 days  60.7% of 428
