@@ -91,12 +91,12 @@
         A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null,
         A === 'BTC' ? siteData('risk_onchain') : null, A === 'BTC' ? siteData('gold') : null, A === 'BTC' ? siteRaw('breadth') : null,
         A === 'BTC' ? siteRaw('macro_calendar') : null, A === 'BTC' ? siteData('cpi') : null, A === 'BTC' ? siteData('fed_funds') : null, A === 'BTC' ? siteData('mx_unrate') : null, A === 'BTC' ? siteRaw('alerts/weekly') : null]);
-      // Binance futures blocked (e.g. the GitHub runner of the daily e-mail): use OKX data in the same field names, written by
-      // scripts/alerts_run.py to data/alerts/futures.json (OKX sends no CORS headers, so the browser cannot read it directly)
+      // Binance futures blocked (e.g. the GitHub runner of the daily e-mail): use Gate.io data in the same field names, written by
+      // scripts/alerts_run.py to data/alerts/futures.json (Gate.io sends no CORS headers, so the browser cannot read it directly)
       let futSrc = 'Binance';
       if (A === 'BTC' && !prem && !fund) {
         const fx = await safe(siteRaw('alerts/futures'));
-        if (fx && fx.at && Date.now() - fx.at < 3 * 3600e3) { prem = fx.prem; fund = fx.fund; oi1 = fx.oi1; oi4 = fx.oi4; lsr = fx.lsr; taker = fx.taker; futSrc = 'OKX'; }
+        if (fx && fx.at && Date.now() - fx.at < 3 * 3600e3) { prem = fx.prem; fund = fx.fund; oi1 = fx.oi1; oi4 = fx.oi4; lsr = fx.lsr; taker = fx.taker; futSrc = fx.src || 'Gate.io'; }
       }
       if (!cm) delete cmCache[A];
       return { A, sym, futSrc, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly, at: new Date() };

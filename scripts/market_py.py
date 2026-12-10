@@ -248,30 +248,25 @@ def hourly():
             "ev": (("CHoCH" if lastev in ev["choch"] else "BOS"), lastev[1], i - lastev[0]) if lastev else None}
 
 
-def okx_futures():
-    """Futures data from OKX in Binance's field names (Binance fapi answers HTTP 451 to GitHub's runners; OKX answers but
-    sends no CORS headers, so the browser cannot read it directly). Written by alerts_run.py to data/alerts/futures.json,
-    which snapshot.js uses when Binance futures does not answer. Moshe 2026-12-10."""
+def gate_futures():
+    """Futures data from Gate.io in Binance's field names (Binance fapi answers HTTP 451 to GitHub's runners; Bybit and OKX
+    refuse them too). Written by alerts_run.py to data/alerts/futures.json, which snapshot.js uses when Binance futures does
+    not answer (Gate.io sends no CORS headers for the browser). Moshe 2026-12-10."""
     def g(path):
-        with urllib.request.urlopen("https://www.okx.com" + path, timeout=20) as r:
-            j = json.loads(r.read())
-        if j.get("code") != "0":
-            raise RuntimeError(j)
-        return j["data"]
-    now = g("/api/v5/public/funding-rate?instId=BTC-USDT-SWAP")[0]
-    hist = g("/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=100")
-    oi = sorted(g("/api/v5/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1H"), key=lambda x: int(x[0]))
-    ls = sorted(g("/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H"), key=lambda x: int(x[0]))
-    tk = sorted(g("/api/v5/rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1H"), key=lambda x: int(x[0]))
-    oi1 = [{"timestamp": int(x[0]), "sumOpenInterestValue": x[1]} for x in oi[-30:]]
-    oi4 = [{"timestamp": int(x[0]), "sumOpenInterestValue": x[1]} for x in oi[::-1][::4][::-1][-60:]]
-    return {"src": "OKX", "at": int(time.time() * 1000),
-            "prem": {"lastFundingRate": now["fundingRate"], "nextFundingTime": now.get("fundingTime")},
-            "fund": [{"fundingRate": x["fundingRate"], "fundingTime": int(x["fundingTime"])} for x in sorted(hist, key=lambda x: int(x["fundingTime"]))],
-            "oi1": oi1, "oi4": oi4,
-            "lsr": [{"timestamp": int(x[0]), "longShortRatio": x[1], "longAccount": float(x[1]) / (1 + float(x[1]))} for x in ls[-24:]],
-            "taker": [{"timestamp": int(x[0]), "buySellRatio": float(x[2]) / float(x[1]) if float(x[1]) else 1, "buyVol": x[2], "sellVol": x[1]} for x in tk[-24:]]}
-
+        with urllib.request.urlopen("https://api.gateio.ws/api/v4/futures/usdt/" + path, timeout=20) as r:
+            return json.loads(r.read())
+    c = g("contracts/BTC_USDT")
+    hist = g("funding_rate?contract=BTC_USDT&limit=100")
+    s1 = g("contract_stats?contract=BTC_USDT&interval=1h&limit=30")
+    s4 = g("contract_stats?contract=BTC_USDT&interval=4h&limit=60")
+    oiv = lambda x: x.get("open_interest_usd") or x["open_interest"] * x.get("mark_price", 0) * float(c.get("quanto_multiplier", 0.0001))  # noqa: E731
+    return {"src": "Gate.io", "at": int(time.time() * 1000),
+            "prem": {"lastFundingRate": c.get("funding_rate_indicative") or c.get("funding_rate")},
+            "fund": [{"fundingRate": x["r"], "fundingTime": int(x["t"]) * 1000} for x in sorted(hist, key=lambda x: x["t"])],
+            "oi1": [{"timestamp": x["time"] * 1000, "sumOpenInterestValue": oiv(x)} for x in s1],
+            "oi4": [{"timestamp": x["time"] * 1000, "sumOpenInterestValue": oiv(x)} for x in s4],
+            "lsr": [{"timestamp": x["time"] * 1000, "longShortRatio": x["lsr_account"], "longAccount": x["lsr_account"] / (1 + x["lsr_account"])} for x in s1[-24:]],
+            "taker": [{"timestamp": x["time"] * 1000, "buySellRatio": x["lsr_taker"]} for x in s1[-24:]]}
 
 if __name__ == "__main__":
-    print(json.dumps({"okx": {k: (v[-2:] if isinstance(v, list) else v) for k, v in okx_futures().items()}, "hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))
+    print(json.dumps({"gate": {k: (v[-2:] if isinstance(v, list) else v) for k, v in gate_futures().items()}, "hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))
