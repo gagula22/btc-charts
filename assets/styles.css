@@ -1003,3 +1003,12 @@ a.seg { text-decoration: none; }
 .lm-box.up { background: #e8f7f3; border: 1px solid #b6e3d6; } .lm-box.dn { background: #fdecee; border: 1px solid #f5c2c7; }
 .lm-plot { min-height: 460px; } .lm-intro, .lm-read p { line-height: 1.7; } .lm-read p { background: #f6f7f9; border-radius: 8px; padding: 8px 12px; }
 .lh-maplink { display: block; margin-top: 8px; font-weight: 700; color: #9a3412; text-decoration: none; } .lh-maplink:hover { text-decoration: underline; }
+/* liquidation map v2: tooltips, explanations, long/short panel (v151) */
+.lm-wrap { position: relative; }
+.lm-tt { position: absolute; z-index: 30; background: #fff; border: 1px solid #c9cfdc; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.15); padding: 8px 11px; font-size: 12.5px; line-height: 1.65; pointer-events: none; direction: rtl; text-align: right; }
+.lm-tt-h { font-size: 13.5px; } .lm-tt .up { color: #089981; } .lm-tt .dn { color: #F23645; }
+.lm-tt-ex { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0; } .lm-tt-ex i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-inline-end: 4px; vertical-align: middle; }
+.lm-help { margin: 10px 0 16px; background: #fafbfc; border: 1px solid #e5e7eb; border-radius: 10px; padding: 6px 14px; line-height: 1.75; }
+.lm-help summary { font-weight: 700; cursor: pointer; padding: 4px 0; }
+.lm-h3 { margin: 22px 0 6px; }
+.lm-final { background: #fde7ef; border-radius: 12px; padding: 8px 16px; margin-top: 14px; line-height: 1.8; } .lm-final h3 { margin: 6px 0; }

@@ -1,87 +1,239 @@
-/* liqmap.js — "Exchange Liquidation Map" in the style Coinglass made popular (Moshe, 2026-12-10, from a post that read it:
- * "$1B in shorts get liquidated by $52,700"). Price on the X axis; bars = estimated liquidation leverage at each price
- * (red = longs below the price, green = shorts above it); lines = the CUMULATIVE amount from the current price outward, so
- * you read "how much gets liquidated if price reaches X". Same model as the liquidation heatmap (assets/liqheat.js:
- * Binance Futures open interest + candles, leverage 10x–100x, a level disappears once price trades through it).
- * Binance only — Coinglass adds OKX and Bybit, so its totals are larger; the SHAPE (where the clusters sit) is what matters.
- * Refreshes every 60 s.
+/* liqmap.js — "Exchange Liquidation Map" + "Long/Short (accounts)" in the style of the two Coinglass panels in the post Moshe
+ * sent (leshka_eth, 10.12.2026: "$1B of shorts wiped by $52.7K", "longs below $47.9K ~$2B", "shorts above $47.9K $18B",
+ * "Dec 4 only 19% bet on a drop → Dec 10 40%"). Built 2026-12-10 after studying the video frame by frame.
+ *
+ * Panel 1 — liquidation map: price on X; stacked bars = estimated liquidation leverage per price and exchange (Binance,
+ *   Bybit, OKX); two cumulative curves from the current price outward (shorts going up, longs going down); automatic
+ *   call-outs like the post; a pop-up on every price: amount per exchange, the running total if price gets there, the
+ *   leverage mix, when and at what price those positions were opened, and when price last traded there.
+ * Panel 2 — long/short accounts: the share of accounts long vs short (Binance or Bybit) with price, every 4 hours for
+ *   30 days; call-outs for the lowest / highest share of shorts and now; a pop-up with the numbers at each point.
+ * Under each panel a "how to read it / what to watch" explanation; at the end a summary of how much would be liquidated
+ * on each side and what that implies. Refreshes every 60 s. Model, not real positions (assets/liqheat.js). Not advice.
  */
 (function () {
   'use strict';
   const he = () => (window.I18N ? window.I18N.lang === 'he' : document.documentElement.lang !== 'en');
   const W = (a, b) => (he() ? a : b);
-  const usd = (v) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(0) + 'M' : '$' + Math.round(v / 1e3) + 'K');
+  const usd = (v) => (v >= 1e9 ? '$' + (v / 1e9).toFixed(v >= 1e10 ? 1 : 2) + 'B' : v >= 1e6 ? '$' + (v / 1e6).toFixed(0) + 'M' : '$' + Math.round(v / 1e3) + 'K');
   const px = (v) => '$' + Math.round(v).toLocaleString('en-US');
-  const RANGES = [['1d', () => W('יום', '1 day')], ['1w', () => W('שבוע', '1 week')], ['1M', () => W('חודש', '1 month')], ['3M', () => W('3 חודשים', '3 months')], ['6M', () => W('6 חודשים', '6 months')]];
+  const pc = (a, b) => (a / b - 1) * 100;
+  const dd = (t) => new Date(t).toLocaleDateString('he-IL', { day: '2-digit', month: '2-digit' });
+  const RANGES = [['1d', () => W('יום', '1 day')], ['1w', () => W('שבוע', '1 week')], ['1M', () => W('חודש', '1 month')], ['3M', () => W('3 חודשים', '3 months')], ['6M', () => W('6 חודשים', '6 months')], ['1Y', () => W('שנה', '1 year')]];
   const SYMS = ['BTCUSDT', 'ETHUSDT', 'SOLUSDT', 'XRPUSDT', 'BNBUSDT', 'DOGEUSDT'];
+  const EXC = { Binance: '#F0B90B', Bybit: '#7EC8E3', OKX: '#F7931A' };
+  const ROUND = [5e6, 1e7, 2.5e7, 5e7, 1e8, 2.5e8, 5e8, 1e9, 2e9, 5e9, 1e10, 2e10, 5e10];
+
+  const HELP_MAP = ['<details class="explain lm-help" open><summary>📖 איך קוראים את מפת החיסולים — ועל מה לשים לב</summary>'
+    + '<p><b>מה זה חיסול:</b> מי שפותח פוזיציה עם מינוף (למשל לונג פי 25) מפסיד את כל הביטחונות שלו אם המחיר זז נגדו בערך 4%. בנקודה הזו הבורסה סוגרת לו את הפוזיציה בכוח, בפקודת שוק. חיסול של לונג = מכירה כפויה; חיסול של שורט = קנייה כפויה.</p>'
+    + '<p><b>מה רואים בגרף:</b></p><ul>'
+    + '<li><b>ציר X (למטה)</b> — המחיר. הקו המקווקו הוא המחיר עכשיו.</li>'
+    + '<li><b>העמודות</b> — כמה כסף ממונף משוער יחוסל בדיוק במחיר הזה. כל צבע הוא בורסה (Binance צהוב, Bybit תכלת, OKX כתום), והן נערמות זו על זו. משמאל למחיר הנוכחי אלה <b>לונגים</b> (יחוסלו בירידה), מימין — <b>שורטים</b> (יחוסלו בעלייה).</li>'
+    + '<li><b>הקו הירוק</b> — הסכום המצטבר של השורטים מהמחיר הנוכחי והלאה למעלה. <b>הקו האדום</b> — הסכום המצטבר של הלונגים מהמחיר והלאה למטה. כך קוראים "כמה יחוסל אם המחיר יגיע עד X": גובה הקו ב-X, על הציר הימני.</li>'
+    + '<li><b>המסגרת הצהובה</b> — מהמחיר הנוכחי ועד המחיר שבו יחוסל הסכום העגול הראשון של שורטים (כמו "$1B שורטים יחוסלו עד $52.7K" בסרטון).</li>'
+    + '<li><b>התיבות על הגרף</b> — כמה לונגים מתחת למחיר וכמה שורטים מעליו בסך הכול, בטווח המחירים שבחרת.</li></ul>'
+    + '<p><b>על מה לשים לב:</b></p><ul>'
+    + '<li><b>עמודות גבוהות קרובות למחיר</b> הן "מגנטים": המחיר נוטה להימשך לשם, כי החיסולים שם הם פקודות שוק שמאיצות את התנועה (מפל חיסולים).</li>'
+    + '<li><b>קו מצטבר שמטפס בחדות</b> — אזור שבו תנועה קטנה במחיר תחסל הרבה כסף; שם לצפות לתנועה מהירה.</li>'
+    + '<li><b>איזה צד גדול יותר</b> — הרבה יותר שורטים מעל מאשר לונגים מתחת = סיכון גדול יותר לסחיטת שורטים (קפיצה למעלה), ולהפך.</li>'
+    + '<li><b>אחרי שאשכול "נאכל"</b> הוא נעלם מהמפה; לרוב המחיר מאט או מתהפך כשהדלק בצד אחד נגמר.</li>'
+    + '<li><b>"נתוני" (הטווח):</b> יום/שבוע = פוזיציות טריות, חשוב למסחר קצר. חודש–שנה = פוזיציות ישנות שעדיין פתוחות, לתמונה הגדולה (הסרטון השתמש בשנה).</li></ul>'
+    + '<p><b>חלונית הריחוף:</b> העבר את העכבר על כל מחיר: כמה יחוסל שם בכל בורסה, כמה בסך הכול עד לשם, תמהיל המינוף (100x/50x/25x/10x), מתי נפתחו הפוזיציות ובאיזה מחיר כניסה, ומתי המחיר נסחר שם לאחרונה.</p>'
+    + '<p class="muted"><b>מגבלות:</b> הערכת מודל — הבורסות לא מפרסמות איפה כל פוזיציה תחוסל. המודל לוקח את הגידול ב-Open Interest בכל נר ומניח פיזור מינוף מקובל. הסכומים לא מדויקים; מה שחשוב הוא <b>איפה</b> האשכולות ומה <b>היחס</b> בין הצדדים. לא ייעוץ השקעות.</p></details>',
+  '<details class="explain lm-help"><summary>📖 How to read the liquidation map</summary><p>Bars = estimated leveraged positions liquidated at each price, stacked by exchange; left of the price are longs (liquidated on a drop), right are shorts (on a rise). The green / red curves add them up from the current price outward: read "how much is liquidated if price reaches X" from the curve height at X. Tall bars near price act as magnets; the bigger side is the bigger squeeze risk. A model estimate, not real positions.</p></details>'];
+  const HELP_LS = ['<details class="explain lm-help" open><summary>📖 איך קוראים את הלונג/שורט לפי חשבונות — ועל מה לשים לב</summary>'
+    + '<p><b>מה זה:</b> מכל החשבונות שיש להם פוזיציה פתוחה בחוזה של הבורסה — כמה אחוז בלונג (מהמרים על עלייה) וכמה בשורט (מהמרים על ירידה). מתעדכן כל 4 שעות.</p><ul>'
+    + '<li><b>הקו האדום</b> — אחוז החשבונות בשורט. <b>הקו השחור</b> — המחיר (הציר הימני).</li>'
+    + '<li><b>הסימונים</b> — השפל של אחוז השורטים ב-30 יום ("רק X% הימרו על ירידה"), השיא, והמצב עכשיו — כמו "Dec 4: only 19% bet on a drop → Dec 10: 40%" בסרטון.</li>'
+    + '<li><b>חשוב:</b> זה אחוז <b>החשבונות</b>, לא הכסף. חשבון של $100 שווה כאן לחשבון של מיליון — לכן זה מודד את <b>הקהל</b>, בעיקר סוחרים קטנים.</li></ul>'
+    + '<p><b>על מה לשים לב:</b></p><ul>'
+    + '<li><b>זה אינדיקטור הפוך (קונטרריאני):</b> כשהקהל צפוף בצד אחד, הצד הזה הוא הדלק. הרבה שורטים = הרבה קניות כפויות אם המחיר עולה (סחיטת שורטים); הרבה לונגים = מכירות כפויות אם יורד.</li>'
+    + '<li><b>עלייה חדה באחוז השורטים כשהמחיר לא יורד</b> — הקהל "מאחר" לשורט; לרוב אחריו בא מהלך נגדו.</li>'
+    + '<li><b>עם מפת החיסולים:</b> גם הקהל בשורט וגם הרבה שורטים מעל המחיר במפה = סיכוי גבוה יותר לסחיטה למעלה.</li>'
+    + '<li><b>עם המימון (Funding):</b> הרבה שורטים + מימון שלילי = השורטים גם משלמים כדי להחזיק — לחץ נוסף עליהם.</li>'
+    + '<li><b>Binance מול Bybit:</b> כששתיהן מראות אותה צפיפות, האות חזק יותר.</li></ul>'
+    + '<p class="muted"><b>מגבלות:</b> אין כאן גודל פוזיציות; הסוחרים הגדולים יכולים להיות בצד ההפוך. כלי לקריאת מצב הרוח של הקהל, לא תחזית. לא ייעוץ השקעות.</p></details>',
+  '<details class="explain lm-help"><summary>📖 How to read long/short (accounts)</summary><p>The share of accounts long vs short on the exchange, every 4 hours. It counts accounts, not money, so it measures the crowd. It is contrarian: a crowded side is the fuel for a squeeze against it. Combine with the liquidation map and funding.</p></details>'];
 
   function build(d, spanPct) {
-    const last = d.last, lo = last * (1 - spanPct), hi = last * (1 + spanPct), N = 120, step = (hi - lo) / N;
-    const bins = Array.from({ length: N }, (_, i) => ({ p: lo + (i + 0.5) * step, L: 0, S: 0 }));
-    d.live.forEach((x) => { const b = Math.floor((x.p - lo) / step); if (b < 0 || b >= N) return; if (x.long) bins[b].L += x.amt; else bins[b].S += x.amt; });
-    // cumulative from the price outward: shorts to the right, longs to the left
-    let cs = 0; const cumS = bins.map((b) => { if (b.p < last) return null; cs += b.S; return cs; });
-    let cl = 0; const cumL = new Array(N).fill(null); for (let i = N - 1; i >= 0; i--) { if (bins[i].p > last) continue; cl += bins[i].L; cumL[i] = cl; }
-    return { bins, cumS, cumL, last, totS: cs, totL: cl };
+    const last = d.last, lo = last * (1 - spanPct), hi = last * (1 + spanPct), N = 140, step = (hi - lo) / N;
+    const bins = Array.from({ length: N }, (_, i) => ({ p: lo + (i + 0.5) * step, a: lo + i * step, b: lo + (i + 1) * step, ex: {}, lev: {}, tot: 0, items: [] }));
+    d.live.forEach((x) => {
+      const k = Math.floor((x.p - lo) / step); if (k < 0 || k >= N) return;
+      const b = bins[k]; b.ex[x.ex] = (b.ex[x.ex] || 0) + x.amt; b.lev[x.lev] = (b.lev[x.lev] || 0) + x.amt; b.tot += x.amt; b.items.push(x);
+    });
+    let cs = 0; const cumS = bins.map((b) => { if (b.p < last) return null; cs += b.tot; return cs; });
+    let cl = 0; const cumL = new Array(N).fill(null); for (let i = N - 1; i >= 0; i--) { if (bins[i].p > last) continue; cl += bins[i].tot; cumL[i] = cl; }
+    return { bins, cumS, cumL, last, totS: cs, totL: cl, lo, hi };
   }
-  // "how much is liquidated by price X": the first price where the cumulative amount passes round thresholds
-  function marks(M) {
-    const out = { up: [], dn: [] }, th = (tot) => [0.25, 0.5, 0.75].map((f) => tot * f);
-    th(M.totS).forEach((t) => { const i = M.cumS.findIndex((v) => v != null && v >= t); if (i >= 0) out.up.push([M.bins[i].p, M.cumS[i]]); });
-    th(M.totL).forEach((t) => { let i = -1; for (let k = M.cumL.length - 1; k >= 0; k--) if (M.cumL[k] != null && M.cumL[k] >= t) { i = k; break; } if (i >= 0) out.dn.push([M.bins[i].p, M.cumL[i]]); });
-    return out;
+  function lastTouch(cs, a, b) { for (let i = cs.length - 1; i >= 0; i--) if (cs[i].l <= b && cs[i].h >= a) return cs[i].t; return null; }
+
+  function tipHtml(M, d, i) {
+    const b = M.bins[i], up = b.p > M.last, cum = up ? M.cumS[i] : M.cumL[i], tot = up ? M.totS : M.totL;
+    const exs = d.exs.map((e) => '<span><i style="background:' + EXC[e] + '"></i>' + e + ': <b>' + usd(b.ex[e] || 0) + '</b></span>').join('');
+    const levs = [100, 50, 25, 10].filter((l) => b.lev[l]).map((l) => l + 'x ' + Math.round(b.lev[l] / (b.tot || 1) * 100) + '%').join(' · ');
+    let born = '', entry = '';
+    if (b.items.length) {
+      const ws = b.items.reduce((s, x) => s + x.amt, 0), tAvg = b.items.reduce((s, x) => s + x.t * x.amt, 0) / ws, eAvg = b.items.reduce((s, x) => s + x.ent * x.amt, 0) / ws;
+      const ts = b.items.map((x) => x.t).sort((p, q) => p - q);
+      born = ts.length > 1 ? dd(ts[0]) + '–' + dd(ts[ts.length - 1]) + W(' (בעיקר סביב ', ' (mostly around ') + dd(tAvg) + ')' : dd(ts[0]);
+      entry = px(eAvg);
+    }
+    const touch = lastTouch(d.candles, b.a, b.b), L = [];
+    L.push('<b class="lm-tt-h">' + px(b.a) + '–' + px(b.b) + ' <span class="' + (up ? 'up' : 'dn') + '">(' + (pc(b.p, M.last) >= 0 ? '+' : '') + pc(b.p, M.last).toFixed(1) + '%)</span></b>');
+    if (!b.tot) L.push('<span class="muted">' + W('אין כאן חיסולים משוערים בטווח הנתונים שנבחר.', 'No estimated liquidations here in the chosen data range.') + '</span>');
+    else {
+      L.push(W(up ? '🟩 <b>שורטים</b> יחוסלו כאן אם המחיר יעלה לרמה הזו: ' : '🟥 <b>לונגים</b> יחוסלו כאן אם המחיר ירד לרמה הזו: ', up ? '🟩 <b>Shorts</b> liquidated here if price rises to this level: ' : '🟥 <b>Longs</b> liquidated here if price falls to this level: ') + '<b>' + usd(b.tot) + '</b>');
+      L.push('<div class="lm-tt-ex">' + exs + '</div>');
+      L.push(W('📈 <b>המצטבר עד כאן:</b> אם המחיר יגיע לכאן, יחוסלו בדרך <b>', '📈 <b>Running total:</b> if price gets here, <b>') + usd(cum || 0) + '</b> — ' + Math.round((cum || 0) / (tot || 1) * 100) + W('% מכל ה' + (up ? 'שורטים' : 'לונגים') + ' בטווח המוצג.', '% of all ' + (up ? 'shorts' : 'longs') + ' in view get liquidated on the way.'));
+      if (levs) L.push(W('⚙ <b>תמהיל המינוף:</b> ', '⚙ <b>Leverage mix:</b> ') + levs + W(' — ככל שהמינוף גבוה יותר, הפוזיציות נפתחו קרוב יותר למחיר הזה.', ' — the higher the leverage, the closer to this price they were opened.'));
+      if (born) L.push(W('🕒 <b>מתי נפתחו:</b> ', '🕒 <b>Opened:</b> ') + born + W(', במחיר כניסה ממוצע ', ', average entry ') + entry + '.');
+    }
+    L.push(touch ? W('📍 <b>מה קרה כאן:</b> המחיר נסחר ברמה הזו לאחרונה ב-', '📍 <b>What happened here:</b> price last traded at this level on ') + new Date(touch).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + (up ? W('. מאז הוא מתחתיה — לכן השורטים שנפתחו מאז עדיין "חיים" כאן.', '; it has been below since, so the shorts opened since then still sit here.') : W('. מאז הוא מעליה — לכן הלונגים שנפתחו מאז עדיין "חיים" כאן.', '; it has been above since, so the longs opened since then still sit here.'))
+      : W('📍 <b>מה קרה כאן:</b> המחיר לא נסחר ברמה הזו בכל טווח הנתונים שנבחר.', '📍 <b>What happened here:</b> price did not trade at this level in the chosen data range.'));
+    if (d.okScale && b.ex.OKX) L.push('<span class="muted">' + W('OKX: הערכה לפי היחס בין ה-OI הנוכחי שלה לזה של Binance (אין לה היסטוריית OI שאפשר לקרוא מהדפדפן).', 'OKX: estimated from its current OI relative to Binance (no browser-readable OI history).') + '</span>');
+    return L.join('<br>');
   }
-  // the biggest single clusters (the tall bars) on each side
-  function peaks(M) {
-    const up = M.bins.filter((b) => b.p > M.last).sort((a, b) => b.S - a.S).slice(0, 3), dn = M.bins.filter((b) => b.p < M.last).sort((a, b) => b.L - a.L).slice(0, 3);
-    return { up, dn };
+
+  function callouts(M) {
+    const A = [], sh = [];
+    if (M.totL > 0) { const i = M.cumL.findIndex((v) => v != null); A.push({ x: M.bins[Math.max(0, i)].p, y: M.totL, yref: 'y2', text: W('לונגים מתחת ל-', 'LONGS BELOW ') + px(M.last) + '<br><b>~' + usd(M.totL) + '</b>', bordercolor: '#F23645', ax: 70, ay: -40 }); }
+    const target = ROUND.filter((r) => r <= M.totS * 0.45).pop();
+    if (target) {
+      const i = M.cumS.findIndex((v) => v != null && v >= target);
+      if (i >= 0) {
+        const p = M.bins[i].b;
+        sh.push({ type: 'rect', x0: M.last, x1: p, yref: 'paper', y0: 0, y1: 1, fillcolor: 'rgba(255,193,7,.14)', line: { color: '#FFC107', width: 1.5 } });
+        A.push({ x: p, y: 0.82, yref: 'paper', text: '<b>' + usd(target) + W(' שורטים</b><br>יחוסלו עד ', ' OF SHORTS</b><br>WIPED BY ') + '<b>' + px(p) + '</b> (+' + pc(p, M.last).toFixed(1) + '%)', bordercolor: '#FFC107', ax: 80, ay: 0 });
+      }
+    }
+    if (M.totS > 0) A.push({ x: M.bins[M.cumS.length - 1].p, y: M.totS, yref: 'y2', text: W('שורטים מעל ', 'SHORTS ABOVE ') + px(M.last) + ': <b>' + usd(M.totS) + '</b>', bordercolor: '#089981', ax: -90, ay: -30 });
+    return { A: A.map((a) => Object.assign({ xref: 'x', showarrow: true, arrowhead: 2, arrowcolor: a.bordercolor, bgcolor: 'rgba(255,255,255,.92)', borderwidth: 2, borderpad: 4, font: { size: 12, color: '#131722' } }, a)), sh };
+  }
+
+  async function lsData(sym, ex) {
+    const get = async (u) => { const r = await fetch(u, { cache: 'no-store' }); if (!r.ok) throw new Error(r.status); return r.json(); };
+    if (ex === 'Bybit') {
+      const [j, k] = await Promise.all([get('https://api.bybit.com/v5/market/account-ratio?category=linear&symbol=' + sym + '&period=4h&limit=180'), get('https://api.bybit.com/v5/market/kline?category=linear&symbol=' + sym + '&interval=240&limit=180')]);
+      const pr = new Map((k.result.list || []).map((x) => [+x[0], +x[4]]));
+      return (j.result.list || []).map((x) => ({ t: +x.timestamp, long: +x.buyRatio, short: +x.sellRatio, p: pr.get(+x.timestamp) || pr.get(+x.timestamp - 14400000) })).sort((a, b) => a.t - b.t);
+    }
+    const [j, k] = await Promise.all([get('https://fapi.binance.com/futures/data/globalLongShortAccountRatio?symbol=' + sym + '&period=4h&limit=180'), get('https://fapi.binance.com/fapi/v1/klines?symbol=' + sym + '&interval=4h&limit=180')]);
+    const pr = new Map(k.map((x) => [+x[0], +x[4]]));
+    return j.map((x) => ({ t: +x.timestamp, long: +x.longAccount, short: +x.shortAccount, p: pr.get(+x.timestamp) || pr.get(+x.timestamp - 14400000) })).sort((a, b) => a.t - b.t);
   }
 
   function mount(box) {
-    let sym = 'BTCUSDT', range = '1w', span = 0.15, seq = 0;
-    try { sym = localStorage.getItem('lm-sym') || sym; range = localStorage.getItem('lm-range') || range; span = +localStorage.getItem('lm-span') || span; } catch (_) { /* ignore */ }
-    box.innerHTML = '<div class="lm-bar"></div><div class="lm-sum"></div><div class="lm-plot"></div><div class="lm-read"></div><p class="muted lq-note lm-note"></p>';
-    const bar = box.querySelector('.lm-bar'), sum = box.querySelector('.lm-sum'), plot = box.querySelector('.lm-plot'), read = box.querySelector('.lm-read');
+    let sym = 'BTCUSDT', range = '1w', span = 0.15, lsEx = 'Binance', seq = 0, lastD = null, lastM = null, LS = null;
+    try { sym = localStorage.getItem('lm-sym') || sym; range = localStorage.getItem('lm-range') || range; span = +localStorage.getItem('lm-span') || span; lsEx = localStorage.getItem('lm-lsex') || lsEx; } catch (_) { /* ignore */ }
+    const hi = he() ? 0 : 1;
+    box.innerHTML = '<div class="lm-bar"></div><div class="lm-sum"></div><div class="lm-wrap"><div class="lm-plot"></div><div class="lm-tt" hidden></div></div><div class="lm-read"></div>' + HELP_MAP[hi]
+      + '<h3 class="lm-h3"></h3><div class="lm-bar lm-bar2"></div><div class="lm-wrap"><div class="lm-plot2"></div><div class="lm-tt" hidden></div></div><div class="lm-read2"></div>' + HELP_LS[hi]
+      + '<div class="lm-final"></div><p class="muted lq-note lm-note"></p>';
+    const $ = (c) => box.querySelector(c), bar = $('.lm-bar'), plot = $('.lm-plot'), plot2 = $('.lm-plot2'), tts = box.querySelectorAll('.lm-tt');
     const sel = (opts, v, f) => { const s = document.createElement('select'); s.className = 'cp-range'; opts.forEach(([k, n]) => { const o = document.createElement('option'); o.value = k; o.textContent = typeof n === 'function' ? n() : n; s.append(o); }); s.value = String(v); s.onchange = () => f(s.value); return s; };
     const lab = (t, el) => { const l = document.createElement('label'); l.className = 'lm-lab'; l.append(t + ' ', el); return l; };
     const st = document.createElement('span'); st.className = 'lq-status';
-    bar.append(lab(W('מטבע', 'Pair'), sel(SYMS.map((x) => [x, x.replace('USDT', '/USDT')]), sym, (v) => { sym = v; save(); draw(); })),
+    bar.append(lab(W('מטבע', 'Pair'), sel(SYMS.map((x) => [x, x.replace('USDT', '/USDT')]), sym, (v) => { sym = v; save(); draw(); drawLS(); })),
       lab(W('נתוני', 'Data of'), sel(RANGES, range, (v) => { range = v; save(); draw(); })),
-      lab(W('טווח מחירים', 'Price span'), sel([['0.05', '±5%'], ['0.1', '±10%'], ['0.15', '±15%'], ['0.25', '±25%'], ['0.4', '±40%']], span, (v) => { span = +v; save(); draw(); })), st);
-    function save() { try { localStorage.setItem('lm-sym', sym); localStorage.setItem('lm-range', range); localStorage.setItem('lm-span', span); } catch (_) { /* ignore */ } }
+      lab(W('טווח מחירים', 'Price span'), sel([['0.05', '±5%'], ['0.1', '±10%'], ['0.15', '±15%'], ['0.25', '±25%'], ['0.4', '±40%'], ['0.6', '±60%']], span, (v) => { span = +v; save(); draw(); })), st);
+    $('.lm-bar2').append(lab(W('בורסה', 'Exchange'), sel([['Binance', 'Binance'], ['Bybit', 'Bybit']], lsEx, (v) => { lsEx = v; save(); drawLS(); })));
+    $('.lm-h3').textContent = W('👥 לונג/שורט לפי חשבונות (Long/Short Accounts) — מי מהמר על מה, כל 4 שעות, 30 יום', '👥 Long/Short (accounts) — who bets on what, every 4 hours, 30 days');
+    function save() { try { localStorage.setItem('lm-sym', sym); localStorage.setItem('lm-range', range); localStorage.setItem('lm-span', span); localStorage.setItem('lm-lsex', lsEx); } catch (_) { /* ignore */ } }
+    const showTip = (tt, ev, html) => {
+      tt.innerHTML = html; tt.hidden = false; const host = tt.parentNode.getBoundingClientRect(), w = Math.min(360, host.width - 16);
+      tt.style.width = w + 'px'; let x = ev.clientX - host.left + 14; if (x + w > host.width) x = ev.clientX - host.left - w - 14; tt.style.left = Math.max(4, x) + 'px'; tt.style.top = Math.max(4, ev.clientY - host.top - 20) + 'px';
+    };
+
     async function draw() {
       const my = ++seq; st.textContent = W('טוען…', 'Loading…');
       try {
         const d = await window.LiqHeat.mapData(sym, range); if (my !== seq) return;
-        const M = build(d, span), mk = marks(M), pk = peaks(M);
-        const x = M.bins.map((b) => b.p);
-        window.Plotly.react(plot, [
-          { type: 'bar', x, y: M.bins.map((b) => (b.p < M.last ? b.L : 0)), name: W('לונגים (יחוסלו בירידה)', 'Longs (liquidated on a drop)'), marker: { color: '#F23645' }, hovertemplate: '%{x:$,.0f}<br>' + W('לונגים', 'Longs') + ' %{y:$,.3s}<extra></extra>' },
-          { type: 'bar', x, y: M.bins.map((b) => (b.p > M.last ? b.S : 0)), name: W('שורטים (יחוסלו בעלייה)', 'Shorts (liquidated on a rise)'), marker: { color: '#089981' }, hovertemplate: '%{x:$,.0f}<br>' + W('שורטים', 'Shorts') + ' %{y:$,.3s}<extra></extra>' },
-          { type: 'scatter', mode: 'lines', x, y: M.cumL, yaxis: 'y2', name: W('מצטבר — לונגים', 'Cumulative longs'), line: { color: '#F23645', width: 2.5 }, fill: 'tozeroy', fillcolor: 'rgba(242,54,69,.08)', hovertemplate: W('עד ', 'down to ') + '%{x:$,.0f}: %{y:$,.3s}<extra></extra>' },
-          { type: 'scatter', mode: 'lines', x, y: M.cumS, yaxis: 'y2', name: W('מצטבר — שורטים', 'Cumulative shorts'), line: { color: '#089981', width: 2.5 }, fill: 'tozeroy', fillcolor: 'rgba(8,153,129,.08)', hovertemplate: W('עד ', 'up to ') + '%{x:$,.0f}: %{y:$,.3s}<extra></extra>' },
-        ], {
-          height: 460, margin: { l: 60, r: 60, t: 20, b: 50 }, bargap: 0.05, barmode: 'overlay', paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x unified', uirevision: sym + range + span,
-          legend: { orientation: 'h', y: 1.12, x: 0 }, xaxis: { tickformat: '$,.0f', title: W('מחיר', 'Price') },
+        const M = build(d, span), co = callouts(M), x = M.bins.map((b) => b.p); lastD = d; lastM = M;
+        const traces = d.exs.map((e) => ({ type: 'bar', x, y: M.bins.map((b) => b.ex[e] || 0), name: e, marker: { color: EXC[e] }, hoverinfo: 'none' }));
+        traces.push({ type: 'scatter', mode: 'lines', x, y: M.cumS, yaxis: 'y2', name: W('מצטבר — שורטים (למעלה)', 'Cumulative shorts (up)'), line: { color: '#089981', width: 2.5 }, fill: 'tozeroy', fillcolor: 'rgba(8,153,129,.07)', hoverinfo: 'none' });
+        traces.push({ type: 'scatter', mode: 'lines', x, y: M.cumL, yaxis: 'y2', name: W('מצטבר — לונגים (למטה)', 'Cumulative longs (down)'), line: { color: '#F23645', width: 2.5 }, fill: 'tozeroy', fillcolor: 'rgba(242,54,69,.07)', hoverinfo: 'none' });
+        window.Plotly.react(plot, traces, {
+          height: 500, margin: { l: 60, r: 64, t: 30, b: 50 }, bargap: 0.08, barmode: 'stack', paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x', uirevision: sym + range + span,
+          legend: { orientation: 'h', y: 1.1, x: 0 }, xaxis: { tickformat: '$,.0f', title: W('מחיר', 'Price'), showspikes: true, spikemode: 'across', spikecolor: '#9598a1', spikethickness: 1 },
           yaxis: { title: W('מינוף לחיסול בכל מחיר', 'Liquidation leverage per price'), tickformat: '$,.2s', gridcolor: '#eef0f4' },
           yaxis2: { overlaying: 'y', side: 'right', tickformat: '$,.2s', title: W('מצטבר', 'Cumulative'), showgrid: false },
-          shapes: [{ type: 'line', x0: M.last, x1: M.last, yref: 'paper', y0: 0, y1: 1, line: { color: '#131722', width: 1.5, dash: 'dot' } }],
-          annotations: [{ x: M.last, yref: 'paper', y: 1, text: W('מחיר עכשיו ', 'Price now ') + px(M.last), showarrow: false, yanchor: 'bottom', font: { size: 11 } }],
+          shapes: [{ type: 'line', x0: M.last, x1: M.last, yref: 'paper', y0: 0, y1: 1, line: { color: '#131722', width: 1.5, dash: 'dot' } }].concat(co.sh),
+          annotations: [{ x: M.last, yref: 'paper', y: 1.02, text: W('מחיר עכשיו ', 'Current price ') + px(M.last), showarrow: false, yanchor: 'bottom', font: { size: 11 } }].concat(co.A),
         }, { displaylogo: false, responsive: true });
-        sum.innerHTML = '<div class="lm-box up"><b>' + W('🟩 שורטים שיחוסלו בעלייה', '🟩 Shorts liquidated on a rise') + '</b>' + mk.up.map(([p, v]) => '<div>' + W('עד ', 'by ') + '<b>' + px(p) + '</b> (' + ((p / M.last - 1) * 100).toFixed(1) + '%): <b>' + usd(v) + '</b></div>').join('') + '<div class="muted">' + W('סה״כ בטווח המוצג: ', 'Total in view: ') + usd(M.totS) + '</div></div>'
-          + '<div class="lm-box dn"><b>' + W('🟥 לונגים שיחוסלו בירידה', '🟥 Longs liquidated on a drop') + '</b>' + mk.dn.map(([p, v]) => '<div>' + W('עד ', 'by ') + '<b>' + px(p) + '</b> (' + ((p / M.last - 1) * 100).toFixed(1) + '%): <b>' + usd(v) + '</b></div>').join('') + '<div class="muted">' + W('סה״כ בטווח המוצג: ', 'Total in view: ') + usd(M.totL) + '</div></div>';
+        if (!plot.dataset.bound) {
+          plot.dataset.bound = '1';
+          plot.on('plotly_hover', (e) => { const i = e.points && e.points[0] ? e.points[0].pointIndex : -1; if (i >= 0 && lastM) showTip(tts[0], e.event, tipHtml(lastM, lastD, i)); });
+          plot.on('plotly_unhover', () => { tts[0].hidden = true; });
+        }
+        const marks = (cum, tot, dir) => [0.25, 0.5, 0.75, 1].map((f) => { const t = tot * f; let i = -1; if (dir > 0) i = cum.findIndex((v) => v != null && v >= t); else for (let k = cum.length - 1; k >= 0; k--) if (cum[k] != null && cum[k] >= t) { i = k; break; } return i >= 0 ? [M.bins[i].p, cum[i]] : null; }).filter(Boolean);
+        const row = ([p, v]) => '<div>' + W('עד ', 'by ') + '<b>' + px(p) + '</b> (' + (pc(p, M.last) >= 0 ? '+' : '') + pc(p, M.last).toFixed(1) + '%): <b>' + usd(v) + '</b></div>';
+        $('.lm-sum').innerHTML = '<div class="lm-box up"><b>' + W('🟩 שורטים שיחוסלו בעלייה', '🟩 Shorts liquidated on a rise') + '</b>' + marks(M.cumS, M.totS, 1).map(row).join('') + '</div>'
+          + '<div class="lm-box dn"><b>' + W('🟥 לונגים שיחוסלו בירידה', '🟥 Longs liquidated on a drop') + '</b>' + marks(M.cumL, M.totL, -1).map(row).join('') + '</div>';
         const side = M.totS > M.totL * 1.3 ? 1 : M.totL > M.totS * 1.3 ? -1 : 0;
-        read.innerHTML = '<p><b>' + W('מה זה אומר עכשיו: ', 'What it says now: ') + '</b>' + (side > 0
-          ? W(`יש יותר "דלק" מעל המחיר (${usd(M.totS)} שורטים) מאשר מתחתיו (${usd(M.totL)} לונגים). המחיר נוטה לנוע לכיוון הנזילות, ולכן הסיכון לסחיטת שורטים (קפיצה חדה למעלה) גבוה יותר. האזורים הבולטים למעלה: ${pk.up.map((b) => px(b.p)).join(', ')}.`, `More fuel above (${usd(M.totS)} shorts) than below (${usd(M.totL)} longs): a short squeeze is the bigger risk. Clusters above: ${pk.up.map((b) => px(b.p)).join(', ')}.`)
-          : side < 0 ? W(`יש יותר "דלק" מתחת למחיר (${usd(M.totL)} לונגים) מאשר מעליו (${usd(M.totS)} שורטים). הסיכון לניעור לונגים (ירידה חדה) גבוה יותר. האזורים הבולטים למטה: ${pk.dn.map((b) => px(b.p)).join(', ')}.`, `More fuel below (${usd(M.totL)} longs) than above (${usd(M.totS)} shorts): a long flush is the bigger risk. Clusters below: ${pk.dn.map((b) => px(b.p)).join(', ')}.`)
-            : W(`הדלק מאוזן: ${usd(M.totS)} שורטים מעל מול ${usd(M.totL)} לונגים מתחת — שני הצדדים ממונפים, ואפשר לצפות לתנועה חדה לשני הכיוונים (סחיטה לצד אחד ואז לשני).`, `Balanced: ${usd(M.totS)} shorts above vs ${usd(M.totL)} longs below — both sides are leveraged.`))
-          + '</p>';
-        box.querySelector('.lm-note').textContent = W('הערכת מודל ולא נתון אמיתי: מבוסס על ה-Open Interest והנרות של Binance Futures בלבד (מינוף 10x–100x; רמה נמחקת כשהמחיר עובר דרכה). Coinglass מוסיפה גם OKX ו-Bybit, ולכן הסכומים שלה גדולים יותר — מה שחשוב הוא איפה נמצאים האשכולות. מתעדכן כל 60 שניות. לא ייעוץ השקעות.',
-          'Model estimate, not real data: Binance Futures open interest and candles only (10x–100x; a level disappears once price trades through it). Coinglass adds OKX and Bybit, so its totals are larger — what matters is where the clusters sit. Updates every 60 s. Not investment advice.');
-        st.textContent = W('עודכן ', 'Updated ') + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
-      } catch (e) { if (my === seq) st.textContent = W('לא ניתן לטעון נתונים מ-Binance כרגע', 'Could not load Binance data right now'); console.warn('liqmap', e); }
+        const big = (up) => M.bins.filter((b) => (up ? b.p > M.last : b.p < M.last)).sort((a, b) => b.tot - a.tot).slice(0, 3).map((b) => px(b.p) + ' (' + usd(b.tot) + ')').join(', ');
+        $('.lm-read').innerHTML = '<p><b>' + W('מה זה אומר עכשיו: ', 'What it says now: ') + '</b>' + (side > 0
+          ? W(`יש יותר "דלק" מעל המחיר (${usd(M.totS)} שורטים) מאשר מתחתיו (${usd(M.totL)} לונגים). המחיר נוטה לנוע לכיוון הנזילות, ולכן הסיכון לסחיטת שורטים — קפיצה חדה למעלה — גדול יותר. האשכולות הגדולים למעלה: ${big(true)}.`, `More fuel above (${usd(M.totS)} shorts) than below (${usd(M.totL)} longs): a short squeeze is the bigger risk. Biggest clusters above: ${big(true)}.`)
+          : side < 0 ? W(`יש יותר "דלק" מתחת למחיר (${usd(M.totL)} לונגים) מאשר מעליו (${usd(M.totS)} שורטים). הסיכון לניעור לונגים — ירידה חדה — גדול יותר. האשכולות הגדולים למטה: ${big(false)}.`, `More fuel below (${usd(M.totL)} longs) than above (${usd(M.totS)} shorts): a long flush is the bigger risk. Biggest clusters below: ${big(false)}.`)
+            : W(`הדלק מאוזן: ${usd(M.totS)} שורטים מעל מול ${usd(M.totL)} לונגים מתחת — שני הצדדים ממונפים, ואפשר לצפות לתנועה חדה לשני הכיוונים. האשכולות הגדולים: למעלה ${big(true)}; למטה ${big(false)}.`, `Balanced: both sides are leveraged. Clusters above ${big(true)}; below ${big(false)}.`))
+          + W(' <span class="muted">העבר את העכבר על כל מחיר בגרף כדי לראות מה יש בו.</span>', ' <span class="muted">Hover any price for details.</span>') + '</p>';
+        st.textContent = W('עודכן ', 'Updated ') + new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', second: '2-digit' }) + ' · ' + d.exs.join(' + ');
+        final();
+      } catch (e) { if (my === seq) st.textContent = W('לא ניתן לטעון נתונים כרגע', 'Could not load data right now'); console.warn('liqmap', e); }
     }
-    draw(); setInterval(() => { if (!document.hidden) draw(); }, 60000);
+
+    async function drawLS() {
+      try {
+        const a = (await lsData(sym, lsEx)).filter((x) => x.short > 0); if (!a.length) return; LS = a;
+        const sp = a.map((x) => x.short * 100), mn = a.reduce((m, x) => (x.short < m.short ? x : m), a[0]), mx = a.reduce((m, x) => (x.short > m.short ? x : m), a[0]), now = a[a.length - 1];
+        const ann = [[mn, W('רק ', 'ONLY ') + Math.round(mn.short * 100) + W('% הימרו על ירידה', '% BET ON A DROP'), '#089981'], [now, W('עכשיו: ', 'NOW: ') + Math.round(now.short * 100) + W('% מהמרים על ירידה', '% BET ON A DROP'), '#F23645']];
+        if (mx !== now && mx !== mn) ann.push([mx, W('שיא: ', 'PEAK: ') + Math.round(mx.short * 100) + W('% על ירידה', '% on a drop'), '#b45309']);
+        window.Plotly.react(plot2, [
+          { type: 'scatter', mode: 'lines', x: a.map((x) => new Date(x.t)), y: sp, name: W('% חשבונות בשורט', '% of accounts short'), line: { color: '#F23645', width: 2 }, fill: 'tozeroy', fillcolor: 'rgba(242,54,69,.10)', hoverinfo: 'none' },
+          { type: 'scatter', mode: 'lines', x: a.map((x) => new Date(x.t)), y: a.map((x) => x.p), yaxis: 'y2', name: W('מחיר', 'Price'), line: { color: '#131722', width: 1.5 }, hoverinfo: 'none' },
+        ], {
+          height: 320, margin: { l: 55, r: 64, t: 20, b: 40 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x', legend: { orientation: 'h', y: 1.12, x: 0 },
+          xaxis: { showspikes: true, spikemode: 'across', spikecolor: '#9598a1', spikethickness: 1 },
+          yaxis: { title: W('% בשורט', '% short'), ticksuffix: '%', gridcolor: '#eef0f4' }, yaxis2: { overlaying: 'y', side: 'right', tickformat: '$,.0f', showgrid: false },
+          annotations: ann.map(([p, t, c], k) => ({ x: new Date(p.t), y: p.short * 100, text: '<b>' + dd(p.t) + '</b><br>' + t, showarrow: true, arrowhead: 2, arrowcolor: c, bordercolor: c, borderwidth: 2, bgcolor: 'rgba(255,255,255,.92)', font: { size: 11 }, ax: k === 1 ? -60 : 50, ay: -45 })),
+        }, { displaylogo: false, responsive: true });
+        if (!plot2.dataset.bound) {
+          plot2.dataset.bound = '1';
+          plot2.on('plotly_hover', (e) => {
+            const i = e.points && e.points[0] ? e.points[0].pointIndex : -1; if (i < 0 || !LS || !LS[i]) return; const x = LS[i], y = LS[Math.max(0, i - 6)];
+            showTip(tts[1], e.event, '<b class="lm-tt-h">' + new Date(x.t).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</b><br>'
+              + W('מחיר: ', 'Price: ') + '<b>' + (x.p ? px(x.p) : '—') + '</b><br>' + W('🟩 חשבונות בלונג: ', '🟩 Accounts long: ') + '<b>' + (x.long * 100).toFixed(1) + '%</b> · ' + W('🟥 בשורט: ', '🟥 short: ') + '<b>' + (x.short * 100).toFixed(1) + '%</b><br>'
+              + W('יחס לונג/שורט: ', 'Long/short ratio: ') + '<b>' + (x.long / x.short).toFixed(2) + '</b><br>' + W('שינוי ב-24 שעות: ', '24 h change: ') + ((x.short - y.short) * 100 >= 0 ? '+' : '') + ((x.short - y.short) * 100).toFixed(1) + W(' נקודות בשורטים', ' pts short')
+              + '<br><span class="muted">' + W('זה אחוז החשבונות, לא הכסף: הרבה חשבונות קטנים בשורט = הקהל מהמר על ירידה.', 'Share of accounts, not money: many small accounts short = the crowd bets on a drop.') + '</span>');
+          });
+          plot2.on('plotly_unhover', () => { tts[1].hidden = true; });
+        }
+        const ch = (now.short - a[Math.max(0, a.length - 37)].short) * 100;
+        $('.lm-read2').innerHTML = '<p><b>' + W('מה זה אומר עכשיו: ', 'What it says now: ') + '</b>' + W(`${Math.round(now.short * 100)}% מהחשבונות ב-${lsEx} בשורט (${ch >= 0 ? '+' : ''}${ch.toFixed(0)} נקודות ב-6 הימים האחרונים). השפל ב-30 יום: ${Math.round(mn.short * 100)}% ב-${dd(mn.t)}, השיא: ${Math.round(mx.short * 100)}% ב-${dd(mx.t)}. `, `${Math.round(now.short * 100)}% of ${lsEx} accounts are short (${ch >= 0 ? '+' : ''}${ch.toFixed(0)} pts in 6 days). `)
+          + (now.short >= 0.38 ? W('הרבה חשבונות קטנים מהמרים על ירידה — סימן "נגדי": כשהקהל צפוף בשורט, השורטים הם הדלק לסחיטה כלפי מעלה (ראה את מפת החיסולים למעלה).', 'Many small accounts bet on a drop — contrarian: crowded shorts are fuel for a squeeze up.')
+            : now.short <= 0.25 ? W('מעט מאוד חשבונות בשורט — הקהל צפוף בלונג. זה הדלק לניעור כלפי מטה.', 'Very few accounts short — the crowd is crowded long: fuel for a flush down.')
+              : W('אין צפיפות קיצונית לאף צד.', 'No extreme crowding either way.')) + '</p>';
+        final();
+      } catch (e) { console.warn('liqmap ls', e); }
+    }
+
+    function final() {
+      if (!lastM) return; const M = lastM, now = LS && LS[LS.length - 1], ratio = M.totS / (M.totL || 1);
+      $('.lm-final').innerHTML = '<h3>' + W('🧾 הסיכום', '🧾 Summary') + '</h3><ul>'
+        + '<li>' + W('אם המחיר יעלה עד ', 'If price rises to ') + '<b>' + px(M.hi) + '</b> (+' + Math.round(span * 100) + '%): ' + W('יחוסלו כ-', 'about ') + '<b>' + usd(M.totS) + W('</b> של שורטים.', '</b> of shorts get liquidated.') + '</li>'
+        + '<li>' + W('אם המחיר ירד עד ', 'If price falls to ') + '<b>' + px(M.lo) + '</b> (−' + Math.round(span * 100) + '%): ' + W('יחוסלו כ-', 'about ') + '<b>' + usd(M.totL) + W('</b> של לונגים.', '</b> of longs get liquidated.') + '</li>'
+        + '<li>' + W('היחס: ', 'Ratio: ') + '<b>' + (ratio >= 1 ? ratio.toFixed(1) + W(' דולר שורטים על כל דולר לונגים', ' $ of shorts per $ of longs') : (1 / ratio).toFixed(1) + W(' דולר לונגים על כל דולר שורטים', ' $ of longs per $ of shorts')) + '</b>.</li>'
+        + (now ? '<li>' + W('הקהל: ', 'The crowd: ') + Math.round(now.short * 100) + W('% מהחשבונות בשורט.', '% of accounts short.') + '</li>' : '')
+        + '<li><b>' + W('המשמעות: ', 'Meaning: ') + '</b>' + (ratio > 1.3 && (!now || now.short >= 0.3) ? W('גם המפה וגם הקהל מצביעים על דלק למעלה: מהלך לכיוון אשכולות השורטים סביר יותר לפני ירידה. אחרי ניקוי השורטים, אם לונגים מאוחרים נכנסים — הצד השני הופך לדלק.', 'Map and crowd both point to fuel above: a move into the short clusters is likelier first; once cleared and late longs pile in, the other side becomes the fuel.')
+          : ratio < 0.77 ? W('הדלק מתחת למחיר: הסיכון הגדול הוא ניעור לונגים לכיוון האשכולות למטה.', 'The fuel is below: the bigger risk is a flush into the long clusters.')
+            : W('שני הצדדים ממונפים במידה דומה: צפויות תנועות חדות לשני הכיוונים; לחכות לשבירה ברורה.', 'Both sides similarly leveraged: expect sharp moves both ways; wait for a clear break.')) + '</li></ul>';
+    }
+
+    $('.lm-note').textContent = W('הערכת מודל, לא פוזיציות אמיתיות: מבוסס על ה-Open Interest והנרות של Binance ו-Bybit (OKX — לפי היחס של ה-OI הנוכחי שלה), מינוף 10x–100x; רמה נמחקת כשהמחיר עובר דרכה. הסכומים יכולים להיות שונים מ-Coinglass; מה שחשוב הוא איפה האשכולות. הלונג/שורט הוא אחוז החשבונות (לא הכסף). מתעדכן כל 60 שניות. לא ייעוץ השקעות.',
+      'Model estimate, not real positions: Binance and Bybit open interest and candles (OKX scaled by its current OI), 10x–100x; a level disappears once price trades through it. Totals can differ from Coinglass; what matters is where the clusters are. Long/short is the share of accounts, not money. Updates every 60 s. Not investment advice.');
+    box.addEventListener('mouseleave', () => tts.forEach((t) => { t.hidden = true; }));
+    draw(); drawLS();
+    setInterval(() => { if (!document.hidden) { draw(); drawLS(); } }, 60000);
   }
   window.LiqMap = { mount };
   const start = () => { const b = document.getElementById('lq-map'); if (b && window.Plotly && window.LiqHeat) mount(b); };

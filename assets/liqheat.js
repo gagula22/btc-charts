@@ -12,6 +12,7 @@
 (function () {
   'use strict';
   const F = 'https://fapi.binance.com';
+  const RANGES_ALL = [['1Y', '1d', 365], ['1d', '15m', 96], ['1w', '1h', 168], ['1M', '4h', 180], ['3M', '12h', 180], ['6M', '1d', 180]];
   const RANGES = [
     ['4h', '1m', 240], ['12h', '5m', 144], ['1d', '15m', 96], ['3d', '30m', 144], ['1w', '1h', 168],
     ['2w', '2h', 168], ['1M', '4h', 180], ['3M', '12h', 180], ['6M', '1d', 180]
@@ -37,7 +38,7 @@
   const fmtP = (v) => (v >= 1000 ? v.toLocaleString('en-US', { maximumFractionDigits: 0 }) : v >= 1 ? v.toFixed(3) : v.toPrecision(4));
 
   async function load(sym, rangeKey) {
-    const [, iv, n] = RANGES.find((r) => r[0] === rangeKey);
+    const [, iv, n] = RANGES.find((r) => r[0] === rangeKey) || RANGES_ALL.find((r) => r[0] === rangeKey);
     const per = OI_PERIOD[iv], ivMs = MS[iv], pMs = MS[per];
     const [kl, oi, cur] = await Promise.all([
       getJSON(F + '/fapi/v1/klines?symbol=' + sym + '&interval=' + iv + '&limit=' + n),
@@ -66,6 +67,37 @@
     return c;
   }
 
+  // Bybit USDT perpetual, same shape as load() (Moshe 2026-12-10: the liquidation map shows Binance + Bybit + OKX like Coinglass).
+  // Bybit answers the browser with CORS; its OI history goes back far, 200 points per page.
+  const BYK = { '1m': '1', '5m': '5', '15m': '15', '30m': '30', '1h': '60', '2h': '120', '4h': '240', '12h': '720', '1d': 'D' };
+  const BYOI = { '1m': '5min', '5m': '5min', '15m': '15min', '30m': '30min', '1h': '1h', '2h': '1h', '4h': '4h', '12h': '4h', '1d': '1d' };
+  async function loadBybit(sym, rangeKey) {
+    const [, iv, n] = RANGES_ALL.find((r) => r[0] === rangeKey), ivMs = MS[iv], B = 'https://api.bybit.com/v5/market/';
+    const kj = await getJSON(B + 'kline?category=linear&symbol=' + sym + '&interval=' + BYK[iv] + '&limit=' + Math.min(1000, n));
+    const c = (kj.result.list || []).map((k) => ({ t: +k[0], o: +k[1], h: +k[2], l: +k[3], c: +k[4], qv: +k[6], newPos: null })).sort((a, b) => a.t - b.t);
+    const per = BYOI[iv], from = c[0].t; let pts = [], cur = '';
+    for (let page = 0; page < 6; page++) {
+      const j = await getJSON(B + 'open-interest?category=linear&symbol=' + sym + '&intervalTime=' + per + '&limit=200' + (cur ? '&cursor=' + encodeURIComponent(cur) : '')).catch(() => null);
+      if (!j || !j.result) break;
+      const L = j.result.list || []; pts = pts.concat(L.map((x) => ({ ts: +x.timestamp, v: +(x.singleOpenInterest || x.openInterest) })));
+      cur = j.result.nextPageCursor; if (!cur || !L.length || +L[L.length - 1].timestamp <= from) break;
+    }
+    const px = (ts) => { const k = c.find((x) => x.t + ivMs > ts) || c[c.length - 1]; return k.c; };
+    pts = pts.filter((x) => isFinite(x.v)).map((x) => ({ ts: x.ts, v: x.v * px(x.ts) })).sort((p, q) => p.ts - q.ts);
+    const now = Date.now(), close = (x) => Math.min(x.t + ivMs, now); let j0 = 0;
+    for (let k = 1; k < pts.length; k++) {
+      const a = pts[k - 1], b = pts[k], d = Math.max(0, b.v - a.v), grp = [];
+      while (j0 < c.length && close(c[j0]) <= a.ts) j0++;
+      for (let i = j0; i < c.length && close(c[i]) <= b.ts; i++) grp.push(c[i]);
+      const vol = grp.reduce((s0, x) => s0 + x.qv, 0);
+      grp.forEach((x) => { x.newPos = (x.newPos || 0) + (vol > 0 ? d * x.qv / vol : d / grp.length); });
+    }
+    const has = c.filter((x) => x.newPos != null), qa = has.reduce((s0, x) => s0 + x.qv, 0), na = has.reduce((s0, x) => s0 + x.newPos, 0);
+    const kk = has.length >= 5 && qa > 0 ? na / qa : 0.1;
+    c.forEach((x) => { if (x.newPos == null) x.newPos = x.qv * kk; });
+    return c;
+  }
+
   function model(c) {
     let lo = Infinity, hi = 0; c.forEach((x) => { lo = Math.min(lo, x.l); hi = Math.max(hi, x.h); });
     const pad = (hi - lo) * 0.35 + hi * 0.02; const pMin = Math.max(0, lo - pad), pMax = hi + pad, step = (pMax - pMin) / BINS;
@@ -77,8 +109,8 @@
       levels.forEach((L) => { if (L.dead == null && L.born < i && ((L.long && x.l <= L.p) || (!L.long && x.h >= L.p))) L.dead = i; });
       const entry = (x.h + x.l + x.c) / 3, half = x.newPos / 2;
       LEV.forEach(([lev, w]) => {
-        levels.push({ p: entry * (1 - 1 / lev + MMR), amt: half * w, long: true, born: i, dead: null });
-        levels.push({ p: entry * (1 + 1 / lev - MMR), amt: half * w, long: false, born: i, dead: null });
+        levels.push({ p: entry * (1 - 1 / lev + MMR), amt: half * w, long: true, born: i, dead: null, ent: entry, lev });
+        levels.push({ p: entry * (1 + 1 / lev - MMR), amt: half * w, long: false, born: i, dead: null, ent: entry, lev });
       });
     });
     levels.forEach((L) => {
@@ -228,9 +260,21 @@
   }
   // the Coinglass-style "exchange liquidation map" (assets/liqmap.js): live (not yet hit) levels by price, longs below and
   // shorts above the price, with the cumulative amount from the price outward (Moshe 2026-12-10)
+  // the Coinglass-style "exchange liquidation map" (assets/liqmap.js): live (not yet hit) levels by price per exchange.
+  // Binance and Bybit from their own OI history; OKX has no browser-readable OI history, so its levels are Binance's scaled
+  // by OKX's current open interest relative to Binance's (said so in the tooltip).
   async function mapData(sym, range) {
-    const c = await load(sym, range || '1w'), last = c[c.length - 1].c, m = model(c);
-    return { last, live: m.live.map((L) => ({ p: L.p, amt: L.amt, long: L.long })), from: c[0].t, to: c[c.length - 1].t };
+    range = range || '1w';
+    const lv = (c, ex) => model(c).live.map((L) => ({ p: L.p, amt: L.amt, long: L.long, ent: L.ent, lev: L.lev, t: c[L.born].t, ex }));
+    const [bn, by, okNow, bnNow] = await Promise.all([load(sym, range), loadBybit(sym, range).catch(() => null),
+      getJSON('https://www.okx.com/api/v5/public/open-interest?instType=SWAP&instId=' + sym.replace('USDT', '-USDT-SWAP')).catch(() => null),
+      getJSON(F + '/fapi/v1/openInterest?symbol=' + sym).catch(() => null)]);
+    const last = bn[bn.length - 1].c, live = lv(bn, 'Binance');
+    const exs = ['Binance'];
+    if (by) { live.push(...lv(by, 'Bybit')); exs.push('Bybit'); }
+    const okUsd = okNow && okNow.data && okNow.data[0] ? +okNow.data[0].oiUsd : 0, bnUsd = bnNow ? +bnNow.openInterest * last : 0;
+    if (okUsd > 0 && bnUsd > 0) { const k = okUsd / bnUsd; lv(bn, 'OKX').forEach((L) => { L.amt *= k; live.push(L); }); exs.push('OKX'); }
+    return { last, live, exs, okScale: okUsd && bnUsd ? okUsd / bnUsd : null, candles: bn.map((x) => ({ t: x.t, h: x.h, l: x.l, c: x.c })), from: bn[0].t, to: bn[bn.length - 1].t };
   }
   window.LiqHeat = { mount, zones, card, mapData };
 })();
