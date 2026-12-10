@@ -157,7 +157,7 @@
         const pk = E.painK.map((k, i) => [k, E.pain[i]]).filter(([k]) => span > 5 || (k >= lo && k <= hi));
         tr.push({ type: 'scatter', mode: 'lines', x: pk.map((a) => a[0]), y: pk.map((a) => a[1]), yaxis: 'y2', name: rtl(W('כמה ישלמו מוכרי האופציות (ימין)', 'Payout to option holders (right)')), line: { color: '#7c3aed', width: 1.5 }, hoverinfo: 'none' });
         shapes.push({ type: 'line', x0: E.mp, x1: E.mp, yref: 'paper', y0: 0, y1: 1, line: { color: '#7c3aed', width: 2, dash: 'dash' } });
-        ann.push({ x: E.mp, yref: 'paper', y: 0.93, text: rtl('<b>Max Pain ' + px(E.mp) + '</b><br>' + W('(' + pcs(E.mp, P) + ' מהמחיר)', '(' + pcs(E.mp, P) + ')')), showarrow: true, arrowhead: 2, arrowcolor: '#7c3aed', bordercolor: '#7c3aed', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: E.mp > P ? -95 : 95, ay: 0, font: { size: 12 } });
+        ann.push({ x: E.mp, yref: 'paper', y: 0.55, text: rtl('<b>Max Pain ' + px(E.mp) + '</b><br>' + W('(' + pcs(E.mp, P) + ' מהמחיר)', '(' + pcs(E.mp, P) + ')')), showarrow: true, arrowhead: 2, arrowcolor: '#7c3aed', bordercolor: '#7c3aed', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: E.mp > P ? -95 : 95, ay: 0, font: { size: 12 } });
       }
       const Ws = Wl;
       if (Ws.put && Ws.put.p > 0) ann.push({ x: Ws.put.k, y: Ws.put.p * P, text: rtl(W('<b>קיר ה-Put הגדול</b><br>', '<b>Biggest put</b><br>') + px(Ws.put.k) + ': ' + usd(Ws.put.p * P)), showarrow: true, arrowhead: 2, arrowcolor: '#F23645', bordercolor: '#F23645', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: -60, ay: -45, font: { size: 11 } });
