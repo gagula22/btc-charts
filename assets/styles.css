@@ -1021,3 +1021,11 @@ a.seg { text-decoration: none; }
 .op-stat.big { background: #f3eefe; border-color: #d9c9fb; }
 .op-plot1 { min-height: 420px; } .op-plot2 { min-height: 280px; } .op-plot3 { min-height: 260px; }
 .op-final { background: #f3eefe; }
+/* derivs.js (liq.html#funding) */
+.dv-tab { width: 100%; border-collapse: collapse; margin: 4px 0 12px; font-size: 13.5px; }
+.dv-tab th, .dv-tab td { border: 1px solid #e5e7eb; padding: 6px 10px; text-align: right; }
+.dv-tab th { background: #f6f7f9; font-weight: 700; } .dv-tab td.num { text-align: center; }
+.dv-tab .up { color: #089981; } .dv-tab .dn { color: #F23645; } .dv-tab tr.dv-avg td { background: #eef3ff; }
+.dv-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; vertical-align: middle; border: 1px solid rgba(0,0,0,.15); }
+.dv-plot1 { min-height: 340px; } .dv-plot2 { min-height: 320px; } .dv-final { background: #eef3ff; }
+@media (max-width: 700px) { .dv-tab { font-size: 12px; } .dv-tab th, .dv-tab td { padding: 4px 5px; } }
