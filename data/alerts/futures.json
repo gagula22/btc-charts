@@ -1,0 +1,953 @@
+{
+ "src": "Gate.io",
+ "at": 1796909455211,
+ "prem": {
+  "lastFundingRate": "-0.0000084"
+ },
+ "fund": [
+  {
+   "fundingRate": "0.000036",
+   "fundingTime": 1794326400000
+  },
+  {
+   "fundingRate": "0.0001",
+   "fundingTime": 1794355200000
+  },
+  {
+   "fundingRate": "0.0001",
+   "fundingTime": 1794384000000
+  },
+  {
+   "fundingRate": "0.00006",
+   "fundingTime": 1794412800000
+  },
+  {
+   "fundingRate": "0.000039",
+   "fundingTime": 1794441600000
+  },
+  {
+   "fundingRate": "0.0001",
+   "fundingTime": 1794470400000
+  },
+  {
+   "fundingRate": "0.000079",
+   "fundingTime": 1794499200000
+  },
+  {
+   "fundingRate": "0.0001",
+   "fundingTime": 1794528000000
+  },
+  {
+   "fundingRate": "-0.000013",
+   "fundingTime": 1794556800000
+  },
+  {
+   "fundingRate": "0.000031",
+   "fundingTime": 1794585600000
+  },
+  {
+   "fundingRate": "0.000045",
+   "fundingTime": 1794614400000
+  },
+  {
+   "fundingRate": "0.000024",
+   "fundingTime": 1794643200000
+  },
+  {
+   "fundingRate": "0.000056",
+   "fundingTime": 1794672000000
+  },
+  {
+   "fundingRate": "0.000017",
+   "fundingTime": 1794700800000
+  },
+  {
+   "fundingRate": "-0.000038",
+   "fundingTime": 1794729600000
+  },
+  {
+   "fundingRate": "-0.000006",
+   "fundingTime": 1794758400000
+  },
+  {
+   "fundingRate": "0.000014",
+   "fundingTime": 1794787200000
+  },
+  {
+   "fundingRate": "-0.00001",
+   "fundingTime": 1794816000000
+  },
+  {
+   "fundingRate": "0.000018",
+   "fundingTime": 1794844800000
+  },
+  {
+   "fundingRate": "0.000047",
+   "fundingTime": 1794873600000
+  },
+  {
+   "fundingRate": "0.000007",
+   "fundingTime": 1794902400000
+  },
+  {
+   "fundingRate": "-0.000031",
+   "fundingTime": 1794931200000
+  },
+  {
+   "fundingRate": "0.000003",
+   "fundingTime": 1794960000000
+  },
+  {
+   "fundingRate": "0.00001",
+   "fundingTime": 1794988800000
+  },
+  {
+   "fundingRate": "0.000058",
+   "fundingTime": 1795017600000
+  },
+  {
+   "fundingRate": "0.0000318",
+   "fundingTime": 1795046400000
+  },
+  {
+   "fundingRate": "0.0000388",
+   "fundingTime": 1795075200000
+  },
+  {
+   "fundingRate": "0.0000153",
+   "fundingTime": 1795104000000
+  },
+  {
+   "fundingRate": "0.0000401",
+   "fundingTime": 1795132800000
+  },
+  {
+   "fundingRate": "0.0000068",
+   "fundingTime": 1795161600000
+  },
+  {
+   "fundingRate": "-0.0000047",
+   "fundingTime": 1795190400000
+  },
+  {
+   "fundingRate": "-0.0000493",
+   "fundingTime": 1795219200000
+  },
+  {
+   "fundingRate": "-0.0000597",
+   "fundingTime": 1795248000000
+  },
+  {
+   "fundingRate": "-0.0000083",
+   "fundingTime": 1795276800000
+  },
+  {
+   "fundingRate": "-0.0000055",
+   "fundingTime": 1795305600000
+  },
+  {
+   "fundingRate": "0.0000625",
+   "fundingTime": 1795334400000
+  },
+  {
+   "fundingRate": "0.0000012",
+   "fundingTime": 1795363200000
+  },
+  {
+   "fundingRate": "0.0000228",
+   "fundingTime": 1795392000000
+  },
+  {
+   "fundingRate": "0.0000108",
+   "fundingTime": 1795420800000
+  },
+  {
+   "fundingRate": "0.0000355",
+   "fundingTime": 1795449600000
+  },
+  {
+   "fundingRate": "0.0000599",
+   "fundingTime": 1795478400000
+  },
+  {
+   "fundingRate": "-0.0000139",
+   "fundingTime": 1795507200000
+  },
+  {
+   "fundingRate": "-0.0000119",
+   "fundingTime": 1795536000000
+  },
+  {
+   "fundingRate": "0.0000431",
+   "fundingTime": 1795564800000
+  },
+  {
+   "fundingRate": "0.0000596",
+   "fundingTime": 1795593600000
+  },
+  {
+   "fundingRate": "0.0000045",
+   "fundingTime": 1795622400000
+  },
+  {
+   "fundingRate": "0.0001",
+   "fundingTime": 1795651200000
+  },
+  {
+   "fundingRate": "0.0000675",
+   "fundingTime": 1795680000000
+  },
+  {
+   "fundingRate": "0.0000363",
+   "fundingTime": 1795708800000
+  },
+  {
+   "fundingRate": "0.0000412",
+   "fundingTime": 1795737600000
+  },
+  {
+   "fundingRate": "0.0000379",
+   "fundingTime": 1795766400000
+  },
+  {
+   "fundingRate": "0.0000271",
+   "fundingTime": 1795795200000
+  },
+  {
+   "fundingRate": "0.0000579",
+   "fundingTime": 1795824000000
+  },
+  {
+   "fundingRate": "0.0000311",
+   "fundingTime": 1795852800000
+  },
+  {
+   "fundingRate": "0.0000463",
+   "fundingTime": 1795881600000
+  },
+  {
+   "fundingRate": "0.0000595",
+   "fundingTime": 1795910400000
+  },
+  {
+   "fundingRate": "0.000031",
+   "fundingTime": 1795939200000
+  },
+  {
+   "fundingRate": "0.0000571",
+   "fundingTime": 1795968000000
+  },
+  {
+   "fundingRate": "0.0000745",
+   "fundingTime": 1795996800000
+  },
+  {
+   "fundingRate": "0.0000835",
+   "fundingTime": 1796025600000
+  },
+  {
+   "fundingRate": "0.0000389",
+   "fundingTime": 1796054400000
+  },
+  {
+   "fundingRate": "0.0000327",
+   "fundingTime": 1796083200000
+  },
+  {
+   "fundingRate": "0.000055",
+   "fundingTime": 1796112000000
+  },
+  {
+   "fundingRate": "0.000065",
+   "fundingTime": 1796140800000
+  },
+  {
+   "fundingRate": "0.0000914",
+   "fundingTime": 1796169600000
+  },
+  {
+   "fundingRate": "0.000074",
+   "fundingTime": 1796198400000
+  },
+  {
+   "fundingRate": "0.0000722",
+   "fundingTime": 1796227200000
+  },
+  {
+   "fundingRate": "0.0000339",
+   "fundingTime": 1796256000000
+  },
+  {
+   "fundingRate": "0.0000283",
+   "fundingTime": 1796284800000
+  },
+  {
+   "fundingRate": "0.0000111",
+   "fundingTime": 1796313600000
+  },
+  {
+   "fundingRate": "0.0000767",
+   "fundingTime": 1796342400000
+  },
+  {
+   "fundingRate": "0.0000194",
+   "fundingTime": 1796371200000
+  },
+  {
+   "fundingRate": "0.0000593",
+   "fundingTime": 1796400000000
+  },
+  {
+   "fundingRate": "-0.0000065",
+   "fundingTime": 1796428800000
+  },
+  {
+   "fundingRate": "-0.0000215",
+   "fundingTime": 1796457600000
+  },
+  {
+   "fundingRate": "-0.0000632",
+   "fundingTime": 1796486400000
+  },
+  {
+   "fundingRate": "0.0000301",
+   "fundingTime": 1796515200000
+  },
+  {
+   "fundingRate": "0.0000599",
+   "fundingTime": 1796544000000
+  },
+  {
+   "fundingRate": "-0.0000032",
+   "fundingTime": 1796572800000
+  },
+  {
+   "fundingRate": "0.0000382",
+   "fundingTime": 1796601600000
+  },
+  {
+   "fundingRate": "-0.0000705",
+   "fundingTime": 1796630400000
+  },
+  {
+   "fundingRate": "-0.0000015",
+   "fundingTime": 1796659200000
+  },
+  {
+   "fundingRate": "0.0000227",
+   "fundingTime": 1796688000000
+  },
+  {
+   "fundingRate": "-0.0000086",
+   "fundingTime": 1796716800000
+  },
+  {
+   "fundingRate": "0.0000267",
+   "fundingTime": 1796745600000
+  },
+  {
+   "fundingRate": "0.0000176",
+   "fundingTime": 1796774400000
+  },
+  {
+   "fundingRate": "0.000028",
+   "fundingTime": 1796803200000
+  },
+  {
+   "fundingRate": "-0.0000341",
+   "fundingTime": 1796832000000
+  },
+  {
+   "fundingRate": "0.0000363",
+   "fundingTime": 1796860800000
+  },
+  {
+   "fundingRate": "0.0000537",
+   "fundingTime": 1796889600000
+  }
+ ],
+ "oi1": [
+  {
+   "timestamp": 1796803200000,
+   "sumOpenInterestValue": 3277572002.31317
+  },
+  {
+   "timestamp": 1796806800000,
+   "sumOpenInterestValue": 3274676144.7972
+  },
+  {
+   "timestamp": 1796810400000,
+   "sumOpenInterestValue": 3313072990.969968
+  },
+  {
+   "timestamp": 1796814000000,
+   "sumOpenInterestValue": 3319225975.87634
+  },
+  {
+   "timestamp": 1796817600000,
+   "sumOpenInterestValue": 3437217093.79584
+  },
+  {
+   "timestamp": 1796821200000,
+   "sumOpenInterestValue": 3540893678.669664
+  },
+  {
+   "timestamp": 1796824800000,
+   "sumOpenInterestValue": 3642959444.40456
+  },
+  {
+   "timestamp": 1796828400000,
+   "sumOpenInterestValue": 3563806040.28768
+  },
+  {
+   "timestamp": 1796832000000,
+   "sumOpenInterestValue": 3693616390.10856
+  },
+  {
+   "timestamp": 1796835600000,
+   "sumOpenInterestValue": 3656654507.806964
+  },
+  {
+   "timestamp": 1796839200000,
+   "sumOpenInterestValue": 3685684801.88376
+  },
+  {
+   "timestamp": 1796842800000,
+   "sumOpenInterestValue": 3508957418.17194
+  },
+  {
+   "timestamp": 1796846400000,
+   "sumOpenInterestValue": 3504298269.1104
+  },
+  {
+   "timestamp": 1796850000000,
+   "sumOpenInterestValue": 3479613370.77568
+  },
+  {
+   "timestamp": 1796853600000,
+   "sumOpenInterestValue": 3519780159.0822
+  },
+  {
+   "timestamp": 1796857200000,
+   "sumOpenInterestValue": 3521265668.690868
+  },
+  {
+   "timestamp": 1796860800000,
+   "sumOpenInterestValue": 3444730927.14911
+  },
+  {
+   "timestamp": 1796864400000,
+   "sumOpenInterestValue": 3330786871.82423
+  },
+  {
+   "timestamp": 1796868000000,
+   "sumOpenInterestValue": 3315457289.6154
+  },
+  {
+   "timestamp": 1796871600000,
+   "sumOpenInterestValue": 3301892881.265922
+  },
+  {
+   "timestamp": 1796875200000,
+   "sumOpenInterestValue": 3297443003.1821
+  },
+  {
+   "timestamp": 1796878800000,
+   "sumOpenInterestValue": 3266260199.228
+  },
+  {
+   "timestamp": 1796882400000,
+   "sumOpenInterestValue": 3282369038.676
+  },
+  {
+   "timestamp": 1796886000000,
+   "sumOpenInterestValue": 3299936892.69088
+  },
+  {
+   "timestamp": 1796889600000,
+   "sumOpenInterestValue": 3275316299.72946
+  },
+  {
+   "timestamp": 1796893200000,
+   "sumOpenInterestValue": 3285248304.57852
+  },
+  {
+   "timestamp": 1796896800000,
+   "sumOpenInterestValue": 3328878121.033686
+  },
+  {
+   "timestamp": 1796900400000,
+   "sumOpenInterestValue": 3331787180.0752
+  },
+  {
+   "timestamp": 1796904000000,
+   "sumOpenInterestValue": 3312427295.59632
+  },
+  {
+   "timestamp": 1796907600000,
+   "sumOpenInterestValue": 3311136728.178048
+  }
+ ],
+ "oi4": [
+  {
+   "timestamp": 1796054400000,
+   "sumOpenInterestValue": 3627561129.659984
+  },
+  {
+   "timestamp": 1796068800000,
+   "sumOpenInterestValue": 3614411502.55308
+  },
+  {
+   "timestamp": 1796083200000,
+   "sumOpenInterestValue": 3759463697.35326
+  },
+  {
+   "timestamp": 1796097600000,
+   "sumOpenInterestValue": 3731391644.18944
+  },
+  {
+   "timestamp": 1796112000000,
+   "sumOpenInterestValue": 3874607800.986048
+  },
+  {
+   "timestamp": 1796126400000,
+   "sumOpenInterestValue": 3690376968.149856
+  },
+  {
+   "timestamp": 1796140800000,
+   "sumOpenInterestValue": 3557485887.144552
+  },
+  {
+   "timestamp": 1796155200000,
+   "sumOpenInterestValue": 3651157327.27362
+  },
+  {
+   "timestamp": 1796169600000,
+   "sumOpenInterestValue": 3707921281.77092
+  },
+  {
+   "timestamp": 1796184000000,
+   "sumOpenInterestValue": 3857589672.4502
+  },
+  {
+   "timestamp": 1796198400000,
+   "sumOpenInterestValue": 3904888232.242224
+  },
+  {
+   "timestamp": 1796212800000,
+   "sumOpenInterestValue": 3844358606.69118
+  },
+  {
+   "timestamp": 1796227200000,
+   "sumOpenInterestValue": 3957547167.077048
+  },
+  {
+   "timestamp": 1796241600000,
+   "sumOpenInterestValue": 3784683483.85088
+  },
+  {
+   "timestamp": 1796256000000,
+   "sumOpenInterestValue": 3954389942.05632
+  },
+  {
+   "timestamp": 1796270400000,
+   "sumOpenInterestValue": 4101276333.364584
+  },
+  {
+   "timestamp": 1796284800000,
+   "sumOpenInterestValue": 3871662108.40498
+  },
+  {
+   "timestamp": 1796299200000,
+   "sumOpenInterestValue": 3798018607.841184
+  },
+  {
+   "timestamp": 1796313600000,
+   "sumOpenInterestValue": 3597534714.630896
+  },
+  {
+   "timestamp": 1796328000000,
+   "sumOpenInterestValue": 3455769717.862968
+  },
+  {
+   "timestamp": 1796342400000,
+   "sumOpenInterestValue": 3452758772.07366
+  },
+  {
+   "timestamp": 1796356800000,
+   "sumOpenInterestValue": 3555349954.460928
+  },
+  {
+   "timestamp": 1796371200000,
+   "sumOpenInterestValue": 3504933228.37542
+  },
+  {
+   "timestamp": 1796385600000,
+   "sumOpenInterestValue": 3468052650.4245
+  },
+  {
+   "timestamp": 1796400000000,
+   "sumOpenInterestValue": 3577720905.41904
+  },
+  {
+   "timestamp": 1796414400000,
+   "sumOpenInterestValue": 3034939973.67852
+  },
+  {
+   "timestamp": 1796428800000,
+   "sumOpenInterestValue": 2833180737.1578
+  },
+  {
+   "timestamp": 1796443200000,
+   "sumOpenInterestValue": 2855478379.836368
+  },
+  {
+   "timestamp": 1796457600000,
+   "sumOpenInterestValue": 3005102539.78556
+  },
+  {
+   "timestamp": 1796472000000,
+   "sumOpenInterestValue": 2889954605.06368
+  },
+  {
+   "timestamp": 1796486400000,
+   "sumOpenInterestValue": 2902951161.93966
+  },
+  {
+   "timestamp": 1796500800000,
+   "sumOpenInterestValue": 2839102829.7016
+  },
+  {
+   "timestamp": 1796515200000,
+   "sumOpenInterestValue": 2886469413.952872
+  },
+  {
+   "timestamp": 1796529600000,
+   "sumOpenInterestValue": 2856389643.149056
+  },
+  {
+   "timestamp": 1796544000000,
+   "sumOpenInterestValue": 3007619717.6244
+  },
+  {
+   "timestamp": 1796558400000,
+   "sumOpenInterestValue": 3018269257.761042
+  },
+  {
+   "timestamp": 1796572800000,
+   "sumOpenInterestValue": 2996710024.8168
+  },
+  {
+   "timestamp": 1796587200000,
+   "sumOpenInterestValue": 2877471244.14204
+  },
+  {
+   "timestamp": 1796601600000,
+   "sumOpenInterestValue": 2950384061.49024
+  },
+  {
+   "timestamp": 1796616000000,
+   "sumOpenInterestValue": 3169481919.448416
+  },
+  {
+   "timestamp": 1796630400000,
+   "sumOpenInterestValue": 3342580780.309848
+  },
+  {
+   "timestamp": 1796644800000,
+   "sumOpenInterestValue": 3160216983.713388
+  },
+  {
+   "timestamp": 1796659200000,
+   "sumOpenInterestValue": 3183495197.996108
+  },
+  {
+   "timestamp": 1796673600000,
+   "sumOpenInterestValue": 3158770579.92236
+  },
+  {
+   "timestamp": 1796688000000,
+   "sumOpenInterestValue": 3163105911.37422
+  },
+  {
+   "timestamp": 1796702400000,
+   "sumOpenInterestValue": 3221982021.73904
+  },
+  {
+   "timestamp": 1796716800000,
+   "sumOpenInterestValue": 3244965791.0691
+  },
+  {
+   "timestamp": 1796731200000,
+   "sumOpenInterestValue": 3053538934.88912
+  },
+  {
+   "timestamp": 1796745600000,
+   "sumOpenInterestValue": 3145667415.820312
+  },
+  {
+   "timestamp": 1796760000000,
+   "sumOpenInterestValue": 3094875138.809124
+  },
+  {
+   "timestamp": 1796774400000,
+   "sumOpenInterestValue": 3097098046.834088
+  },
+  {
+   "timestamp": 1796788800000,
+   "sumOpenInterestValue": 3173728707.1732
+  },
+  {
+   "timestamp": 1796803200000,
+   "sumOpenInterestValue": 3319225975.87634
+  },
+  {
+   "timestamp": 1796817600000,
+   "sumOpenInterestValue": 3563806040.28768
+  },
+  {
+   "timestamp": 1796832000000,
+   "sumOpenInterestValue": 3508957418.17194
+  },
+  {
+   "timestamp": 1796846400000,
+   "sumOpenInterestValue": 3521265668.690868
+  },
+  {
+   "timestamp": 1796860800000,
+   "sumOpenInterestValue": 3301892881.265922
+  },
+  {
+   "timestamp": 1796875200000,
+   "sumOpenInterestValue": 3299936892.69088
+  },
+  {
+   "timestamp": 1796889600000,
+   "sumOpenInterestValue": 3331787180.0752
+  },
+  {
+   "timestamp": 1796904000000,
+   "sumOpenInterestValue": 3330346517.771952
+  }
+ ],
+ "lsr": [
+  {
+   "timestamp": 1796824800000,
+   "longShortRatio": 0.9949529318362255,
+   "longAccount": 0.4987350407913812
+  },
+  {
+   "timestamp": 1796828400000,
+   "longShortRatio": 0.966245898904521,
+   "longAccount": 0.4914166124607597
+  },
+  {
+   "timestamp": 1796832000000,
+   "longShortRatio": 0.9472849565264942,
+   "longAccount": 0.4864644762707105
+  },
+  {
+   "timestamp": 1796835600000,
+   "longShortRatio": 0.938614295902134,
+   "longAccount": 0.4841676334927417
+  },
+  {
+   "timestamp": 1796839200000,
+   "longShortRatio": 0.9348694652728367,
+   "longAccount": 0.48316926906539936
+  },
+  {
+   "timestamp": 1796842800000,
+   "longShortRatio": 0.9425137479448948,
+   "longAccount": 0.4852031286481438
+  },
+  {
+   "timestamp": 1796846400000,
+   "longShortRatio": 0.9494282951248649,
+   "longAccount": 0.48702909334967465
+  },
+  {
+   "timestamp": 1796850000000,
+   "longShortRatio": 0.944894376168092,
+   "longAccount": 0.48583326053405557
+  },
+  {
+   "timestamp": 1796853600000,
+   "longShortRatio": 0.9524134014764338,
+   "longAccount": 0.48781339072770635
+  },
+  {
+   "timestamp": 1796857200000,
+   "longShortRatio": 0.9553129797032236,
+   "longAccount": 0.48857292393579904
+  },
+  {
+   "timestamp": 1796860800000,
+   "longShortRatio": 0.954652598495903,
+   "longAccount": 0.48840013782014474
+  },
+  {
+   "timestamp": 1796864400000,
+   "longShortRatio": 0.9889727219965176,
+   "longAccount": 0.49722789611905455
+  },
+  {
+   "timestamp": 1796868000000,
+   "longShortRatio": 1.032745443856555,
+   "longAccount": 0.5080544870867918
+  },
+  {
+   "timestamp": 1796871600000,
+   "longShortRatio": 1.0623407407407408,
+   "longAccount": 0.5151140739037987
+  },
+  {
+   "timestamp": 1796875200000,
+   "longShortRatio": 1.073994765643588,
+   "longAccount": 0.5178387059768269
+  },
+  {
+   "timestamp": 1796878800000,
+   "longShortRatio": 1.0828646643532367,
+   "longAccount": 0.5198919943699193
+  },
+  {
+   "timestamp": 1796882400000,
+   "longShortRatio": 1.111371982421287,
+   "longAccount": 0.5263743156934306
+  },
+  {
+   "timestamp": 1796886000000,
+   "longShortRatio": 1.130961026385863,
+   "longAccount": 0.5307281608542542
+  },
+  {
+   "timestamp": 1796889600000,
+   "longShortRatio": 1.1391848364717543,
+   "longAccount": 0.5325322136962501
+  },
+  {
+   "timestamp": 1796893200000,
+   "longShortRatio": 1.2183184533367588,
+   "longAccount": 0.5492080956655181
+  },
+  {
+   "timestamp": 1796896800000,
+   "longShortRatio": 1.2234872713317129,
+   "longAccount": 0.5502560266958172
+  },
+  {
+   "timestamp": 1796900400000,
+   "longShortRatio": 1.2637116927528607,
+   "longAccount": 0.5582476323281622
+  },
+  {
+   "timestamp": 1796904000000,
+   "longShortRatio": 1.2754766600920446,
+   "longAccount": 0.5605316382548396
+  },
+  {
+   "timestamp": 1796907600000,
+   "longShortRatio": 1.2756195359232236,
+   "longAccount": 0.560559230480372
+  }
+ ],
+ "taker": [
+  {
+   "timestamp": 1796824800000,
+   "buySellRatio": 1.1376002623354464
+  },
+  {
+   "timestamp": 1796828400000,
+   "buySellRatio": 1.0456888156556299
+  },
+  {
+   "timestamp": 1796832000000,
+   "buySellRatio": 1.0921582920752906
+  },
+  {
+   "timestamp": 1796835600000,
+   "buySellRatio": 0.9077322294744815
+  },
+  {
+   "timestamp": 1796839200000,
+   "buySellRatio": 0.7193978893435345
+  },
+  {
+   "timestamp": 1796842800000,
+   "buySellRatio": 1.0260837496704582
+  },
+  {
+   "timestamp": 1796846400000,
+   "buySellRatio": 1.2168713397760627
+  },
+  {
+   "timestamp": 1796850000000,
+   "buySellRatio": 1.2829230930375972
+  },
+  {
+   "timestamp": 1796853600000,
+   "buySellRatio": 1.0138759777695103
+  },
+  {
+   "timestamp": 1796857200000,
+   "buySellRatio": 0.7778749655887344
+  },
+  {
+   "timestamp": 1796860800000,
+   "buySellRatio": 0.6179006234842797
+  },
+  {
+   "timestamp": 1796864400000,
+   "buySellRatio": 1.0808260092492459
+  },
+  {
+   "timestamp": 1796868000000,
+   "buySellRatio": 0.9574879463293229
+  },
+  {
+   "timestamp": 1796871600000,
+   "buySellRatio": 0.8141721142116509
+  },
+  {
+   "timestamp": 1796875200000,
+   "buySellRatio": 0.9979492338420392
+  },
+  {
+   "timestamp": 1796878800000,
+   "buySellRatio": 0.8058500177895445
+  },
+  {
+   "timestamp": 1796882400000,
+   "buySellRatio": 0.9893364643078619
+  },
+  {
+   "timestamp": 1796886000000,
+   "buySellRatio": 1.1925912512204873
+  },
+  {
+   "timestamp": 1796889600000,
+   "buySellRatio": 0.8101642689514941
+  },
+  {
+   "timestamp": 1796893200000,
+   "buySellRatio": 0.9646171457579561
+  },
+  {
+   "timestamp": 1796896800000,
+   "buySellRatio": 1.4350916977514134
+  },
+  {
+   "timestamp": 1796900400000,
+   "buySellRatio": 0.9706040206243101
+  },
+  {
+   "timestamp": 1796904000000,
+   "buySellRatio": 0.9408878797792273
+  },
+  {
+   "timestamp": 1796907600000,
+   "buySellRatio": 2.840074923070062
+  }
+ ]
+}
