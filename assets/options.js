@@ -68,7 +68,11 @@
     const m = new Map(); (all || [e]).forEach((x) => x.rows.forEach((r) => { const k = m.get(r.strike) || { k: r.strike, c: 0, p: 0 }; if (r.cp === 'C') k.c += r.oi; else k.p += r.oi; m.set(r.strike, k); }));
     return [...m.values()].sort((a, b) => a.k - b.k);
   }
-  const walls = (S, price) => ({ call: S.filter((s) => s.k >= price).reduce((m, s) => (!m || s.c > m.c ? s : m), null), put: S.filter((s) => s.k <= price).reduce((m, s) => (!m || s.p > m.p ? s : m), null) });
+  const walls = (S, price) => {
+    const calls = S.filter((s) => s.k >= price && s.c > 0).sort((a, b) => b.c - a.c), puts = S.filter((s) => s.k <= price && s.p > 0).sort((a, b) => b.p - a.p);
+    return { call: calls[0] || null, put: puts[0] || null, calls: calls.slice(0, 2), puts: puts.slice(0, 2) };
+  };
+  const near35 = (S, price) => S.filter((s) => s.k >= price * 0.65 && s.k <= price * 1.35);
 
   const HELP_STRIKE = ['<details class="explain lm-help" open><summary>📖 איך קוראים את גרף האופציות לפי מחיר מימוש — ועל מה לשים לב</summary>'
     + '<p><b>מה זו אופציה:</b> חוזה שנותן <b>זכות</b> (לא חובה) לקנות או למכור ביטקוין במחיר קבוע — "מחיר המימוש" (Strike) — עד תאריך מסוים ("פקיעה"). <b>Call</b> = זכות לקנות, כלומר הימור על עלייה. <b>Put</b> = זכות למכור, כלומר הימור על ירידה או ביטוח לתיק. Deribit היא בורסת האופציות הגדולה בעולם על ביטקוין ואתריום.</p>'
@@ -135,8 +139,9 @@
 
     function render() {
       if (!D) return; const P = D.price, E = sel === 'all' ? null : D.exps.find((e) => e.t === sel) || D.next;
-      const S0 = strikesOf(E, E ? null : D.exps), S = span > 5 ? S0 : S0.filter((s) => s.k >= P * (1 - span) && s.k <= P * (1 + span)); lastS = S; lastE = E;
-      const Wl = walls(S0, P), nx = D.next, bg = D.biggest;
+      const S0 = strikesOf(E, E ? null : D.exps), lo = Math.min(P * (1 - span), E ? E.mp * 0.96 : Infinity), hi = Math.max(P * (1 + span), E ? E.mp * 1.04 : 0);
+      const S = span > 5 ? S0 : S0.filter((s) => s.k >= lo && s.k <= hi); lastS = S; lastE = E;
+      const Wl = walls(S, P), nx = D.next, bg = D.biggest;
       // stats boxes
       $('.op-stats').innerHTML = '<div class="op-stat"><span>' + W('סך האופציות הפתוחות', 'Total open options') + '</span><b>' + usd(D.total) + '</b><small>' + W('כל הפקיעות · Put/Call ', 'all expiries · put/call ') + num(D.pc, 2) + '</small></div>'
         + '<div class="op-stat"><span>' + W('הפקיעה הקרובה', 'Next expiry') + '</span><b>' + dday(nx.t) + '</b><small>' + left(nx.t) + ' · ' + usd(nx.usd) + ' · Max Pain ' + px(nx.mp) + '</small></div>'
@@ -149,12 +154,12 @@
       const shapes = [{ type: 'line', x0: P, x1: P, yref: 'paper', y0: 0, y1: 1, line: { color: '#131722', width: 1.5, dash: 'dot' } }];
       const ann = [{ x: P, yref: 'paper', y: 1.01, yanchor: 'bottom', showarrow: false, text: rtl(W('מחיר עכשיו: ', 'Now: ') + px(P)), font: { size: 11 } }];
       if (E) {
-        const pk = E.painK.map((k, i) => [k, E.pain[i]]).filter(([k]) => span > 5 || (k >= P * (1 - span) && k <= P * (1 + span)));
+        const pk = E.painK.map((k, i) => [k, E.pain[i]]).filter(([k]) => span > 5 || (k >= lo && k <= hi));
         tr.push({ type: 'scatter', mode: 'lines', x: pk.map((a) => a[0]), y: pk.map((a) => a[1]), yaxis: 'y2', name: rtl(W('כמה ישלמו מוכרי האופציות (ימין)', 'Payout to option holders (right)')), line: { color: '#7c3aed', width: 1.5 }, hoverinfo: 'none' });
         shapes.push({ type: 'line', x0: E.mp, x1: E.mp, yref: 'paper', y0: 0, y1: 1, line: { color: '#7c3aed', width: 2, dash: 'dash' } });
-        ann.push({ x: E.mp, yref: 'paper', y: 0.93, text: rtl('<b>Max Pain ' + px(E.mp) + '</b><br>' + W('(' + pcs(E.mp, P) + ' מהמחיר)', '(' + pcs(E.mp, P) + ')')), showarrow: true, arrowhead: 2, arrowcolor: '#7c3aed', bordercolor: '#7c3aed', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: E.mp > P ? 70 : -70, ay: 0, font: { size: 12 } });
+        ann.push({ x: E.mp, yref: 'paper', y: 0.93, text: rtl('<b>Max Pain ' + px(E.mp) + '</b><br>' + W('(' + pcs(E.mp, P) + ' מהמחיר)', '(' + pcs(E.mp, P) + ')')), showarrow: true, arrowhead: 2, arrowcolor: '#7c3aed', bordercolor: '#7c3aed', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: E.mp > P ? -95 : 95, ay: 0, font: { size: 12 } });
       }
-      const Ws = walls(S, P);
+      const Ws = Wl;
       if (Ws.put && Ws.put.p > 0) ann.push({ x: Ws.put.k, y: Ws.put.p * P, text: rtl(W('<b>קיר ה-Put הגדול</b><br>', '<b>Biggest put</b><br>') + px(Ws.put.k) + ': ' + usd(Ws.put.p * P)), showarrow: true, arrowhead: 2, arrowcolor: '#F23645', bordercolor: '#F23645', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: -60, ay: -45, font: { size: 11 } });
       if (Ws.call && Ws.call.c > 0) ann.push({ x: Ws.call.k, y: Ws.call.c * P, text: rtl(W('<b>קיר ה-Call הגדול</b><br>', '<b>Biggest call</b><br>') + px(Ws.call.k) + ': ' + usd(Ws.call.c * P)), showarrow: true, arrowhead: 2, arrowcolor: '#089981', bordercolor: '#089981', borderwidth: 2, bgcolor: 'rgba(255,255,255,.93)', ax: 60, ay: -45, font: { size: 11 } });
       const p1 = $('.op-plot1');
@@ -172,8 +177,8 @@
       $('.op-read1').innerHTML = '<p><b>' + W('מה זה אומר עכשיו: ', 'What it says now: ') + '</b>'
         + (E ? W(`בפקיעה של ${dday(E.t)} (${left(E.t)}) פתוחות אופציות בשווי ${usd(E.usd)}: ${usd(E.callUsd)} ב-Call ו-${usd(E.putUsd)} ב-Put (יחס Put/Call ${num(E.pc, 2)}). ה-Max Pain ב-<b>${px(E.mp)}</b>, ${pcs(E.mp, P)} מהמחיר עכשיו. `, `Expiry ${dday(E.t)}: ${usd(E.usd)} open, Max Pain ${px(E.mp)}. `)
           : W(`בכל הפקיעות יחד פתוחות אופציות בשווי ${usd(D.total)} (יחס Put/Call ${num(pcr, 2)}). `, `All expiries: ${usd(D.total)} open. `))
-        + (Wl.put ? W(`קיר ה-Put הגדול מתחת למחיר: <b>${px(Wl.put.k)}</b> (${usd(Wl.put.p * P)}). `, `Biggest put below: ${px(Wl.put.k)}. `) : '')
-        + (Wl.call ? W(`קיר ה-Call הגדול מעל: <b>${px(Wl.call.k)}</b> (${usd(Wl.call.c * P)}). `, `Biggest call above: ${px(Wl.call.k)}. `) : '')
+        + (Wl.put ? W(`בטווח המוצג, ההימורים הגדולים על ירידה (Put) מתחת למחיר: ${Wl.puts.map((w) => '<b>' + px(w.k) + '</b> (' + usd(w.p * P) + ')').join(' ו-')}. `, `Biggest put below: ${px(Wl.put.k)}. `) : '')
+        + (Wl.call ? W(`ההימורים הגדולים על עלייה (Call) מעל: ${Wl.calls.map((w) => '<b>' + px(w.k) + '</b> (' + usd(w.c * P) + ')').join(' ו-')}. `, `Biggest call above: ${px(Wl.call.k)}. `) : '')
         + W(pcr > 1 ? 'יש יותר Put מ-Call — הרבה הגנות והימורים על ירידה.' : pcr < 0.6 ? 'הרבה יותר Call מ-Put — הכסף מהמר בעיקר על עלייה.' : 'היחס בין Call ל-Put רגיל.', '')
         + W(' <span class="muted">העבר את העכבר על כל עמודה כדי לראות מה יש בה.</span>', ' <span class="muted">Hover a bar for details.</span>') + '</p>';
       renderExp(); renderDvol(); final();
@@ -240,13 +245,13 @@
     }
 
     function final() {
-      const P = D.price, bg = D.biggest, nx = D.next, Wb = walls(strikesOf(bg), P), dv = V && V.length ? V[V.length - 1].v : null;
+      const P = D.price, bg = D.biggest, nx = D.next, Wb = walls(near35(strikesOf(bg), P), P), dv = V && V.length ? V[V.length - 1].v : null;
       const days = (bg.t - Date.now()) / 864e5, near = days <= 10;
       $('.op-final').innerHTML = '<h3>' + W('🧾 הסיכום — מה האופציות אומרות עכשיו', '🧾 Summary — what the options say now') + '</h3>'
         + '<p class="lm-final-src">' + W(`<b>על מה הוא מבוסס:</b> כל האופציות הפתוחות על ${D.cur} ב-Deribit, ברגע זה (מתעדכן כל 5 דקות). <b>למה הוא לא מתייחס:</b> הוא לא אומר לאיזה כיוון המחיר ילך — הוא מראה איפה יושבים ההימורים הגדולים, לאיזה מחיר "נוח" לגופים הגדולים שהמחיר ייסגר בפקיעה, וכמה תנועה השוק מצפה לה. החשיבות שלו עולה ככל שפקיעה גדולה מתקרבת.`, `Based on all open ${D.cur} options on Deribit right now. It shows where the big bets sit, not where price will go.`) + '</p><ul>'
         + '<li>📅 ' + W(`<b>הפקיעה הגדולה:</b> ${dday(bg.t)} (${left(bg.t)}) — ${usd(bg.usd)}, שהם ${ISO(Math.round(bg.usd / D.total * 100) + '%')} מכל האופציות הפתוחות.`, `Biggest expiry ${dday(bg.t)}: ${usd(bg.usd)}.`) + '</li>'
         + '<li>💜 ' + W(`<b>Max Pain שלה:</b> ${px(bg.mp)} (${pcs(bg.mp, P)} מהמחיר עכשיו). `, `Its Max Pain: ${px(bg.mp)}. `) + W(near ? 'הפקיעה קרובה — הנטייה של המחיר להימשך לכיוונו בימים האחרונים לפניה חזקה יותר.' : 'הפקיעה עדיין רחוקה — המשיכה לכיוונו מתחזקת בדרך כלל רק בשבוע-שבועיים האחרונים.', '') + '</li>'
-        + '<li>🧱 ' + W(`<b>הקירות שלה:</b> Put גדול ב-${Wb.put ? px(Wb.put.k) + ' (' + usd(Wb.put.p * P) + ')' : '—'} מתחת למחיר, Call גדול ב-${Wb.call ? px(Wb.call.k) + ' (' + usd(Wb.call.c * P) + ')' : '—'} מעליו.`, 'Walls: put ' + (Wb.put ? px(Wb.put.k) : '—') + ', call ' + (Wb.call ? px(Wb.call.k) : '—') + '.') + '</li>'
+        + '<li>🧱 ' + W(`<b>הקירות שלה</b> (עד ${ISO('35%')} מהמחיר): ההימורים הגדולים על ירידה ב-${Wb.puts.map((w) => px(w.k) + ' (' + usd(w.p * P) + ')').join(' וב-') || '—'}; על עלייה ב-${Wb.calls.map((w) => px(w.k) + ' (' + usd(w.c * P) + ')').join(' וב-') || '—'}.`, 'Walls: put ' + (Wb.put ? px(Wb.put.k) : '—') + ', call ' + (Wb.call ? px(Wb.call.k) : '—') + '.') + '</li>'
         + '<li>⚖ ' + W(`<b>יחס Put/Call:</b> ${num(bg.pc, 2)} בפקיעה הגדולה, ${num(D.pc, 2)} בכל הפקיעות — ${D.pc > 1 ? 'הרבה הגנות והימורים על ירידה' : D.pc < 0.6 ? 'הכסף מהמר בעיקר על עלייה' : 'רגיל'}.`, `Put/call ${bg.pc.toFixed(2)} / ${D.pc.toFixed(2)}.`) + '</li>'
         + (nx !== bg ? '<li>⏱ ' + W(`<b>הפקיעה הקרובה:</b> ${dday(nx.t)} (${left(nx.t)}), ${usd(nx.usd)}, Max Pain ${px(nx.mp)}.`, `Next: ${dday(nx.t)}, ${usd(nx.usd)}.`) + '</li>' : '')
         + (dv ? '<li>🌡 ' + W(`<b>DVOL:</b> ${num(dv, 1)} — תנועה יומית צפויה של כ-${ISO((dv / Math.sqrt(365)).toFixed(1) + '%')}.`, `DVOL ${dv.toFixed(1)}.`) + '</li>' : '')
