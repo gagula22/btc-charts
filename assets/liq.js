@@ -243,7 +243,7 @@
     const fit = () => { document.body.style.setProperty('--hdr', (30 + (top ? top.offsetHeight : 70)) + 'px'); };
     const onScroll = () => {
       document.body.classList.toggle('scrolled', window.scrollY > 120); fit();
-      const links = [...jump.querySelectorAll('a[href^="#"]')], y = (top ? top.offsetHeight : 70) + jump.offsetHeight + 60;
+      const links = [...jump.querySelectorAll('a[href^="#"]')], y = 30 + (top ? top.offsetHeight : 70) + jump.offsetHeight + 90;
       let cur = null; links.forEach((a) => { const s = document.querySelector(a.getAttribute('href')); if (s && s.getBoundingClientRect().top <= y) cur = a; });
       links.forEach((a) => a.classList.toggle('on', a === cur));
     };
