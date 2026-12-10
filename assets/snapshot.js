@@ -690,6 +690,49 @@
     const pos = (p - sup) / ((res - sup) || 1);
     return { s: s0, name, phase, kind: KIND[kind], txt, sup, res, i0, i1, ev, pos };
   }
+  // ---------- the six TradingView-style indicators of flow.html (assets/indcalc.js), low weight (Moshe 2026-12-10) ----------
+  // their edge is checked by tools/backtest_ind.py (workflow backtest.yml); the weights stay low until it shows one
+  function sigInd(k, c, w, tfLbl) {
+    const IC = window.IndCalc; if (!IC || !c || c.length < 120) return null;
+    try {
+      if (k === 'obv') {
+        const r = IC.calcOBV(c), s = r.s >= 1 ? 2 : r.s > 0 ? 1 : r.s <= -1 ? -2 : r.s < 0 ? -1 : 0;
+        return S({ id: 'obv', name: L('OBV + CMF', 'OBV + CMF'), val: 'CMF ' + r.cmf.toFixed(2), s, w,
+          txt: L(`${tfLbl[0]}: ה-OBV ${r.above ? 'מעל' : 'מתחת ל'}ממוצע 20 (הנפח נכנס בנרות ${r.above ? 'עולים' : 'יורדים'}), CMF ${r.cmf.toFixed(2)}${r.div < 0 ? '. ⚠ סטייה דובית: המחיר עלה וה-OBV ירד.' : r.div > 0 ? '. ✅ סטייה שורית: המחיר ירד וה-OBV עלה — צבירה.' : '.'}`,
+            `${tfLbl[1]}: OBV ${r.above ? 'above' : 'below'} its 20 EMA, CMF ${r.cmf.toFixed(2)}${r.div < 0 ? '; bearish divergence.' : r.div > 0 ? '; bullish divergence (accumulation).' : '.'}`), link: 'flow:' + tfLbl[2] });
+      }
+      if (k === 'adx') {
+        const r = IC.calcADX(c), s = r.a >= 25 ? (r.bull ? 2 : -2) : r.a >= 20 && r.rising ? (r.bull ? 1 : -1) : 0;
+        return S({ id: 'adx', name: L('ADX / DMI (14)', 'ADX / DMI (14)'), val: r.a.toFixed(0), s, w,
+          txt: L(r.a >= 25 ? `ADX ${r.a.toFixed(0)}: מגמה חזקה, ${r.bull ? 'הקונים' : 'המוכרים'} מובילים${r.rising ? '' : ' (המגמה מאבדת כוח)'}.` : r.a >= 20 ? `ADX ${r.a.toFixed(0)}: מגמה ${r.rising ? 'מתחילה' : 'חלשה'} לטובת ${r.bull ? 'הקונים' : 'המוכרים'}.` : `ADX ${r.a.toFixed(0)}: אין מגמה — דשדוש. לעבוד לפי קצוות הטווח, לא לפי פריצות.`,
+            r.a >= 25 ? `ADX ${r.a.toFixed(0)}: strong trend led by ${r.bull ? 'buyers' : 'sellers'}.` : r.a >= 20 ? `ADX ${r.a.toFixed(0)}: a ${r.rising ? 'forming' : 'weak'} trend.` : `ADX ${r.a.toFixed(0)}: no trend — range.`), adx: r.a, link: 'flow:' + tfLbl[2] });
+      }
+      if (k === 'sqz') {
+        const r = IC.calcSQZ(c), on = r.on[r.on.length - 1], s = on ? 0 : r.fired ? (r.v > 0 ? 2 : -2) : Math.abs(r.s) >= 0.5 ? Math.sign(r.s) : 0;
+        return S({ id: 'sqz', name: L('סחיטה (TTM Squeeze)', 'TTM Squeeze'), val: on ? 'ON ' + r.len : r.fired ? 'FIRED' : 'OFF', s, w,
+          txt: L(on ? `הסחיטה פעילה כבר ${r.len} נרות: התנודתיות נדחסת, צפויה תנועה חדה. המומנטום ${r.v > 0 ? 'חיובי' : 'שלילי'} בינתיים.` : r.fired ? `הסחיטה השתחררה לפני ${r.since} נרות עם מומנטום ${r.v > 0 ? 'חיובי — כלפי מעלה' : 'שלילי — כלפי מטה'}.` : `אין סחיטה; המומנטום ${r.v > 0 ? 'חיובי' : 'שלילי'} ו${r.rise ? 'עולה' : 'יורד'}.`,
+            on ? `Squeeze on for ${r.len} candles: volatility compressing.` : r.fired ? `The squeeze fired ${r.since} candles ago, momentum ${r.v > 0 ? 'up' : 'down'}.` : `No squeeze; momentum ${r.v > 0 ? 'positive' : 'negative'}.`), sqzOn: on, fired: r.fired, mom: r.v, link: 'flow:' + tfLbl[2] });
+      }
+      if (k === 'st') {
+        const r = IC.calcST(c);
+        return S({ id: 'st', name: L('Supertrend (10, 3)', 'Supertrend (10, 3)'), val: usd(r.lv), s: r.t, w, lv: [r.lv],
+          txt: L(`מגמת ${r.t > 0 ? 'עלייה' : 'ירידה'} כבר ${r.flip} נרות; קו ה-Supertrend ${usd(r.lv)} — סגירה ${r.t > 0 ? 'מתחתיו' : 'מעליו'} תהפוך את המגמה.`, `${r.t > 0 ? 'Up' : 'Down'}trend for ${r.flip} candles; a close ${r.t > 0 ? 'below' : 'above'} ${usd(r.lv)} flips it.`), link: 'flow:' + tfLbl[2] });
+      }
+      if (k === 'ichi') {
+        const r = IC.ichi(c), s = r.s >= 1 ? 2 : r.s > 0 ? 1 : r.s <= -1 ? -2 : r.s < 0 ? -1 : 0;
+        const pos = r.pos > 0 ? L('מעל הענן', 'above the cloud') : r.pos < 0 ? L('מתחת לענן', 'below the cloud') : L('בתוך הענן', 'inside the cloud');
+        return S({ id: 'ichi', name: L('איצ\'ימוקו', 'Ichimoku'), val: (r.pos > 0 ? '▲' : r.pos < 0 ? '▼' : '•') + ' ☁', s, w, lv: [r.top, r.bot],
+          txt: L(`${tfLbl[0]}: המחיר ${pos[0]} (${usd(r.bot)}–${usd(r.top)}), טנקן ${r.tkx > 0 ? 'מעל' : 'מתחת ל'}קיג'ון, הענן העתידי ${r.fut > 0 ? 'ירוק' : 'אדום'}.`, `${tfLbl[1]}: price ${pos[1]}, Tenkan ${r.tkx > 0 ? 'above' : 'below'} Kijun.`), link: 'flow:' + tfLbl[2] });
+      }
+      if (k === 'ms') {
+        const r = IC.structure(c), e = r.last, n = c.length - 1, s = !e ? 0 : e.kind === 'CHoCH' && n - e.i <= 10 ? (e.up ? 2 : -2) : r.trend;
+        return S({ id: 'ms', name: L('מבנה שוק (BOS / CHoCH)', 'Market structure'), val: e ? (e.up ? '▲ ' : '▼ ') + e.kind : '—', s, w, lv: [r.lastH && r.lastH.p, r.lastL && r.lastL.p].filter(fin),
+          txt: L(!e ? 'אין עדיין שבירת מבנה.' : `${e.kind} ${e.up ? 'לעלייה' : 'לירידה'} לפני ${n - e.i} נרות (שבירה של ${usd(e.p)}). המבנה: ${r.trend > 0 ? 'שיאים ושפלים עולים' : 'שיאים ושפלים יורדים'}${r.lastH && r.lastL ? `; שיא קובע ${usd(r.lastH.p)}, שפל קובע ${usd(r.lastL.p)}` : ''}.`,
+            !e ? 'No structure break yet.' : `${e.kind} ${e.up ? 'up' : 'down'} ${n - e.i} candles ago at ${usd(e.p)}.`), ev: e ? e.kind : null, evUp: e ? e.up : null, evAgo: e ? n - e.i : null, link: 'flow:' + tfLbl[2] });
+      }
+    } catch (err) { console.warn('sigInd', k, err); }
+    return null;
+  }
   function sigWyckoff(c, tfLbl, w) {
     const W0 = wyckoff(c, tfLbl); if (!W0) return null;
     const txt = L(`${tr(W0.kind)} · שלב ${W0.phase}. טווח: ${usd(W0.sup)}–${usd(W0.res)} (המחיר ב-${Math.round(W0.pos * 100)}% מהטווח). ${W0.txt[0]}`, `${W0.kind[1]} · phase ${W0.phase}. Range: ${usd(W0.sup)}–${usd(W0.res)} (price at ${Math.round(W0.pos * 100)}% of it). ${W0.txt[1]}`);
@@ -760,18 +803,18 @@
     const D = await gather(A, force);
     const zx = D.liq ? [D.liq.above[0] && D.liq.above[0].p, D.liq.below[0] && D.liq.below[0].p] : [];
     const m4 = sigMaStack(D.k4, [['e', 20], ['e', 50], ['e', 200]], TF.h4.lbl, 2);
-    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1), sigWyckoff(D.k4, TF.h4.lbl, 1.5), sigCvd(D.k4, 30, 1, '4h', TF.h4.lbl), sigVProfile(D.k4, 180, 1, '4h', TF.h4.lbl), sigAvwap(D.k4, 180, 1, '4h', TF.h4.lbl)],
+    const h4 = evaluate(TF.h4, [m4, sigRsi(D.k4, 1), sigMacd(D.k4, 1.5), sigVolume(D.k4, 1), sigFunding(D, 'now', 1), sigOI(D, 24, 1.5), sigTaker(D, 1), sigLsr(D, 0.5), sigLiq(D, 0.75), sigNetflow(D, 1, 1), sigWyckoff(D.k4, TF.h4.lbl, 1.5), sigCvd(D.k4, 30, 1, '4h', TF.h4.lbl), sigVProfile(D.k4, 180, 1, '4h', TF.h4.lbl), sigAvwap(D.k4, 180, 1, '4h', TF.h4.lbl), ...['obv', 'adx', 'sqz', 'st', 'ms'].map((k) => sigInd(k, D.k4, 0.5, TF.h4.lbl.concat('4h')))],
       levelsFor(D.k4, 3, m4.lv.concat(zx), 120));
     const md = sigMaStack(D.k1, [['s', 50], ['s', 200]], TF.d1.lbl, 2);
     const cl1 = D.k1.map((k) => k.c), ma50 = sma(cl1, 50), ma200 = sma(cl1, 200), gc = lastF(ma50) > lastF(ma200);
     md.txt = [md.txt[0] + (gc ? ' ממוצע 50 מעל ממוצע 200 (Golden Cross).' : ' ממוצע 50 מתחת לממוצע 200 (Death Cross).'), md.txt[1] + (gc ? ' The 50-day is above the 200-day (golden cross).' : ' The 50-day is below the 200-day (death cross).')];
     if (md.s === 2 && !gc) md.s = 1; if (md.s === -2 && gc) md.s = -1;
     const bb = sigBoll(D.k1, 1, 'boll');
-    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5), sigWyckoff(D.k1, TF.d1.lbl, 1.5), sigCvd(D.k1, 30, 1, '1d', TF.d1.lbl), sigVProfile(D.k1, 120, 1, '1d', TF.d1.lbl), sigAvwap(D.k1, 365, 1.25, '1d', TF.d1.lbl)],
+    const d1 = evaluate(TF.d1, [md, sigRsi(D.k1, 1, 'rsid'), sigMacd(D.k1, 1.5, 'macdw'), bb, sigFunding(D, '7d', 1), sigOI(D, 168, 1), sigNetflow(D, 7, 1), sigExBal(D, 1.25), sigFng(D, 1), sigStable(D, 1), sigRotation(D, D.A === 'ETH' ? 1 : 0.5), sigWyckoff(D.k1, TF.d1.lbl, 1.5), sigCvd(D.k1, 30, 1, '1d', TF.d1.lbl), sigVProfile(D.k1, 120, 1, '1d', TF.d1.lbl), sigAvwap(D.k1, 365, 1.25, '1d', TF.d1.lbl), ...['obv', 'adx', 'sqz', 'st', 'ichi', 'ms'].map((k) => sigInd(k, D.k1, 0.5, TF.d1.lbl.concat('1d')))],
       levelsFor(D.k1, 5, md.lv.concat(bb.lv), 200));
     const bm = sigBullBand(D.kw, 2);
     const w50 = sigWma(D.kw, 50, 1, null), w200 = sigWma(D.kw, 200, 1, D.A === 'BTC' ? 'wma200' : null);
-    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1), sigRiskSum(D, 1.25), sigFloors(D, 1.25), sigCapVol(D, 0.75), sigAvwap(D.kw, 208, 1.25, '1w', TF.w1.lbl)],
+    const w1 = evaluate(TF.w1, [bm, w50, w200, sigRsi(D.kw, 1, D.A === 'BTC' ? 'rsiw' : null), sigMvrvZ(D, 1.5), sigNupl(D, 0.5), sigCycle(0.75), sigM2(D, 1), sigDxy(D, 1), sigRiskSum(D, 1.25), sigFloors(D, 1.25), sigCapVol(D, 0.75), sigAvwap(D.kw, 208, 1.25, '1w', TF.w1.lbl), sigInd('ichi', D.kw, 0.75, TF.w1.lbl.concat('1w')), sigInd('adx', D.kw, 0.5, TF.w1.lbl.concat('1w'))],
       levelsFor(D.kw, 3, bm.lv.concat(w50 ? w50.lv : [], w200 ? w200.lv : []), 150));
     const out = { A, D, tfs: [h4, d1, w1], at: D.at };
     try { out.cowen = cowenBoard(D); } catch (e) { console.warn('cowen', e); out.cowen = null; }

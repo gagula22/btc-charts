@@ -88,7 +88,8 @@ def cycle_view(S):
         L.append(floor)
     L.append(f"**המגמה השבועית (משטר השוק):** {reg}. "
              + " · ".join(f"{x['name']}: {x.get('val', '')}" for x in (bm, w200) if x)
-             + ". לפי כהן: שתי סגירות שבועיות מעל ממוצע 20 השבועות = אופטימי; סגירה שבועית מתחת לממוצע 21 השבועות = סיכון לשפל חדש.")
+             + ". לפי כהן: שתי סגירות שבועיות מעל ממוצע 20 השבועות = אופטימי; סגירה שבועית מתחת לממוצע 21 השבועות = סיכון לשפל חדש."
+             + (f" **איצ'ימוקו שבועי:** {sig(w, 'ichi').get('txt', '')}" if sig(w, "ichi") else ""))
     L.append(f"**תנאי התחתית של כהן:** {len(met)} מתוך {len(used)} מתקיימים ({longm} מהם בטווח הארוך). "
              + "תנועות קרנות ה-ETF מוצגות אבל לא נספרות: מחקר מראה שהן מגיבות למחיר ולא מקדימות אותו.")
     sent = []
@@ -113,6 +114,19 @@ def cycle_view(S):
     if trig:
         L.append("**מה ישנה את התמונה:** " + "; ".join(trig) + ".")
     return {"lines": L, "regime": regd, "dca": dca[0], "rs": rs, "verdict": verdict}
+
+
+EXT = ("obv", "adx", "sqz", "st", "ichi", "ms")  # the TradingView-style indicators of flow.html (assets/indcalc.js), low weight
+
+
+def ext_line(t):
+    xs = [x for x in (t or {}).get("sigs", []) if x.get("id") in EXT]
+    if not xs:
+        return ""
+    return "**אינדיקטורים טכניים נוספים (משקל נמוך עד שהבדיקה לאחור תראה יתרון):** " + " · ".join(
+        f"{'▲' if x['s'] > 0 else '▼' if x['s'] < 0 else '•'} {x['name']} ({x.get('val', '')})" for x in xs) + "\n\n" + " ".join(
+        x.get("txt", "") for x in xs if x.get("id") in ("sqz", "ms", "adx") and x.get("txt"))
+
 
 
 # ---------------------------------------------------------------- 2. structure (Wyckoff, daily) with weekly veto
@@ -146,6 +160,9 @@ def daily_view(S, regime):
     top = sorted([x for x in t.get("sigs", []) if x.get("s")], key=lambda x: -abs(x["s"] * x.get("w", 1)))[:4]
     if top:
         L += ["", "**הסימנים החזקים ביותר:** " + " · ".join(f"{'▲' if x['s'] > 0 else '▼'} {x['name']} ({x.get('val', '')})" for x in top)]
+    xl = ext_line(t)
+    if xl:
+        L += ["", xl]
     if veto:
         L += ["", "**הגרף השבועי:** " + veto]
     if lv:
@@ -181,10 +198,21 @@ def h4_view(S, dd):
     aligned = d != 0 and d == dd
     against = d != 0 and dd != 0 and d != dd
     ev = wy.get("ev")
-    setup_long = aligned and d > 0 and (ev in ("spring", "sos", "lps") or wy.get("phase") in ("C", "D"))
-    setup_short = aligned and d < 0 and (ev in ("ut", "sow", "lpsy") or wy.get("phase") in ("C", "D"))
-    if setup_long or setup_short:
-        verdict = "GO — יש הסכמה בין 4 השעות ליומי ואירוע וויקוף שתומך"
+    sq, ms, ad = sig(t, "sqz"), sig(t, "ms"), sig(t, "adx")
+    # extra triggers (2026-12-10): a squeeze that fired in the daily direction, or a fresh BOS / CHoCH in that direction
+    trig_up = bool(sq and sq.get("val") == "FIRED" and sq.get("s", 0) > 0) or bool(ms and ms.get("s", 0) >= 2)
+    trig_dn = bool(sq and sq.get("val") == "FIRED" and sq.get("s", 0) < 0) or bool(ms and ms.get("s", 0) <= -2)
+    try:
+        ranging = ad is not None and float(ad.get("val")) < 20
+    except (TypeError, ValueError):
+        ranging = False
+    setup_long = aligned and d > 0 and (ev in ("spring", "sos", "lps") or wy.get("phase") in ("C", "D") or trig_up)
+    setup_short = aligned and d < 0 and (ev in ("ut", "sow", "lpsy") or wy.get("phase") in ("C", "D") or trig_dn)
+    if (setup_long or setup_short) and ranging and not (trig_up or trig_dn):
+        setup_long = setup_short = False
+        verdict = "WAIT — יש הסכמה עם היומי, אבל ADX מתחת ל-20 (דשדוש): פריצות נוטות להיכשל, מחכים לשבירת מבנה או לשחרור סחיטה"
+    elif setup_long or setup_short:
+        verdict = "GO — יש הסכמה בין 4 השעות ליומי ואירוע שתומך (וויקוף" + (", סחיטה שהשתחררה" if (sq and sq.get("val") == "FIRED") else "") + (", שבירת מבנה" if ms and abs(ms.get("s", 0)) >= 2 else "") + ")"
     elif aligned:
         verdict = "WAIT — הכיוון מסכים עם היומי, אבל אין עדיין אירוע כניסה (Spring/LPS או UT/LPSY)"
     else:
@@ -198,6 +226,9 @@ def h4_view(S, dd):
     der = [x for x in t.get("sigs", []) if x.get("id", "").startswith(DERIV)]
     if der:
         L += ["", "**חוזים ומינוף:** " + " · ".join(f"{'▲' if x['s'] > 0 else '▼' if x['s'] < 0 else '•'} {x['name']}: {x.get('val', '')}" for x in der)]
+    xl = ext_line(t)
+    if xl:
+        L += ["", xl]
     if against:
         L += ["", f"**היחס ליומי:** 4 השעות {('עולה' if d > 0 else 'יורד')} בזמן שהיומי {('יורד' if dd < 0 else 'עולה')}. "
               + ("זה תיקון בתוך מגמת ירידה: מקום שבו מוכרים נוטים לחזור, בדרך כלל ליד ההתנגדות " + usd(lv.get('res')) + "." if dd < 0 else "זו ירידה בתוך מגמת עלייה: לרוב מחפשים קנייה ליד התמיכה " + usd(lv.get('sup')) + ".")]
@@ -212,7 +243,7 @@ def h4_view(S, dd):
               "גודל פוזיציה כך שההפסד בסטופ יהיה עד 1% מהתיק."]
     elif lv:
         L += ["", f"**הרמות של 4 השעות:** תמיכה {usd(lv.get('sup'))} · התנגדות {usd(lv.get('res'))}. "
-              + ("מה יהפוך את זה ל-GO: " + ("Spring או Test מעל " + usd(lv.get('sup')) + " עם CVD עולה." if dd > 0 else "Upthrust או LPSY מתחת ל-" + usd(lv.get('res')) + " עם CVD יורד." if dd < 0 else "קודם שהיומי יבחר כיוון."))]
+              + ("מה יהפוך את זה ל-GO: " + ("Spring או Test מעל " + usd(lv.get('sup')) + " עם CVD עולה, או שחרור סחיטה / CHoCH כלפי מעלה." if dd > 0 else "Upthrust או LPSY מתחת ל-" + usd(lv.get('res')) + " עם CVD יורד, או שחרור סחיטה / BOS כלפי מטה." if dd < 0 else "קודם שהיומי יבחר כיוון."))]
     L += ["", "_תזכורת: בבדיקה לאחור, הכיוון של 4 השעות לבדו לא נתן יתרון — לכן הוא משמש רק לתזמון בתוך הכיוון היומי._", ""]
     return {"lines": L, "dir": d if not against else 0, "verdict": verdict.split(" ")[0]}
 

@@ -26,6 +26,7 @@ global.fetch = async (u) => {
   return { ok: true, status: 200, json: async () => j, text: async () => JSON.stringify(j) };
 };
 eval(fs.readFileSync(path.join(ROOT, 'assets/liqheat.js'), 'utf8'));
+eval(fs.readFileSync(path.join(ROOT, 'assets/indcalc.js'), 'utf8'));
 eval(fs.readFileSync(path.join(ROOT, 'assets/snapshot.js'), 'utf8'));
 (async () => {
   const S = window.Snap;

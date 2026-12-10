@@ -1,0 +1,31 @@
+name: Back-test of the extra indicators
+# 2026-12-10 (Moshe): checks whether OBV/CMF, ADX, TTM Squeeze, Supertrend, Ichimoku and market structure have an edge on
+# BTCUSDT daily and 4-hour candles (tools/backtest_ind.py). Their weight in the snapshot and in the daily/weekly e-mails
+# stays low (0.5) until this report shows an edge. Runs on demand and on the 1st of every month.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 3 1 * *"
+permissions:
+  contents: write
+concurrency:
+  group: backtest
+  cancel-in-progress: true
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Back-test
+        run: python3 tools/backtest_ind.py > tools/backtest_ind_report.txt
+      - name: Commit the report
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add tools/backtest_ind_report.txt
+          git commit -m "Back-test report of the extra indicators" || exit 0
+          for i in 1 2 3; do git pull --rebase && git push && break; sleep 5; done
