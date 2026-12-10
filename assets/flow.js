@@ -153,10 +153,13 @@
   }
   let AV = [], selA = null; // sel = the anchor selected on the chart (TradingView-style: click a line, then Delete)
   const clean = (d) => { const o = []; let last = -Infinity; d.forEach((x) => { if (fin(x.value) && x.time > last) { o.push(x); last = x.time; } }); return o; };
+  let avMarkers = [];
+  // anchor markers + markers of the extra indicators (flowind.js: market structure BOS / CHoCH)
+  function applyMarkers() { try { candles.setMarkers(avMarkers.concat(window.FlowExt ? window.FlowExt.markers() : []).sort((x, y) => x.time - y.time)); } catch (_) { /* ignore */ } }
   function clearAV() { avLines.forEach((l) => { try { chart.removeSeries(l.s || l); } catch (_) { /* already gone */ } }); avLines = []; }
   async function drawAV() {
     const my = ++seq;
-    if (!S.av || !bars.length) { clearAV(); AV = []; candles.setMarkers([]); anchorList(); readouts(); return; }
+    if (!S.av || !bars.length) { clearAV(); AV = []; avMarkers = []; applyMarkers(); anchorList(); readouts(); return; }
     const res = await Promise.all(anchors().map((a) => avwap(a).catch(() => null)));
     if (my !== seq) return; // a newer redraw started meanwhile: only the newest one draws
     clearAV(); AV = [];
@@ -169,7 +172,7 @@
       const mb = bars.find((b) => b.t + TF[S.tf] > r.at);
       if (mb && r.at >= bars[0].t) markers.push({ time: mb.t, position: 'belowBar', color: c, shape: 'arrowUp', text: '⚓' + (n + 1) });
     });
-    try { candles.setMarkers(markers.sort((x, y) => x.time - y.time)); } catch (_) { /* ignore */ }
+    avMarkers = markers; applyMarkers();
     anchorList(); readouts(); selBox();
   }
   function removeAnchor(a) { ANCH[S.sym] = anchors().filter((y) => y !== a); if (selA === a) selA = null; save(); drawAV(); }
@@ -246,6 +249,7 @@
       bars = b; lower = { tf: '', bars: [] }; selA = null;
       if (window.__fpSym !== S.sym) { window.__fpSym = S.sym; window.dispatchEvent(new Event('flowsym')); } // the footprint section follows the symbol
       candles.setData(bars.map((x) => ({ time: x.t, open: x.o, high: x.h, low: x.l, close: x.c })));
+      window.dispatchEvent(new Event('flowdata')); // flowind.js recomputes its indicators (sync) before the readouts
       volS.setData(S.vol ? bars.map((x) => ({ time: x.t, value: x.v, color: x.c >= x.o ? COL.vUp : COL.vDn })) : []);
       const C = cvdData(); cvdS.setData(C.data.map(({ time, open, high, low, close }) => ({ time, open, high, low, close })));
       $('fl-cvd-h').innerHTML = '<b>CVD</b> · ' + W('נפח מצטבר נטו (קונים אגרסיביים פחות מוכרים אגרסיביים)', 'cumulative volume delta (aggressive buyers minus aggressive sellers)') + ' · ' + W('איפוס: ', 'reset: ') + { D: W('כל יום', 'daily'), W: W('כל שבוע', 'weekly'), M: W('כל חודש', 'monthly'), N: W('ללא', 'none') }[C.mode];
@@ -264,6 +268,7 @@
       k.forEach((x) => { const i = bars.findIndex((b) => b.t === x.t); if (i >= 0) bars[i] = x; else if (x.t > bars[bars.length - 1].t) { bars.push(x); grew = true; } });
       const L = bars[bars.length - 1]; candles.update({ time: L.t, open: L.o, high: L.h, low: L.l, close: L.c }); if (S.vol) volS.update({ time: L.t, value: L.v, color: L.c >= L.o ? COL.vUp : COL.vDn });
       const C = cvdData().data; const c = C[C.length - 1]; cvdS.update({ time: c.time, open: c.open, high: c.high, low: c.low, close: c.close });
+      window.dispatchEvent(new CustomEvent('flowdata', { detail: { live: true, grew } }));
       if (grew || Date.now() - liveT > 60000) { liveT = Date.now(); await drawAV(); scheduleVP(); } else readouts();
     } catch (_) { /* next time */ }
   }
@@ -296,6 +301,7 @@
     B2.append(btn('〽 CVD', S.cvd, '', [W('CVD', 'CVD'), W('נפח מצטבר נטו: כמה קנו "בשוק" (אגרסיבית) פחות כמה מכרו בשוק. עולה = הקונים דוחפים. יורד = המוכרים דוחפים.', 'Cumulative volume delta: aggressive market buys minus aggressive market sells. Rising = buyers push; falling = sellers push.')], () => { S.cvd = !S.cvd; save(); bar(); loadAll(); }));
     B2.append(sel(W('איפוס CVD', 'CVD reset'), W('כל כמה זמן ה-CVD מתחיל מאפס, כמו "Anchor period" ב-TradingView. אוטומטי: יום בגרף שעתי, שבוע בגרף 4 שעות, חודש בגרף יומי.', 'How often CVD restarts from zero, like TradingView\'s "Anchor period". Auto: day on 1h, week on 4h, month on 1D.'), [['auto', W('אוטומטי', 'Auto')], ['D', W('יום', 'Day')], ['W', W('שבוע', 'Week')], ['M', W('חודש', 'Month')], ['N', W('ללא', 'None')]], S.cvdReset, (v) => { S.cvdReset = v; save(); loadAll(); }));
     B2.append(sel(W('שורות בפרופיל', 'Profile rows'), W('לכמה רצועות מחיר לחלק את הפרופיל. יותר שורות = יותר פירוט.', 'How many price rows in the profile. More rows = more detail.'), [['24', '24'], ['50', '50'], ['70', '70'], ['100', '100'], ['150', '150']], S.rows, (v) => { S.rows = +v; save(); scheduleVP(); }));
+    if (window.FlowExt) window.FlowExt.buttons(B2, btn, () => { bar(); readouts(); });
     B2.append(btn('▮ ' + W('נפח', 'Volume'), S.vol, '', [W('עמודות נפח', 'Volume bars'), W('הנפח של כל נר בתחתית הגרף.', 'Each candle\'s volume at the bottom.')], () => { S.vol = !S.vol; save(); bar(); loadAll(); }));
     $('fl-legend').innerHTML = '<span><i style="background:rgba(41,98,255,.55)"></i>' + W('קנייה', 'Buy') + '</span><span><i style="background:rgba(251,192,45,.6)"></i>' + W('מכירה', 'Sell') + '</span><span><i style="background:#f00;height:2px"></i>POC</span><span><i class="dash"></i>VAH / VAL</span><span>⚓ ' + W('עוגני VWAP', 'VWAP anchors') + '</span><span class="fl-lg-x">' + W('<b>הפסים הכחולים-צהובים בצד ימין</b> = פרופיל נפח: כמה כסף נסחר בכל <b>מחיר</b> (שם נמצאות התמיכה וההתנגדות של הנפח). <b>העמודות בתחתית</b> = נפח רגיל: כמה נסחר בכל <b>נר</b> (האם יש פעילות חריגה עכשיו). שני דברים שונים; אפשר לכבות כל אחד בכפתור שלו למעלה.', '<b>The blue-yellow bars on the right</b> = volume profile: how much money traded at each <b>price</b> (volume support / resistance). <b>The bars at the bottom</b> = regular volume: how much traded in each <b>candle</b> (is activity unusual now). Two different things; turn either off with its button above.') + '</span>';
   }
@@ -371,10 +377,13 @@
       else t = W('אין צד אגרסיבי שולט: ה-CVD שטוח.', 'no aggressive side in control: CVD is flat.');
       sc += cvdS; tools.push(['〽', 'CVD', cvdS, t + W(` (${n} הנרות האחרונים: מחיר ${pct(pc * 100)}, דלתא ${pct(sh * 100, 1)} מהנפח)`, ` (last ${n} candles: price ${pct(pc * 100)}, delta ${pct(sh * 100, 1)} of volume)`), 'cvd']);
     }
+    if (window.FlowExt) window.FlowExt.tools(p).forEach((t) => { sc += t[2]; tools.push(t.slice(0, 5)); (t[5] || []).forEach((x) => lv.push(x)); }); // OBV/CMF, ADX, Squeeze, Supertrend, Ichimoku, structure
     const c50 = bars.slice(-50).reduce((x, b) => x + b.c, 0) / Math.min(50, bars.length), ts = p > c50 * 1.002 ? 0.5 : p < c50 * 0.998 ? -0.5 : 0;
     sc += ts; tools.push(['📈', W('מגמה (ממוצע 50 נרות)', 'Trend (50-candle average)'), ts, (ts > 0 ? W('המחיר מעל הממוצע: המגמה הקצרה למעלה.', 'price is above the average: the short trend is up.') : ts < 0 ? W('המחיר מתחת לממוצע: המגמה הקצרה למטה.', 'price is below the average: the short trend is down.') : W('המחיר על הממוצע: אין מגמה קצרה ברורה.', 'price is on the average: no clear short trend.'))
       + W(` (מחיר עכשיו ${ltr(fmtP(p))}, ממוצע הסגירות של 50 הנרות האחרונים ${ltr(fmtP(c50))}, הפרש ${ltr(pct((p / c50 - 1) * 100, 2))}. מעל +0.2% = למעלה, מתחת ל-−0.2% = למטה, ביניהם = ניטרלי.)`, ` (price now ${fmtP(p)}, average close of the last 50 candles ${fmtP(c50)}, gap ${pct((p / c50 - 1) * 100, 2)}. Above +0.2% = up, below −0.2% = down, between = neutral.)`), 'tr']);
-    const dir = sc >= 2 ? [W('שורי', 'Bullish'), 'up', '▲'] : sc >= 0.75 ? [W('נוטה לשורי', 'Leaning bullish'), 'up', '↗'] : sc <= -2 ? [W('דובי', 'Bearish'), 'dn', '▼'] : sc <= -0.75 ? [W('נוטה לדובי', 'Leaning bearish'), 'dn', '↘'] : [W('ניטרלי / דשדוש', 'Neutral / range'), '', '↔'];
+    // thresholds grow with the number of active tools (flowind.js adds up to six), so more tools do not make the verdict more extreme by themselves
+    const nT = tools.length, T2 = Math.max(2, 0.4 * nT), T1 = Math.max(0.75, 0.15 * nT);
+    const dir = sc >= T2 ? [W('שורי', 'Bullish'), 'up', '▲'] : sc >= T1 ? [W('נוטה לשורי', 'Leaning bullish'), 'up', '↗'] : sc <= -T2 ? [W('דובי', 'Bearish'), 'dn', '▼'] : sc <= -T1 ? [W('נוטה לדובי', 'Leaning bearish'), 'dn', '↘'] : [W('ניטרלי / דשדוש', 'Neutral / range'), '', '↔'];
     lv.sort((a, b) => a[0] - b[0]);
     const below = lv.filter((x) => x[0] < p * 0.999).pop(), above = lv.find((x) => x[0] > p * 1.001);
     const lvS = (x) => x ? '<b>' + ltr(fmtP(x[0])) + '</b> (' + x[1] + ')' : W('אין רמה בטווח שעל המסך', 'no level in the range on screen');
@@ -401,7 +410,7 @@
     const scen = '<div class="fl-scen"><p><b>' + W('📈 תרחיש עלייה: ', '📈 Up scenario: ') + '</b>' + W(`נר שנסגר מעל ${lvS(above)}${S.cvd ? ' עם CVD עולה' : ''} פותח את הדרך ל-${lvS(res[1] || res[0])}.`, `a candle closing above ${lvS(above)}${S.cvd ? ' with rising CVD' : ''} opens the way to ${lvS(res[1] || res[0])}.`) + '</p><p><b>' + W('📉 תרחיש ירידה: ', '📉 Down scenario: ') + '</b>' + W(`נר שנסגר מתחת ל-${lvS(below)}${S.cvd ? ' עם CVD יורד' : ''} פותח את הדרך ל-${lvS(sup[1] || sup[0])}.`, `a candle closing below ${lvS(below)}${S.cvd ? ' with falling CVD' : ''} opens the way to ${lvS(sup[1] || sup[0])}.`) + '</p></div>';
     return '<div class="fl-verdict ' + dir[1] + '"><div class="fl-vt">🧭 ' + W('המסקנה הסופית', 'The bottom line') + '</div><div class="fl-vh"><span class="fl-vd">' + dir[2] + ' ' + dir[0] + '</span><span>' + W('בגרף ', 'On the ') + tfName + W(' של ', ' chart of ') + S.sym + W(' · מחיר עכשיו ', ' · price now ') + ltr(fmtP(p)) + W(' · ציון ', ' · score ') + ltr((sc >= 0 ? '+' : '') + sc.toFixed(1)) + '</span></div>' +
       (act0.length ? '<p class="fl-based"><b>' + W('מבוסס על הכלים שבחרת למעלה: ', 'Based on the tools selected above: ') + '</b>' + (tools.map((x) => x[0] + ' ' + x[1]).join(' · ')) + '</p>'
-        : '<p class="fl-noind"><b>' + W('⚠ לא סימנת אף אינדיקטור — אז על סמך מה המסקנה?', '⚠ No indicator is selected — so what is this based on?') + '</b> ' + W(`רק על בדיקה אחת ופשוטה: <b>המגמה הקצרה</b>. לוקחים את מחירי הסגירה של 50 הנרות האחרונים בגרף (${tfName}), מחשבים את הממוצע שלהם (${ltr(fmtP(c50))}) ומשווים למחיר עכשיו (${ltr(fmtP(p))}). המחיר ${ts > 0 ? 'מעל הממוצע ביותר מ-0.2% → חצי נקודה לטובת עלייה' : ts < 0 ? 'מתחת לממוצע ביותר מ-0.2% → חצי נקודה לטובת ירידה' : 'קרוב לממוצע (פחות מ-0.2% ממנו) → 0 נקודות'}. כדי שהמסקנה תהיה "נוטה לשורי/לדובי" צריך לפחות 0.75 נקודות, והמגמה לבד נותנת לכל היותר חצי — לכן בלי אינדיקטורים המסקנה <b>תמיד</b> תצא "ניטרלי / דשדוש". זה לא אומר שהשוק באמת בדשדוש, אלא שאין מספיק מידע כדי לקבוע. <b>כדי לקבל מסקנה אמיתית סמן למעלה לפחות כלי אחד</b> — פרופיל נפח, VWAP מעוגן או CVD — והמסקנה תשקלל אותם.`, `Only on one simple check: the <b>short trend</b>. Take the closes of the last 50 candles (${tfName}), average them (${fmtP(c50)}) and compare with the price now (${fmtP(p)}). Price is ${ts > 0 ? 'above the average by more than 0.2% → half a point for up' : ts < 0 ? 'below the average by more than 0.2% → half a point for down' : 'near the average (within 0.2%) → 0 points'}. "Leaning bullish/bearish" needs at least 0.75 points and the trend alone gives at most half, so with no indicators the conclusion is <b>always</b> "neutral / range". That does not mean the market is ranging, only that there is not enough information to decide. <b>For a real conclusion select at least one tool above</b> — volume profile, anchored VWAP or CVD — and the conclusion will weigh them.`) + '</p>') +
+        : '<p class="fl-noind"><b>' + W('⚠ לא סימנת אף אינדיקטור — אז על סמך מה המסקנה?', '⚠ No indicator is selected — so what is this based on?') + '</b> ' + W(`רק על בדיקה אחת ופשוטה: <b>המגמה הקצרה</b>. לוקחים את מחירי הסגירה של 50 הנרות האחרונים בגרף (${tfName}), מחשבים את הממוצע שלהם (${ltr(fmtP(c50))}) ומשווים למחיר עכשיו (${ltr(fmtP(p))}). המחיר ${ts > 0 ? 'מעל הממוצע ביותר מ-0.2% → חצי נקודה לטובת עלייה' : ts < 0 ? 'מתחת לממוצע ביותר מ-0.2% → חצי נקודה לטובת ירידה' : 'קרוב לממוצע (פחות מ-0.2% ממנו) → 0 נקודות'}. כדי שהמסקנה תהיה "נוטה לשורי/לדובי" צריך לפחות 0.75 נקודות, והמגמה לבד נותנת לכל היותר חצי — לכן בלי אינדיקטורים המסקנה <b>תמיד</b> תצא "ניטרלי / דשדוש". זה לא אומר שהשוק באמת בדשדוש, אלא שאין מספיק מידע כדי לקבוע. <b>כדי לקבל מסקנה אמיתית סמן למעלה לפחות כלי אחד</b> — פרופיל נפח, VWAP מעוגן, CVD, OBV, ADX, סחיטה, Supertrend, איצ'ימוקו או מבנה שוק — והמסקנה תשקלל אותם.`, `Only on one simple check: the <b>short trend</b>. Take the closes of the last 50 candles (${tfName}), average them (${fmtP(c50)}) and compare with the price now (${fmtP(p)}). Price is ${ts > 0 ? 'above the average by more than 0.2% → half a point for up' : ts < 0 ? 'below the average by more than 0.2% → half a point for down' : 'near the average (within 0.2%) → 0 points'}. "Leaning bullish/bearish" needs at least 0.75 points and the trend alone gives at most half, so with no indicators the conclusion is <b>always</b> "neutral / range". That does not mean the market is ranging, only that there is not enough information to decide. <b>For a real conclusion select at least one tool above</b> — volume profile, anchored VWAP or CVD — and the conclusion will weigh them.`) + '</p>') +
       '<p><b>' + W('מה זה אומר לך עכשיו: ', 'What it means for you now: ') + '</b>' + act + '</p>' +
       '<ul class="fl-tools">' + rows + '</ul>' +
       '<p class="fl-combo"><b>' + W('מה המשמעות של השילוב: ', 'What the combination means: ') + '</b>' + combo + '</p>' + lvl + scen +
@@ -454,6 +463,7 @@
       $('ind-' + k + '-h').innerHTML = ic + ' ' + nm + W(' בגרף ', ' on the ') + (VT ? VT.tfName : '') + W(' של ', ' chart of ') + S.sym + ': <span class="fl-ind-d ' + d[1] + '">' + d[2] + ' ' + d[0] + '</span>';
       $('ind-' + k + '-now').innerHTML = (t ? '<p class="fl-ind-s ' + d[1] + '"><b>' + W('מה הוא אומר עכשיו: ', 'What it says now: ') + '</b>' + t[3] + '</p>' : '') + (parts[k] || (k === 'cvd' ? cvdNote() : '<p class="muted">' + W('מחשב…', 'Computing…') + '</p>'));
     });
+    if (window.FlowExt) window.FlowExt.cards(VT, dirOf);
     $('fl-note').textContent = W('כל הכלים בעמוד מחושבים אצלך בדפדפן מנתוני Binance, לפי הנוסחאות המקובלות והפומביות, ומוצגים בסגנון TradingView (זה לא הקוד של TradingView). לא ייעוץ השקעות.', 'Every tool here is computed in your browser from Binance data with the standard public formulas, shown TradingView-style (not TradingView\'s code). Not investment advice.');
   }
 
@@ -512,6 +522,9 @@
   }
 
   window.__flowSym = () => S.sym;
+  // shared with flowind.js (the extra TradingView-style indicators)
+  window.__flow = { chart, candles, get bars() { return bars; }, S, W, he, fmtP, fmtV, pct, ltr, el, fin, kl, base, COL, applyMarkers, readouts,
+    link: (ch) => { sync(chart, ch); sync(ch, chart); const r = chart.timeScale().getVisibleLogicalRange(); if (r) ch.timeScale().setVisibleLogicalRange(r); } };
   function start() {
     const q = new URLSearchParams(location.search); // links from the snapshot / alerts: flow.html?s=BTCUSDT&tf=1d
     if (/^[A-Z0-9]{5,20}$/.test(q.get('s') || '')) S.sym = q.get('s'); if (TF[q.get('tf')]) S.tf = q.get('tf');

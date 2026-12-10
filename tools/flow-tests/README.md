@@ -7,3 +7,4 @@
 3. `python3 tools/flow-tests/t14.py` — תגיות פתיחה/סגירה בסולם + צילום מסך ל-/tmp/fp3.png.
 
 צריך playwright: `pip install playwright && python -m playwright install chromium`.
+4. `python3 tools/flow-tests/t15.py` — ששת האינדיקטורים (flowind.js): כרטיס לכל אחד והמסקנה הסופית. צילום ל-/tmp/fi1.png.
