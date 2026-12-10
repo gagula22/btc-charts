@@ -6,6 +6,7 @@
    "71R8qEDFxgU",
    "7Y5evXvChrM",
    "BJFIUuAHshU",
+   "D04zbG0MW-Y",
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
    "No0vAtraNq0",
@@ -15,9 +16,11 @@
    "ZOhxuPP4Hk0",
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
+   "jAnTd9nBcsU",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
    "te7HLxlUhx8",
+   "w_D7oCravg0",
    "wts_fE_rfDU"
   ],
   "UC7ndkZ4vViKiM7kVEgdrlZQ": [
@@ -187,6 +190,16 @@
    "one_line": "דיון מעמיק של מארק יוסקו, גארת' סולוואי וג'ייסון פיזינו על מחזורי שוק ארוכי טווח, קריסת מניות הטכנולוגיה והאסטרטגיות המנצחות לקראת 2027.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-09T17:33:25+00:00"
+  },
+  "w_D7oCravg0": {
+   "id": "w_D7oCravg0",
+   "title": "NFA Live with Benjamin Cowen, Rob Wolff, Guy Turner - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-10T10:36:14+00:00",
+   "title_he": "NFA Live עם בנג'מין קוואן, רוב וולף וגאי טרנר - כנס ITC מיאמי 2026",
+   "one_line": "פאנל מומחים בשידור חי הדן במצב השוק, השפעת האינפלציה, אסטרטגיות השקעה ב-BTC מול MSTR, והשפעת ה-AI על עתיד הקריפטו.",
+   "model": "gemini-3-flash-preview",
+   "added": "2026-12-10T11:05:47+00:00"
   }
  }
 }
