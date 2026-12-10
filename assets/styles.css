@@ -1002,3 +1002,4 @@ a.seg { text-decoration: none; }
 .lm-box { border-radius: 10px; padding: 8px 12px; font-size: 13.5px; line-height: 1.7; }
 .lm-box.up { background: #e8f7f3; border: 1px solid #b6e3d6; } .lm-box.dn { background: #fdecee; border: 1px solid #f5c2c7; }
 .lm-plot { min-height: 460px; } .lm-intro, .lm-read p { line-height: 1.7; } .lm-read p { background: #f6f7f9; border-radius: 8px; padding: 8px 12px; }
+.lh-maplink { display: block; margin-top: 8px; font-weight: 700; color: #9a3412; text-decoration: none; } .lh-maplink:hover { text-decoration: underline; }

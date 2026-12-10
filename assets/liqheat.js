@@ -215,7 +215,8 @@
         '<div class="st-bar"><i style="inset-inline-start:0;width:' + (100 - fA * 100).toFixed(1) + '%;background:#16a34a"></i><i style="inset-inline-end:0;width:' + (fA * 100).toFixed(1) + '%;background:#dc2626"></i></div>' +
         '<div class="st-ends"><span>' + (he ? 'מתחת ' : 'below ') + fmtUsd(B) + '</span><span>' + (he ? 'מעל ' : 'above ') + fmtUsd(A) + '</span></div>' +
         '<div class="st-what" style="color:#1f2430">' + magnet + '</div>' +
-        '<div class="live-stamp">● ' + (he ? 'עודכן ' : 'updated ') + new Date().toLocaleTimeString(he ? 'he-IL' : 'en-GB') + ' · ' + (he ? 'מחיר ' : 'price ') + fmtP(last) + '</div>';
+        '<div class="live-stamp">● ' + (he ? 'עודכן ' : 'updated ') + new Date().toLocaleTimeString(he ? 'he-IL' : 'en-GB') + ' · ' + (he ? 'מחיר ' : 'price ') + fmtP(last) + '</div>'
+        + '<a class="lh-maplink" href="liq.html#map" onclick="event.stopPropagation()">🗺 ' + (he ? 'מפת חיסולים מלאה: כמה יחוסל עד כל מחיר ›' : 'Full liquidation map: how much is liquidated by each price ›') + '</a>';
     };
     if (!el.dataset.bound) {
       el.dataset.bound = '1'; el.dataset.tipId = 'liqheat'; el.tabIndex = 0; el.style.cursor = 'pointer';
