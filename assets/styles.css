@@ -1013,3 +1013,11 @@ a.seg { text-decoration: none; }
 .lm-h3 { margin: 22px 0 6px; }
 .lm-final { background: #fde7ef; border-radius: 12px; padding: 8px 16px; margin-top: 14px; line-height: 1.8; } .lm-final h3 { margin: 6px 0; }
 .lm-final-src { background: #fff; border-right: 4px solid #2962ff; border-radius: 8px; padding: 8px 12px; margin: 6px 0 8px; font-size: 14px; line-height: 1.7; }
+/* options.js (liq.html#options) */
+.op-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 4px 0 12px; }
+@media (max-width: 900px) { .op-stats { grid-template-columns: 1fr 1fr; } }
+.op-stat { background: #f6f7f9; border: 1px solid #e5e7eb; border-radius: 10px; padding: 8px 12px; display: flex; flex-direction: column; gap: 2px; }
+.op-stat span { font-size: 12.5px; color: #4b5563; } .op-stat b { font-size: 17px; } .op-stat small { font-size: 12px; color: #4b5563; line-height: 1.5; }
+.op-stat.big { background: #f3eefe; border-color: #d9c9fb; }
+.op-plot1 { min-height: 420px; } .op-plot2 { min-height: 280px; } .op-plot3 { min-height: 260px; }
+.op-final { background: #f3eefe; }
