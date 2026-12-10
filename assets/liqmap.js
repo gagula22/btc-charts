@@ -201,10 +201,10 @@
           { type: 'scatter', mode: 'lines', x: a.map((x) => new Date(x.t)), y: sp, name: rtl(W('אחוז החשבונות בשורט', '% of accounts short')), line: { color: '#F23645', width: 2 }, fill: 'tozeroy', fillcolor: 'rgba(242,54,69,.10)', hoverinfo: 'none' },
           { type: 'scatter', mode: 'lines', x: a.map((x) => new Date(x.t)), y: a.map((x) => x.p), yaxis: 'y2', name: W('מחיר', 'Price'), line: { color: '#131722', width: 1.5 }, hoverinfo: 'none' },
         ], {
-          height: 320, margin: { l: 55, r: 64, t: 20, b: 40 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x', legend: { orientation: 'h', y: 1.12, x: 0 },
+          height: 360, margin: { l: 55, r: 64, t: 24, b: 40 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', hovermode: 'x', legend: { orientation: 'h', y: 1.12, x: 0 },
           xaxis: { showspikes: true, spikemode: 'across', spikecolor: '#9598a1', spikethickness: 1 },
-          yaxis: { title: W('% בשורט', '% short'), ticksuffix: '%', gridcolor: '#eef0f4' }, yaxis2: { overlaying: 'y', side: 'right', tickformat: '$,.0f', showgrid: false },
-          annotations: ann.map(([p, t, c], k) => ({ x: new Date(p.t), y: p.short * 100, text: rtl('<b>' + dd(p.t) + '</b><br>' + t), showarrow: true, arrowhead: 2, arrowcolor: c, bordercolor: c, borderwidth: 2, bgcolor: 'rgba(255,255,255,.92)', font: { size: 11 }, ax: k === 1 ? -60 : 50, ay: -45 })),
+          yaxis: { title: W('% בשורט', '% short'), ticksuffix: '%', gridcolor: '#eef0f4', range: [0, Math.max(...sp) + 14] }, yaxis2: { overlaying: 'y', side: 'right', tickformat: '$,.0f', showgrid: false },
+          annotations: ann.map(([p, t, c], k) => ({ x: new Date(p.t), y: p.short * 100, text: rtl('<b>' + dd(p.t) + '</b><br>' + t), showarrow: true, arrowhead: 2, arrowcolor: c, bordercolor: c, borderwidth: 2, bgcolor: 'rgba(255,255,255,.92)', font: { size: 11 }, borderpad: 4, ax: [60, -50, -150][k], ay: [-55, 60, -20][k], xanchor: 'center', yanchor: [ 'bottom', 'top', 'middle'][k] })),
         }, { displaylogo: false, responsive: true });
         if (!plot2.dataset.bound) {
           plot2.dataset.bound = '1';
