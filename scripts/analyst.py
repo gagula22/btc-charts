@@ -231,7 +231,7 @@ def h4_view(S, dd):
         L += ["", w]
     der = [x for x in t.get("sigs", []) if x.get("id", "").startswith(DERIV)]
     if der:
-        L += ["", "**חוזים ומינוף:** " + " · ".join(f"{'▲' if x['s'] > 0 else '▼' if x['s'] < 0 else '•'} {x['name']}: {x.get('val', '')}" for x in der)]
+        L += ["", "**חוזים ומינוף (Binance, או OKX כש-Binance חסום בהרצה האוטומטית):** " + " · ".join(f"{'▲' if x['s'] > 0 else '▼' if x['s'] < 0 else '•'} {x['name']}: {x.get('val', '')}" for x in der)]
     xl = ext_line(t)
     if xl:
         L += ["", xl]

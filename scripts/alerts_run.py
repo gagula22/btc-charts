@@ -300,6 +300,11 @@ details{{border-bottom:1px solid #f1f5f9;padding:6px 0}}summary{{cursor:pointer;
 def main(argv):
     now = dt.datetime.now(IL)
     state, log, meta = jload(STATE, {}), jload(LOG, []), jload(META, {})
+    try:  # OKX futures data for the headless site (Binance futures is blocked for GitHub's runners) — data/alerts/futures.json
+        import market_py
+        jsave(os.path.join(ADIR, "futures.json"), market_py.okx_futures())
+    except Exception as e:  # noqa: BLE001
+        print(f"okx futures: {e}", file=sys.stderr)
     fired, new_state, summ = run_site(state)
     if not new_state:
         print("no state from the page: nothing saved", file=sys.stderr)

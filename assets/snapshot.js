@@ -80,7 +80,7 @@
     const sym = A + 'USDT';
     if (!cmCache[A] || now - cmCache[A].at > 30 * 60 * 1000) cmCache[A] = { at: now, p: safe(cmSeries(A.toLowerCase())) }; // CoinMetrics is daily: refresh every 30 min
     const p = (async () => {
-      const [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly] = await Promise.all([
+      let [k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly] = await Promise.all([
         klines(sym, '4h', 500), klines(sym, '1d', 1000), klines(sym, '1w', 1000),
         safe(getJSON(FUT + '/fapi/v1/premiumIndex?symbol=' + sym)), safe(getJSON(FUT + '/fapi/v1/fundingRate?symbol=' + sym + '&limit=100')),
         safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=1h&limit=30')), safe(getJSON(FUT + '/futures/data/openInterestHist?symbol=' + sym + '&period=4h&limit=60')),
@@ -91,8 +91,15 @@
         A === 'BTC' ? siteData('risk_sum') : null, A === 'BTC' ? siteData('trade_volume') : null, A === 'BTC' ? siteRaw('oc_bg') : null,
         A === 'BTC' ? siteData('risk_onchain') : null, A === 'BTC' ? siteData('gold') : null, A === 'BTC' ? siteRaw('breadth') : null,
         A === 'BTC' ? siteRaw('macro_calendar') : null, A === 'BTC' ? siteData('cpi') : null, A === 'BTC' ? siteData('fed_funds') : null, A === 'BTC' ? siteData('mx_unrate') : null, A === 'BTC' ? siteRaw('alerts/weekly') : null]);
+      // Binance futures blocked (e.g. the GitHub runner of the daily e-mail): use OKX data in the same field names, written by
+      // scripts/alerts_run.py to data/alerts/futures.json (OKX sends no CORS headers, so the browser cannot read it directly)
+      let futSrc = 'Binance';
+      if (A === 'BTC' && !prem && !fund) {
+        const fx = await safe(siteRaw('alerts/futures'));
+        if (fx && fx.at && Date.now() - fx.at < 3 * 3600e3) { prem = fx.prem; fund = fx.fund; oi1 = fx.oi1; oi4 = fx.oi4; lsr = fx.lsr; taker = fx.taker; futSrc = 'OKX'; }
+      }
       if (!cm) delete cmCache[A];
-      return { A, sym, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly, at: new Date() };
+      return { A, sym, futSrc, k4, k1, kw, prem, fund, oi1, oi4, lsr, taker, ethbtc, liq, cm, fng, usdt, usdc, dom, domD, dxy, m2: { usm2, m2ez, m2cn, m2jp, m2gb, fxeur, fxcny, fxjpy, fxgbp }, riskSum, tvol, ocBg, riskOn, gold, breadth, macroCal, cpi, fedFunds, unrate, weekly, at: new Date() };
     })();
     cache[A] = { at: now, p };
     p.catch(() => { delete cache[A]; });

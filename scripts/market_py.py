@@ -248,5 +248,30 @@ def hourly():
             "ev": (("CHoCH" if lastev in ev["choch"] else "BOS"), lastev[1], i - lastev[0]) if lastev else None}
 
 
+def okx_futures():
+    """Futures data from OKX in Binance's field names (Binance fapi answers HTTP 451 to GitHub's runners; OKX answers but
+    sends no CORS headers, so the browser cannot read it directly). Written by alerts_run.py to data/alerts/futures.json,
+    which snapshot.js uses when Binance futures does not answer. Moshe 2026-12-10."""
+    def g(path):
+        with urllib.request.urlopen("https://www.okx.com" + path, timeout=20) as r:
+            j = json.loads(r.read())
+        if j.get("code") != "0":
+            raise RuntimeError(j)
+        return j["data"]
+    now = g("/api/v5/public/funding-rate?instId=BTC-USDT-SWAP")[0]
+    hist = g("/api/v5/public/funding-rate-history?instId=BTC-USDT-SWAP&limit=100")
+    oi = sorted(g("/api/v5/rubik/stat/contracts/open-interest-volume?ccy=BTC&period=1H"), key=lambda x: int(x[0]))
+    ls = sorted(g("/api/v5/rubik/stat/contracts/long-short-account-ratio?ccy=BTC&period=1H"), key=lambda x: int(x[0]))
+    tk = sorted(g("/api/v5/rubik/stat/taker-volume?ccy=BTC&instType=CONTRACTS&period=1H"), key=lambda x: int(x[0]))
+    oi1 = [{"timestamp": int(x[0]), "sumOpenInterestValue": x[1]} for x in oi[-30:]]
+    oi4 = [{"timestamp": int(x[0]), "sumOpenInterestValue": x[1]} for x in oi[::-1][::4][::-1][-60:]]
+    return {"src": "OKX", "at": int(time.time() * 1000),
+            "prem": {"lastFundingRate": now["fundingRate"], "nextFundingTime": now.get("fundingTime")},
+            "fund": [{"fundingRate": x["fundingRate"], "fundingTime": int(x["fundingTime"])} for x in sorted(hist, key=lambda x: int(x["fundingTime"]))],
+            "oi1": oi1, "oi4": oi4,
+            "lsr": [{"timestamp": int(x[0]), "longShortRatio": x[1], "longAccount": float(x[1]) / (1 + float(x[1]))} for x in ls[-24:]],
+            "taker": [{"timestamp": int(x[0]), "buySellRatio": float(x[2]) / float(x[1]) if float(x[1]) else 1, "buyVol": x[2], "sellVol": x[1]} for x in tk[-24:]]}
+
+
 if __name__ == "__main__":
-    print(json.dumps({"hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))
+    print(json.dumps({"okx": {k: (v[-2:] if isinstance(v, list) else v) for k, v in okx_futures().items()}, "hourly": hourly(), "fp": {k: {kk: vv for kk, vv in v.items() if kk != "R"} for k, v in footprint().items()}}, ensure_ascii=False, indent=1, default=str))
