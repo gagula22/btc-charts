@@ -10,16 +10,19 @@
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
    "No0vAtraNq0",
+   "Q8Gg5Jz10H4",
    "QJqi3K_V_Os",
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
    "ZOhxuPP4Hk0",
+   "_ceE_4LS4cQ",
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
    "jAnTd9nBcsU",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
    "te7HLxlUhx8",
+   "uC_GdW8Ixy8",
    "w_D7oCravg0",
    "wts_fE_rfDU"
   ],
@@ -39,7 +42,8 @@
    "uJocD_Rhe9c",
    "uoMAFrQJurM",
    "uz8l90xhVjc",
-   "wCK5y1kopss"
+   "wCK5y1kopss",
+   "wrKbQLT_bPE"
   ]
  },
  "done": {
@@ -200,6 +204,26 @@
    "one_line": "פאנל מומחים בשידור חי הדן במצב השוק, השפעת האינפלציה, אסטרטגיות השקעה ב-BTC מול MSTR, והשפעת ה-AI על עתיד הקריפטו.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-10T11:05:47+00:00"
+  },
+  "_ceE_4LS4cQ": {
+   "id": "_ceE_4LS4cQ",
+   "title": "Cem Karsan: An Opportunity is Coming -  Fireside Chat with David Lin - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-10T21:52:19+00:00",
+   "title_he": "סאם קרסאן: הזדמנות ענקית בדרך - שיחה על מחזורי מאקרו, משבר הנזילות של 2026 ומתי הפד יחזור להדפסת כספים",
+   "one_line": "מומחה הנגזרות והמאקרו סאם קרסאן מנתח את נקודת המפנה ההיסטורית בשווקים, צופה ירידה של 25% עד 40% במדד S&P 500 בשיא משבר המחזור, ומסביר מדוע תגיע הדפסת כספים חסרת תקדים שתזניק את הזהב והקריפטו.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-11T06:15:41+00:00"
+  },
+  "wrKbQLT_bPE": {
+   "id": "wrKbQLT_bPE",
+   "title": "THIS CYCLE BROUGHT ME TO TEARS",
+   "channel": "Crypto Crew University",
+   "published": "2026-12-10T13:30:16+00:00",
+   "title_he": "המחזור הזה הביא אותי לדמעות: הדרמה מאחורי תחזית השפל של ביטקוין",
+   "one_line": "סלבריטאי הקריפטו סטיב מ-Crypto Crew University משתף בדרמה הנפשית והניתוח הטכני שהובילו לתחזית השפל המדויקת של ביטקוין דרך קורס ה-Bitcoin Bottom Blueprint.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-11T06:20:34+00:00"
   }
  }
 }
