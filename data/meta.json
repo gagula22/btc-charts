@@ -3,343 +3,343 @@
   "price": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-11T07:25:45+00:00",
+   "updated": "2026-12-11T07:40:46+00:00",
    "points": 5990,
    "last": 1796860800
   },
   "market_cap": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-11T07:25:45+00:00",
+   "updated": "2026-12-11T07:40:46+00:00",
    "points": 5990,
    "last": 1796860800
   },
   "mvrv": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-11T07:25:46+00:00",
+   "updated": "2026-12-11T07:40:46+00:00",
    "points": 5990,
    "last": 1796860800
   },
   "hash_rate": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:23+00:00",
+   "updated": "2026-12-11T07:41:24+00:00",
    "points": 6541,
    "last": 1796688000
   },
   "miners_revenue": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:23+00:00",
+   "updated": "2026-12-11T07:41:24+00:00",
    "points": 5957,
    "last": 1796688000
   },
   "supply": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:24+00:00",
+   "updated": "2026-12-11T07:41:25+00:00",
    "points": 6545,
    "last": 1796774400
   },
   "difficulty": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:31+00:00",
+   "updated": "2026-12-11T07:41:32+00:00",
    "points": 6541,
    "last": 1796688000
   },
   "fees_usd": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:32+00:00",
+   "updated": "2026-12-11T07:41:33+00:00",
    "points": 5893,
    "last": 1796688000
   },
   "fees_btc": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:32+00:00",
+   "updated": "2026-12-11T07:41:33+00:00",
    "points": 5924,
    "last": 1796688000
   },
   "n_tx": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:33+00:00",
+   "updated": "2026-12-11T07:41:34+00:00",
    "points": 6532,
    "last": 1796688000
   },
   "addresses": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:33+00:00",
+   "updated": "2026-12-11T07:41:34+00:00",
    "points": 6518,
    "last": 1796688000
   },
   "tx_volume_usd": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:34+00:00",
+   "updated": "2026-12-11T07:41:35+00:00",
    "points": 5925,
    "last": 1796688000
   },
   "block_size": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:35+00:00",
+   "updated": "2026-12-11T07:41:35+00:00",
    "points": 6532,
    "last": 1796688000
   },
   "cost_per_tx": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:35+00:00",
+   "updated": "2026-12-11T07:41:36+00:00",
    "points": 5957,
    "last": 1796688000
   },
   "utxo": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:36+00:00",
+   "updated": "2026-12-11T07:41:37+00:00",
    "points": 6535,
    "last": 1796774400
   },
   "trade_volume": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-11T07:26:43+00:00",
+   "updated": "2026-12-11T07:41:44+00:00",
    "points": 5049,
    "last": 1796774400
   },
   "dxy": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:44+00:00",
+   "updated": "2026-12-11T07:41:44+00:00",
    "points": 14205,
    "last": 1796947200
   },
   "spx": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:45+00:00",
+   "updated": "2026-12-11T07:41:45+00:00",
    "points": 14358,
    "last": 1796860800
   },
   "gold": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:45+00:00",
+   "updated": "2026-12-11T07:41:46+00:00",
    "points": 6597,
    "last": 1796947200
   },
   "mstr": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:46+00:00",
+   "updated": "2026-12-11T07:41:46+00:00",
    "points": 7170,
    "last": 1796860800
   },
   "ndx": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:47+00:00",
+   "updated": "2026-12-11T07:41:47+00:00",
    "points": 14080,
    "last": 1796860800
   },
   "dji": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:47+00:00",
+   "updated": "2026-12-11T07:41:48+00:00",
    "points": 8798,
    "last": 1796860800
   },
   "rut": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:48+00:00",
+   "updated": "2026-12-11T07:41:48+00:00",
    "points": 9888,
    "last": 1796860800
   },
   "silver": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:49+00:00",
+   "updated": "2026-12-11T07:41:49+00:00",
    "points": 6598,
    "last": 1796947200
   },
   "oil": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:49+00:00",
+   "updated": "2026-12-11T07:41:50+00:00",
    "points": 6604,
    "last": 1796947200
   },
   "copper": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:50+00:00",
+   "updated": "2026-12-11T07:41:50+00:00",
    "points": 6601,
    "last": 1796947200
   },
   "tnx": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:51+00:00",
+   "updated": "2026-12-11T07:41:51+00:00",
    "points": 14256,
    "last": 1796860800
   },
   "vix": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:51+00:00",
+   "updated": "2026-12-11T07:41:51+00:00",
    "points": 9307,
    "last": 1796860800
   },
   "eurusd": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:52+00:00",
+   "updated": "2026-12-11T07:41:52+00:00",
    "points": 5976,
    "last": 1796947200
   },
   "tlt": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:53+00:00",
+   "updated": "2026-12-11T07:41:53+00:00",
    "points": 6132,
    "last": 1796860800
   },
   "aapl": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:53+00:00",
+   "updated": "2026-12-11T07:41:53+00:00",
    "points": 11592,
    "last": 1796860800
   },
   "tsla": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:54+00:00",
+   "updated": "2026-12-11T07:41:54+00:00",
    "points": 4139,
    "last": 1796860800
   },
   "nvda": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:55+00:00",
+   "updated": "2026-12-11T07:41:55+00:00",
    "points": 7015,
    "last": 1796860800
   },
   "msft": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:55+00:00",
+   "updated": "2026-12-11T07:41:55+00:00",
    "points": 10266,
    "last": 1796860800
   },
   "amzn": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:56+00:00",
+   "updated": "2026-12-11T07:41:56+00:00",
    "points": 7440,
    "last": 1796860800
   },
   "googl": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:57+00:00",
+   "updated": "2026-12-11T07:41:57+00:00",
    "points": 5614,
    "last": 1796860800
   },
   "meta_stock": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:57+00:00",
+   "updated": "2026-12-11T07:41:57+00:00",
    "points": 3662,
    "last": 1796860800
   },
   "coin": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:58+00:00",
+   "updated": "2026-12-11T07:41:58+00:00",
    "points": 1423,
    "last": 1796860800
   },
   "mara": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:58+00:00",
+   "updated": "2026-12-11T07:41:58+00:00",
    "points": 3672,
    "last": 1796860800
   },
   "riot": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:26:59+00:00",
+   "updated": "2026-12-11T07:41:59+00:00",
    "points": 2691,
    "last": 1796860800
   },
   "ibit": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:00+00:00",
+   "updated": "2026-12-11T07:42:00+00:00",
    "points": 732,
    "last": 1796860800
   },
   "fbtc": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:00+00:00",
+   "updated": "2026-12-11T07:42:00+00:00",
    "points": 732,
    "last": 1796860800
   },
   "gbtc": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:01+00:00",
+   "updated": "2026-12-11T07:42:01+00:00",
    "points": 2915,
    "last": 1796860800
   },
   "arkb": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:02+00:00",
+   "updated": "2026-12-11T07:42:01+00:00",
    "points": 732,
    "last": 1796860800
   },
   "arkb_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:04+00:00",
+   "updated": "2026-12-11T07:42:04+00:00",
    "points": 732,
    "last": 1796860800
   },
   "fbtc_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:05+00:00",
+   "updated": "2026-12-11T07:42:04+00:00",
    "points": 732,
    "last": 1796860800
   },
   "gbtc_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:05+00:00",
+   "updated": "2026-12-11T07:42:04+00:00",
    "points": 2914,
    "last": 1796860800
   },
   "ibit_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:06+00:00",
+   "updated": "2026-12-11T07:42:05+00:00",
    "points": 732,
    "last": 1796860800
   },
   "usdils": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:02+00:00",
+   "updated": "2026-12-11T07:42:02+00:00",
    "points": 5974,
    "last": 1796947200
   },
@@ -353,12 +353,12 @@
   "cg_markets": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-11T07:27:06+00:00"
+   "updated": "2026-12-11T07:42:05+00:00"
   },
   "cg_treasuries": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-11T07:27:06+00:00"
+   "updated": "2026-12-11T07:42:05+00:00"
   },
   "altseason": {
    "source": "CoinMetrics",
@@ -370,7 +370,7 @@
   "cg_categories": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-11T07:27:06+00:00"
+   "updated": "2026-12-11T07:42:05+00:00"
   },
   "us_m2": {
    "source": "FRED",
@@ -445,16 +445,16 @@
   "dom_daily": {
    "source": "CoinMarketCap",
    "ok": true,
-   "updated": "2026-12-11T07:27:07+00:00",
+   "updated": "2026-12-11T07:42:06+00:00",
    "points": 11,
    "last": 1796947200
   },
   "retarget": {
    "source": "mempool.space",
    "ok": true,
-   "updated": "2026-12-11T07:27:07+00:00",
-   "points": 1132,
-   "last": 1796974027
+   "updated": "2026-12-11T07:42:06+00:00",
+   "points": 1133,
+   "last": 1796974926
   },
   "m2_ez": {
    "source": "TradingView seed + ECB",
@@ -529,14 +529,14 @@
   "platinum": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:03+00:00",
+   "updated": "2026-12-11T07:42:02+00:00",
    "points": 6624,
    "last": 1796947200
   },
   "palladium": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-11T07:27:04+00:00",
+   "updated": "2026-12-11T07:42:03+00:00",
    "points": 6635,
    "last": 1796947200
   },
@@ -737,25 +737,25 @@
   "risk": {
    "source": "risk model",
    "ok": true,
-   "updated": "2026-12-11T07:27:07+00:00",
+   "updated": "2026-12-11T07:42:06+00:00",
    "points": 5945
   }
  },
- "updated": "2026-12-11T07:28:41+00:00",
+ "updated": "2026-12-11T07:43:38+00:00",
  "bubbles": {
   "bubbles_stocks": {
    "ok": true,
-   "updated": "2026-12-11T07:27:11+00:00",
+   "updated": "2026-12-11T07:42:10+00:00",
    "points": 999
   },
   "bubbles_news": {
    "ok": true,
-   "updated": "2026-12-11T07:27:11+00:00",
+   "updated": "2026-12-11T07:42:10+00:00",
    "points": 160
   },
   "bubbles_trending": {
    "ok": true,
-   "updated": "2026-12-11T07:27:11+00:00",
+   "updated": "2026-12-11T07:42:10+00:00",
    "points": 100
   }
  }
