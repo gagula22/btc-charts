@@ -3,8 +3,8 @@
  "BTC-bias-h4": -1,
  "BTC-bias-d1": -1,
  "BTC-inv-d1": "ok",
- "BTC-bias-w1": 0,
- "L1-stage": 2,
+ "BTC-bias-w1": -1,
+ "L1-stage": 1,
  "L2-risk": 0,
  "L2-onchain": "in",
  "L4-floor": "mid",
@@ -24,5 +24,6 @@
  "BTC-inv-h4": "ok",
  "S4-cpi-2026-12-10": "done",
  "M7-avwap": "below",
- "S6-cvd": "n"
+ "S6-cvd": "n",
+ "BTC-inv-w1": "ok"
 }
