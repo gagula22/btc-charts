@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797017339100,
+ "at": 1797020976677,
  "prem": {
-  "lastFundingRate": "0.0000494"
+  "lastFundingRate": "0.0000427"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1796911200000,
-   "sumOpenInterestValue": 3259813449.155244
-  },
-  {
    "timestamp": 1796914800000,
    "sumOpenInterestValue": 3213409984.4343
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797015600000,
-   "sumOpenInterestValue": 3281217718.46
+   "sumOpenInterestValue": 3263435617.687354
+  },
+  {
+   "timestamp": 1797019200000,
+   "sumOpenInterestValue": 3263857792.451406
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796155200000,
-   "sumOpenInterestValue": 3651157327.27362
-  },
   {
    "timestamp": 1796169600000,
    "sumOpenInterestValue": 3707921281.77092
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797004800000,
-   "sumOpenInterestValue": 3315478648.015392
+   "sumOpenInterestValue": 3263435617.687354
+  },
+  {
+   "timestamp": 1797019200000,
+   "sumOpenInterestValue": 3263857792.451406
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1796932800000,
-   "longShortRatio": 1.3241919020074855,
-   "longAccount": 0.569742929085905
-  },
   {
    "timestamp": 1796936400000,
    "longShortRatio": 1.3214480130647794,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797015600000,
-   "longShortRatio": 1.5194686907020873,
-   "longAccount": 0.6030909200457915
+   "longShortRatio": 1.5104520413553695,
+   "longAccount": 0.6016653640353513
+  },
+  {
+   "timestamp": 1797019200000,
+   "longShortRatio": 1.5109048373707645,
+   "longAccount": 0.6017371964414522
   }
  ],
  "taker": [
-  {
-   "timestamp": 1796932800000,
-   "buySellRatio": 1.0316951607411884
-  },
   {
    "timestamp": 1796936400000,
    "buySellRatio": 1.0403720738891589
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797015600000,
-   "buySellRatio": 3.800525509086928
+   "buySellRatio": 1.1196389565576088
+  },
+  {
+   "timestamp": 1797019200000,
+   "buySellRatio": 1.936803154973465
   }
  ]
 }
