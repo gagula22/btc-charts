@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797073676593,
+ "at": 1797077309730,
  "prem": {
-  "lastFundingRate": "0.0000542"
+  "lastFundingRate": "0.0000648"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1796968800000,
-   "sumOpenInterestValue": 3279122733.067356
-  },
-  {
    "timestamp": 1796972400000,
    "sumOpenInterestValue": 3266466134.540752
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797073200000,
-   "sumOpenInterestValue": 3314000428.26398
+   "sumOpenInterestValue": 3310793421.44514
+  },
+  {
+   "timestamp": 1797076800000,
+   "sumOpenInterestValue": 3308747331.36064
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796212800000,
-   "sumOpenInterestValue": 3844358606.69118
-  },
   {
    "timestamp": 1796227200000,
    "sumOpenInterestValue": 3957547167.077048
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797062400000,
-   "sumOpenInterestValue": 3305160713.32716
+   "sumOpenInterestValue": 3310793421.44514
+  },
+  {
+   "timestamp": 1797076800000,
+   "sumOpenInterestValue": 3308747331.36064
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1796990400000,
-   "longShortRatio": 1.4458781362007167,
-   "longAccount": 0.5911488862837045
-  },
   {
    "timestamp": 1796994000000,
    "longShortRatio": 1.4315602836879433,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797073200000,
-   "longShortRatio": 1.460316308763784,
-   "longAccount": 0.5935481968566626
+   "longShortRatio": 1.4644563486318227,
+   "longAccount": 0.5942309951827047
+  },
+  {
+   "timestamp": 1797076800000,
+   "longShortRatio": 1.4636264929424538,
+   "longAccount": 0.5940943146760688
   }
  ],
  "taker": [
-  {
-   "timestamp": 1796990400000,
-   "buySellRatio": 0.8204749088639736
-  },
   {
    "timestamp": 1796994000000,
    "buySellRatio": 1.266537401466084
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797073200000,
-   "buySellRatio": 3.0187562596740416
+   "buySellRatio": 0.7839431189498997
+  },
+  {
+   "timestamp": 1797076800000,
+   "buySellRatio": 0.2548263210232143
   }
  ]
 }
