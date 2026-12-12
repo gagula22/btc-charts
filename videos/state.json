@@ -12,6 +12,7 @@
    "No0vAtraNq0",
    "Q8Gg5Jz10H4",
    "QJqi3K_V_Os",
+   "QaovBQ64T_4",
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
    "ZOhxuPP4Hk0",
@@ -21,6 +22,7 @@
    "jAnTd9nBcsU",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
+   "qPDybUrE06k",
    "te7HLxlUhx8",
    "uC_GdW8Ixy8",
    "w_D7oCravg0",
@@ -30,6 +32,7 @@
    "30kEUAGN2-o",
    "4ClJy4f3gU8",
    "5zHintj8uUs",
+   "7MjDVvCAei8",
    "CJB-F9OQ2l8",
    "G9slsMlt3-8",
    "N5JJU6_1YmI",
@@ -224,6 +227,26 @@
    "one_line": "סלבריטאי הקריפטו סטיב מ-Crypto Crew University משתף בדרמה הנפשית והניתוח הטכני שהובילו לתחזית השפל המדויקת של ביטקוין דרך קורס ה-Bitcoin Bottom Blueprint.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-11T06:20:34+00:00"
+  },
+  "qPDybUrE06k": {
+   "id": "qPDybUrE06k",
+   "title": "Bitcoin: Dubious Speculation",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-11T13:00:05+00:00",
+   "title_he": "ביטקוין: ספקולציה מוטלת בספק – ניתוח עומק של חולשת הרבעון הרביעי, מדד הדולר ושפל המחזור",
+   "one_line": "בנג'מין קואן מנתח את התנהגות ביטקוין ברבעון הרביעי, תבנית שפלי ה-5 בחודש, זינוק הדולר ל-106-107, חולשת המניות והמתכות, והסבירות לשפל מחזור ב-Q4 או בראשית Q1.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-12T00:03:01+00:00"
+  },
+  "7MjDVvCAei8": {
+   "id": "7MjDVvCAei8",
+   "title": "WARNING: THEY’RE LYING TO YOU ABOUT CRASH – HERE’S THE TRUTH",
+   "channel": "Crypto Crew University",
+   "published": "2026-12-11T14:00:27+00:00",
+   "title_he": "אזהרה: התקשורת משקרת לכם על הקריסה – הנה האמת מאחורי ירידת ביטקוין",
+   "one_line": "דובר ערוץ Crypto Crew University טוען שהפחד המופץ בתקשורת ממחשבים קוונטיים הוא נרטיב שקרי שחוזר על עצמו בכל שוק דובי, בעוד שביטקוין צנח עקב שבירת תמיכה טכנית ברורה במדד RSI שבועי מ-$62,000-$63,000 ל-$40,000.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-12T00:07:49+00:00"
   }
  }
 }
