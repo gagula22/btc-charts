@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797160662118,
+ "at": 1797163978344,
  "prem": {
-  "lastFundingRate": "0.0000654"
+  "lastFundingRate": "0.0000512"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797055200000,
-   "sumOpenInterestValue": 3284814736.68984
-  },
-  {
    "timestamp": 1797058800000,
    "sumOpenInterestValue": 3304921611.706406
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797159600000,
-   "sumOpenInterestValue": 3386144257.821276
+   "sumOpenInterestValue": 3365483521.8886
+  },
+  {
+   "timestamp": 1797163200000,
+   "sumOpenInterestValue": 3366254864.06568
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796299200000,
-   "sumOpenInterestValue": 3798018607.841184
-  },
   {
    "timestamp": 1796313600000,
    "sumOpenInterestValue": 3597534714.630896
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797148800000,
-   "sumOpenInterestValue": 3513588792.355664
+   "sumOpenInterestValue": 3365483521.8886
+  },
+  {
+   "timestamp": 1797163200000,
+   "sumOpenInterestValue": 3366254864.06568
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1797076800000,
-   "longShortRatio": 1.4373394233514132,
-   "longAccount": 0.5897165612555634
-  },
   {
    "timestamp": 1797080400000,
    "longShortRatio": 1.433844161450464,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797159600000,
-   "longShortRatio": 1.2114766431844608,
-   "longAccount": 0.5478134471454198
+   "longShortRatio": 1.2441796390687423,
+   "longAccount": 0.5544028728399988
+  },
+  {
+   "timestamp": 1797163200000,
+   "longShortRatio": 1.244162821130932,
+   "longAccount": 0.5543995334990639
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797076800000,
-   "buySellRatio": 1.6769029088337553
-  },
   {
    "timestamp": 1797080400000,
    "buySellRatio": 1.2733680212868177
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797159600000,
-   "buySellRatio": 2.01584610231935
+   "buySellRatio": 1.0933566777763715
+  },
+  {
+   "timestamp": 1797163200000,
+   "buySellRatio": 0.9709844091965434
   }
  ]
 }
