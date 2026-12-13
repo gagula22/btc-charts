@@ -7,6 +7,7 @@
    "71R8qEDFxgU",
    "7Y5evXvChrM",
    "BJFIUuAHshU",
+   "BgIZGStJ6CU",
    "D04zbG0MW-Y",
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
@@ -16,14 +17,17 @@
    "QaovBQ64T_4",
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
+   "T5fPX-aqkjc",
    "ZOhxuPP4Hk0",
    "_ceE_4LS4cQ",
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
    "jAnTd9nBcsU",
+   "kv-m8EFYvi8",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
    "qPDybUrE06k",
+   "sRIX9KQTYHw",
    "te7HLxlUhx8",
    "uC_GdW8Ixy8",
    "v2Jy621Ay1Q",
@@ -259,6 +263,26 @@
    "one_line": "פאנל מומחי ניתוח טכני ומאקרו בכנס ITC מנתח את נפילת המחיר האחרונה ל-58 אלף דולר, את מדדי הפחד והנזילות המאקרו-כלכלית, ומתווה תחזיות מחזוריות עד סוף העשור.",
    "model": "gemini-3.8-flash",
    "added": "2026-12-12T15:09:56+00:00"
+  },
+  "T5fPX-aqkjc": {
+   "id": "T5fPX-aqkjc",
+   "title": "Stock Weakness Through End of Year",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-12T22:00:23+00:00",
+   "title_he": "חולשת שוק המניות עד סוף השנה: ניתוח השוואתי מעמיק בין מחזור 2018 ל-2026",
+   "one_line": "בנג'מין קאוון מנתח את הדמיון המבני והמאקרו-כלכלי המדהים בין שוק המניות בשנת 2026 לבין מחזור שנת האמצע של 2018, ומזהיר מפני המשך ירידות במדדים המובילים עד לסוף חודש דצמבר במקביל לזינוק במדד הדולר DXY.",
+   "model": "gemini-3.8-flash",
+   "added": "2026-12-13T22:20:49+00:00"
+  },
+  "kv-m8EFYvi8": {
+   "id": "kv-m8EFYvi8",
+   "title": "Grant Cardone: Real Estate Bitcoin Hybrid - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-13T15:38:26+00:00",
+   "title_he": "גרנט קרדון: מודל היברידי של נדל\"ן וביטקוין בכנס ITC של בנג'מין קוואן",
+   "one_line": "גרנט קרדון מציג בכנס ITC מודל השקעה המשלב נדל\"ן מניב מוסדי עם רכישת ביטקוין, המייצר תזרים מזומנים חודשי לצד פוטנציאל עליית ערך קיצוני ושישה נתיבי יציאה מתוחכמים.",
+   "model": "gemini-3.8-flash",
+   "added": "2026-12-13T22:22:51+00:00"
   }
  }
 }
