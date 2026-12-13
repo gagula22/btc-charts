@@ -36,6 +36,9 @@ FETCH = {
 }
 # files that are not plain {"series": [[t, v], ...]}
 SPECIAL = {"oc_bg": ("oc_bg.json", 1), "oc_chains": ("oc_chains.json", 1)}
+# blockchain.com series with no free fallback (scripts/fetch_data.py FRESH_FALLBACK covers the rest): blockchain.com
+# sometimes pauses for several days, so these get a longer limit instead of a false alarm. 2026-12-13.
+NO_FALLBACK_DAYS = {"tx_volume_usd": 10, "utxo": 10}
 
 
 def rhythm(key):
@@ -94,7 +97,7 @@ def main():
         last = s.get("last") if isinstance(s.get("last"), (int, float)) else None
         gap = rhythm(key) if key not in SPECIAL else SPECIAL[key][1]
         data_d = (now - last) / DAY if last else None
-        mx = max_data_age(gap, src)
+        mx = max(max_data_age(gap, src), NO_FALLBACK_DAYS.get(key, 0))
         problems = []
         if s.get("ok") is False:
             problems.append("fetch failed: " + str(s.get("error", ""))[:120])

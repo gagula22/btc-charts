@@ -166,7 +166,9 @@ def with_fallback(key, name):
         except Exception:  # noqa: BLE001
             pass
     try:
-        return fetch_blockchain(name), "blockchain.com"
+        series = fetch_blockchain(name)
+        series, fb = extend_fresh(key, series)
+        return series, "blockchain.com" + (" + " + fb if fb else "")
     except Exception as e:  # noqa: BLE001
         if key not in COINMETRICS:
             raise
@@ -174,6 +176,103 @@ def with_fallback(key, name):
             return fetch_coinmetrics(COINMETRICS[key]), "CoinMetrics"
         except Exception as e2:  # noqa: BLE001
             raise RuntimeError(f"blockchain.com: {e} | CoinMetrics: {e2}") from e2
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Fresh-tail fallback (2026-12-13). blockchain.com sometimes stops publishing new daily points for days (8.12 → 13.12
+# all its charts ended on 8.12 although the API answered "ok"), and the site went stale. When its newest point is more
+# than a day old, the missing recent days are taken from another free source that answers GitHub's runners (checked in
+# probe-onchain.yml) and scaled to blockchain.com's level (median ratio over the overlapping 30 days), so the series
+# continues without a jump. The source shows as "blockchain.com + <fallback>". Series without any free equivalent
+# (tx_volume_usd, utxo) keep blockchain.com's own pace and get a longer limit in check_health.py.
+_FB_CACHE = {}
+
+
+def _cm(metric):
+    if metric not in _FB_CACHE:
+        start = datetime.fromtimestamp(time.time() - 120 * 86400, timezone.utc).strftime("%Y-%m-%d")
+        url = ("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics"
+               f"?assets=btc&metrics={metric}&frequency=1d&page_size=1000&start_time={start}")
+        rows = get_json(url).get("data", [])
+        _FB_CACHE[metric] = {int(datetime.strptime(r["time"][:10], "%Y-%m-%d").replace(tzinfo=timezone.utc).timestamp()): float(r[metric])
+                             for r in rows if r.get(metric) not in (None, "")}
+    return _FB_CACHE[metric]
+
+
+def _mempool(kind):
+    if kind not in _FB_CACHE:
+        if kind == "difficulty":
+            j = get_json("https://mempool.space/api/v1/mining/hashrate/3m")
+            pts = sorted((int(d["time"]), float(d["difficulty"])) for d in j.get("difficulty", []))
+            out, i, cur = {}, 0, None
+            day = int(time.time() - 100 * 86400) // 86400 * 86400
+            while day <= time.time():
+                while i < len(pts) and pts[i][0] <= day + 86399:
+                    cur = pts[i][1]; i += 1
+                if cur is not None:
+                    out[day] = cur
+                day += 86400
+            _FB_CACHE[kind] = out
+        else:  # block_size: mean block size per day, MB
+            j = get_json("https://mempool.space/api/v1/mining/blocks/sizes-weights/3m")
+            acc = {}
+            for b in j.get("sizes", []):
+                d = int(b["timestamp"]) // 86400 * 86400
+                a = acc.setdefault(d, [0.0, 0]); a[0] += b["avgSize"] / 1e6; a[1] += 1
+            _FB_CACHE[kind] = {d: a[0] / a[1] for d, a in acc.items()}
+    return _FB_CACHE[kind]
+
+
+def _binance_qv():
+    if "bqv" not in _FB_CACHE:
+        k = get_json("https://data-api.binance.vision/api/v3/klines?symbol=BTCUSDT&interval=1d&limit=120")
+        _FB_CACHE["bqv"] = {int(x[0]) // 1000 // 86400 * 86400: float(x[7]) for x in k}
+    return _FB_CACHE["bqv"]
+
+
+def _mul(a, b):
+    return {d: a[d] * b[d] for d in a if d in b}
+
+
+SUBSIDY = 3.125  # BTC per block since the April 2024 halving (next halving ~2028)
+FRESH_FALLBACK = {
+    "hash_rate": ("CoinMetrics", lambda: _cm("HashRate")),
+    "n_tx": ("CoinMetrics", lambda: _cm("TxCnt")),
+    "addresses": ("CoinMetrics", lambda: _cm("AdrActCnt")),
+    "fees_btc": ("CoinMetrics", lambda: _cm("FeeTotNtv")),
+    "fees_usd": ("CoinMetrics", lambda: _mul(_cm("FeeTotNtv"), _cm("PriceUSD"))),
+    "supply": ("CoinMetrics", lambda: _cm("SplyCur")),
+    "miners_revenue": ("CoinMetrics", lambda: _mul({d: _cm("BlkCnt")[d] * SUBSIDY + _cm("FeeTotNtv").get(d, 0) for d in _cm("BlkCnt")}, _cm("PriceUSD"))),
+    "cost_per_tx": ("CoinMetrics", lambda: {d: v / _cm("TxCnt")[d] for d, v in _mul({d: _cm("BlkCnt")[d] * SUBSIDY + _cm("FeeTotNtv").get(d, 0) for d in _cm("BlkCnt")}, _cm("PriceUSD")).items() if _cm("TxCnt").get(d)}),
+    "difficulty": ("mempool.space", lambda: _mempool("difficulty")),
+    "block_size": ("mempool.space", lambda: _mempool("block_size")),
+    "trade_volume": ("Binance", _binance_qv),
+}
+
+
+def extend_fresh(key, series):
+    """Append the days blockchain.com has not published yet from FRESH_FALLBACK, scaled to its level. Returns (series, tag)."""
+    if key not in FRESH_FALLBACK or not series:
+        return series, None
+    today = int(time.time()) // 86400 * 86400
+    last = int(series[-1][0])
+    if today - last <= 86400:
+        return series, None
+    name, fn = FRESH_FALLBACK[key]
+    try:
+        fb = fn()
+    except Exception as e:  # noqa: BLE001
+        print(f"fresh-fallback {key}: {e}", file=sys.stderr)
+        return series, None
+    bc = {int(t): v for t, v in series}
+    ratios = sorted(bc[d] / fb[d] for d in bc if d in fb and fb[d] and d > last - 30 * 86400 and bc[d])
+    if len(ratios) < 5:
+        return series, None
+    r = ratios[len(ratios) // 2]
+    tail = [[d, round(fb[d] * r, 6)] for d in sorted(fb) if last < d < today + 86400]
+    if not tail:
+        return series, None
+    return series + tail, name
 
 
 _YCACHE = {}
