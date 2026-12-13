@@ -256,7 +256,7 @@ def extend_fresh(key, series):
         return series, None
     today = int(time.time()) // 86400 * 86400
     last = int(series[-1][0])
-    if today - last <= 86400:
+    if today - last <= 86400:  # yesterday is there: nothing missing
         return series, None
     name, fn = FRESH_FALLBACK[key]
     try:
@@ -269,7 +269,7 @@ def extend_fresh(key, series):
     if len(ratios) < 5:
         return series, None
     r = ratios[len(ratios) // 2]
-    tail = [[d, round(fb[d] * r, 6)] for d in sorted(fb) if last < d < today + 86400]
+    tail = [[d, round(fb[d] * r, 6)] for d in sorted(fb) if last < d < today]  # whole days only (today is still partial)
     if not tail:
         return series, None
     return series + tail, name
