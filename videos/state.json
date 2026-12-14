@@ -306,15 +306,15 @@
    "model": "gemini-3-flash-preview",
    "added": "2026-12-14T19:22:22+00:00"
   },
-  "jGup-k-j1d4": {
-   "id": "jGup-k-j1d4",
-   "title": "Every Bitcoin Bottom Started Like THIS",
+  "GeBaa8IOTIs": {
+   "id": "GeBaa8IOTIs",
+   "title": "The Next 2 Weeks Decide Bitcoin's Bottom",
    "channel": "CryptoHyper",
    "published": "",
-   "title_he": "כל תחתית בביטקוין התחילה ככה: ניתוח עומק של שבירת המחיר הממומש",
-   "one_line": "ניתוח היסטורי של חמש נקודות השבירה של הביטקוין מתחת למחיר הממומש (Realized Price) והמשמעות של הקריסה הנוכחית בדצמבר 2026.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-14T20:26:03+00:00"
+   "title_he": "השבועיים הקרובים יכריעו את תחתית ביטקוין: ניתוח החלטת הפד, תרחישי ה-Dot Plot ומנגנון השפעת הריבית",
+   "one_line": "העלאת הריבית הצפויה ב-9 בדצמבר כבר מתומחרת בשוק, אך מספר יחיד בתחזית ה-Dot Plot של הפד יקבע אם ביטקוין מצא תחתית או בדרך לגלישת מחירים נוספת.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-14T20:31:26+00:00"
   }
  }
 }
