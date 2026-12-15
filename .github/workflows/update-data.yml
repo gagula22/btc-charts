@@ -21,6 +21,9 @@ on:
       - "scripts/fetch_onchain.py"
       - "scripts/fetch_chains.py"
       - "scripts/check_health.py"
+      - "scripts/paper_intraday.py"
+      - "scripts/intraday_wy.py"
+      - "scripts/paper_bot.py"
       - ".github/workflows/update-data.yml"
 
 permissions:
@@ -63,6 +66,8 @@ jobs:
             python scripts/fetch_data.py || echo "fetch failed (cycle $i)"
             # is every source really updating? writes data/health.json and opens / closes a GitHub issue (emails the owner)
             python scripts/check_health.py || echo "health check failed (cycle $i)"
+            # the paper-trading day accounts (30m / 15m Wyckoff, 2026-12-15): walks the new 15-minute candles, may place an order; its files are in data/ so they are committed below
+            python scripts/paper_intraday.py || echo "paper intraday failed (cycle $i)"
             git add data/
             if git diff --cached --quiet; then
               echo "No data changes"

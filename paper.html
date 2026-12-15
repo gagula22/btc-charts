@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>🤖 בוט דמה · Paper-trading bot</title>
+<meta name="description" content="בוט מסחר דמה: חשבון של $100 שמשחק את פסיקות ה-GO של המנוע לפי תוכנית וויקוף — סווינג ויומי. סימולציה בלבד, לא ייעוץ השקעות.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/styles.css?v=157">
+</head>
+<body>
+<header class="top">
+  <div class="wrap top-inner">
+    <div class="brand">
+      <h1 data-t="ppTitle"></h1>
+      <p class="tagline" data-t="ppTagline"></p>
+    </div>
+    <nav class="sitenav" aria-label="Site">
+      <a href="index.html" data-t="navBtc"></a>
+      <a href="snapshot.html" data-t="navSnap"></a>
+      <a href="heatmap.html" data-t="navHeat"></a>
+      <a href="flow.html" data-t="navFlow"></a>
+      <a href="liq.html" data-t="navLiq"></a>
+      <a href="odds.html" data-t="navOdds"></a>
+      <a href="paper.html" data-t="navPaper" aria-current="page"></a>
+      <a href="bubbles.html" data-t="navBubbles"></a>
+      <a href="videos/" data-t="navVideos">סיכומי סרטונים</a>
+      <a href="alerts/" data-t="navAlerts">🔔 התראות וסיכום שבועי</a>
+      <button type="button" class="lang-btn">English</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wrap lq-page" id="pp-page">
+  <section class="lq-card">
+    <div id="pp-root"></div>
+  </section>
+</main>
+
+<footer class="wrap foot">
+  <span>סימולציה בלבד: אין כסף אמיתי ואין חיבור לבורסה.</span>
+  <span class="muted" data-t="notAdvice"></span>
+</footer>
+
+<script src="assets/i18n.js?v=111"></script>
+<script src="assets/paper.js?v=1"></script>
+<script src="assets/ticker.js?v=92"></script>
+</body>
+</html>

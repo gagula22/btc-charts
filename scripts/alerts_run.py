@@ -316,6 +316,11 @@ def main(argv):
     except Exception as e:  # noqa: BLE001
         print(f"gate futures: {e}", file=sys.stderr)
     fired, new_state, summ = run_site(state)
+    try:  # the paper-trading bot (scripts/paper_bot.py, 2026-12-15): walks the 15-minute candles, plays the engine's GO signals
+        import paper_bot
+        paper_bot.step(summ, now.timestamp() * 1000)
+    except Exception as e:  # noqa: BLE001  never stop the alerts because of the bot
+        print(f"paper bot: {e}", file=sys.stderr)
     if not new_state:
         print("no state from the page: nothing saved", file=sys.stderr)
         return 1
@@ -372,7 +377,12 @@ def main(argv):
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
             f.write(weekly_page(list(reversed(day)), summ, now, kind="daily", concl=dl))
         alerts_index()
-        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, "## 🔔 ההתראות מאז המייל הקודם"]
+        try:
+            import paper_bot
+            pbl = paper_bot.mail_lines()
+        except Exception:  # noqa: BLE001
+            pbl = []
+        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, *pbl, "## 🔔 ההתראות מאז המייל הקודם"]
         if not day:
             body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
         if crit:
@@ -410,7 +420,7 @@ def main(argv):
             jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
             wc = [q for q in wk if TIER.get(q.get("item"), 2) == 1]
             wr = [q for q in wk if TIER.get(q.get("item"), 2) != 1]
-            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *wl, f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
+            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *wl, *pbl, f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
             if not wk:
                 wb.append("לא היו התראות השבוע.")
             if wc:

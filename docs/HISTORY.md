@@ -146,3 +146,10 @@ ROI from cycle lows, 4-year cycle years, days since a 30% fall, total crypto cap
 
 ## 2026-12-15 — CLAUDE.md + the engine's track record
 CLAUDE.md (standing rules, plan-first, a "definition of done" table of checks, lessons log). scripts/track_record.py scores every logged conclusion against the real price at its horizon (Binance hourly), with a flat band, a baseline/edge, GO-plan outcomes and a self-correction (a weak daily layer lowers the confidence one step). Page alerts/accuracy.html, summary data/alerts/track.json, test tools/track_record_test.py. See HANDOFF §00 (15.12).
+
+
+## Paper-trading bot (2026-12-15/16)
+Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autonomously, then (16.12) to trade by the Wyckoff plan, with the 4H GO verdict plus GO verdicts on 30m and 15m, i.e. also day trading, not only swings.
+- `scripts/paper_bot.py` (accounts btc / btc-m30 / btc-m15, state in `data/paper/*.json`), `scripts/intraday_wy.py` (Python port of the site's `wyckoff()` + the day plans), `scripts/paper_intraday.py` (runs in the 15-minute data loop of `update-data.yml`), hook in `alerts_run.py` for the swing account and the e-mail block, page `paper.html` + `assets/paper.js`, nav key `navPaper`, home card in snapshot.js (`paintPaper`).
+- Rules: see the module docstrings and HANDOFF §00. A candle touching stop and target counts as a stop; only the stop counts in the fill candle; fees 0.05%/side, slippage 0.03% on market-type fills; funding ignored.
+- Verified offline only (Binance is blocked in the build sandbox): `tools/paper_bot_test.py`, screenshots of paper.html with synthetic data in a temp copy. The first real state is created by the first run after deployment.

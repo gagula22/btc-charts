@@ -28,6 +28,8 @@
 - **מיילים:** יומי 07:00, שבועי ביום שני 07:00, כ-issue עם `@gagula22`. לא לסגור את ה-issue.
 - **התיקייה המקומית של משה:** `C:\Users\ACER\Documents\claude AI\btc-charts`.
 
+- **בוט הדמה (`paper.html`):** סימולציה בלבד, אף פעם לא כסף אמיתי ולא מפתחות בורסה. שלושה חשבונות של $100 וסיכון 2% לעסקה: סווינג 4 שעות (מהרצת ההתראות השעתית), יומי 30 דקות ויומי 15 דקות (כל 15 דקות מלולאת הנתונים `update-data.yml`). עסקה רק לפי תוכנית וויקוף ובכיוון של 4 השעות והיומי. אסור לשנות את כללי הביצוע (עמלה, החלקה, סטופ קודם, אירוע נלקח פעם אחת) בלי לשאול את משה, כדי שהתוצאות יישארו ברות השוואה.
+
 ## 4. ✅ שורת הסיום — בדיקות לפני שמדווחים "בוצע"
 להריץ את מה שרלוונטי לשינוי, בשרשרת `&&` עד ה-commit:
 | שינוי ב- | בדיקה |
@@ -35,6 +37,7 @@
 | כל קובץ JS | `node --check assets/<file>.js` |
 | `assets/snapshot.js` / `liqheat.js` | `node tools/snapshot-smoketest.js` → חייב להסתיים ב-`OK — engine ran without errors` |
 | `scripts/analyst.py` / `track_record.py` / `alerts_run.py` | `python3 tools/track_record_test.py` → `OK — track record`, ו-`python3 -m pyflakes scripts/*.py` |
+| `scripts/paper_bot.py` / `intraday_wy.py` / `paper_intraday.py` / `paper.js` | `python3 tools/paper_bot_test.py` → `OK — paper bot`, ו-`python3 -m pyflakes scripts/*.py`; צילום מסך של `paper.html` (שרת מקומי + נתוני דמה בעותק זמני, לא לשמור נתוני דמה במאגר) |
 | `flow.html` / `flow.js` / `footprint.js` | בדיקות Playwright ב-`tools/flow-tests/` (README שם) |
 | גרפים או דפי האתר | `python3 scripts/site_check.py BTC` (או ה-workflow `site-check.yml`) |
 | כל HTML/CSS/JS שנטען בדף | להקפיץ `?v=N` בכל קובצי ה-HTML שטוענים אותו |

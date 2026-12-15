@@ -1741,7 +1741,7 @@
     document.querySelectorAll('.cards-main [data-sn] .v, .cards-main [data-card] .v').forEach((v) => { v.textContent = '…'; });
     const lc = document.querySelector('[data-card="liqcard"]'); if (lc && window.LiqHeat) { lc.dataset.sym = A + 'USDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = A; window.LiqHeat.card(lc, lang()); }
     if (A === 'BTC') document.querySelectorAll('.cards-main [data-card] h3').forEach((h) => { delete h.dataset.asset; });
-    paintMain(false); paintCbp(); paintLev(); paintOpt(); paintOdds();
+    paintMain(false); paintCbp(); paintLev(); paintOpt(); paintOdds(); paintPaper();
   }
   function gaugeSVG(v, min, max, bands, w = 120) {
     const h = w * 0.58, cx = w / 2, cy = w * 0.52, R = w * 0.42, sw = w * 0.1;
@@ -1928,6 +1928,24 @@
           (f ? 'Decision ' + dt : '') + (up || dn ? ' · BTC this month ≥50%: ' + (dn ? 'down to $' + dn : '') + (up ? ' up to $' + up : '') : '')), 0, '', 'odds.html');
     } catch (e) { console.warn('odds card', e); dashCard('odds', W('🎲 סיכויי השוק', '🎲 Market odds'), '—', tr(DT.nodata), 0, '', 'odds.html'); }
   }
+  // ---------- paper-trading bot card (2026-12-15): the three paper accounts of paper.html, read from data/paper/*.json ----------
+  let paperCache = null;
+  async function paintPaper() {
+    const c = document.querySelector('[data-sn="paper"]'); if (!c) return;
+    const he = lang() === 'he', W = (a, b) => (he ? a : b), I = (x) => '\u2066' + x + '\u2069';
+    try {
+      if (!paperCache || Date.now() - paperCache.at > 120e3) {
+        const ids = ['btc', 'btc-m30', 'btc-m15'], got = await Promise.all(ids.map((id) => fetch('data/paper/' + id + '.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)));
+        paperCache = { at: Date.now(), got };
+      }
+      const got = paperCache.got, nm = [W('סווינג 4ש׳', 'Swing 4H'), W('יומי 30 דק׳', 'Day 30m'), W('יומי 15 דק׳', 'Day 15m')], ok = got.filter((s) => s && s.stats);
+      if (!ok.length) { dashCard('paper', W('🤖 בוט דמה', '🤖 Paper bot'), '—', W('הבוט יתחיל בהרצה הקרובה של המערכת', 'The bot starts on the next system run'), 0, '', 'paper.html'); return; }
+      const eq = ok.reduce((a, s) => a + s.stats.equity, 0), start = ok.reduce((a, s) => a + s.start_equity, 0), ret = eq / start - 1, n = ok.reduce((a, s) => a + s.stats.n, 0);
+      const rows = got.map((s, i) => (s && s.stats ? nm[i] + ': ' + I('$' + s.stats.equity.toFixed(2)) + (s.pos ? W(' · עסקה פתוחה', ' · open trade') : s.order ? W(' · פקודה ממתינה', ' · pending') : '') : '')).filter(Boolean).join(' · ');
+      dashCard('paper', W('🤖 בוט דמה (3 חשבונות, $100 כל אחד)', '🤖 Paper bot (3 accounts, $100 each)'), I('$' + eq.toFixed(2)),
+        rows + W(' · סה״כ ', ' · total ') + I((ret >= 0 ? '+' : '−') + Math.abs(ret * 100).toFixed(1) + '%') + W(', ' + I(n) + ' עסקאות סגורות' + (n < 30 ? ' (עוד מעט מדי, בעיקר מזל)' : ''), ', ' + n + ' closed trades' + (n < 30 ? ' (too few, mostly luck)' : '')), ret > 0.001 ? 1 : ret < -0.001 ? -1 : 0, '', 'paper.html');
+    } catch (e) { console.warn('paper card', e); dashCard('paper', W('🤖 בוט דמה', '🤖 Paper bot'), '—', tr(DT.nodata), 0, '', 'paper.html'); }
+  }
   // ---------- options card (Deribit, 2026-12-10): the biggest expiry, its Max Pain and put/call — full view on liq.html#options ----------
   let optCache = null;
   async function paintOpt() {
@@ -2090,11 +2108,11 @@
     // after the page has drawn: the snapshot needs Binance + CoinMetrics (~2 MB), it must not slow the first paint
     window.__cardAsset = mainA;
     const lc = document.querySelector('[data-card="liqcard"]'); if (lc && mainA === 'ETH') { lc.dataset.sym = 'ETHUSDT'; const h = lc.querySelector('h3'); if (h) h.dataset.asset = 'ETH'; }
-    const go = () => { paintCbp(); paintMain(false); paintLev(); paintOpt(); paintOdds(); };
+    const go = () => { paintCbp(); paintMain(false); paintLev(); paintOpt(); paintOdds(); paintPaper(); };
     if (document.readyState === 'complete') setTimeout(go, 800); else window.addEventListener('load', () => setTimeout(go, 800), { once: true });
     if (mainTimer) clearInterval(mainTimer);
     let n = 0; // live cards every minute; the snapshot (Binance candles + CoinMetrics) every 5 minutes
-    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); paintOpt(); paintOdds(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
+    mainTimer = setInterval(() => { n++; paintCbp(); paintLev(); paintOpt(); paintOdds(); paintPaper(); if (n % 5 === 0) paintMain(true); }, 60 * 1000); // also in a background tab: alerts
   }
 
   // home page: the snapshot panel stays collapsed until the "תמונת מצב" nav link is clicked (✕ collapses it again)
@@ -2136,7 +2154,7 @@
       root.querySelectorAll('[data-dt]').forEach((e) => { e.textContent = tr(DT[e.dataset.dt]); });
       if (!panel.hidden) { paintDash(false); paintAlt(); mountHeat(); }
     }, 0)));
-    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); paintOpt(); paintOdds(); }, 0)));
+    document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => setTimeout(() => { paintMain(false); paintCbp(); paintLev(); paintOpt(); paintOdds(); paintPaper(); }, 0)));
     startMain();
     if (location.hash === '#snap') openDash();
   }
