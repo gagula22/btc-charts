@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.join(ROOT, "scripts"))
 import paper_bot as PB  # noqa: E402
 
 PB.PDIR = tempfile.mkdtemp()
+PB.CHARTS = False
 M, H = PB.M15, PB.HOUR
 T0 = 1_800_000_000_000 - (1_800_000_000_000 % M)
 
@@ -37,6 +38,7 @@ NOGO = {"go": False, "verdict": "NO-GO", "dir": 0}
 def fresh_state(price=89000, i0=0):
     st = PB.new_state("btc", T0 + i0 * M + 1000, price)
     st["proc"] = T0 + i0 * M - M
+    st["cfg"]["tp1_frac"] = 0  # the old single-target tests; two targets are tested below
     return st
 
 
@@ -198,9 +200,7 @@ print("step ok, equity", s2["stats"]["equity"])
 # 16) statistics over several trades
 st = fresh_state()
 for pnl, r, reason, side, ev in ((4.0, 2.0, "target", 1, "lps"), (-2.0, -1.0, "stop", 1, "spring"), (-2.1, -1.05, "stop", -1, "lpsy"), (6.0, 3.0, "target", 1, "lps")):
-    st["pos"] = {"side": side, "qty": 0.001, "entry": 87000.0, "stop": 86000.0, "tgt": 90000.0, "t_sig": T0, "t_fill": T0, "ev": ev, "phase": "D", "eq0": st["cash"], "capped": False, "deadline": T0 + 9 * 10 ** 9}
-    PB.close_pos(st, T0 + 5 * H, 87000.0 + (pnl * 1000), reason)
-    st["trades"][-1].update(pnl=pnl, r=r)
+    st["trades"].append({"i": len(st["trades"]) + 1, "side": side, "ev": ev, "phase": "D", "pnl": pnl, "r": r, "reason": reason, "hold_h": 5.0, "fees": 0.1, "capped": False})
 st["curve"] = [[T0, 100.0, 89000], [T0 + H, 104.0, 89000], [T0 + 2 * H, 99.0, 89000], [T0 + 3 * H, 108.0, 89000]]
 st["mark"] = {"t": T0, "p": 89000 * 1.1}
 s = PB.stats(st)
@@ -220,6 +220,7 @@ del PB.signal
 import importlib  # noqa: E402
 importlib.reload(PB)
 PB.PDIR = tempfile.mkdtemp()
+PB.CHARTS = False
 S = {"p": 89000, "rs": 0.35, "rp": 60000, "bal": 40000, "tfx": [
     {"tf": "h4", "bias": 1, "conf": 1, "score": 0.3, "pos": 5, "neg": 2, "lv": {"sup": 87000, "res": 92000, "atr": 900},
      "wy": {"ev": "lps", "phase": "D", "sup": 86500, "res": 92000}, "sigs": []},
@@ -305,6 +306,7 @@ assert dst["order"] is None and dst["skipped"] == 1, "reward/risk under 1.5 is s
 
 # 21) thin accounts do not write on a quiet quarter hour, but do once an hour and on events
 PB.PDIR = tempfile.mkdtemp()
+PB.CHARTS = False
 CAND = [flat(i) for i in range(0, 40)]
 calls = []
 q = PB.step(None, T0 + 4 * M + 3000, "btc-m15", fetch=fake, sig_fn=lambda: {"go": False, "verdict": "WAIT", "dir": 1})
@@ -319,4 +321,102 @@ q4 = PB.step(None, T0 + 2 * H, "btc-m15", fetch=fake, sig_fn=lambda: {"go": Fals
 assert q4["updated"] == T0 + 2 * H, "written again after an hour"
 txt = "\n".join(PB.mail_lines())
 assert "יומי 15 דקות" in txt, txt
+# 22) two targets: tp1 = halfway to the final target (not closer than 1R), half the position closes there and the stop moves to the entry
+def two(first):
+    st = PB.new_state("btc", T0 + 1000, 89000)
+    st["proc"] = T0 - M
+    PB.maybe_order(st, GO(), now(0), 89000)
+    assert close(st["order"]["tp1"], 89500), st["order"]["tp1"]
+    PB.walk(st, [cd(1, 87100, 87200, 86990, 87100)] + first)
+    return st
+
+
+st = two([cd(2, 87100, 89600, 87050, 89500), cd(3, 89500, 89520, 86900, 87100)])  # tp1, then the price falls back through the entry
+t = st["trades"][0]
+q = t["qty"]
+assert t["reason"] == "be" and t["tp1_hit"] and [g["why"] for g in t["legs"]] == ["tp1", "be"], t
+assert t["legs"][0]["px"] == 89500 and close(t["legs"][0]["q"], q / 2, 1e-3) and close(t["legs"][1]["px"], 87000 * 0.9997, 1e-6), t["legs"]
+assert 1.0 < t["r"] < 1.4, t["r"]  # about +1.25R minus costs, the rest was closed at the entry
+st = two([cd(2, 87100, 92100, 87050, 92000)])  # one candle touches both targets
+t = st["trades"][0]
+assert t["reason"] == "target" and [g["why"] for g in t["legs"]] == ["tp1", "target"] and close(t["legs"][0]["q"] + t["legs"][1]["q"], t["qty"], 1e-6), t
+assert close(t["pnl"], 0.5 * t["qty"] * 2500 + 0.5 * t["qty"] * 5000 - t["fees"], 1e-3) and 3.5 < t["r"] < 3.9, t
+st = two([cd(2, 87100, 87200, 86000, 86500)])  # the stop before any target
+t = st["trades"][0]
+assert t["reason"] == "stop" and not t["tp1_hit"] and len(t["legs"]) == 1 and t["r"] < -1.0, t
+st = two([cd(2, 87100, 89600, 86000, 89000)])  # tp1 and a stop in the same candle: the stop wins (conservative)
+assert st["trades"][0]["reason"] == "stop" and not st["trades"][0]["tp1_hit"]
+st = two([cd(2, 87100, 89600, 87050, 89550), flat(3, 89550), cd(4, 89550, 89560, 86900, 89400)])  # tp1; later a dip to the moved stop (the entry)
+assert st["trades"][0]["reason"] == "be"
+st = two([cd(2, 87100, 89600, 87050, 89550)])  # still open after tp1: half is left, the balance includes the realized half
+p = st["pos"]
+assert p and p["tp1_hit"] and close(p["qty"], p["qty0"] / 2, 1e-3) and p["stop"] == p["entry"]
+eq = PB.total_equity(st, 89550)
+assert eq > 100 + 0.5 * p["qty0"] * 2500 * 0.9, eq
+print("two targets ok")
+# 23) charts: the plan chart when the order is placed, the closing chart when the trade closes (synthetic candles stand in for Binance)
+import xml.dom.minidom  # noqa: E402
+PB.PDIR = tempfile.mkdtemp()
+rc = [{"t": T0 + i * M - 100 * M, "o": 89000 + (i % 7) * 20, "h": 89100 + (i % 7) * 20, "l": 88900 + (i % 7) * 20, "c": 89040 + ((i * 3) % 7) * 20, "v": 100 + i} for i in range(260)]
+fch = lambda iv, a, b: [k for k in rc if a <= k["t"] <= b]  # noqa: E731
+cst = PB.new_state("btc-m15", T0 + 1000, 89000)
+cst["proc"] = T0 - M
+cst["cfg"]["tp1_frac"] = 0.5
+PB.save(cst)
+sgc = {"go": True, "verdict": "GO", "dir": 1, "dirs": [1, 1, 1], "plan": {"side": 1, "entry": 88800.0, "stop": 88600.0, "tgt": 89500.0}, "ev": "spring", "phase": "C", "ev_t": T0 - 3 * M, "sup": 88800.0, "res": 89300.0}
+q = PB.step(None, T0 + 500, "btc-m15", fetch=lambda a, b: ([], 89000.0), sig_fn=lambda: sgc, chart_fn=fch)
+assert q["order"] and q["order"]["chart"] and q["order"]["dirs"] == [1, 1, 1], q["order"]
+svg = open(os.path.join(PB.PDIR, q["order"]["chart"]), encoding="utf-8").read()
+xml.dom.minidom.parseString(svg)  # well-formed
+assert "88,800" in svg and "יעד 2" in svg and "כניסה" in svg and "Binance" in svg
+cc = [flat(i, 88700) for i in range(1, 4)] + [cd(4, 88790, 88800, 88700, 88790)]
+cc[2] = cd(3, 88900, 88990, 88790, 88900)  # fills
+q["order"]  # noqa: B018
+CAND = [flat(i) for i in range(0, 4)] + [cd(4, 88950, 88850, 88790, 88810)]
+cands = [cd(1, 89000, 89050, 88950, 89000), cd(2, 88950, 88960, 88790, 88900), cd(3, 88900, 89350, 88880, 89300), cd(4, 89300, 89600, 89200, 89550)]
+q2 = PB.step(None, T0 + 6 * M, "btc-m15", fetch=lambda a, b: (cands, 89550.0), sig_fn=lambda: {"go": False, "verdict": "WAIT", "dir": 1}, chart_fn=fch)
+assert q2["trades"] and q2["trades"][0]["chart_out"] and q2["trades"][0]["chart_plan"] == q["order"]["chart"], q2["trades"]
+svg2 = open(os.path.join(PB.PDIR, q2["trades"][0]["chart_out"]), encoding="utf-8").read()
+xml.dom.minidom.parseString(svg2)
+assert "רווח" in svg2 and "יעד 1" in svg2
+def boom(iv, a, b):
+    raise RuntimeError("Binance down")
+q2["trades"][0]["chart_out"] = None
+PB.save(q2)
+q3 = PB.step(None, T0 + 7 * M, "btc-m15", fetch=lambda a, b: ([], 89550.0), sig_fn=lambda: None, chart_fn=boom)
+assert q3["trades"][0]["tries"] == 1 and q3["trades"][0]["chart_out"] is None, "a failed picture is retried, never fatal"
+print("charts ok")
+# 24) the watchdog: a healthy set passes, every kind of rule-breaking or stalling is caught
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import paper_watchdog as WD  # noqa: E402
+NOW = T0 + 10 * 3600 * 1000
+def healthy(acct):
+    st = PB.new_state(acct, NOW - 1000, 89000)
+    st["updated"] = NOW - 600000
+    return st
+sts = {a: healthy(a) for a in WD.ACCTS}
+assert WD.check(sts, NOW) == [], WD.check(sts, NOW)
+bad = healthy("btc-m15"); bad["updated"] = NOW - 5 * 3600 * 1000
+assert any("לא התעדכן" in p for p in WD.check({**sts, "btc-m15": bad}, NOW)), "stale file"
+bad = healthy("btc-m15"); bad["pos"] = {"deadline": NOW - 3 * 3600 * 1000}
+assert any("תקועה" in p for p in WD.check({**sts, "btc-m15": bad}, NOW)), "stuck position"
+bad = healthy("btc-m15"); bad["cfg"]["risk"] = 0.05
+assert any("risk" in p for p in WD.check({**sts, "btc-m15": bad}, NOW)), "changed rule"
+def tr(**kw):
+    t = {"i": 1, "side": 1, "ev": "spring", "t_in": NOW - 5000, "t_out": NOW - 4000, "entry": 100.0, "stop": 99.0, "tp1": 101.5, "tgt": 103.0, "qty": 2.0, "qty0": 2.0,
+         "lev": 2.0, "pnl": 1.0, "eq_after": 101.0, "dirs": [1, 1, 1], "chart_out": None}
+    t.update(kw)
+    return t
+def with_trade(t, acct="btc-m15"):
+    b = healthy(acct); b["trades"] = [t]; b["cash"] = b["start_equity"] + t["pnl"]
+    return WD.check({**sts, acct: b}, NOW)
+assert with_trade(tr()) == [], with_trade(tr())
+assert any("3 " in p or "יומי" in p for p in with_trade(tr(dirs=[1, 1, -1]))), "day trade without agreement"
+assert any("הסיכון עבר" in p for p in with_trade(tr(qty0=5.0, qty=5.0))), "risk above 2%"
+assert any("מינוף" in p for p in with_trade(tr(lev=14.0))), "leverage"
+assert any("סדר מחירים" in p for p in with_trade(tr(stop=101.0))), "geometry"
+assert any("חפיפה" in p for p in WD.check({**sts, "btc-m15": {**healthy("btc-m15"), "trades": [tr(), tr(i=2, t_in=NOW - 4500, t_out=NOW - 3000)], "cash": 102.0}}, NOW)), "overlap"
+assert any("לא שווה" in p for p in with_trade(tr(pnl=1.0), "btc-m15")[:0] or WD.check({**sts, "btc-m15": {**healthy("btc-m15"), "trades": [tr()], "cash": 150.0}}, NOW)), "money"
+assert any("אין קובץ" in p for p in WD.check({**sts, "btc": None}, NOW))
+print("watchdog ok")
 print("OK — paper bot")

@@ -1,0 +1,35 @@
+name: Paper bot watchdog
+
+# An independent inspector of the paper-trading bot (Moshe 2026-12-16): runs on GitHub, not on Moshe's computer.
+# Every 30 minutes it checks that nothing is stuck and that the bot kept its own rules (scripts/paper_watchdog.py);
+# a problem opens ONE GitHub issue (GitHub e-mails the owner), a stuck data loop is restarted. It changes no trading data.
+on:
+  schedule:
+    - cron: "23,53 * * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["scripts/paper_watchdog.py", ".github/workflows/paper-watchdog.yml"]
+
+permissions:
+  contents: read
+  issues: write
+  actions: write   # to restart the data loop when it is stuck
+
+concurrency:
+  group: paper-watchdog
+  cancel-in-progress: true
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Inspect the bot
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python scripts/paper_watchdog.py

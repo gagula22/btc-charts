@@ -153,3 +153,9 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - `scripts/paper_bot.py` (accounts btc / btc-m30 / btc-m15, state in `data/paper/*.json`), `scripts/intraday_wy.py` (Python port of the site's `wyckoff()` + the day plans), `scripts/paper_intraday.py` (runs in the 15-minute data loop of `update-data.yml`), hook in `alerts_run.py` for the swing account and the e-mail block, page `paper.html` + `assets/paper.js`, nav key `navPaper`, home card in snapshot.js (`paintPaper`).
 - Rules: see the module docstrings and HANDOFF §00. A candle touching stop and target counts as a stop; only the stop counts in the fill candle; fees 0.05%/side, slippage 0.03% on market-type fills; funding ignored.
 - Verified offline only (Binance is blocked in the build sandbox): `tools/paper_bot_test.py`, screenshots of paper.html with synthetic data in a temp copy. The first real state is created by the first run after deployment.
+
+### 2026-12-16 — two targets, real-candle trade charts, watchdog
+- Paper bot: tp1 (halfway, never closer than 1R) closes 50% and moves the stop to entry; tp2 = plan target. State keeps `legs`, `tp1_hit`, `dirs`, `rng`, `ev_t`.
+- `scripts/paper_chart.py`: Binance-style light SVG from REAL Binance candles (plan chart when the order is placed, exit chart when closed) in `data/paper/charts/`.
+- All three accounts step from the 15-minute loop (`paper_intraday.py`); `alerts_run.py` only runs it as an hourly backup when stale.
+- `scripts/paper_watchdog.py` + `paper-watchdog.yml` (every 30 min on GitHub): staleness, stuck orders/positions, stopped data loop (restarted by dispatch), rule drift (risk, leverage, 3-direction rule, geometry, min R/R, overlaps, money balance, pinned fee/slip/risk).

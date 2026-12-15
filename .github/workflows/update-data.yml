@@ -22,6 +22,7 @@ on:
       - "scripts/fetch_chains.py"
       - "scripts/check_health.py"
       - "scripts/paper_intraday.py"
+      - "scripts/paper_chart.py"
       - "scripts/intraday_wy.py"
       - "scripts/paper_bot.py"
       - ".github/workflows/update-data.yml"

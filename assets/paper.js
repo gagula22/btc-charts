@@ -24,8 +24,11 @@
   const px = (x) => (x == null ? '—' : '$' + Math.round(x).toLocaleString('en-US'));
   const cls = (x) => (x > 0 ? 'up' : x < 0 ? 'dn' : '');
   const dt = (t) => ISO(new Date(t).toLocaleString(he() ? 'he-IL' : 'en-GB', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }));
+  const dtf = (t) => ISO(new Date(t).toLocaleString(he() ? 'he-IL' : 'en-GB', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }));
+  const ago = (t) => { const m = Math.max(0, Math.round((Date.now() - t) / 6e4)); return m < 90 ? ISO(m) + W(' דקות', ' min') : m < 2880 ? ISO((m / 60).toFixed(1)) + W(' שעות', ' h') : ISO((m / 1440).toFixed(1)) + W(' ימים', ' days'); };
   const evName = (e, ph) => EV[e] || (ph ? W('שלב ', 'phase ') + ph : '—');
-  const reasonName = (r) => ({ target: W('יעד', 'target'), stop: W('סטופ', 'stop'), time: W('זמן', 'time') }[r] || r);
+  const reasonName = (r) => ({ target: W('יעד', 'target'), stop: W('סטופ', 'stop'), time: W('זמן', 'time'), be: W('סטופ בכניסה אחרי יעד 1', 'breakeven after target 1'), tp1: W('יעד 1', 'target 1') }[r] || r);
+  const img = (f, alt) => (f ? '<a href="data/paper/' + f + '" target="_blank" rel="noopener"><img class="pp-img" loading="lazy" src="data/paper/' + f + '" alt="' + esc(alt) + '"></a>' : '');
   let cur = 'btc', cache = {};
 
   async function get(acct, force) {
@@ -49,8 +52,17 @@
     return '<svg class="pp-svg" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="equity curve" style="background:#fff">' + g +
       '<line x1="' + L + '" x2="' + (w - Rr) + '" y1="' + base.toFixed(1) + '" y2="' + base.toFixed(1) + '" stroke="#9ca3af" stroke-dasharray="4 4"/>' +
       line(bh, '#9ca3af', 1.6) + line(eq, '#2962ff', 2.2) +
-      '<text x="' + L + '" y="' + (h - 8) + '" font-size="11" fill="#787b86">' + dt(t0) + '</text><text x="' + (w - Rr) + '" y="' + (h - 8) + '" text-anchor="end" font-size="11" fill="#787b86">' + dt(t1) + '</text></svg>' +
+      ((t1 - t0) < 6e5 ? [0] : [0, 1, 2, 3, 4]).map((i) => { const tt = t0 + (t1 - t0) * i / 4; return '<line x1="' + X(tt).toFixed(1) + '" x2="' + X(tt).toFixed(1) + '" y1="' + T + '" y2="' + (h - B) + '" stroke="#f3f4f6"/><text x="' + X(tt).toFixed(1) + '" y="' + (h - 8) + '" text-anchor="' + (i === 0 ? 'start' : i === 4 ? 'end' : 'middle') + '" font-size="11" fill="#787b86">' + dt(tt) + '</text>'; }).join('') +
+      '<circle cx="' + X(t0).toFixed(1) + '" cy="' + Y(eq[0]).toFixed(1) + '" r="4" fill="#2962ff"/><text x="' + (X(t0) + 7).toFixed(1) + '" y="' + (Y(eq[0]) - 8).toFixed(1) + '" font-size="11" font-weight="700" fill="#2962ff">' + W('התחלה', 'Start') + '</text>' +
+      (st.trades || []).filter((t) => t.t_in >= t0 && t.t_in <= t1).map((t) => { const i = c.findIndex((q) => q[0] >= t.t_in), y = Y(eq[i < 0 ? eq.length - 1 : i]); return '<path d="M' + X(t.t_in).toFixed(1) + ' ' + (y - 6).toFixed(1) + ' l-5 10 h10 z" fill="' + (t.pnl >= 0 ? '#0ecb81' : '#f6465d') + '"><title>#' + t.i + ' ' + dtf(t.t_in) + '</title></path>'; }).join('') + '</svg>' +
       '<div class="pp-leg"><span><i style="background:#2962ff"></i>' + W('החשבון של הבוט', 'Bot account') + '</span><span><i style="background:#9ca3af"></i>' + W('קנה והחזק ביטקוין (מנורמל ל-$100)', 'Buy & hold BTC (scaled to $100)') + '</span></div>';
+  }
+
+  function strip(st) {
+    const s = st.stats || {}, k = (a, b, c) => '<div class="pp-k"><span>' + a + '</span><b dir="ltr">' + b + '</b>' + (c ? '<em>' + c + '</em>' : '') + '</div>';
+    const last = (st.trades || []).slice(-1)[0], cur2 = st.pos ? W('עסקה פתוחה', 'trade open') : st.order ? W('פקודה ממתינה', 'order pending') : W('מחכה לאות', 'waiting for a signal');
+    return '<div class="pp-strip">' + k(W('תחילת הבדיקה', 'Test started'), dtf(st.start_ts), W('רצה ', 'running ') + ago(st.start_ts)) + k(W('סריקה אחרונה', 'Last scan'), dtf(st.updated), W('לפני ', '') + ago(st.updated) + W('', ' ago')) +
+      k(W('מצב עכשיו', 'Now'), cur2, W('נסרק כל ', 'scanned every ') + ISO('15') + W(' דקות', ' min')) + k(W('עסקה אחרונה', 'Last trade'), last ? dtf(last.t_in) : '—', last ? W('נסגרה ', 'closed ') + dtf(last.t_out) : W('עדיין אין', 'none yet')) + '</div>';
   }
 
   function cards(st) {
@@ -72,13 +84,13 @@
     if (p) {
       const fl = p.side * (mkp - p.entry) * p.qty, rr = p.qty * Math.abs(p.entry - p.stop);
       h += '<div class="pp-live ' + (fl >= 0 ? 'up' : 'dn') + '"><div class="pp-lt">' + sd(p.side) + ' · ' + W('עסקה פתוחה', 'open trade') + ' · ' + esc(evName(p.ev, p.phase)) + '</div>' +
-        row(W('כניסה', 'Entry'), px(p.entry) + ' · ' + dt(p.t_fill)) + row(W('סטופ', 'Stop'), px(p.stop)) + row(W('יעד', 'Target'), px(p.tgt)) + row(W('מחיר עכשיו', 'Price now'), px(mkp)) +
+        row(W('כניסה', 'Entry'), px(p.entry) + ' · ' + dt(p.t_fill)) + row(W('סטופ', 'Stop'), px(p.stop) + (p.tp1_hit ? W(' (הועבר לכניסה)', ' (moved to entry)') : '')) + (p.tp1 ? row(W('יעד 1 (סוגר חצי)', 'Target 1 (closes half)'), px(p.tp1) + (p.tp1_hit ? ' ✓' : '')) : '') + row(W('יעד 2 (הסוף)', 'Target 2 (final)'), px(p.tgt)) + row(W('מחיר עכשיו', 'Price now'), px(mkp)) +
         row(W('גודל', 'Size'), p.qty.toFixed(5) + ' BTC (' + money(p.qty * p.entry, 0) + (p.capped ? W(', מוגבל במינוף', ', leverage-capped') : '') + ')') +
-        row(W('רווח / הפסד צף', 'Floating P&L'), smoney(fl) + ' (' + R(fl / rr) + ')') + row(W('סגירה בזמן עד', 'Time exit by'), dt(p.deadline)) + '</div>';
+        row(W('רווח / הפסד צף', 'Floating P&L'), smoney(fl) + ' (' + R(fl / rr) + ')') + row(W('סגירה בזמן עד', 'Time exit by'), dt(p.deadline)) + '</div>' + img(p.chart, 'plan');
     } else if (o) {
       h += '<div class="pp-live"><div class="pp-lt">' + sd(o.side) + ' · ' + W('פקודת כניסה ממתינה', 'pending entry order') + ' · ' + esc(evName(o.ev, null)) + '</div>' +
-        row(W('כניסה (פקודה מוגבלת)', 'Entry (limit)'), px(o.entry)) + row(W('סטופ', 'Stop'), px(o.stop)) + row(W('יעד', 'Target'), px(o.tgt)) + row(W('מחיר עכשיו', 'Price now'), px(mkp)) +
-        row(W('הפקודה פגה ב', 'Order expires '), dt(o.exp)) + '</div>';
+        row(W('כניסה (פקודה מוגבלת)', 'Entry (limit)'), px(o.entry)) + row(W('סטופ', 'Stop'), px(o.stop)) + (o.tp1 ? row(W('יעד 1 (סוגר חצי)', 'Target 1 (closes half)'), px(o.tp1)) : '') + row(W('יעד 2 (הסוף)', 'Target 2 (final)'), px(o.tgt)) + row(W('מחיר עכשיו', 'Price now'), px(mkp)) +
+        row(W('הפקודה פגה ב', 'Order expires '), dt(o.exp)) + '</div>' + img(o.chart, 'plan');
     } else {
       const sg = st.signal || {};
       h += '<p class="pp-note">' + W('אין עסקה פתוחה ואין פקודה ממתינה. ', 'No open trade and no pending order. ') + (sg.verdict ? W('הפסיקה האחרונה של המנוע: ', 'The latest verdict: ') + '<b>' + esc(sg.verdict) + '</b>. ' : '') +
@@ -99,9 +111,22 @@
   function trades(st) {
     const T = (st.trades || []).slice().reverse();
     if (!T.length) return '<p class="pp-note">' + W('עדיין אין עסקאות סגורות. עסקאות GO נדירות, ולכן הסטטיסטיקה תיבנה לאט.', 'No closed trades yet. GO trades are rare, so statistics build slowly.') + '</p>';
-    return '<div class="lq-scroll"><table class="pp-t pp-trades"><thead><tr><th>#</th><th>' + W('צד', 'Side') + '</th><th>' + W('אירוע', 'Event') + '</th><th>' + W('כניסה', 'In') + '</th><th>' + W('יציאה', 'Out') + '</th><th>' + W('מחיר כניסה', 'Entry') + '</th><th>' + W('סטופ', 'Stop') + '</th><th>' + W('יעד', 'Target') + '</th><th>' + W('מחיר יציאה', 'Exit') + '</th><th>' + W('מינוף', 'Lev') + '</th><th>$</th><th>R</th><th>' + W('סיבה', 'Why') + '</th></tr></thead><tbody>' +
-      T.map((t) => '<tr><td>' + t.i + '</td><td>' + (t.side > 0 ? W('לונג', 'Long') : W('שורט', 'Short')) + '</td><td>' + esc(evName(t.ev, t.phase)) + '</td><td dir="ltr">' + dt(t.t_in) + '</td><td dir="ltr">' + dt(t.t_out) + '</td><td dir="ltr">' + px(t.entry) + '</td><td dir="ltr">' + px(t.stop) + '</td><td dir="ltr">' + px(t.tgt) + '</td><td dir="ltr">' + px(t.exit) + '</td><td dir="ltr">' + t.lev.toFixed(1) + 'x' + (t.capped ? '*' : '') + '</td><td class="' + cls(t.pnl) + '" dir="ltr">' + smoney(t.pnl) + '</td><td class="' + cls(t.r) + '" dir="ltr">' + R(t.r) + '</td><td>' + reasonName(t.reason) + '</td></tr>').join('') + '</tbody></table></div>' +
+    return '<div class="lq-scroll"><table class="pp-t pp-trades"><thead><tr><th>#</th><th>' + W('צד', 'Side') + '</th><th>' + W('אירוע', 'Event') + '</th><th>' + W('כניסה', 'In') + '</th><th>' + W('יציאה', 'Out') + '</th><th>' + W('מחיר כניסה', 'Entry') + '</th><th>' + W('סטופ', 'Stop') + '</th><th>' + W('יעד 1', 'TP1') + '</th><th>' + W('יעד 2', 'TP2') + '</th><th>' + W('מחיר יציאה', 'Exit') + '</th><th>' + W('מינוף', 'Lev') + '</th><th>$</th><th>R</th><th>' + W('סיבה', 'Why') + '</th></tr></thead><tbody>' +
+      T.map((t) => '<tr><td>' + t.i + '</td><td>' + (t.side > 0 ? W('לונג', 'Long') : W('שורט', 'Short')) + '</td><td>' + esc(evName(t.ev, t.phase)) + '</td><td dir="ltr">' + dt(t.t_in) + '</td><td dir="ltr">' + dt(t.t_out) + '</td><td dir="ltr">' + px(t.entry) + '</td><td dir="ltr">' + px(t.stop) + '</td><td dir="ltr">' + (t.tp1 ? px(t.tp1) : '—') + '</td><td dir="ltr">' + px(t.tgt) + '</td><td dir="ltr">' + px(t.exit) + '</td><td dir="ltr">' + t.lev.toFixed(1) + 'x' + (t.capped ? '*' : '') + '</td><td class="' + cls(t.pnl) + '" dir="ltr">' + smoney(t.pnl) + '</td><td class="' + cls(t.r) + '" dir="ltr">' + R(t.r) + '</td><td>' + reasonName(t.reason) + '</td></tr>').join('') + '</tbody></table></div>' +
       '<p class="pp-note">' + W('* המינוף הוגבל, ולכן הסיכון בעסקה היה קטן מ-2%.', '* leverage was capped, so the risk was below 2%.') + '</p>';
+  }
+
+  function cards2(st) {
+    const T = (st.trades || []).slice().reverse().slice(0, 12);
+    if (!T.length) return '';
+    const g = (a, b) => '<div class="pp-r"><span>' + a + '</span><b dir="ltr">' + b + '</b></div>';
+    return '<h3>' + W('כרטיס לכל עסקה', 'A card for every trade') + '</h3>' + T.map((t) =>
+      '<details class="pp-card"><summary>#' + t.i + ' · ' + (t.side > 0 ? W('לונג', 'Long') : W('שורט', 'Short')) + ' · ' + esc(evName(t.ev, t.phase)) + ' · <span class="' + cls(t.pnl) + '" dir="ltr">' + smoney(t.pnl) + ' (' + R(t.r) + ')</span> · ' + reasonName(t.reason) + '</summary>' +
+      '<div class="pp-grid2">' + g(W('כניסה', 'Entry'), px(t.entry) + ' · ' + dt(t.t_in)) + g(W('סטופ', 'Stop'), px(t.stop)) + g(W('יעד 1', 'Target 1'), t.tp1 ? px(t.tp1) : '—') + g(W('יעד 2', 'Target 2'), px(t.tgt)) +
+      g(W('יציאה', 'Exit'), px(t.exit) + ' · ' + dt(t.t_out)) + g(W('גודל', 'Size'), t.qty.toFixed(5) + ' BTC') + g(W('עמלות', 'Fees'), money(t.fees)) + g(W('החזקה', 'Held'), ISO(t.hold_h.toFixed(1)) + W(' שעות', ' h')) + '</div>' +
+      (t.legs || []).map((l) => '<div class="pp-r"><span>' + reasonName(l.why) + '</span><b dir="ltr">' + px(l.px) + ' · ' + dt(l.t) + '</b></div>').join('') +
+      '<div class="pp-imgs"><div><div class="pp-cap">' + W('בזמן הצבת הפקודה (התכנון)', 'When the order was placed (the plan)') + '</div>' + img(t.chart_plan, 'plan') + '</div><div><div class="pp-cap">' + W('בסוף העסקה', 'When the trade closed') + '</div>' + img(t.chart_out, 'result') + '</div></div></details>').join('') +
+      '<p class="pp-note">' + W('הגרפים נבנים מנרות אמיתיים של בינאנס (המחירים זהים). העיצוב דומה לבינאנס אך אינו צילום מסך של האתר.', 'Charts are drawn from real Binance candles (prices are identical). The look imitates Binance; it is not a screenshot of the site.') + '</p>';
   }
 
   const HELP = {
@@ -131,7 +156,7 @@
     else {
       const n = (st.stats || {}).n || 0;
       if (n < 30) h += '<div class="pp-warn">⚠️ ' + W('יש רק ' + ISO(n) + ' עסקאות סגורות. מתחת ל-' + ISO(30) + ' עסקאות אי אפשר להסיק כלום: התוצאה היא בעיקר מזל. הדף מראה את המצב, לא מוכיח יתרון.', 'Only ' + n + ' closed trades. Under 30 nothing can be concluded; it is mostly luck.') + '</div>';
-      h += cards(st) + '<h3>' + W('עקומת ההון', 'Equity curve') + '</h3>' + chart(st) + live(st) + split(st) + '<h3>' + W('כל העסקאות', 'All trades') + '</h3>' + trades(st) +
+      h += strip(st) + cards(st) + '<h3>' + W('עקומת ההון', 'Equity curve') + '</h3>' + chart(st) + live(st) + split(st) + '<h3>' + W('כל העסקאות', 'All trades') + '</h3>' + trades(st) + cards2(st) +
         '<p class="pp-note">' + W('התחיל ב-', 'Started ') + dt(st.start_ts) + W(' · עודכן ', ' · updated ') + dt(st.updated) + W(' · פקודות שפגו: ', ' · expired orders: ') + ISO(st.canceled || 0) + W(' · תוכניות שנדחו: ', ' · rejected plans: ') + ISO(st.skipped || 0) + '</p>';
     }
     root.innerHTML = h + help();

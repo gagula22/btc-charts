@@ -316,9 +316,9 @@ def main(argv):
     except Exception as e:  # noqa: BLE001
         print(f"gate futures: {e}", file=sys.stderr)
     fired, new_state, summ = run_site(state)
-    try:  # the paper-trading bot (scripts/paper_bot.py, 2026-12-15): walks the 15-minute candles, plays the engine's GO signals
-        import paper_bot
-        paper_bot.step(summ, now.timestamp() * 1000)
+    try:  # the paper-trading bot (scripts/paper_bot.py): it normally runs every 15 minutes from the data loop; this is only the backup if the loop stopped
+        import paper_intraday
+        paper_intraday.main(only_if_stale=True)
     except Exception as e:  # noqa: BLE001  never stop the alerts because of the bot
         print(f"paper bot: {e}", file=sys.stderr)
     if not new_state:
