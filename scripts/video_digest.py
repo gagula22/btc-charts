@@ -460,7 +460,8 @@ def published_date(vid):
     CryptoHyper ones, are not in the RSS feeds, so they had no date and the list showed "CryptoHyper ·" with nothing).
     Returns an ISO date-time string, or "" when YouTube does not answer."""
     try:
-        html = get(f"https://www.youtube.com/watch?v={vid}&hl=en", headers={"Accept-Language": "en"}, timeout=20)
+        html = get(f"https://www.youtube.com/watch?v={vid}&hl=en&bpctr=9999999999&has_verified=1",
+                   headers={"Accept-Language": "en", "Cookie": "CONSENT=YES+cb; SOCS=CAI"}, timeout=20)
         html = html.decode("utf-8", "replace") if isinstance(html, bytes) else html
     except Exception:  # noqa: BLE001
         return ""
@@ -474,12 +475,23 @@ def published_date(vid):
 
 
 def backfill_dates(st):
-    """Summaries saved without a publish date get it now: state (the list) and the summary page's "פורסם" line."""
+    """Summaries saved without a publish date get it now: state (the list) and the summary page's "פורסם" line.
+    First source: the followed channels' RSS feeds (exact date; CryptoHyper's early summaries were requested before
+    the channel was added, 15.12). Fallback: the watch page."""
+    missing = [vid for vid, x in st.get("done", {}).items() if not x.get("published")]
+    if not missing:
+        return 0
+    from_feeds = {}
+    for cid in CHANNELS:
+        try:
+            for x in feed(cid):
+                from_feeds[x["id"]] = x.get("published", "")
+        except Exception:  # noqa: BLE001
+            pass
     changed = 0
-    for vid, x in st.get("done", {}).items():
-        if x.get("published"):
-            continue
-        d = published_date(vid)
+    for vid in missing:
+        x = st["done"][vid]
+        d = from_feeds.get(vid) or published_date(vid)
         if not d:
             continue
         x["published"] = d
