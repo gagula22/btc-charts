@@ -9,6 +9,7 @@
    "BJFIUuAHshU",
    "BgIZGStJ6CU",
    "D04zbG0MW-Y",
+   "Fky5pOl-lsc",
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
    "L9k8o2hECjw",
@@ -94,16 +95,6 @@
    "one_line": "ניתוח מעמיק של שלוש \"רצועות מחיר\" אפשריות לתחתית המחזור הנוכחי, כאשר רוב הראיות מצביעות על אזור ה-44,000 עד 49,000 דולר.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-08T06:46:06+00:00"
-  },
-  "QJqi3K_V_Os": {
-   "id": "QJqi3K_V_Os",
-   "title": "Investing Through the Cycles | Inaugural Conference – Miami 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-02T19:22:01+00:00",
-   "title_he": "סיכום כנס היסוד במיאמי 2026: השקעה לאורך המחזורים (Investing Through the Cycles) – ניתוח מאקרו, און-צ'יין ופסיכולוגיית שוק",
-   "one_line": "סקירה מקיפה מכנס היסוד של בנג'מין קואן במיאמי, הכוללת ניתוחי מאקרו, און-צ'יין, סחורות, נדל\"ן ופסיכולוגיית שוק מפי מובילי התעשייה.",
-   "model": "gemini-3.6-flash",
-   "added": "2026-12-08T02:17:12+00:00"
   },
   "HqfuQ7TZhDM": {
    "id": "HqfuQ7TZhDM",
@@ -374,6 +365,16 @@
    "one_line": "סטיב מ-Crypto Crew University מנתח את ערוץ גאוס בגרף השבועי של BTC, משווה את ימי השהייה ב'חול הטובעני' ממחזורים קודמים ומציג את רמת $90,000 כרף הקריטי לפריצה פרבולית.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-15T17:15:14+00:00"
+  },
+  "Fky5pOl-lsc": {
+   "id": "Fky5pOl-lsc",
+   "title": "Rob Wolff: It’s Not How Much You Make, It’s How Much You Keep - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-15T20:40:04+00:00",
+   "title_he": "רוב וולף: זה לא כמה אתה מרוויח, זה כמה אתה שומר – הרצאת כנס ITC 2026",
+   "one_line": "מדריך פרקטי של רוב וולף מ-Digital Asset News להגנה על רווחי קריפטו מפני האקרים, הונאות אבטחה, ומיסוי כבד באמצעות פיזור מאובטח ואסטרטגיות נדל\"ן ופוארטו ריקו.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-15T22:51:46+00:00"
   }
  }
 }
