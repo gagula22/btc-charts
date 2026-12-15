@@ -34,6 +34,7 @@ SITE = "https://gagula22.github.io/btc-charts/videos/"
 CHANNELS = {
     "UCRvqjQPSeaWn-uEx-w0XOIg": "Benjamin Cowen",
     "UC7ndkZ4vViKiM7kVEgdrlZQ": "Crypto Crew University",
+    "UC1CIOHN73LdHsvA3-KftnEA": "CryptoHyper",  # @CryptoHyperHQ, added 2026-12-15 (Moshe)
 }
 MODELS = [m for m in [os.environ.get("GEMINI_MODEL"), "gemini-3.7-flash", "gemini-2.5-flash", "gemini-2.5-pro"] if m]
 UA = {"User-Agent": "btc-charts-video-digest (github.com/gagula22/btc-charts)"}
