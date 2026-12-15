@@ -280,7 +280,7 @@ assert IW.signal(quiet, (1, 1, 1))["verdict"] == "WAIT" and IW.signal(quiet, (1,
 up = [{"t": i, "o": 100 + i, "h": 101 + i, "l": 99 + i, "c": 100 + i, "v": 1} for i in range(200)]
 dn = [{**k, "c": 300 - k["c"]} for k in up]
 assert IW.hour_dir(up) == 1 and IW.hour_dir(dn) == -1 and IW.hour_dir(up[:50]) == 0 and IW.hour_dir(None) == 0
-chop = dn[:199] + [{**dn[0], "c": 300}]  # a falling market with a single spike above the EMA50: not a clean direction
+chop = up[:199] + [{**up[0], "c": 150}]  # a rising market with a single drop under the EMA50: not a clean direction
 assert IW.hour_dir(chop) == 0
 print("intraday signals ok:", g["ev"], round(g["plan"]["stop"]), round(g["plan"]["tgt"]))
 
