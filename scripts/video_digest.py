@@ -455,6 +455,49 @@ def oembed(vid):
         return None
 
 
+def published_date(vid):
+    """Publish date of any video from its public watch page (2026-12-16: videos requested by link, e.g. all the
+    CryptoHyper ones, are not in the RSS feeds, so they had no date and the list showed "CryptoHyper ·" with nothing).
+    Returns an ISO date-time string, or "" when YouTube does not answer."""
+    try:
+        html = get(f"https://www.youtube.com/watch?v={vid}&hl=en", headers={"Accept-Language": "en"}, timeout=20)
+        html = html.decode("utf-8", "replace") if isinstance(html, bytes) else html
+    except Exception:  # noqa: BLE001
+        return ""
+    for pat in (r'"publishDate":"([0-9]{4}-[0-9]{2}-[0-9]{2}[^"]*)"', r'"uploadDate":"([0-9]{4}-[0-9]{2}-[0-9]{2}[^"]*)"',
+                r'itemprop="datePublished" content="([0-9]{4}-[0-9]{2}-[0-9]{2}[^"]*)"',
+                r'itemprop="uploadDate" content="([0-9]{4}-[0-9]{2}-[0-9]{2}[^"]*)"'):
+        m = re.search(pat, html)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def backfill_dates(st):
+    """Summaries saved without a publish date get it now: state (the list) and the summary page's "פורסם" line."""
+    changed = 0
+    for vid, x in st.get("done", {}).items():
+        if x.get("published"):
+            continue
+        d = published_date(vid)
+        if not d:
+            continue
+        x["published"] = d
+        page = os.path.join(OUT, vid + ".html")
+        if os.path.exists(page):
+            with open(page, encoding="utf-8") as f:
+                h = f.read()
+            h2 = re.sub(r'(<div class="meta">.*?· פורסם )(?=( · |</div>))', lambda m: m.group(1) + esc(d[:10]), h, count=1, flags=re.S)
+            if h2 != h:
+                with open(page, "w", encoding="utf-8") as f:
+                    f.write(h2)
+        changed += 1
+        print(f"date for {vid}: {d[:10]}")
+    if changed:
+        save_state(st)
+    return changed
+
+
 def find_recent(cid, n):
     """The channel's last n long videos: the RSS feed (15 newest) plus older ones found by Gemini with Google Search,
     each verified with YouTube's public oEmbed (right channel, real id). Shorts are dropped."""
@@ -615,7 +658,8 @@ def main(ids):
             v = next((x for cid in CHANNELS for x in feed(cid) if x["id"] == vid), None)
             if not v:  # not in the feeds: title and channel from YouTube's public oEmbed
                 o = oembed(vid) or {}
-                v = {"id": vid, "title": o.get("title") or vid, "channel": o.get("channel") or "YouTube", "published": ""}
+                v = {"id": vid, "title": o.get("title") or vid, "channel": o.get("channel") or "YouTube",
+                     "published": published_date(vid)}
             try:
                 process(v, st)
             except Exception as e:  # noqa: BLE001
@@ -623,6 +667,7 @@ def main(ids):
             if len(ids) > 1:
                 time.sleep(20)  # stay inside the free Gemini rate limits
     else:
+        backfill_dates(st)  # summaries that were saved without a date (requested by link) get it now
         for cid, name in CHANNELS.items():
             try:
                 vids = feed(cid)
