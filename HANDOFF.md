@@ -4,11 +4,19 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-09 22:45 Israel time** (after the analyst engine, the 07:00 daily / Monday weekly e-mails and the alerts archive). **Start with §00 below.**
+> Last updated: **2026-12-15 23:55 Israel time** (CLAUDE.md + the engine's track record; before that 2026-12-09 22:45) (after the analyst engine, the 07:00 daily / Monday weekly e-mails and the alerts archive). **Start with §00 below.**
 
 ---
 
-## 00. ⏩ איפה עצרנו (10.12.2026, 22:05) — קרא קודם את זה
+## 00. ⏩ איפה עצרנו (15.12.2026, 23:55) — קרא קודם את זה
+
+**חדש ב-15.12 (משה אישר אחרי שקרא 4 פוסטים על שיטת העבודה של צוות Claude Code):**
+1. **`CLAUDE.md` בשורש המאגר** — הכללים הקבועים של משה, סדר עבודה (קריאה → תוכנית → אישור → ביצוע עצמאי → בדיקה → תיעוד), **"שורת סיום"** (טבלת בדיקות חובה לפי סוג השינוי) ורשימת לקחים שמתעדכנת בכל טעות. נטען אוטומטית בכל סשן. **לשמור אותו קצר**; פרטים טכניים נשארים כאן.
+2. **מעקב דיוק ותיקון עצמי של מנוע המסקנות** — `scripts/track_record.py`: בדיקה מול המחיר האמיתי בכל טווח (נרות שעתיים של Binance), אזור מת, השוואה לבסיס (יתרון), תוצאות תוכניות GO, ושכבה "חלשה" מורידה את הביטחון היומי בדרגה. דף: `alerts/accuracy.html` (כרטיס ירוק בארכיון), סיכום: `data/alerts/track.json`, בדיקה: `tools/track_record_test.py`. פירוט ב-ANALYST.md "בדיקת איכות ותיקון עצמי". `analyst.h4_view` מחזיר עכשיו גם `conf` ו-`plan`; `log_and_score` מקבל `extra`.
+3. **לבדוק ב-16.12 07:00:** המייל היומי כולל את פסקת "📈 כמה המסקנות צדקו" החדשה (עם בסיס ויתרון וקישור לדף), `alerts/accuracy.html` עודכן ומקור המחירים בו הוא "נרות שעתיים של Binance", והרשומה החדשה ב-conclusions.json כוללת `cm`, `cs`, `v`, `dca`.
+4. **רעיונות שאושרו לבחינה בהמשך** (מהפוסט על 15 המודלים הכמותיים): HMM לזיהוי מצב שוק (מתחבר לשלבי וויקוף), תנודתיות EWMA, מתאמים משתנים DCC-GARCH בעמוד האלטים, מסנן קלמן כקו מגמה. **כל מודל חדש נכנס קודם במשקל אפס ונבדק בדף הדיוק** לפני שהוא משפיע על המסקנה.
+
+## 00-ישן. איפה עצרנו (10.12.2026, 22:05)
 
 **המצב בשורה אחת:** האתר חי ומתעדכן לבד. ב-10.12 נבנו: מנוע מסקנות מכויל (בק-טסט), 6 אינדיקטורים בסגנון TradingView, שכבה שעתית ופוטפרינט 1H/4H/1D במייל, נתוני חוזים ממקור Gate.io במייל, **מפת חיסולים בסגנון Coinglass + לונג/שורט לפי חשבונות** (liq.html#map), ו**אופציות ופקיעות מ-Deribit** (liq.html#options). פירוט מלא לפי מספר ב-§14 (סעיפים 80–95).
 

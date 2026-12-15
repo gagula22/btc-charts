@@ -15,6 +15,8 @@ for the cycle view), and the weekly e-mail shows how the engine did. Not investm
 """
 import re
 
+import track_record as TR
+
 TFN = {"h4": "4 שעות", "d1": "יומי", "w1": "שבועי"}
 DIRN = {1: "למעלה ↗", -1: "למטה ↘", 0: "ללא כיוון ברור ↔"}
 CONFN = {2: "גבוה", 1: "בינוני", 0: "נמוך"}
@@ -239,19 +241,21 @@ def h4_view(S, dd):
         L += ["", f"**היחס ליומי:** 4 השעות {('עולה' if d > 0 else 'יורד')} בזמן שהיומי {('יורד' if dd < 0 else 'עולה')}. "
               + ("זה תיקון בתוך מגמת ירידה: מקום שבו מוכרים נוטים לחזור, בדרך כלל ליד ההתנגדות " + usd(lv.get('res')) + "." if dd < 0 else "זו ירידה בתוך מגמת עלייה: לרוב מחפשים קנייה ליד התמיכה " + usd(lv.get('sup')) + ".")]
     L += ["", f"**פסיקה: {verdict}.**"]
+    plan = None
     if setup_long or setup_short:
         a = lv.get("atr") or 0
         if setup_long:
             stop, entry, tgt = (wy.get("sup") or lv.get("sup", 0)) - 0.5 * a, lv.get("sup"), lv.get("res")
         else:
             stop, entry, tgt = (wy.get("res") or lv.get("res", 0)) + 0.5 * a, lv.get("res"), lv.get("sup")
+        plan = {"side": 1 if setup_long else -1, "entry": entry, "stop": stop, "tgt": tgt}  # scored by track_record.go_outcome
         L += ["", f"**תוכנית לדוגמה:** אזור כניסה ליד {usd(entry)}, סטופ מעבר לקצה הטווח ב-{usd(stop)}, יעד ראשון {usd(tgt)}. "
               "גודל פוזיציה כך שההפסד בסטופ יהיה עד 1% מהתיק."]
     elif lv:
         L += ["", f"**הרמות של 4 השעות:** תמיכה {usd(lv.get('sup'))} · התנגדות {usd(lv.get('res'))}. "
               + ("מה יהפוך את זה ל-GO: " + ("Spring או Test מעל " + usd(lv.get('sup')) + " עם CVD עולה." if dd > 0 else "Upthrust או LPSY מתחת ל-" + usd(lv.get('res')) + " עם CVD יורד." if dd < 0 else "קודם שהיומי יבחר כיוון."))]
     L += ["", "_תזכורת: בבדיקה לאחור, הכיוון של 4 השעות לבדו לא נתן יתרון — לכן הוא משמש רק לתזמון בתוך הכיוון היומי._", ""]
-    return {"lines": L, "dir": d if not against else 0, "verdict": verdict}
+    return {"lines": L, "dir": d if not against else 0, "verdict": verdict, "conf": c, "plan": plan}
 
 
 # ---------------------------------------------------------------- alerts: map to layer, weigh, detect direction
@@ -403,8 +407,10 @@ def options_view(opt, now_ms=None):
 
 
 # ---------------------------------------------------------------- track record of the engine itself
-def log_and_score(clog, now_ms, p, short, mid, longd, hour=0):
-    clog.append({"t": now_ms, "p": p, "s": short, "m": mid, "l": longd, "h": hour})
+def log_and_score(clog, now_ms, p, short, mid, longd, hour=0, extra=None):
+    # extra (2026-12-15): confidence per layer (cm, cs), the 4H verdict word (v), the GO plan and the cycle tier — used by
+    # scripts/track_record.py to score the engine against real prices and a baseline
+    clog.append({"t": now_ms, "p": p, "s": short, "m": mid, "l": longd, "h": hour, **(extra or {})})
     del clog[:-400]
     res = {}
     for k, days in (("h", 0.25), ("s", 1), ("m", 7), ("l", 30)):
@@ -498,11 +504,29 @@ def conclusion(kind, al, S, TIER, clog, now_ms, mk=None):
     fp, h1 = mk.get("fp") or {}, mk.get("h1")
     t4 = T(S, "h4") or {}
     hl, hd = hourly_view(h1, fp, sgn(t4.get("bias", 0)) if t4.get("conf", 0) or abs(t4.get("bias", 0)) == 2 else 0, dv["dir"])
+    # self-correction (Moshe 2026-12-15): the engine's own track record, scored against real prices and a baseline
+    # (scripts/track_record.py). A layer with >= 20 scored calls and no edge lowers the daily confidence one step.
+    try:
+        tr = TR.evaluate(clog, now_ms)
+    except Exception:  # noqa: BLE001  the track record must never stop the e-mail
+        tr = None
+    if tr and TR.weak(tr, "m") and dv["dir"]:
+        dv["conf"] = max(0, dv["conf"] - 1)
+        dv["lines"] = dv["lines"] + [TR.weak_note(tr, "m"), ""]
+    if tr and TR.weak(tr, "s") and hv["dir"]:
+        hv["lines"] = hv["lines"] + [TR.weak_note(tr, "s").replace("לכן רמת הביטחון הורדה בדרגה אחת עד שהיתרון יחזור. ", ""), ""]
     # per-term conclusion lines (Moshe 2026-12-10: a conclusion for every trading timeframe)
     f4, fd = fp.get("4h") or {}, fp.get("1d") or {}
     hv["lines"] = hv["lines"] + fp_lines(fp, "4h") + [f"**🧭 המסקנה ל-4 שעות:** {hv['verdict']}" + (f"; הפוטפרינט של הנר האחרון {f4['name']}" if f4 else "") + ".", ""]
     dv["lines"] = dv["lines"] + fp_lines(fp, "1d") + [f"**🧭 המסקנה ליומי:** {DIRN[dv['dir']]} לשבועות הקרובים (ביטחון {CONFN[dv['conf']]})" + (f"; הנר היומי האחרון בפוטפרינט: {fd['name']}" + (" — מסכים" if fd.get('dir', 0) * dv['dir'] > 0 else " — לא מסכים, לשים לב" if fd.get('dir', 0) and dv['dir'] else "") if fd else "") + ".", ""]
-    res = log_and_score(clog, now_ms, S.get("p"), hv["dir"], dv["dir"], longd, hd) if kind == "daily" else log_and_score(clog[:], now_ms, S.get("p"), 0, 0, 0, 0)
+    extra = {"cm": dv["conf"], "cs": hv.get("conf"), "v": hv["verdict"].split(" ")[0], "dca": cy["dca"]}
+    if hv.get("plan"):
+        extra["plan"] = {k: round(v, 2) if isinstance(v, float) else v for k, v in hv["plan"].items()}
+    res = log_and_score(clog, now_ms, S.get("p"), hv["dir"], dv["dir"], longd, hd, extra) if kind == "daily" else log_and_score(clog[:], now_ms, S.get("p"), 0, 0, 0, 0)
+    try:
+        tr = TR.evaluate(clog, now_ms)  # again, now including today's entry (pending) for the page
+    except Exception:  # noqa: BLE001
+        pass
     head = "המסקנה של היום" if kind == "daily" else "המסקנה של השבוע"
     one = (f"**בשורה אחת:** מחזור — {['מימוש הדרגתי', 'אזור אפור', 'צבירה קטנה', 'צבירה', 'צבירה מוגברת', 'צבירה מוגברת', 'צבירה כבדה'][cy['dca'] + 1]}; "
            f"יומי — {DIRN[dv['dir']]} (ביטחון {CONFN[dv['conf']]}); 4 שעות — {hv['verdict'].split(' ')[0]}" + (f"; שעתי — {DIRN[hd]}" if mk and mk.get('h1') else "") + ".")
@@ -522,6 +546,6 @@ def conclusion(kind, al, S, TIER, clog, now_ms, mk=None):
         L += [FP_HELP, ""]
     elif kind == "daily":
         L += ["_הפוטפרינט לא חושב בהרצה הזו (Binance לא ענה)._", ""]
-    L += track_lines(res)
+    L += TR.lines(tr) if tr else track_lines(res)
     L += ["_המסקנה מחושבת אוטומטית מהנתונים באתר בזמן אמת (און-צ'יין, חוזים, מבנה המחיר והתראות). זה כלי עזר ולא ייעוץ השקעות._", ""]
-    return L, res
+    return L, tr or res

@@ -274,10 +274,20 @@ def alerts_index():
         latest_w = "<a class='card w' href='../weekly.html'><span class='k'>📅 הסיכום השבועי האחרון</span><b>לפתיחה</b><span class='go'>›</span></a>"
     else:
         latest_w = "<div class='card w off'><span class='k'>📅 הסיכום השבועי האחרון</span><b>יום שני, 07:00</b><span>הסיכום הראשון ייווצר ביום שני הקרוב</span></div>"
+    latest_a = ""
+    try:  # the engine's track record (scripts/track_record.py, 2026-12-15)
+        trs = jload(os.path.join(ADIR, "track.json"), {})
+        x = (trs.get("layers") or {}).get("m") or {}
+        big = f"{x['hit'] * 100:.0f}%" if x.get("n") else "בבנייה"
+        sub = f"יומי: צדק {x['ok']} מתוך {x['n']}, יתרון {x['edge'] * 100:+.0f} נק' מול הבסיס" if x.get("n") else "הציון נבנה עם כל מסקנה שמגיע זמן הבדיקה שלה"
+        if os.path.exists(os.path.join(d, "accuracy.html")):
+            latest_a = f"<a class='card a' href='accuracy.html'><span class='k'>📈 כמה המנוע צדק</span><b>\u2066{big}\u2069</b><span>{sub}</span><span class='go'>לפתיחה ›</span></a>"
+    except Exception:  # noqa: BLE001
+        latest_a = ""
     html = f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>ארכיון ההתראות והסיכומים</title>
 <style>body{{font-family:"Rubik","Segoe UI",Arial,sans-serif;background:#f3f4f6;margin:0;color:#1f2937;line-height:1.6}}main{{max-width:980px;margin:24px auto;padding:0 14px}}
 .top a{{background:#fff;border:1px solid #e5e7eb;border-radius:8px;padding:5px 12px;text-decoration:none;color:#9a3412;margin-left:8px}}h1{{margin:18px 0 12px}}
-.cards{{display:grid;grid-template-columns:1fr 1fr;gap:12px}}@media(max-width:640px){{.cards{{grid-template-columns:1fr}}}}
+.cards{{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}}.card.a{{border-right-color:#15803d;background:#f6fef8}}.card.a b,.card.a .go{{color:#15803d}}
 .card{{display:flex;flex-direction:column;gap:2px;background:#fff;border-radius:14px;padding:16px 18px;box-shadow:0 1px 6px rgba(0,0,0,.07);text-decoration:none;color:#1f2937;border-right:6px solid #9a3412}}
 .card.w{{border-right-color:#be185d;background:#fff7fa}}.card .k{{font-size:13px;color:#6b7280}}.card b{{font-size:26px;color:#9a3412}}.card.w b{{color:#be185d}}.card .go{{margin-top:6px;font-weight:600;color:#9a3412}}.card.w .go{{color:#be185d}}.card:hover{{box-shadow:0 4px 14px rgba(0,0,0,.12)}}.card.off{{opacity:.75}}
 .tabs{{display:flex;gap:6px;margin:22px 0 0}}.tabs button{{font:inherit;border:1px solid #e5e7eb;border-bottom:none;background:#e5e7eb;border-radius:10px 10px 0 0;padding:7px 16px;cursor:pointer;color:#4b5563}}.tabs button.on{{background:#fff;color:#9a3412;font-weight:600}}
@@ -287,7 +297,7 @@ details{{border-bottom:1px solid #f1f5f9;padding:6px 0}}summary{{cursor:pointer;
 .empty{{color:#6b7280}}.m{{color:#6b7280;font-size:13px}}</style></head>
 <body><main><div class="top"><a href="../index.html">ראשי</a><a href="../snapshot.html#cowen">תמונת מצב</a><a href="../videos/">סיכומי סרטונים</a></div>
 <h1>🔔 ארכיון ההתראות והסיכומים</h1>
-<div class="cards">{latest_d}{latest_w}</div>
+<div class="cards">{latest_d}{latest_w}{latest_a}</div>
 <div class="tabs"><button class="on" data-p="pd">📊 סיכומים יומיים ({len(days)})</button><button data-p="pw">📅 סיכומים שבועיים ({len(weeks)})</button></div>
 <div class="pane" id="pd">{months(days, lambda x: x + ".html", "עוד אין דפים.")}</div>
 <div class="pane" id="pw" hidden>{months(weeks, lambda x: "weekly-" + x + ".html", "הסיכום השבועי הראשון ייווצר ביום שני הקרוב ב-07:00.")}</div>
@@ -348,8 +358,17 @@ def main(argv):
             mk["odds"] = market_py.polymarket_py()
         except Exception as e:  # noqa: BLE001
             print(f"deribit: {e}", file=sys.stderr)
-        dl, _ = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)
+        dl, tr = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)
         jsave(CLOG, clog)
+        if isinstance(tr, dict) and "layers" in tr:  # the engine's track record (scripts/track_record.py, 2026-12-15)
+            try:
+                import track_record
+                track_record.save(tr)
+                os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)
+                with open(os.path.join(ROOT, "alerts", "accuracy.html"), "w", encoding="utf-8") as f:
+                    f.write(track_record.page(tr, now))
+            except Exception as e:  # noqa: BLE001
+                print(f"track record: {e}", file=sys.stderr)
         with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
             f.write(weekly_page(list(reversed(day)), summ, now, kind="daily", concl=dl))
         alerts_index()

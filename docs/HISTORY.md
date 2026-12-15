@@ -143,3 +143,6 @@ Risk values follow the live price; 18 FRED macro indicators with live boxes, mac
 
 ## 2026-12-02 — Cycles category
 ROI from cycle lows, 4-year cycle years, days since a 30% fall, total crypto cap vs trend, correlation table. See HANDOFF §14 item 24.
+
+## 2026-12-15 — CLAUDE.md + the engine's track record
+CLAUDE.md (standing rules, plan-first, a "definition of done" table of checks, lessons log). scripts/track_record.py scores every logged conclusion against the real price at its horizon (Binance hourly), with a flat band, a baseline/edge, GO-plan outcomes and a self-correction (a weak daily layer lowers the confidence one step). Page alerts/accuracy.html, summary data/alerts/track.json, test tools/track_record_test.py. See HANDOFF §00 (15.12).
