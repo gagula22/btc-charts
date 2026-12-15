@@ -11,6 +11,7 @@
    "D04zbG0MW-Y",
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
+   "L9k8o2hECjw",
    "No0vAtraNq0",
    "Q8Gg5Jz10H4",
    "QJqi3K_V_Os",
@@ -18,15 +19,18 @@
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
    "T5fPX-aqkjc",
+   "Ynh26rnrkGQ",
    "ZOhxuPP4Hk0",
    "_ceE_4LS4cQ",
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
    "jAnTd9nBcsU",
+   "kq2iR-wKU7k",
    "kv-m8EFYvi8",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
    "qPDybUrE06k",
+   "r1f74qZpqYc",
    "rL70pnGc0uA",
    "sRIX9KQTYHw",
    "te7HLxlUhx8",
@@ -37,6 +41,7 @@
    "zDHVOna-ER0"
   ],
   "UC7ndkZ4vViKiM7kVEgdrlZQ": [
+   "0ShA1Ov1zXw",
    "30kEUAGN2-o",
    "4ClJy4f3gU8",
    "5zHintj8uUs",
@@ -325,6 +330,26 @@
    "one_line": "ניתוח היסטורי של חמש נקודות השבירה של הביטקוין מתחת למחיר הממומש (Realized Price) והמשמעות של הקריסה הנוכחית בדצמבר 2026.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-14T20:26:03+00:00"
+  },
+  "kq2iR-wKU7k": {
+   "id": "kq2iR-wKU7k",
+   "title": "Mike McGlone: The Great Reversion: A Macro Outlook - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-14T13:46:50+00:00",
+   "title_he": "מייק מקגלון: החזרה הגדולה לממוצע – תחזית מאקרו מקיפה לכנס ITC 2026",
+   "one_line": "אסטרטג הסחורות הבכיר של בלומברג, מייק מקגלון, מציג תזת מאקרו דובית חריפה של מעבר מאינפלציה לדפילציה עמוקה, קריסת תשואות האג\"ח משיא של 5%, נפילת נכסי הסיכון והזהב, וקביעה כי ביטקוין משמש כאינדיקטור מוביל לקריסת השווקים לכיוון 10,000 דולר.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-15T09:05:07+00:00"
+  },
+  "r1f74qZpqYc": {
+   "id": "r1f74qZpqYc",
+   "title": "Jason Pizzino: Three Generational Trades - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-14T23:13:05+00:00",
+   "title_he": "ג'ייסון פיזינו: שלוש עסקאות של דור - ניווט במחזור 18 השנים של הנדל\"ן והכלכלה",
+   "one_line": "ג'ייסון פיזינו מנתח את מחזור 18 השנים של הנדל\"ן ומציג שלוש עסקאות מרכזיות: קנייה בשפל דורי, הגדלה בהתאוששות אמצע המחזור, והגנה על רווחים לקראת שיא הבועה והתרסקות השוק.",
+   "model": "gemini-3.8-flash",
+   "added": "2026-12-15T09:09:27+00:00"
   }
  }
 }
