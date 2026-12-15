@@ -15,6 +15,7 @@
    "No0vAtraNq0",
    "Q8Gg5Jz10H4",
    "QJqi3K_V_Os",
+   "QV67wHPTy2s",
    "QaovBQ64T_4",
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
@@ -25,6 +26,7 @@
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
    "jAnTd9nBcsU",
+   "kPUa6jnTyts",
    "kq2iR-wKU7k",
    "kv-m8EFYvi8",
    "oGzMA9J2Qr0",
@@ -54,12 +56,23 @@
    "Tu_lWjygpcM",
    "cYI_n-JhOos",
    "enbXfUiDDyA",
+   "oJsEjR6cvbA",
    "sX6_K2T2mcQ",
    "uJocD_Rhe9c",
    "uoMAFrQJurM",
    "uz8l90xhVjc",
    "wCK5y1kopss",
    "wrKbQLT_bPE"
+  ],
+  "UC1CIOHN73LdHsvA3-KftnEA": [
+   "B8-PnMXiC_Y",
+   "GeBaa8IOTIs",
+   "famTtf-gYlE",
+   "jGup-k-j1d4",
+   "jMiVkTsYS2g",
+   "kK70xumyswk",
+   "rF40-1d4-RA",
+   "wYCQsI81x3U"
   ]
  },
  "done": {
@@ -71,15 +84,6 @@
    "title_he": "ביטקוין: תהליך הקרקעית והיציאה ממחזור הדובים",
    "one_line": "בנג'מין קואן מנתח את תהליך יצירת הקרקעית של ביטקוין באמצעות מדדי On-Chain, רמות סיכון ואינדיקטור לוייתנים, ומסביר מדוע מכירה בשלב זה הינה שגיאה היסטורית.",
    "model": "gemini-3.6-flash"
-  },
-  "uz8l90xhVjc": {
-   "id": "uz8l90xhVjc",
-   "title": "WARNING: HUGE DIVERGENCE – EXPLOSION COMING",
-   "channel": "Crypto Crew University",
-   "published": "2026-12-02T14:00:27+00:00",
-   "title_he": "אזהרת שוק: סטייה שוורית נדירה בביטקוין מול סכנת מפולת – ניתוח מעמיק של הגרף השבועי",
-   "one_line": "ניתוח מקיף של הגרף השבועי והדו-שבועי בביטקוין המציג התהוות סטייה שוורית מובהקת במדד RSI, לצד תנאי מומנטום קריטיים ב-Stochastic RSI ורמת אזהרה ברורה ששבירתה תגרור מפולת.",
-   "model": "gemini-3.8-flash"
   },
   "kK70xumyswk": {
    "id": "kK70xumyswk",
@@ -350,6 +354,26 @@
    "one_line": "ג'ייסון פיזינו מנתח את מחזור 18 השנים של הנדל\"ן ומציג שלוש עסקאות מרכזיות: קנייה בשפל דורי, הגדלה בהתאוששות אמצע המחזור, והגנה על רווחים לקראת שיא הבועה והתרסקות השוק.",
    "model": "gemini-3.8-flash",
    "added": "2026-12-15T09:09:27+00:00"
+  },
+  "kPUa6jnTyts": {
+   "id": "kPUa6jnTyts",
+   "title": "Bitcoin: Dubious Speculation",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-15T11:30:09+00:00",
+   "title_he": "ביטקוין: ספקולציה מסופקת והתנהגות המחיר מתחת ל-Realized Price",
+   "one_line": "סקירה מקיפה של בנג'מין קואן על מיקום ביטקוין מתחת ל-Realized Price, השוואה היסטורית למחזורי 2014, 2018 ו-2022, והשפעת הלחצים המאקרו-כלכליים ושוק המניות.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-15T16:51:53+00:00"
+  },
+  "oJsEjR6cvbA": {
+   "id": "oJsEjR6cvbA",
+   "title": "IT’S HAPPENING AGAIN..",
+   "channel": "Crypto Crew University",
+   "published": "2026-12-15T14:00:30+00:00",
+   "title_he": "כמה ימים נותרו עד שהמחירים יהפכו לפרבוליים? ניתוח עומק של אינדיקטור Gaussian Channel והחול הטובעני במחזורי ביטקוין",
+   "one_line": "ניתוח מקיף של סטיב מ-Crypto Crew University על אינדיקטור Gaussian Channel, משך הזמן שביטקוין שוהה ב'חול טובעני' בכל מחזור, והתנאי ההכרחי של סגירה שבועית מעל $90,000 לתחילת הריצה הפרבולית.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-15T16:58:09+00:00"
   }
  }
 }
