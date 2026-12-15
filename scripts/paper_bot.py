@@ -203,7 +203,7 @@ def signal(S):
 def maybe_order(st, sig, now_ms, price):
     cfg = st["cfg"]
     o = st["order"]
-    if o and ((sig.get("dir") == -o["side"]) if cfg.get("sticky") else (not sig["go"] or sig["plan"]["side"] != o["side"])):
+    if o and ((any(d == -o["side"] for d in sig.get("dirs", [sig.get("dir")]))) if cfg.get("sticky") else (not sig["go"] or sig["plan"]["side"] != o["side"])):
         st["order"] = None
         st["canceled"] += 1
         event(st, now_ms, "withdrawn", side=o["side"], p=o["entry"])

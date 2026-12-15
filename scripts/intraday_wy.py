@@ -6,10 +6,11 @@ event in the last 6 candles: Spring / Upthrust (a break that closes back inside)
 above 1.4x the average), and LPS / LPSY (the retest after SOS / SOW that held).
 
 The verdict (same words as the 4-hour engine):
-  GO     the event agrees with the higher-timeframe direction (the engine's 4-hour verdict direction, which already agrees with
-         the daily: scripts/analyst.py h4_view "dir") — Wyckoff trades with the bigger picture, never against it;
-  WAIT   there is a higher-timeframe direction but no entry event on this timeframe;
-  NO-GO  no higher-timeframe direction (or the event is against it).
+  GO     the event agrees with ALL THREE bigger pictures at once (Moshe, 2026-12-16): the daily direction, the 4-hour direction
+         and the 1-hour direction (EMA20 vs EMA50 and price vs EMA50 on closed 1-hour candles) — Wyckoff trades with the
+         bigger picture, never against it;
+  WAIT   all three agree on a direction but there is no entry event on this timeframe;
+  NO-GO  the three do not agree (or one is neutral), or the event is against them.
 The plan of a GO (a = ATR 14 of this timeframe, range = [sup, res] of the 50 candles):
   Spring    long  limit at sup (the test of the spring), stop under the spring low - 0.5a, target res (the other end of the range)
   SOS       long  limit at res (the retest), stop res - 1a, target res + half the range height
@@ -82,12 +83,31 @@ def plan(wy, ev):
     return {"side": -1, "entry": p, "stop": sup + a, "tgt": sup - 0.5 * h}  # lpsy
 
 
-def signal(c, htf_dir):
-    """c: closed candles (dicts t(sec), o, h, l, c, v), oldest first. htf_dir: +1 / -1 / 0 from the 4-hour engine."""
+def ema(vals, n):
+    k, e = 2 / (n + 1), vals[0]
+    for v in vals[1:]:
+        e = v * k + e * (1 - k)
+    return e
+
+
+def hour_dir(h1):
+    """+1 / -1 / 0: the 1-hour direction from closed 1-hour candles: price above EMA50 and EMA20 above EMA50 = up, mirror = down, else 0."""
+    if not h1 or len(h1) < 120:
+        return 0
+    cl = [k["c"] for k in h1]
+    e20, e50 = ema(cl, 20), ema(cl, 50)
+    return 1 if cl[-1] > e50 and e20 > e50 else -1 if cl[-1] < e50 and e20 < e50 else 0
+
+
+def signal(c, dirs):
+    """c: closed candles (dicts t(sec), o, h, l, c, v), oldest first. dirs: (daily, 4-hour, 1-hour), each +1 / -1 / 0. A plain int is
+    taken as all three."""
     wy = wyckoff(c)
     if not wy:
         return None
-    out = {"go": False, "dir": htf_dir, "ev": wy["ev"], "phase": wy["phase"], "sup": wy["sup"], "res": wy["res"], "ev_t": wy["ev_t"]}
+    dirs = tuple(dirs) if isinstance(dirs, (tuple, list)) else (dirs,) * 3
+    htf_dir = dirs[0] if dirs[0] == dirs[1] == dirs[2] else 0
+    out = {"go": False, "dir": htf_dir, "dirs": list(dirs), "ev": wy["ev"], "phase": wy["phase"], "sup": wy["sup"], "res": wy["res"], "ev_t": wy["ev_t"]}
     ev = wy["ev"]
     if htf_dir == 0:
         out["verdict"] = "NO-GO"
@@ -100,11 +120,14 @@ def signal(c, htf_dir):
     return out
 
 
-def htf_dir(S):
-    """The higher-timeframe direction (+1 / -1 / 0) = the 4-hour verdict's direction, which must agree with the daily."""
+def htf_dirs(S):
+    """(daily, 4-hour) directions (+1 / -1 / 0) from the engine's views of the latest site snapshot."""
     if not S or not S.get("tfx"):
-        return 0
+        return 0, 0
     import analyst
     cy = analyst.cycle_view(S)
     dv = analyst.daily_view(S, cy["regime"])
-    return int(analyst.h4_view(S, dv["dir"])["dir"] or 0)
+    t = analyst.T(S, "h4") or {}
+    b, cf = t.get("bias", 0), t.get("conf", 0)
+    d4 = analyst.sgn(b) if cf > 0 or abs(b) == 2 else 0
+    return int(dv["dir"] or 0), int(d4 or 0)

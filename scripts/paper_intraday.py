@@ -1,6 +1,6 @@
 """paper_intraday.py — advances the two day-trading paper accounts (30m, 15m) once; called every 15 minutes by the data loop
-(.github/workflows/update-data.yml). Reads the higher-timeframe direction from data/alerts/meta.json (written hourly by the alerts
-run), the candles from Binance, and lets scripts/paper_bot.py walk them. Never raises: a failure only skips this quarter hour."""
+(.github/workflows/update-data.yml). Reads the daily and 4-hour directions from data/alerts/meta.json (written hourly by the alerts
+run) and the 1-hour direction from Binance 1-hour candles; all three must agree, the candles from Binance, and lets scripts/paper_bot.py walk them. Never raises: a failure only skips this quarter hour."""
 import json
 import os
 import sys
@@ -23,10 +23,12 @@ def main(now_ms=None):
     try:
         with open(os.path.join(PB.ROOT, "data", "alerts", "meta.json"), encoding="utf-8") as f:
             S = json.load(f).get("summary")
-        d = IW.htf_dir(S)
+        dd, d4 = IW.htf_dirs(S)
+        d1 = IW.hour_dir(closed_candles("1h", now_ms, 250))
+        d = (dd, d4, d1)
     except Exception as e:  # noqa: BLE001
         print(f"paper intraday: no higher-timeframe direction ({e})", file=sys.stderr)
-        d = 0
+        d = (0, 0, 0)
     for acct, iv in (("btc-m30", "30m"), ("btc-m15", "15m")):
         try:
             c = closed_candles(iv, now_ms)

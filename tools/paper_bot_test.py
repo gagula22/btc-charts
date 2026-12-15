@@ -271,6 +271,17 @@ assert g["go"] and g["ev"] == "sos" and g["plan"]["entry"] == res and close(g["p
 lps = range_candles([(res - 10, res + 120, res - 20, res + 100, 400), (res + 100, res + 130, res + 5, res + 110, 100)] + [(res + 110, res + 140, res + 90, res + 120, 100)] * 4)  # then a retest that holds
 g = IW.signal(lps, 1)
 assert g["go"] and g["ev"] == "lps" and g["plan"]["entry"] == lps[-1]["c"] and g["ev_t"] == int(lps[-6]["t"] * 1000), g
+# all three bigger pictures (daily, 4H, 1H) must agree
+assert IW.signal(spring, (1, 1, 1))["go"]
+for bad in ((1, 1, 0), (1, 1, -1), (0, 1, 1), (1, -1, 1)):
+    r = IW.signal(spring, bad)
+    assert not r["go"] and r["verdict"] == "NO-GO" and r["dir"] == 0, (bad, r)
+assert IW.signal(quiet, (1, 1, 1))["verdict"] == "WAIT" and IW.signal(quiet, (1, 1, 0))["verdict"] == "NO-GO"
+up = [{"t": i, "o": 100 + i, "h": 101 + i, "l": 99 + i, "c": 100 + i, "v": 1} for i in range(200)]
+dn = [{**k, "c": 300 - k["c"]} for k in up]
+assert IW.hour_dir(up) == 1 and IW.hour_dir(dn) == -1 and IW.hour_dir(up[:50]) == 0 and IW.hour_dir(None) == 0
+chop = dn[:199] + [{**dn[0], "c": 300}]  # a falling market with a single spike above the EMA50: not a clean direction
+assert IW.hour_dir(chop) == 0
 print("intraday signals ok:", g["ev"], round(g["plan"]["stop"]), round(g["plan"]["tgt"]))
 
 # 20) a day account end to end: an order waits (sticky) until the HTF direction flips, an event is taken once
@@ -284,7 +295,7 @@ assert dst["order"] and close(dst["order"]["qty"] * 200, 2.0, 1e-3) and dst["use
 assert dst["order"]["qty"] * 88800 <= 10 * 100 + 1e-6 and not dst["order"]["capped"], dst["order"]
 PB.maybe_order(dst, {**sg, "go": False, "verdict": "WAIT", "plan": None, "ev_t": None}, now(2), 89000)
 assert dst["order"], "a day order must survive the event leaving the 6-candle window"
-PB.maybe_order(dst, {"go": False, "verdict": "NO-GO", "dir": -1}, now(3), 89000)
+PB.maybe_order(dst, {"go": False, "verdict": "NO-GO", "dir": 0, "dirs": [1, 1, -1]}, now(3), 89000)
 assert dst["order"] is None and dst["canceled"] == 1, "a flip of the bigger picture withdraws it"
 PB.maybe_order(dst, sg, T0 + 5 * H, 89000)
 assert dst["order"] is None, "the same event is not taken twice"

@@ -107,8 +107,8 @@
   const HELP = {
     btc: () => W('סווינג של כמה ימים. הבוט נכנס רק כשהמנוע נותן <b>GO</b> ב-4 השעות: הכיוון של 4 השעות מסכים עם היומי ויש אירוע וויקוף (Spring / LPS לקנייה, UT / LPSY למכירה). הכניסה היא פקודה מוגבלת ברמת התוכנית, בתוקף ' + ISO('24') + ' שעות; היציאה בסטופ או ביעד של המנוע, או אחרי ' + ISO('10') + ' ימים בלי תוצאה.',
       'A multi-day swing. The bot enters only when the engine gives <b>GO</b> on 4H: it agrees with the daily and there is a Wyckoff event. Entry is a limit order at the plan level, valid 24 hours; exit at the engine\'s stop or target, or after 10 days.'),
-    'btc-m30': () => W('מסחר יומי על גרף 30 דקות. נכנסים רק באירוע וויקוף של 30 דקות (Spring, SOS, LPS לקנייה; UT, SOW, LPSY למכירה) <b>שמסכים עם הכיוון של 4 השעות והיומי</b>. פקודה בתוקף ' + ISO('6') + ' שעות, סגירה בזמן אחרי ' + ISO('24') + ' שעות, יחס סיכוי-סיכון של לפחות ' + ISO('1.5') + ', מינוף עד ' + ISO('10x') + '.',
-      'Day trading on the 30-minute chart: only Wyckoff events on 30m that agree with the 4H/daily direction. Order valid 6 hours, time exit after 24 hours, reward/risk at least 1.5, leverage up to 10x.'),
+    'btc-m30': () => W('מסחר יומי על גרף 30 דקות. נכנסים רק באירוע וויקוף של 30 דקות (Spring, SOS, LPS לקנייה; UT, SOW, LPSY למכירה) <b>שמסכים עם הכיוון של היומי, של 4 השעות ושל השעתי, כולם יחד</b>. פקודה בתוקף ' + ISO('6') + ' שעות, סגירה בזמן אחרי ' + ISO('24') + ' שעות, יחס סיכוי-סיכון של לפחות ' + ISO('1.5') + ', מינוף עד ' + ISO('10x') + '.',
+      'Day trading on the 30-minute chart: only Wyckoff events on 30m that agree with the daily, 4H and 1H direction together. Order valid 6 hours, time exit after 24 hours, reward/risk at least 1.5, leverage up to 10x.'),
     'btc-m15': () => W('מסחר יומי מהיר על גרף 15 דקות, באותם כללים. פקודה בתוקף ' + ISO('3') + ' שעות, סגירה בזמן אחרי ' + ISO('12') + ' שעות. הסטופים קרובים, ולכן העמלות הן חלק גדול יותר מהתוצאה.',
       'Fast day trading on the 15-minute chart, same rules. Order valid 3 hours, time exit after 12 hours. Stops are close, so fees are a bigger part of the result.'),
   };
