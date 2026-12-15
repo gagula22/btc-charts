@@ -159,3 +159,4 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - `scripts/paper_chart.py`: Binance-style light SVG from REAL Binance candles (plan chart when the order is placed, exit chart when closed) in `data/paper/charts/`.
 - All three accounts step from the 15-minute loop (`paper_intraday.py`); `alerts_run.py` only runs it as an hourly backup when stale.
 - `scripts/paper_watchdog.py` + `paper-watchdog.yml` (every 30 min on GitHub): staleness, stuck orders/positions, stopped data loop (restarted by dispatch), rule drift (risk, leverage, 3-direction rule, geometry, min R/R, overlaps, money balance, pinned fee/slip/risk).
+- 2026-12-16 (later): `paper_review.py` — 'why I entered' text per trade; rule-based review after every 10 closed trades into `data/paper/reviews.json`, shown at the bottom of paper.html; `docs/BOT-IMPROVEMENT.md` is the decision log every session must read/update.

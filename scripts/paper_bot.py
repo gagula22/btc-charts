@@ -112,7 +112,7 @@ def make_pos(o, fill, t_fill, eq0, cfg):
     """The open position built from an order (a limit fill or a market entry)."""
     return {"side": o["side"], "qty": o["qty"], "qty0": o["qty"], "entry": fill, "stop": o["stop"], "stop0": o["stop"], "tgt": o["tgt"], "tp1": o.get("tp1"),
             "tp1_hit": False, "legs": [], "pnl": 0.0, "fees": 0.0, "t_sig": o["t"], "t_fill": t_fill, "ev": o.get("ev"), "phase": o.get("phase"), "rng": o.get("rng"),
-            "ev_t": o.get("ev_t"), "chart": o.get("chart"), "dirs": o.get("dirs"), "eq0": eq0, "capped": o.get("capped"), "deadline": t_fill + cfg["max_hold_d"] * 86400000}
+            "ev_t": o.get("ev_t"), "chart": o.get("chart"), "dirs": o.get("dirs"), "why": o.get("why"), "eq0": eq0, "capped": o.get("capped"), "deadline": t_fill + cfg["max_hold_d"] * 86400000}
 
 
 def reduce(st, t, px, qty, reason):
@@ -141,7 +141,7 @@ def finalize(st, t, reason):
           "exit": round(avg, 2), "qty": round(q0, 6), "notional": round(q0 * p["entry"], 2), "lev": round(q0 * p["entry"] / max(p["eq0"], 1e-9), 2),
           "capped": bool(p.get("capped")), "risk": round(risk, 3), "pnl": round(p["pnl"], 3), "r": round(p["pnl"] / risk, 3) if risk else 0.0,
           "fees": round(p["fees"], 3), "reason": reason, "tp1_hit": p["tp1_hit"], "legs": p["legs"], "hold_h": round((int(t) - p["t_fill"]) / HOUR, 1),
-          "eq_after": round(st["cash"], 3), "rng": p.get("rng"), "ev_t": p.get("ev_t"), "dirs": p.get("dirs"), "chart_plan": p.get("chart"), "chart_out": None, "tries": 0}
+          "eq_after": round(st["cash"], 3), "rng": p.get("rng"), "ev_t": p.get("ev_t"), "dirs": p.get("dirs"), "why": p.get("why"), "chart_plan": p.get("chart"), "chart_out": None, "tries": 0}
     st["trades"].append(tr)
     st["pos"] = None
     st["cool_until"] = int(t) + cfg["cool_h"] * HOUR
@@ -277,6 +277,11 @@ def maybe_order(st, sig, now_ms, price):
     rng = sig.get("rng") or ([sig["sup"], sig["res"]] if sig.get("sup") and sig.get("res") else None)
     base = {"t": now_ms, "side": side, "entry": e, "stop": stop, "tgt": tgt, "tp1": tp1, "qty": qty, "ev": sig.get("ev"), "phase": sig.get("phase"), "capped": capped,
             "rng": rng, "ev_t": sig.get("ev_t"), "chart": None, "dirs": sig.get("dirs")}
+    try:
+        import paper_review
+        base["why"] = paper_review.why(st, sig, side, e, stop, tgt, tp1, rng, capped)
+    except Exception:  # noqa: BLE001  the text is a bonus, never a reason to skip a trade
+        base["why"] = None
     if market:
         st["pos"] = make_pos(base, e, now_ms, st["cash"], cfg)
         event(st, now_ms, "fill", side=side, p=round(e, 2), market=True)

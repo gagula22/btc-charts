@@ -46,6 +46,11 @@ def main(now_ms=None, only_if_stale=False):
             PB.step(None, now_ms, acct, sig_fn=lambda c=c: IW.signal(c, d))
         except Exception as e:  # noqa: BLE001
             print(f"paper intraday {acct}: {e}", file=sys.stderr)
+    try:  # after every 10 closed trades of an account: the plan-conformance review (data/paper/reviews.json)
+        import paper_review
+        paper_review.update({a: PB.load(a) for a in ("btc", "btc-m30", "btc-m15")}, lambda st: PB.save(st))
+    except Exception as e:  # noqa: BLE001
+        print(f"paper review: {e}", file=sys.stderr)
     return 0
 
 

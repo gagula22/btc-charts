@@ -23,6 +23,7 @@ on:
       - "scripts/check_health.py"
       - "scripts/paper_intraday.py"
       - "scripts/paper_chart.py"
+      - "scripts/paper_review.py"
       - "scripts/intraday_wy.py"
       - "scripts/paper_bot.py"
       - ".github/workflows/update-data.yml"

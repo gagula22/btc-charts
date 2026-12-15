@@ -419,4 +419,26 @@ assert any("חפיפה" in p for p in WD.check({**sts, "btc-m15": {**healthy("bt
 assert any("לא שווה" in p for p in with_trade(tr(pnl=1.0), "btc-m15")[:0] or WD.check({**sts, "btc-m15": {**healthy("btc-m15"), "trades": [tr()], "cash": 150.0}}, NOW)), "money"
 assert any("אין קובץ" in p for p in WD.check({**sts, "btc": None}, NOW))
 print("watchdog ok")
+# 25) entry summary and the 10-trade review
+import json  # noqa: E402
+import paper_review as PR  # noqa: E402
+assert q["order"]["why"] and any("Spring" in x for x in q["order"]["why"]) and any("יומי" in x for x in q["order"]["why"]), q["order"].get("why")
+assert q2["trades"][0]["why"], "the why text travels with the trade"
+def mk(i, reason, pnl, r, ev="spring", side=1, hold=2.0, tp1=False, fees=0.1):
+    return {"i": i, "side": side, "ev": ev, "t_in": T0 + i * 1000, "t_out": T0 + i * 1000 + 500, "entry": 100.0, "stop": 100.0 - side, "tp1": 100.0 + 1.5 * side, "tgt": 100.0 + 3 * side, "qty": 1.0, "qty0": 1.0, "lev": 2.0,
+            "pnl": pnl, "r": r, "fees": fees, "reason": reason, "tp1_hit": tp1, "hold_h": hold, "eq_after": 100.0 + pnl, "dirs": [side] * 3, "capped": False}
+batch = [mk(1, "stop", -1.0, -1.0, hold=0.3), mk(2, "stop", -1.0, -1.0, hold=0.2), mk(3, "stop", -1.0, -1.0, hold=0.2), mk(4, "target", 3.0, 3.0), mk(5, "be", 0.4, 0.4, tp1=True),
+         mk(6, "be", 0.4, 0.4, tp1=True), mk(7, "time", 0.0, 0.0, ev="sow", side=-1), mk(8, "time", -0.2, -0.2, ev="sow", side=-1), mk(9, "target", 3.0, 3.0), mk(10, "stop", -1.0, -1.0, dirs=None) if False else mk(10, "stop", -1.0, -1.0)]
+batch[9]["dirs"] = [1, 1, -1]
+rv = PR.review("btc-m15", "יומי 15 דקות", PB.CFG, batch, 1)
+assert rv["count"] == 10 and rv["plan_violations"] == 1 and not rv["rows"][9]["plan_ok"] and rv["rows"][3]["verdict"] == "הצליחה" and rv["rows"][4]["verdict"] == "חלקית", rv["rows"]
+assert any("סטופים" in x for x in rv["lessons"]) and any("חריגה" in x["text"] for x in rv["recs"]) and rv["recs"][0]["status"] == "הצעה"
+rp = os.path.join(tempfile.mkdtemp(), "reviews.json")
+stx = PB.new_state("btc-m15", T0, 100); stx["trades"] = batch[:9]; saved = []
+assert PR.update({"btc-m15": stx}, saved.append, rp) == 0 and not os.path.exists(rp), "no review before 10 trades"
+stx["trades"] = batch
+assert PR.update({"btc-m15": stx}, saved.append, rp) == 1 and stx["reviewed"] == 1 and saved
+assert PR.update({"btc-m15": stx}, saved.append, rp) == 0, "one review per batch, never twice"
+assert len(json.load(open(rp, encoding="utf-8"))["reviews"]) == 1
+print("review ok")
 print("OK — paper bot")
