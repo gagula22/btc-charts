@@ -474,6 +474,39 @@ def published_date(vid):
     return ""
 
 
+def search_dates(items):
+    """Last resort for publish dates (2026-12-16: the watch page is blocked on GitHub runners and older videos fall out
+    of the 15-item RSS feed): one Gemini + Google Search call for all ids. Returns {id: "YYYY-MM-DD"}; an answer is
+    kept only when it is a real date between 2005 and today (callers also reject a date after the summary was made)."""
+    key = os.environ.get("GEMINI_API_KEY")
+    if not key or not items:
+        return {}
+    lines = "\n".join(f'- id {x["id"]} · channel "{x.get("channel", "")}" · title "{x.get("title", "")}"' for x in items)
+    q = ("Find the exact upload date of each of these YouTube videos (https://www.youtube.com/watch?v=<id>). "
+         "Use Google Search. If you cannot find a date for a video, use null - never guess.\n" + lines +
+         '\nReturn JSON only: [{"id": "...", "date": "YYYY-MM-DD" or null}]')
+    body = json.dumps({"contents": [{"role": "user", "parts": [{"text": q}]}], "tools": [{"google_search": {}}],
+                       "generationConfig": {"temperature": 0}}).encode()
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for model in [m for m in available_models(key)[:3] for _ in range(2)]:
+        try:
+            j = json.loads(get(f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent", data=body,
+                               headers={"Content-Type": "application/json", "x-goog-api-key": key}, timeout=300))
+            txt = "".join(p.get("text", "") for p in j["candidates"][0]["content"]["parts"])
+            rows = json.loads(re.search(r"\[.*\]", txt, re.S).group(0))
+            out = {}
+            for r in rows:
+                d = str(r.get("date") or "")
+                if re.fullmatch(r"20[0-9]{2}-[01][0-9]-[0-3][0-9]", d) and "2005-01-01" <= d <= today:
+                    out[str(r.get("id", ""))[-11:]] = d
+            return out
+        except Exception as e:  # noqa: BLE001
+            print(f"search_dates via {model} failed: {e}", file=sys.stderr)
+            if "429" in str(e):
+                time.sleep(45)
+    return {}
+
+
 def backfill_dates(st):
     """Summaries saved without a publish date get it now: state (the list) and the summary page's "פורסם" line.
     First source: the followed channels' RSS feeds (exact date; CryptoHyper's early summaries were requested before
@@ -488,11 +521,19 @@ def backfill_dates(st):
                 from_feeds[x["id"]] = x.get("published", "")
         except Exception:  # noqa: BLE001
             pass
+    found = {vid: (from_feeds.get(vid) or published_date(vid)) for vid in missing}
+    still = [dict(st["done"][vid], id=vid) for vid in missing if not found[vid]]
+    if still:
+        for vid, d in search_dates(still).items():
+            added = (st["done"].get(vid, {}).get("added") or "9999")[:10]
+            if vid in found and d <= added:  # a video cannot be published after we summarised it
+                found[vid] = d
     changed = 0
     for vid in missing:
         x = st["done"][vid]
-        d = from_feeds.get(vid) or published_date(vid)
+        d = found.get(vid)
         if not d:
+            print(f"no date found for {vid} — will retry on the next run")
             continue
         x["published"] = d
         page = os.path.join(OUT, vid + ".html")
@@ -672,6 +713,8 @@ def main(ids):
                 o = oembed(vid) or {}
                 v = {"id": vid, "title": o.get("title") or vid, "channel": o.get("channel") or "YouTube",
                      "published": published_date(vid)}
+                if not v["published"]:
+                    v["published"] = search_dates([v]).get(vid, "")
             try:
                 process(v, st)
             except Exception as e:  # noqa: BLE001
