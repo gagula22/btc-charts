@@ -401,8 +401,14 @@ def render(v, s, imgs):
 </div></body></html>"""
 
 
+def when(x):
+    """Sort key: the YouTube date, or for a requested video without one, when it was summarised (2026-12-15:
+    requested videos have no published date and used to sink to the bottom of the list and be pruned first)."""
+    return (x.get("published") or x.get("added") or "")[:19]
+
+
 def render_index(st):
-    items = sorted(st.get("done", {}).values(), key=lambda x: x.get("published", ""), reverse=True)
+    items = sorted(st.get("done", {}).values(), key=when, reverse=True)
     rows = "".join(f'<a class="card" href="{esc(x["id"])}.html"><img src="img/{esc(x["id"])}/cover.jpg" alt=""><div><b>{esc(x.get("title_he") or x["title"])}</b>'
                    f'<em dir="ltr">{esc(x["title"])}</em><span>{esc(x["channel"])} · {esc(x.get("published", "")[:10])}</span><small>{esc(x.get("one_line", ""))}</small></div></a>' for x in items)
     return f"""<!DOCTYPE html><html lang="he" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -510,7 +516,7 @@ def prune(st):
     done = st.get("done", {})
     if len(done) <= KEEP:
         return
-    order = sorted(done.values(), key=lambda x: (x.get("published", ""), x.get("added", "")), reverse=True)
+    order = sorted(done.values(), key=when, reverse=True)
     for x in order[KEEP:]:
         vid = x["id"]
         for path in (os.path.join(OUT, vid + ".html"), os.path.join(OUT, "data", vid + ".json")):
@@ -566,6 +572,23 @@ def main(ids):
         found = re.findall(r"(?:youtu\.be/|[?&]v=|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})", os.environ.get("ISSUE_TEXT", ""))
         print(" ".join(dict.fromkeys(found)))
         return 0
+    if ids[:1] == ["--merge-state"]:  # --merge-state FILE: union with the state on main (two runs at once must not drop a summary)
+        st = load_state()
+        try:
+            with open(ids[1], encoding="utf-8") as f:
+                other = json.load(f)
+        except Exception as e:  # noqa: BLE001
+            print(f"merge-state: {e}")
+            return 0
+        for k, v in other.get("done", {}).items():
+            if k not in st.setdefault("done", {}) and os.path.exists(os.path.join(OUT, k + ".html")):
+                st["done"][k] = v
+        for ch, seen in other.get("seen", {}).items():
+            mine = st.setdefault("seen", {}).setdefault(ch, [])
+            mine.extend(x for x in seen if x not in mine)
+        save_state(st)
+        print(f"merge-state: {len(st['done'])} summaries")
+        return 0
     if ids[:1] == ["--reshoot"]:  # --reshoot ID...: rebuild pages from videos/data/ID.json when it exists
         RESHOOT, ids = True, ids[1:]
     st = load_state()
@@ -603,7 +626,9 @@ def main(ids):
             try:
                 vids = feed(cid)
             except Exception as e:  # noqa: BLE001
-                errors.append(f"feed {name}: {e}")
+                # YouTube's feed answers 503 now and then (15.12 07:56); the next run (every 2 hours) picks the videos
+                # up, so this is a warning and not a failed run with an error e-mail
+                print(f"warning: feed {name}: {e} — will retry on the next run", file=sys.stderr)
                 continue
             seen = set(st["seen"].get(cid, []))
             first = cid not in st["seen"]
