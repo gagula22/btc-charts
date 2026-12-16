@@ -164,6 +164,30 @@ def summary_md(summ):
     return "\n".join(lines)
 
 
+NH_ORDER = ["ATH", "52W", "6M", "3M", "1M"]
+NH_NAME = {"ATH": "כל הזמנים", "52W": "52 שבועות", "6M": "6 חודשים", "3M": "3 חודשים", "1M": "חודש"}
+
+
+def newhighs_md(now_ts, max_coins=30):
+    """One line for the 07:00 mail (Moshe 2026-12-16): the coins of the top 100 that made a new high (1M / 3M / 6M / 52W /
+    all time) in the last 24 hours, each with every criterion it met, highest first. From data/newhighs.json."""
+    try:
+        j = jload(os.path.join(ROOT, "data", "newhighs.json"), {})
+        ev = [e for e in j.get("events", []) if e.get("t", 0) >= (now_ts - 86400) * 1000]
+    except Exception:  # noqa: BLE001
+        return []
+    by = {}
+    for e in ev:
+        by.setdefault(e["sym"], set()).add(e["crit"])
+    if not by:
+        return ["", "## 🚀 שיאים חדשים ב-24 השעות האחרונות", "אף מטבע מ-100 הגדולים לא עשה שיא חדש (חודש עד כל הזמנים)."]
+    syms = sorted(by, key=lambda x: min(NH_ORDER.index(c) for c in by[x]))
+    part = [f"**{x}** ({', '.join(NH_NAME[c] for c in NH_ORDER if c in by[x])})" for x in syms[:max_coins]]
+    more = f" · ועוד {len(syms) - max_coins}" if len(syms) > max_coins else ""
+    return ["", "## 🚀 שיאים חדשים ב-24 השעות האחרונות",
+            " · ".join(part) + more + f" · [לטבלה המלאה ›]({SITE}alts.html#newhighs)"]
+
+
 def concl_html(lines, daily=False):
     """The weekly conclusion (markdown lines) as a simple HTML box for weekly.html."""
     import html as H, re as _re
@@ -382,7 +406,8 @@ def main(argv):
             pbl = paper_bot.mail_lines()
         except Exception:  # noqa: BLE001
             pbl = []
-        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, *pbl, "## 🔔 ההתראות מאז המייל הקודם"]
+        nhl = newhighs_md(now.timestamp())   # new highs on the top-100 coins, last 24 h (2026-12-16)
+        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, *pbl, *nhl, "", "## 🔔 ההתראות מאז המייל הקודם"]
         if not day:
             body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
         if crit:

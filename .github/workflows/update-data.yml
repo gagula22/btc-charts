@@ -26,6 +26,7 @@ on:
       - "scripts/paper_review.py"
       - "scripts/intraday_wy.py"
       - "scripts/paper_bot.py"
+      - "scripts/new_highs.py"
       - ".github/workflows/update-data.yml"
 
 permissions:
@@ -70,6 +71,8 @@ jobs:
             python scripts/check_health.py || echo "health check failed (cycle $i)"
             # the paper-trading day accounts (30m / 15m Wyckoff, 2026-12-15): walks the new 15-minute candles, may place an order; its files are in data/ so they are committed below
             python scripts/paper_intraday.py || echo "paper intraday failed (cycle $i)"
+            # new highs (1M / 3M / 6M / 52W / ATH) on the top-100 coins -> data/newhighs.json, read by the bell, the home strip and alts.html (2026-12-16)
+            python scripts/new_highs.py || echo "new highs failed (cycle $i)"
             git add data/
             if git diff --cached --quiet; then
               echo "No data changes"

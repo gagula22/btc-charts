@@ -995,6 +995,7 @@
     cb: ['Coinbase', 'https://www.coinbase.com/price/bitcoin'], cmc: ['CoinMarketCap · Dominance', 'https://coinmarketcap.com/charts/bitcoin-dominance/'],
     fomc: ['Federal Reserve · FOMC calendar', 'https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm'], bls: ['BLS · release schedule', 'https://www.bls.gov/schedule/'],
     llama: ['DefiLlama · Stablecoins', 'https://defillama.com/stablecoins'], yt: ['YouTube · Benjamin Cowen', 'https://www.youtube.com/@benjaminjcowen'],
+    bnspot: ['Binance · Spot', 'https://www.binance.com/en/markets/overview'], cgath: ['CoinGecko · ATH', 'https://www.coingecko.com/'],
   };
   const site = (id, he0, en0) => [L(he0, en0), 'index.html#c-' + id];
   const ALMETA = {
@@ -1035,6 +1036,7 @@
     macrocal: { t: 2, info: L('תזכורת יום לפני החלטת ריבית של הפד (FOMC), מדד המחירים לצרכן (CPI) ודוח התעסוקה בארה"ב, ואחרי הפרסום הערך החדש כשהוא מגיע.\nלמה: אלה הימים עם התנודות החדות ביותר.\nמה זה מסמן: ↔ "מחר יום תנודתי": להקטין סיכון, לא לפתוח פוזיציה ממונפת.', 'A reminder the day before a Fed rate decision (FOMC), US CPI and the jobs report, and the new value once it is published.\nWhy: these are the most volatile days.\nWhat it signals: ↔ "tomorrow is volatile": reduce risk, no new leveraged positions.'),
       src: [site('macroboard', 'לוח המאקרו', 'Macro board'), SRC.fomc, SRC.bls, SRC.fred] },
     bias4h: { t: 3, info: L('תמונת המצב של 4 שעות מחליפה כיוון.\nלמה: לסוחרים בטווח הקצר.\nמה זה מסמן: ↑ או ↓ לימים הקרובים.', 'The 4-hour snapshot changes direction.\nWhy: for short-term traders.\nWhat it signals: ↑ or ↓ for the coming days.'), src: [[L('תמונת מצב', 'Snapshot'), 'snapshot.html#tf-h4'], SRC.bnf] },
+    newhighs: { t: 2, info: L('אחד מ-100 המטבעות הגדולים (שנסחרים מול USDT בבינאנס, בלי מטבעות יציבים ומטבעות עטופים) עשה היום שיא חדש: של חודש, 3 חודשים, 6 חודשים, 52 שבועות או כל הזמנים. כל הקריטריונים שהמטבע עומד בהם מופיעים.\nקריטריון: הגבוה של הנר היומי של היום (UTC) גבוה מהגבוה של כל הימים בחלון שלפניו. מטבע בלי מספיק היסטוריה לא נבדק בחלון הזה.\nחלון, צליל והתראת מערכת קופצים רק על 52 שבועות או כל הזמנים; השאר נרשמים בפעמון בשקט.\nלפי וויקוף: אחרי סגירת היום נבדק אם הנר נסגר מעל השיא הקודם (✅ פריצה שהתקבלה, אפשר SOS) או חזר מתחת (⚠️ חשד ל-UT, פריצת שווא). נפח יחסי גבוה תומך בפריצה.', 'One of the 100 largest coins (trading against USDT on Binance, no stablecoins or wrapped coins) made a new high today: 1 month, 3 months, 6 months, 52 weeks or all time. Every criterion the coin meets is listed.\nCriterion: today\'s daily high (UTC) is above the high of every day in the window before it. A coin without enough history is not checked in that window.\nA pop-up, sound and system notification only for 52 weeks or all time; the rest go into the bell quietly.\nWyckoff: after the day closes it is checked whether the candle closed above the old high (✅ breakout accepted, possible SOS) or fell back below (⚠️ possible UT, false breakout). High relative volume supports the breakout.'), src: [[L('שיאים חדשים בדף האלטקוינים', 'New highs on the altcoins page'), 'alts.html#newhighs'], SRC.bnspot, SRC.cgath] },
     videos: { t: 3, info: L('סיכום חדש של סרטון של בנג\'מין כהן, Crypto Crew University או CryptoHyper.', 'A new video summary from Benjamin Cowen, Crypto Crew University or CryptoHyper.'), src: [[L('סיכומי סרטונים', 'Video summaries'), 'videos/'], SRC.yt] },
     weekly: { t: 3, info: L('סיכום שבועי (ראשון בבוקר): שלב המחזור, אילו תנאים השתנו, ההתראות של השבוע והסרטונים החדשים.', 'A weekly summary (Sunday morning): cycle stage, which conditions changed, the week\'s alerts and new videos.'), src: [[L('הסיכום השבועי', 'Weekly summary'), 'weekly.html']] },
   };
@@ -1080,6 +1082,7 @@
       L('בפועל: לפני הפרסום מקטינים מינוף ולא פותחים עסקאות גדולות. אחרי הפרסום מחכים שהתגובה הראשונה תירגע.', 'In practice: cut leverage before the release and avoid big new trades. After it, wait for the first reaction to settle.')],
     bias4h: [L('מה לעקוב: זה הטווח הקצר והרועש ביותר. שווה לבדוק אם הכיוון מתיישב עם התמונה היומית.', 'What to watch: the shortest, noisiest horizon. Check whether it agrees with the daily picture.'),
       L('בפועל: לסוחרים יומיים בלבד, עם סטופ צמוד.', 'In practice: for day traders only, with a tight stop.')],
+    newhighs: [L('מה לעקוב: האם הנר היומי ייסגר מעל השיא הקודם, ובאיזה נפח. פריצה בנפח נמוך שחוזרת מתחת היא חשד ל-UT.', 'What to watch: whether the daily candle closes above the old high, and on what volume. A low-volume breakout that falls back below is a possible UT.'), L('בפועל: לפתוח את הגרף של המטבע ולבדוק את מבנה הוויקוף (יציאה מטווח מסחר או סוף מגמה) לפני כל החלטה.', 'In practice: open the coin\'s chart and check the Wyckoff structure (leaving a trading range, or the end of a trend) before any decision.')],
     videos: [L('מה לעקוב: המסקנות של כהן בסיכום, ואם הן משנות את תמונת המצב.', 'What to watch: Cowen\'s conclusions in the summary, and whether they change the snapshot.'), L('בפועל: לקרוא את הסיכום ולהשוות למדדים באתר.', 'In practice: read the summary and compare with the site\'s indicators.')],
     weekly: [L('מה לעקוב: אילו תנאים השתנו השבוע.', 'What to watch: which conditions changed this week.'), L('בפועל: לעבור על הסיכום פעם בשבוע ולעדכן את התוכנית.', 'In practice: go through the summary once a week and update the plan.')],
   };
@@ -1118,6 +1121,7 @@
     ['bias4h', L('S5 · כיוון 4 שעות של תמונת המצב', 'S5 · 4-hour snapshot direction')],
     ['cvdflow', L('S6 · CVD יומי: סטייה דובית או ספיגה', 'S6 · Daily CVD: bearish divergence or absorption')],
     ['#', L('אחר', 'Other')],
+    ['newhighs', L('שיא חדש ב-100 המטבעות הגדולים: חודש, 3 ו-6 חודשים, 52 שבועות, כל הזמנים (קופץ רק על 52 שבועות וכל הזמנים)', 'New high on the top-100 coins: 1, 3 and 6 months, 52 weeks, all time (pops up only for 52 weeks and all time)')],
     ['videos', L('סיכום חדש של סרטון', 'New video summary')],
     ['weekly', L('הסיכום השבועי', 'The weekly summary')]];
   function alCfg() { const def = { on: false, items: {}, sound: true }; AL_ITEMS.forEach(([k]) => { def.items[k] = true; });
@@ -1509,6 +1513,35 @@
     } catch (_) { /* offline: try again later */ }
   }
   checkVideos(); setInterval(checkVideos, 10 * 60000);
+  // ---------- new highs on the top-100 coins (data/newhighs.json, every 15 min from update-data.yml; Moshe 2026-12-16) ----------
+  // one bell entry per batch of new events, listing every coin with ALL the criteria it met; pop-up only when the batch
+  // has a 52-week or all-time high (option A), otherwise into the bell quietly. The first visit only remembers.
+  const NHK = 'btc-charts-newhighs-seen-v1';
+  const NHL = { ATH: L('כל הזמנים', 'all time'), '52W': L('52 שבועות', '52 weeks'), '6M': L('6 חודשים', '6 months'), '3M': L('3 חודשים', '3 months'), '1M': L('חודש', '1 month') };
+  const NHO = ['ATH', '52W', '6M', '3M', '1M'];
+  async function checkNewHighs() {
+    try {
+      const r = await fetch('data/newhighs.json?t=' + Math.floor(Date.now() / 300000), { cache: 'no-store' }); if (!r.ok) return;
+      const j = await r.json(), ev = j.events || [];
+      let seen = null; try { seen = JSON.parse(localStorage.getItem(NHK) || 'null'); } catch (_) { seen = null; }
+      const save = () => { try { localStorage.setItem(NHK, JSON.stringify(ev.map((e) => e.id).slice(-600))); } catch (_) { /* ignore */ } };
+      if (!Array.isArray(seen)) { save(); return; }
+      const fresh = ev.filter((e) => !seen.includes(e.id)); if (!fresh.length) return;
+      const he = lang() === 'he', by = {};
+      fresh.forEach((e) => { (by[e.sym] = by[e.sym] || []).push(e.crit); });
+      const top = (cs) => NHO.findIndex((c) => cs.includes(c));
+      const syms = Object.keys(by).sort((a, b) => top(by[a]) - top(by[b]));
+      const big = syms.filter((x) => by[x].includes('ATH') || by[x].includes('52W'));
+      const line = (x) => x + ' (' + NHO.filter((c) => by[x].includes(c)).map((c) => tr(NHL[c])).join(', ') + ')';
+      const title = (he ? '🚀 שיא חדש: ' : '🚀 New high: ') + (big.length ? big.slice(0, 4).join(', ') + (big.length > 4 ? ' +' + (big.length - 4) : '') + ' · ' + (he ? '52 שבועות / כל הזמנים' : '52 weeks / all time') : syms.slice(0, 4).join(', ') + (syms.length > 4 ? ' +' + (syms.length - 4) : ''));
+      const body = syms.map(line).join(' · ');
+      const a = A_(title, body, he ? 'השיא של הנר היומי של היום (UTC) עבר את הגבוה של כל החלון שלפניו. אחרי סגירת היום יסומן בדף האלטקוינים אם נסגר מעל השיא (✅) או חזר מתחת (⚠️ חשד ל-UT).' : 'Today\'s daily high (UTC) passed the high of the whole window before it. After the day closes the altcoins page marks whether it closed above (✅) or fell back below (⚠️ possible UT).', he ? 'דף האלטקוינים · שיאים חדשים' : 'Altcoins page · New highs', 'alts.html#newhighs');
+      if (big.length) notify(a, 'newhighs');
+      else { let deep = []; try { deep = alDeep('newhighs'); } catch (_) { deep = []; } const l = alLog(); l.unshift(Object.assign({ t: Date.now(), item: 'newhighs', tier: 2, read: false, deep }, a)); alLogSave(l); paintHeaderBell(); }
+      save();
+    } catch (_) { /* offline: try again later */ }
+  }
+  checkNewHighs(); setInterval(checkNewHighs, 5 * 60000);
   window.addEventListener('storage', (e) => { if (e.key === ALG) paintHeaderBell(); });
   function bellHTML() { return '<button type="button" class="al-bell' + (alCfg().on ? ' on' : '') + '" title="' + (lang() === 'he' ? 'התראות' : 'Alerts') + '">🔔</button>'; }
   function paintBells() { document.querySelectorAll('.al-bell').forEach((b) => b.classList.toggle('on', alCfg().on)); }
