@@ -1,6 +1,6 @@
 {
  "fng": "fear",
- "BTC-bias-h4": 0,
+ "BTC-bias-h4": 1,
  "BTC-bias-d1": -1,
  "BTC-inv-d1": "ok",
  "BTC-bias-w1": 0,
@@ -11,7 +11,7 @@
  "L4-term": "n",
  "L5-bull": "bear",
  "L6-time": "q4mid",
- "M3-flows": "out",
+ "M3-flows": "mix",
  "M4-macro": "mix",
  "M5-breadth": "lo",
  "M5-dom": "n",
