@@ -1,6 +1,7 @@
 {
  "seen": {
   "UCRvqjQPSeaWn-uEx-w0XOIg": [
+   "-3PlpRFHHnY",
    "172gvF8F7Yo",
    "2dQr6DTwdho",
    "3dueKjG3bXo",
@@ -21,6 +22,7 @@
    "QaovBQ64T_4",
    "RXdyoj1V_mA",
    "SFkr4lFrZuk",
+   "Sd6pFoy4UQc",
    "T5fPX-aqkjc",
    "Ynh26rnrkGQ",
    "ZOhxuPP4Hk0",
@@ -87,16 +89,6 @@
    "title_he": "ביטקוין: תהליך הקרקעית והיציאה ממחזור הדובים",
    "one_line": "בנג'מין קואן מנתח את תהליך יצירת הקרקעית של ביטקוין באמצעות מדדי On-Chain, רמות סיכון ואינדיקטור לוייתנים, ומסביר מדוע מכירה בשלב זה הינה שגיאה היסטורית.",
    "model": "gemini-3.6-flash"
-  },
-  "kK70xumyswk": {
-   "id": "kK70xumyswk",
-   "title": "How Low Will Bitcoin Go? 4 Models Agree",
-   "channel": "CryptoHyper",
-   "published": "2026-11-30T17:00:26+00:00",
-   "title_he": "כמה נמוך ביטקוין יכול לרדת? 4 מודלים מסכימים על התשובה",
-   "one_line": "ניתוח מעמיק של שלוש \"רצועות מחיר\" אפשריות לתחתית המחזור הנוכחי, כאשר רוב הראיות מצביעות על אזור ה-44,000 עד 49,000 דולר.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-08T06:46:06+00:00"
   },
   "HqfuQ7TZhDM": {
    "id": "HqfuQ7TZhDM",
@@ -377,6 +369,16 @@
    "one_line": "פאנל מומחים בהשתתפות גארת' סולוויי ואלסיו רסטאני הדן במחזורי שוק היסטוריים, תיאוריית גלי אליוט, והסימנים הטכניים המעידים על סיום השוק השורי ארוך הטווח.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-16T16:00:16+00:00"
+  },
+  "-3PlpRFHHnY": {
+   "id": "-3PlpRFHHnY",
+   "title": "Bitcoin: The Nature of Capitulations",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-17T01:03:35+00:00",
+   "title_he": "ביטקוין: מהות אירועי הכניעה (Capitulations) והתנהגות השוק",
+   "one_line": "בנג'מין קואן מנתח את נשירת המחירים והכניעה ב-BTC, ומראה כיצד נרות כניעה בנפח גבוה מובילים לרוב לחולשה של 2–4 שבועות נוספים.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-17T13:53:29+00:00"
   }
  }
 }
