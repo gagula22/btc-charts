@@ -44,7 +44,8 @@
    "v2Jy621Ay1Q",
    "w_D7oCravg0",
    "wts_fE_rfDU",
-   "zDHVOna-ER0"
+   "zDHVOna-ER0",
+   "ztH9dYneQUc"
   ],
   "UC7ndkZ4vViKiM7kVEgdrlZQ": [
    "0ShA1Ov1zXw",
@@ -89,16 +90,6 @@
    "title_he": "ביטקוין: תהליך הקרקעית והיציאה ממחזור הדובים",
    "one_line": "בנג'מין קואן מנתח את תהליך יצירת הקרקעית של ביטקוין באמצעות מדדי On-Chain, רמות סיכון ואינדיקטור לוייתנים, ומסביר מדוע מכירה בשלב זה הינה שגיאה היסטורית.",
    "model": "gemini-3.6-flash"
-  },
-  "HqfuQ7TZhDM": {
-   "id": "HqfuQ7TZhDM",
-   "title": "Bitcoin: The Blueprint for a Crash",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-03T09:39:35+00:00",
-   "title_he": "ביטקוין: תוכנית האב להתרסקות בשוק (Bitcoin: The Blueprint for a Crash)",
-   "one_line": "בנימין קואן מציג ניתוח מעמיק של התנאים המאקרו-כלכליים, מדדי האון-צ'יין והמבנה ההיסטורי המצביעים על אפשרות לקפיטולציה סופית בביטקוין לכיוון רמות של 30,000$–40,000$.",
-   "model": "gemini-3.5-flash",
-   "added": "2026-12-08T02:28:25+00:00"
   },
   "No0vAtraNq0": {
    "id": "No0vAtraNq0",
@@ -379,6 +370,16 @@
    "one_line": "בנג'מין קואן מנתח את נשירת המחירים והכניעה ב-BTC, ומראה כיצד נרות כניעה בנפח גבוה מובילים לרוב לחולשה של 2–4 שבועות נוספים.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-17T13:53:29+00:00"
+  },
+  "ztH9dYneQUc": {
+   "id": "ztH9dYneQUc",
+   "title": "Randi Hipper: Money For A New Generation - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-17T16:40:51+00:00",
+   "title_he": "רנדי היפר: כסף לדור החדש – הרצאה בכנס ITC 2026",
+   "one_line": "הרצאה מעוררת מחשבה של רנדי היפר (MissTeenCrypto) על הכשלים של מערכת הבנקאות המסורתית, היעדר חינוך פיננסי בבתי הספר, והסיבה לכך שביטקוין מהווה את ה\"סולם\" הפיננסי היחיד עבור דור ה-Z.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-17T19:28:13+00:00"
   }
  }
 }
