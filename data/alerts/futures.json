@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797507082013,
+ "at": 1797510984635,
  "prem": {
-  "lastFundingRate": "0.0000761"
+  "lastFundingRate": "0.0000497"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797400800000,
-   "sumOpenInterestValue": 3243423217.639002
-  },
-  {
    "timestamp": 1797404400000,
    "sumOpenInterestValue": 3217713303.0742
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797505200000,
-   "sumOpenInterestValue": 3678429133.217256
+   "sumOpenInterestValue": 3728398525.442514
+  },
+  {
+   "timestamp": 1797508800000,
+   "sumOpenInterestValue": 3728197112.72652
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796644800000,
-   "sumOpenInterestValue": 3160216983.713388
-  },
   {
    "timestamp": 1796659200000,
    "sumOpenInterestValue": 3183495197.996108
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797494400000,
-   "sumOpenInterestValue": 3716195103.616164
+   "sumOpenInterestValue": 3728398525.442514
+  },
+  {
+   "timestamp": 1797508800000,
+   "sumOpenInterestValue": 3728197112.72652
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1797422400000,
-   "longShortRatio": 1.8505087398904252,
-   "longAccount": 0.6491854292513272
-  },
   {
    "timestamp": 1797426000000,
    "longShortRatio": 1.8172254533014027,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797505200000,
-   "longShortRatio": 1.570475731276117,
-   "longAccount": 0.6109669553256011
+   "longShortRatio": 1.521217350380422,
+   "longAccount": 0.6033662072613011
+  },
+  {
+   "timestamp": 1797508800000,
+   "longShortRatio": 1.5204201614799717,
+   "longAccount": 0.6032407551394893
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797422400000,
-   "buySellRatio": 1.0109873856405078
-  },
   {
    "timestamp": 1797426000000,
    "buySellRatio": 0.8039124105192569
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797505200000,
-   "buySellRatio": 0.774351001518548
+   "buySellRatio": 1.046004599557308
+  },
+  {
+   "timestamp": 1797508800000,
+   "buySellRatio": 0.3426410305570011
   }
  ]
 }
