@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797564591357,
+ "at": 1797568194694,
  "prem": {
-  "lastFundingRate": "0.0000569"
+  "lastFundingRate": "0.0000568"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797458400000,
-   "sumOpenInterestValue": 3587569037.566976
-  },
-  {
    "timestamp": 1797462000000,
    "sumOpenInterestValue": 3644844465.739264
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797562800000,
-   "sumOpenInterestValue": 3397964308.45482
+   "sumOpenInterestValue": 3420563108.59984
+  },
+  {
+   "timestamp": 1797566400000,
+   "sumOpenInterestValue": 3418944127.51836
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796702400000,
-   "sumOpenInterestValue": 3221982021.73904
-  },
   {
    "timestamp": 1796716800000,
    "sumOpenInterestValue": 3244965791.0691
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797552000000,
-   "sumOpenInterestValue": 3452805419.911848
+   "sumOpenInterestValue": 3420563108.59984
+  },
+  {
+   "timestamp": 1797566400000,
+   "sumOpenInterestValue": 3418944127.51836
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1797480000000,
-   "longShortRatio": 1.664291632145816,
-   "longAccount": 0.6246657130418558
-  },
   {
    "timestamp": 1797483600000,
    "longShortRatio": 1.6315703824247356,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797562800000,
-   "longShortRatio": 1.4527833001988073,
-   "longAccount": 0.5922998986828775
+   "longShortRatio": 1.4958462700344046,
+   "longAccount": 0.5993342971455468
+  },
+  {
+   "timestamp": 1797566400000,
+   "longShortRatio": 1.4950096452235175,
+   "longAccount": 0.5991999462148715
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797480000000,
-   "buySellRatio": 1.404555126362415
-  },
   {
    "timestamp": 1797483600000,
    "buySellRatio": 0.6836797808986942
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797562800000,
-   "buySellRatio": 2.6112768883468696
+   "buySellRatio": 1.0209472998950646
+  },
+  {
+   "timestamp": 1797566400000,
+   "buySellRatio": 0.2234279411663961
   }
  ]
 }
