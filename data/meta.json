@@ -3,345 +3,301 @@
   "price": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:46:26+00:00",
+   "updated": "2026-12-19T01:06:45+00:00",
    "points": 5998,
    "last": 1797552000
   },
   "market_cap": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:46:26+00:00",
+   "updated": "2026-12-19T01:06:46+00:00",
    "points": 5997,
    "last": 1797465600
   },
   "mvrv": {
    "source": "CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:46:26+00:00",
+   "updated": "2026-12-19T01:06:46+00:00",
    "points": 5997,
    "last": 1797465600
   },
   "hash_rate": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:05+00:00",
+   "updated": "2026-12-19T01:08:14+00:00",
    "points": 6550,
    "last": 1797465600
   },
   "miners_revenue": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:20+00:00",
+   "updated": "2026-12-19T01:08:29+00:00",
    "points": 5966,
    "last": 1797465600
   },
   "supply": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:33+00:00",
+   "updated": "2026-12-19T01:08:38+00:00",
    "points": 6553,
    "last": 1797465600
   },
   "difficulty": {
    "source": "blockchain.com + mempool.space",
    "ok": true,
-   "updated": "2026-12-19T00:47:48+00:00",
+   "updated": "2026-12-19T01:08:39+00:00",
    "points": 6551,
    "last": 1797552000
   },
   "fees_usd": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:49+00:00",
+   "updated": "2026-12-19T01:08:40+00:00",
    "points": 5902,
    "last": 1797465600
   },
   "fees_btc": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:49+00:00",
+   "updated": "2026-12-19T01:08:40+00:00",
    "points": 5933,
    "last": 1797465600
   },
   "n_tx": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:50+00:00",
+   "updated": "2026-12-19T01:08:41+00:00",
    "points": 6541,
    "last": 1797465600
   },
   "addresses": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:50+00:00",
+   "updated": "2026-12-19T01:08:41+00:00",
    "points": 6527,
    "last": 1797465600
   },
   "tx_volume_usd": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-19T00:47:51+00:00",
+   "updated": "2026-12-19T01:08:42+00:00",
    "points": 5925,
    "last": 1796688000
   },
   "block_size": {
    "source": "blockchain.com + mempool.space",
    "ok": true,
-   "updated": "2026-12-19T00:47:51+00:00",
+   "updated": "2026-12-19T01:08:42+00:00",
    "points": 6542,
    "last": 1797552000
   },
   "cost_per_tx": {
    "source": "blockchain.com + CoinMetrics",
    "ok": true,
-   "updated": "2026-12-19T00:47:52+00:00",
+   "updated": "2026-12-19T01:08:43+00:00",
    "points": 5966,
    "last": 1797465600
   },
   "utxo": {
    "source": "blockchain.com",
    "ok": true,
-   "updated": "2026-12-19T00:47:53+00:00",
+   "updated": "2026-12-19T01:08:44+00:00",
    "points": 6535,
    "last": 1796774400
   },
   "trade_volume": {
    "source": "blockchain.com + Binance",
    "ok": true,
-   "updated": "2026-12-19T00:47:54+00:00",
+   "updated": "2026-12-19T01:08:45+00:00",
    "points": 5058,
    "last": 1797552000
   },
   "dxy": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:35+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:47+00:00",
    "points": 14210,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/DX-Y.NYB?period1=0&period2=1797641276&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:47:55+00:00"
+   "last": 1797552000
   },
   "spx": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:36+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:47+00:00",
    "points": 14364,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/%5EGSPC?period1=0&period2=1797641312&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:48:32+00:00"
+   "last": 1797552000
   },
   "gold": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:37+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:48+00:00",
    "points": 6602,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/GC%3DF?period1=0&period2=1797641349&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:49:09+00:00"
+   "last": 1797552000
   },
   "mstr": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:37+00:00",
-   "points": 7176,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/MSTR?period1=0&period2=1797641386&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:49:45+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:49+00:00",
+   "points": 7175,
+   "last": 1797465600
   },
   "ndx": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:38+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:50+00:00",
    "points": 14086,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/%5EIXIC?period1=0&period2=1797641422&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:50:22+00:00"
+   "last": 1797552000
   },
   "dji": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:39+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:50+00:00",
    "points": 8804,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/%5EDJI?period1=0&period2=1797641459&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:50:59+00:00"
+   "last": 1797552000
   },
   "rut": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:39+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:51+00:00",
    "points": 9894,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/%5ERUT?period1=0&period2=1797641496&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:51:35+00:00"
+   "last": 1797552000
   },
   "silver": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:40+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:51+00:00",
    "points": 6603,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/SI%3DF?period1=0&period2=1797641532&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:52:12+00:00"
+   "last": 1797552000
   },
   "oil": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:41+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:52+00:00",
    "points": 6609,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/CL%3DF?period1=0&period2=1797641569&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:52:49+00:00"
+   "last": 1797552000
   },
   "copper": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:41+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:53+00:00",
    "points": 6606,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/HG%3DF?period1=0&period2=1797641606&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:53:26+00:00"
+   "last": 1797552000
   },
   "tnx": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:42+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:53+00:00",
    "points": 14262,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/%5ETNX?period1=0&period2=1797641643&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:54:02+00:00"
+   "last": 1797552000
   },
   "vix": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:42+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:54+00:00",
    "points": 9313,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/%5EVIX?period1=0&period2=1797641679&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:54:39+00:00"
+   "last": 1797552000
   },
   "eurusd": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:43+00:00",
+   "ok": true,
+   "updated": "2026-12-19T01:08:55+00:00",
    "points": 5981,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/EURUSD%3DX?period1=0&period2=1797641716&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:55:15+00:00"
+   "last": 1797552000
   },
   "tlt": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:44+00:00",
-   "points": 6138,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/TLT?period1=0&period2=1797641753&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:55:52+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:55+00:00",
+   "points": 6137,
+   "last": 1797465600
   },
   "aapl": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:44+00:00",
-   "points": 11598,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/AAPL?period1=0&period2=1797641789&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:56:29+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:56+00:00",
+   "points": 11597,
+   "last": 1797465600
   },
   "tsla": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:45+00:00",
-   "points": 4145,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/TSLA?period1=0&period2=1797641826&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:57:05+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:57+00:00",
+   "points": 4144,
+   "last": 1797465600
   },
   "nvda": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:46+00:00",
-   "points": 7021,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/NVDA?period1=0&period2=1797641862&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:57:42+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:57+00:00",
+   "points": 7020,
+   "last": 1797465600
   },
   "msft": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:46+00:00",
-   "points": 10272,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/MSFT?period1=0&period2=1797641899&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:58:19+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:58+00:00",
+   "points": 10271,
+   "last": 1797465600
   },
   "amzn": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:47+00:00",
-   "points": 7446,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/AMZN?period1=0&period2=1797641936&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:58:55+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:08:59+00:00",
+   "points": 7445,
+   "last": 1797465600
   },
   "googl": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:48+00:00",
-   "points": 5620,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/GOOGL?period1=0&period2=1797641972&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T00:59:32+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:09:00+00:00",
+   "points": 5619,
+   "last": 1797465600
   },
   "meta_stock": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:48+00:00",
-   "points": 3668,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/META?period1=0&period2=1797642009&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T01:00:08+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:09:00+00:00",
+   "points": 3667,
+   "last": 1797465600
   },
   "coin": {
    "source": "Yahoo Finance",
-   "ok": false,
-   "updated": "2026-12-19T00:33:49+00:00",
-   "points": 1429,
-   "last": 1797552000,
-   "error": "https://query2.finance.yahoo.com/v8/finance/chart/COIN?period1=0&period2=1797642045&interval=1d&includeAdjustedClose=true: HTTP Error 429: Too Many Requests",
-   "failed_at": "2026-12-19T01:00:45+00:00"
+   "ok": true,
+   "updated": "2026-12-19T01:09:01+00:00",
+   "points": 1428,
+   "last": 1797465600
   },
   "mara": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:22+00:00",
+   "updated": "2026-12-19T01:09:01+00:00",
    "points": 3677,
    "last": 1797465600
   },
   "riot": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:40+00:00",
+   "updated": "2026-12-19T01:09:02+00:00",
    "points": 2696,
    "last": 1797465600
   },
   "ibit": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:41+00:00",
+   "updated": "2026-12-19T01:09:03+00:00",
    "points": 737,
    "last": 1797465600
   },
   "fbtc": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:41+00:00",
+   "updated": "2026-12-19T01:09:03+00:00",
    "points": 737,
    "last": 1797465600
   },
   "gbtc": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:42+00:00",
+   "updated": "2026-12-19T01:09:03+00:00",
    "points": 2920,
    "last": 1797465600
   },
@@ -352,7 +308,7 @@
    "points": 734,
    "last": 1797206400,
    "error": "too few points (3)",
-   "failed_at": "2026-12-19T01:01:42+00:00"
+   "failed_at": "2026-12-19T01:09:04+00:00"
   },
   "arkb_vol": {
    "source": "Yahoo Finance",
@@ -361,33 +317,33 @@
    "points": 734,
    "last": 1797206400,
    "error": "too few points (3)",
-   "failed_at": "2026-12-19T01:01:45+00:00"
+   "failed_at": "2026-12-19T01:09:06+00:00"
   },
   "fbtc_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:45+00:00",
+   "updated": "2026-12-19T01:09:07+00:00",
    "points": 737,
    "last": 1797465600
   },
   "gbtc_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:46+00:00",
+   "updated": "2026-12-19T01:09:07+00:00",
    "points": 2919,
    "last": 1797465600
   },
   "ibit_vol": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:46+00:00",
+   "updated": "2026-12-19T01:09:07+00:00",
    "points": 737,
    "last": 1797465600
   },
   "usdils": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:43+00:00",
+   "updated": "2026-12-19T01:09:04+00:00",
    "points": 5980,
    "last": 1797638400
   },
@@ -401,12 +357,12 @@
   "cg_markets": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-19T01:01:46+00:00"
+   "updated": "2026-12-19T01:09:08+00:00"
   },
   "cg_treasuries": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-19T01:01:46+00:00"
+   "updated": "2026-12-19T01:09:08+00:00"
   },
   "altseason": {
    "source": "CoinMetrics",
@@ -418,7 +374,7 @@
   "cg_categories": {
    "source": "CoinGecko",
    "ok": true,
-   "updated": "2026-12-19T01:01:46+00:00"
+   "updated": "2026-12-19T01:09:08+00:00"
   },
   "us_m2": {
    "source": "FRED",
@@ -503,16 +459,16 @@
   "dom_daily": {
    "source": "CoinMarketCap",
    "ok": true,
-   "updated": "2026-12-19T01:01:47+00:00",
+   "updated": "2026-12-19T01:09:09+00:00",
    "points": 19,
    "last": 1797638400
   },
   "retarget": {
    "source": "mempool.space",
    "ok": true,
-   "updated": "2026-12-19T01:01:47+00:00",
-   "points": 1887,
-   "last": 1797642107
+   "updated": "2026-12-19T01:09:09+00:00",
+   "points": 1888,
+   "last": 1797642549
   },
   "m2_ez": {
    "source": "TradingView seed + ECB",
@@ -595,14 +551,14 @@
   "platinum": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:43+00:00",
+   "updated": "2026-12-19T01:09:05+00:00",
    "points": 6629,
    "last": 1797552000
   },
   "palladium": {
    "source": "Yahoo Finance",
    "ok": true,
-   "updated": "2026-12-19T01:01:44+00:00",
+   "updated": "2026-12-19T01:09:06+00:00",
    "points": 6640,
    "last": 1797552000
   },
@@ -837,25 +793,25 @@
   "risk": {
    "source": "risk model",
    "ok": true,
-   "updated": "2026-12-19T01:01:48+00:00",
+   "updated": "2026-12-19T01:09:09+00:00",
    "points": 5953
   }
  },
- "updated": "2026-12-19T01:06:17+00:00",
+ "updated": "2026-12-19T01:13:30+00:00",
  "bubbles": {
   "bubbles_stocks": {
    "ok": true,
-   "updated": "2026-12-19T01:01:51+00:00",
+   "updated": "2026-12-19T01:09:15+00:00",
    "points": 149
   },
   "bubbles_news": {
    "ok": true,
-   "updated": "2026-12-19T01:01:51+00:00",
+   "updated": "2026-12-19T01:09:15+00:00",
    "points": 157
   },
   "bubbles_trending": {
    "ok": true,
-   "updated": "2026-12-19T01:01:51+00:00",
+   "updated": "2026-12-19T01:09:15+00:00",
    "points": 100
   }
  }
