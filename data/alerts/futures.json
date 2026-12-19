@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797657050811,
+ "at": 1797660513033,
  "prem": {
-  "lastFundingRate": "0.0001"
+  "lastFundingRate": "0.000095"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797552000000,
-   "sumOpenInterestValue": 3525074680.4292
-  },
-  {
    "timestamp": 1797555600000,
    "sumOpenInterestValue": 3472347237.5736
   },
@@ -485,7 +481,11 @@
   },
   {
    "timestamp": 1797656400000,
-   "sumOpenInterestValue": 3605321890.775
+   "sumOpenInterestValue": 3639178182.992
+  },
+  {
+   "timestamp": 1797660000000,
+   "sumOpenInterestValue": 3633508067.05563
   }
  ],
  "oi4": [
@@ -732,11 +732,6 @@
  ],
  "lsr": [
   {
-   "timestamp": 1797573600000,
-   "longShortRatio": 1.489497188223619,
-   "longAccount": 0.5983124605521044
-  },
-  {
    "timestamp": 1797577200000,
    "longShortRatio": 1.5006184546878865,
    "longAccount": 0.6000989282769991
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797656400000,
-   "longShortRatio": 1.4035755669591128,
-   "longAccount": 0.5839531680440772
+   "longShortRatio": 1.3936013125512714,
+   "longAccount": 0.5822194804304612
+  },
+  {
+   "timestamp": 1797660000000,
+   "longShortRatio": 1.3918852459016393,
+   "longAccount": 0.5819197422980706
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797573600000,
-   "buySellRatio": 0.7292341889779475
-  },
   {
    "timestamp": 1797577200000,
    "buySellRatio": 0.7880678832045517
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797656400000,
-   "buySellRatio": 0.2266164606981403
+   "buySellRatio": 0.7934843814287111
+  },
+  {
+   "timestamp": 1797660000000,
+   "buySellRatio": 0.7090407500390054
   }
  ]
 }
