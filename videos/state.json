@@ -5,6 +5,7 @@
    "172gvF8F7Yo",
    "2dQr6DTwdho",
    "3dueKjG3bXo",
+   "5-kLRt4sy80",
    "5q_YyGSPpf8",
    "71R8qEDFxgU",
    "7Y5evXvChrM",
@@ -93,16 +94,6 @@
    "title_he": "ביטקוין: תהליך הקרקעית והיציאה ממחזור הדובים",
    "one_line": "בנג'מין קואן מנתח את תהליך יצירת הקרקעית של ביטקוין באמצעות מדדי On-Chain, רמות סיכון ואינדיקטור לוייתנים, ומסביר מדוע מכירה בשלב זה הינה שגיאה היסטורית.",
    "model": "gemini-3.6-flash"
-  },
-  "RXdyoj1V_mA": {
-   "id": "RXdyoj1V_mA",
-   "title": "Bitcoin: Guess Who Just Woke Up",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-04T23:14:51+00:00",
-   "title_he": "ביטקוין: נחשו מי הרגע התעורר - ניתוח מדד פעילות הלווייתנים",
-   "one_line": "בנג'מין קאוון מנתח את הזינוק במדד Whale Activity Score ומסביר מדוע התעוררות הלווייתנים מרמזת על התקרבות לתחתית המחזור של ביטקוין.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-08T03:05:35+00:00"
   },
   "BJFIUuAHshU": {
    "id": "BJFIUuAHshU",
@@ -383,6 +374,16 @@
    "one_line": "סקירה היסטורית מרתקת על מחזורי המטבעות העולמיים, קריסת כוח הקנייה של הדולר והמעבר הבלתי נמנע לביטקוין ככסף האמיתי של העידן הדיגיטלי.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-18T13:36:24+00:00"
+  },
+  "5-kLRt4sy80": {
+   "id": "5-kLRt4sy80",
+   "title": "Conviction vs. Flexibility: Investing Through Uncertainty - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-18T21:54:16+00:00",
+   "title_he": "אמונה מול גמישות: השקעה בתנאי אי-ודאות - פאנל כנס ITC 2026",
+   "one_line": "מומחי השקעות ומסחר דנים באיזון בין דבקות בתזה לבין גמישות מחשבתית, במנגנון מחזור 4 השנים של ביטקוין, ובניהול סיכונים בתקופות של תנודתיות מאקרו-כלכלית.",
+   "model": "gemini-3.5-flash",
+   "added": "2026-12-19T00:03:37+00:00"
   }
  }
 }
