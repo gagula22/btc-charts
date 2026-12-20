@@ -17,6 +17,7 @@
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
    "L9k8o2hECjw",
+   "N9aNyK85_mA",
    "No0vAtraNq0",
    "Q8Gg5Jz10H4",
    "QJqi3K_V_Os",
@@ -79,6 +80,7 @@
   ],
   "UC1CIOHN73LdHsvA3-KftnEA": [
    "B8-PnMXiC_Y",
+   "B9EhErWFoVw",
    "GeBaa8IOTIs",
    "famTtf-gYlE",
    "jGup-k-j1d4",
@@ -89,25 +91,6 @@
   ]
  },
  "done": {
-  "oGzMA9J2Qr0": {
-   "id": "oGzMA9J2Qr0",
-   "title": "Bitcoin: The Bottoming Process",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-06T19:43:19+00:00",
-   "title_he": "ביטקוין: תהליך הקרקעית והיציאה ממחזור הדובים",
-   "one_line": "בנג'מין קואן מנתח את תהליך יצירת הקרקעית של ביטקוין באמצעות מדדי On-Chain, רמות סיכון ואינדיקטור לוייתנים, ומסביר מדוע מכירה בשלב זה הינה שגיאה היסטורית.",
-   "model": "gemini-3.6-flash"
-  },
-  "5q_YyGSPpf8": {
-   "id": "5q_YyGSPpf8",
-   "title": "Bitcoin On-Chain Indicators are Resetting",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-06T03:16:26+00:00",
-   "title_he": "מדדי האון-צ'יין של ביטקוין עוברים איפוס מחדש: ניתוח עומק של תהליך התחתית במחזור",
-   "one_line": "מדדי סיכון האון-צ'יין של ביטקוין ירדו אל מתחת לרמת 0.1 ומשלימים איפוס מעמיק המאפיין שפלי שוק דובי היסטוריים, כאשר בנג'מין קוון צופה את שפל המחזור בדצמבר 2026 וממליץ על אסטרטגיית DCA.",
-   "model": "gemini-3.6-flash",
-   "added": "2026-12-08T06:07:58+00:00"
-  },
   "wts_fE_rfDU": {
    "id": "wts_fE_rfDU",
    "title": "Bitcoin Dynamic DCA",
@@ -387,6 +370,26 @@
    "one_line": "בנג'מין קאוון מדגים כיצד ביטקוין ממשיך לציית למחזוריות ארבע השנים ההיסטורית דרך מודלי תשואה משיא, שפל וחצייה, ומוכיח שהשוק מתנהג באופן צפוי לחלוטין במסגרת תזת התשואות הפוחתות.",
    "model": "gemini-3.8-flash",
    "added": "2026-12-19T23:33:24+00:00"
+  },
+  "N9aNyK85_mA": {
+   "id": "N9aNyK85_mA",
+   "title": "Michael Saylor × Benjamin Cowen: Closing 1-on-1 - ITC Conference 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-20T13:34:39+00:00",
+   "title_he": "מייקל סיילור בשיחה אחד-על-אחד עם בנג'מין קוואן: מאחורי הקלעים של אסטרטגיית הביטקוין, ניהול סיכונים מוסדי ומודל מיליון הדולר",
+   "one_line": "מייקל סיילור מנתח את התפתחות שוק הביטקוין משנת 2020 ועד 2026, מסביר מדוע שאבת ההון של ה-AI שיבשה את השווקים, ומציג את מבנה המאזן המבוצר שמגן על Strategy מתנודתיות קיצונית בדרך ליעד מיליון הדולר.",
+   "model": "gemini-3.8-flash",
+   "added": "2026-12-20T18:55:46+00:00"
+  },
+  "B9EhErWFoVw": {
+   "id": "B9EhErWFoVw",
+   "title": "This Happened Before EVERY Stock Market Crash",
+   "channel": "CryptoHyper",
+   "published": "2026-12-20T17:52:41+00:00",
+   "title_he": "התבנית שהופיעה לפני כל מפולת בשוק המניות: האם אנחנו בדרך לקריסה?",
+   "one_line": "ניתוח היסטורי מקיף של תבנית שבירת השפל ב-S&P 500, ההבדל בין 5 המפולות ל-7 אזהרות השווא, והקריטריונים להכרעה בראלי הנוכחי.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-20T19:01:13+00:00"
   }
  }
 }
