@@ -2,9 +2,12 @@
 
 1. Screen: the conditions of Moshe's Finviz screen "gagula1" (US stocks, market cap > $300M, 52-week change > 30%, price > $3 and above
    SMA50 and SMA200, average volume > 100K). Data: Yahoo Finance through yfinance (one small run per scan).
-2. Prefilter ("situation B", lesson 10): within 25% of the 52-week high and at least 80% above the 52-week low.
-3. Daily candles against the rules of Book 1: shakeout / last meal (8.5), the LPS tests (8), mini range (9), weekly + monthly picture (9.9),
-   no entry in the week before an earnings report.
+2. Prefilter: within 25% of the 52-week high and at least 30% above the 52-week low (80% is a quality point).
+3. Daily candles against Book 1. The backbone is the UPDATED long checklist (six musts and three "never"s), with the LPS tests of lesson 8,
+   the last meal of lesson 8.5 and the mini range of lesson 9:
+   musts: 2-5 quiet pullback days; first LPS after a last meal; range narrower than the one before; within 20% of the 52-week high;
+   up 30%+ in a year (the screen itself); weekly / monthly at the start of an up move.  never: far from the range, wide LPS, report within a week.
+   Quality points only rank the stocks: they never add or remove one.
 Output: data/stockscan.json — results and reasons only, never the raw candles. The charts on the page are TradingView's own widget.
 The tests are a mechanical approximation of the book; the eye decides. Not investment advice.
 """
@@ -19,11 +22,14 @@ from zoneinfo import ZoneInfo
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "stockscan.json")
 NY = ZoneInfo("America/New_York")
-EXCH = {"NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NYQ": "NYSE", "ASE": "AMEX"}
+EXCH = {"NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NYQ": "NYSE", "ASE": "AMEX", "BTS": "CBOE"}
 MAX_WATCH = 8
+SECTORS = ("Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare",
+           "Industrials", "Real Estate", "Technology", "Utilities")
 # order = order on the page
-TESTS = ["shake", "buyers", "first", "bars", "smaller", "half", "narrow", "seller", "range", "stretch", "weekly", "monthly", "earn"]
-CORE = ("shake", "buyers", "stretch", "weekly", "monthly", "earn")  # a stock that fails one of these is not even on the watch list
+TESTS = ["shake", "buyers", "first", "bars", "smaller", "half", "narrow", "seller", "decay", "month", "range", "near", "high", "big", "earn"]
+CORE = ("shake", "buyers", "near", "high", "big", "earn")  # a stock that fails one of these is not even on the watch list
+QUALITY = ["third", "tight", "low80", "volume", "stop5", "rs", "peers"]
 
 
 def atr(b, end, n=14):
@@ -65,27 +71,46 @@ def groups(b, key):
     return out
 
 
-def find_shakeout(b, piv, top):
-    """Latest swing low (last 60 bars before the top) that broke an earlier swing low and closed back above it within 10 bars."""
-    lows = [p for p in piv if p[2] == "L"]
-    for j in range(len(lows) - 1, 0, -1):
-        i, price, _ = lows[j]
-        if i < top - 60:
+def find_last_meal(b, piv, top):
+    """The last meal (8.5): price tries for a new high, then falls harder than in the falls before it. Breaking the old low is NOT required."""
+    legs = [(piv[j - 1], piv[j]) for j in range(1, len(piv)) if piv[j][2] == "L" and piv[j][0] < top]
+    for j in range(len(legs) - 1, 0, -1):
+        hi, lo = legs[j]
+        if lo[0] < top - 40:
             break
-        for i0, p0, _ in reversed(lows[:j]):
-            if i - i0 > 90:
-                break
-            if price < p0 and any(c > p0 for c in b["c"][i:min(i + 11, top + 1)]):
-                before = [p for p in piv if p[2] == "H" and i0 < p[0] < i]
-                return {"i": i, "price": price, "broke": p0, "ref": max(before, key=lambda p: p[1])[1] if before else None}
+        # the fall just before it, and the one before that if it belongs to the same range (40 candles)
+        before = [x[1] - y[1] for m, (x, y) in enumerate(legs[max(0, j - 2):j][::-1]) if hi[0] - y[0] <= (40 if m else 90)]
+        attempt = hi[1] >= 0.98 * max(b["h"][max(0, hi[0] - 40):hi[0] + 1])
+        if before and attempt and hi[1] - lo[1] > max(before):
+            return {"i": lo[0], "price": lo[1], "hi_i": hi[0], "ref": hi[1]}
     return None
 
 
-def evaluate(b, earnings_days=None):
+def find_range(b, piv, shake, top):
+    """The current range (9): from the swing high that ended the last run, as long as price stayed under it (6% of overshoot allowed)."""
+    best = None
+    for i, price, kind in piv:
+        if kind != "H" or i >= shake["i"] or i < top - 130:
+            continue
+        if price >= max(b["h"][max(0, i - 40):i + 1]) and max(b["h"][i:top]) <= 1.06 * price:
+            best = i
+            break
+    if best is None:
+        best = shake["hi_i"]
+    hi, lo = max(b["h"][best:top]), min(b["l"][best:top])
+    # the range before it: the same number of candles (20 to 60) up to the low from which the last run started
+    base = min(range(max(0, best - 60), best), key=lambda i: b["l"][i])
+    n = min(60, max(20, top - best))
+    s = max(0, base - n)
+    prev = (max(b["h"][s:base + 1]) / min(b["l"][s:base + 1]) - 1) * 100
+    return {"from": best, "bars": top - best, "hi": hi, "width": (hi / lo - 1) * 100, "prev": prev}
+
+
+def evaluate(b, earnings_days=None, spy=None):
     n = len(b["c"])
     if n < 210:
         return None
-    last = n - 1
+    last, d = n - 1, b["d"]
     top = max(range(n - 8, n), key=lambda i: (b["h"][i], i))
     k = last - top
     high = b["h"][top]
@@ -98,57 +123,92 @@ def evaluate(b, earnings_days=None):
     prev_h = [p for p in piv if p[2] == "H" and p[0] < base[0]]
     up, down = high - base[1], high - low
     prev_down = prev_h[-1][1] - base[1] if prev_h else None
-    avg = st.mean(b["h"][i] - b["l"][i] for i in range(top - 20, top))
+    size = [b["h"][i] - b["l"][i] for i in range(n)]
+    avg = st.mean(size[top - 20:top])
     pull = range(top + 1, n)
-    shake = find_shakeout(b, piv, top)
+    shake = find_last_meal(b, piv, top)
     lps_no = 1 + len([p for p in lows if shake and p[0] > shake["i"]])
-    seg = range(max(0, top - 40), top + 1)
-    rng_h, rng_l = max(b["h"][i] for i in seg), min(b["l"][i] for i in seg)
-    width = (rng_h / rng_l - 1) * 100
-    sma50 = st.mean(b["c"][-50:])
-    wk = groups(b, lambda d: d.isocalendar()[:2])
-    mo = groups(b, lambda d: (d.year, d.month))
+    rg = find_range(b, piv, shake, top) if shake else None
+    steps = [max(0.0, b["l"][i - 1] - b["l"][i]) for i in pull]
+    wk = groups(b, lambda x: x.isocalendar()[:2])
+    mo = groups(b, lambda x: (x.year, x.month))
     wc, mc = [x[2] for x in wk], [x[2] for x in mo]
-    w30 = st.mean(wc[-30:])
-    m10 = st.mean(mc[-10:])
+
+    def run(g):  # how many weeks / months in a row made a higher low, up to now
+        r = 0
+        while r < len(g) - 1 and g[-1 - r][1] > g[-2 - r][1]:
+            r += 1
+        return r
+    wrun, mrun = run(wk), run(mo)
+    y_hi, y_lo = max(b["h"][-252:]), min(b["l"][-252:])
+    off = (1 - b["c"][last] / y_hi) * 100
 
     def sells(i):
-        r = b["h"][i] - b["l"][i]
-        return r > 1.3 * avg and b["c"][i] < b["l"][i] + r / 3
-
+        return size[i] > 1.3 * avg and b["c"][i] < b["l"][i] + size[i] / 3
+    big = [i for i in pull if sells(i)]
     t = {
         "shake": shake is not None,
-        "buyers": bool(shake and shake["ref"] and high > shake["ref"]),
+        "buyers": bool(shake and high >= 0.98 * shake["ref"]),
         "first": shake is not None and lps_no == 1,
         "bars": 2 <= k <= 5,
         "smaller": k > 0 and prev_down is not None and down < prev_down,
         "half": k > 0 and up > 0 and down < up / 2,
-        "narrow": k > 0 and st.mean(b["h"][i] - b["l"][i] for i in pull) < 0.85 * avg,
-        "seller": not any(sells(i) for i in pull),
-        "range": width <= 35,
-        "stretch": b["c"][last] / sma50 - 1 < 0.15,
-        "weekly": wc[-1] > w30 and w30 > st.mean(wc[-34:-4]),
-        "monthly": m10 < mc[-1] < 2 * m10,
+        "narrow": k > 0 and st.mean(size[i] for i in pull) < 0.85 * avg,
+        "seller": not big,
+        "decay": k > 0 and steps[-1] <= max(steps[0], 0.15 * avg),
+        "month": bool(rg and rg["bars"] >= 20),
+        "range": bool(rg and rg["width"] < rg["prev"]),
+        "near": bool(rg and b["c"][last] <= 1.1 * rg["hi"]),
+        "high": off <= 20,
+        "big": wc[-1] > st.mean(wc[-30:]) and mc[-1] > st.mean(mc[-10:]) and (wrun <= 6 or mrun <= 3),
         "earn": None if earnings_days is None else not 0 <= earnings_days <= 7,
     }
+    entry, stop = round(b["h"][last] + 0.01, 2), round(low - 0.01, 2)
+    v = b.get("v")
+    q = {
+        "third": k > 0 and up > 0 and down < up / 3,
+        "tight": bool(rg and rg["width"] < 25),
+        "low80": b["c"][last] >= 1.8 * y_lo,
+        "volume": bool(v and k and st.mean(v[i] for i in pull) < st.mean(v[top - 20:top])),
+        "stop5": (entry - stop) / entry <= 0.05,
+    }
     # when each test happened: one date, or [from, to] for a test that looks at a stretch of candles (asked by Moshe 2026-12-22)
-    d = b["d"]
     now, span = [d[last]], [d[top + 1], d[last]] if k else None
     dip = [d[min(pull, key=lambda i: b["l"][i])]] if k else None
-    over = next((i for i in range(shake["i"] + 1, n) if b["h"][i] > shake["ref"]), None) if shake and shake["ref"] else None
-    big = [i for i in pull if sells(i)]
+    back = next((i for i in range(shake["i"] + 1, n) if b["h"][i] >= 0.98 * shake["ref"]), None) if shake else None
+    rspan = [d[rg["from"]], d[top]] if rg else None
     when = {
-        "shake": [d[shake["i"]]] if shake else None, "buyers": [d[over]] if over else None, "first": span[:1] if span else None,
-        "bars": span, "smaller": dip, "half": dip, "narrow": span, "seller": [d[big[0]]] if big else span,
-        "range": [d[seg[0]], d[top]], "stretch": now, "weekly": now, "monthly": now, "earn": None,
+        "shake": [d[shake["i"]]] if shake else None, "buyers": [d[back]] if back else None, "first": span[:1] if span else None,
+        "bars": span, "smaller": dip, "half": dip, "narrow": span, "seller": [d[big[0]]] if big else span, "decay": span,
+        "month": rspan, "range": rspan, "near": now, "high": now, "big": now, "earn": None,
     }
-    return {
-        "tests": t, "when": when, "bars_n": k, "top": [b["d"][top], round(high, 2)], "lps_no": lps_no if shake else None,
-        "shakeout": [b["d"][shake["i"]], round(shake["price"], 2), round(shake["broke"], 2)] if shake else None,
-        "pull_pct": round(down / up * 100) if up > 0 else None, "width": round(width, 1),
-        "close": round(b["c"][last], 2), "date": b["d"][last],
-        "entry": round(b["h"][last] + 0.01, 2), "stop": round(low - 0.01, 2),
+    out = {
+        "tests": t, "q": q, "when": when, "bars_n": k, "top": [d[top], round(high, 2)], "lps_no": lps_no if shake else None,
+        "shakeout": [d[shake["i"]], round(shake["price"], 2), round(shake["ref"], 2)] if shake else None,
+        "range": [rg["bars"], round(rg["width"], 1), round(rg["prev"], 1)] if rg else None, "off_high": round(off, 1),
+        "up_low": round((b["c"][last] / y_lo - 1) * 100), "close": round(b["c"][last], 2), "date": d[last], "entry": entry, "stop": stop,
     }
+    if spy:
+        out["rs"] = strength(b, spy)
+        q["rs"] = out["rs"]["say"] == "strong"
+    return out
+
+
+def strength(b, spy):
+    """Stronger or weaker than SPY: change over one and three months, and what the stock did while SPY made its last correction (60 days)."""
+    s, m = dict(zip(b["d"], b["c"])), dict(zip(spy["d"], spy["c"]))
+    days = [x for x in spy["d"] if x in s]
+
+    def chg(z, x, y):
+        return (z[y] / z[x] - 1) * 100
+    r = {"m1": [round(chg(z, days[-22], days[-1]), 1) for z in (s, m)], "m3": [round(chg(z, days[-64], days[-1]), 1) for z in (s, m)]}
+    win = days[-60:]
+    lo_i = max(range(1, len(win)), key=lambda i: max(m[x] for x in win[:i]) / m[win[i]])
+    pk = max(win[:lo_i], key=lambda x: m[x])
+    r["dip"] = [pk, win[lo_i], round(chg(s, pk, win[lo_i]), 1), round(chg(m, pk, win[lo_i]), 1)]
+    a, c = r["m1"][0] - r["m1"][1], r["m3"][0] - r["m3"][1]
+    r["say"] = "strong" if a > 0 and c > 0 else "weak" if a < 0 and c < 0 else "mixed"
+    return r
 
 
 def looks_like_deal(b):
@@ -166,7 +226,7 @@ def grade(r):
     bad = [x for x in TESTS if t[x] is False]
     if not bad:
         return "pass"
-    return "watch" if len(bad) <= 3 and not set(bad) & set(CORE) else "no"
+    return "watch" if len(bad) <= 2 and not set(bad) & set(CORE) else "no"
 
 
 # ---------- Yahoo ----------
@@ -199,6 +259,15 @@ def screen():
     return out
 
 
+def sectors():
+    """symbol -> sector, one Yahoo screen per sector."""
+    out = {}
+    for s in SECTORS:
+        out.update({sym: s for sym in ask(("eq", "sector", s), ("gt", "intradayprice", 3), ("gt", "intradaymarketcap", 300_000_000),
+                                          ("gt", "avgdailyvol3m", 100_000), ("gt", "fiftytwowkpercentchange", 15))})
+    return out
+
+
 def gagula1(x, b):
     """Performance Year +30%, price above SMA50 and above SMA200, price over $3 — measured from the daily closes."""
     c, day = b["c"], dt.date.fromisoformat(b["d"][-1])
@@ -209,9 +278,9 @@ def gagula1(x, b):
     return ok, year
 
 
-def situation_b(x):
+def situation_b(x):  # lesson 10: near the high, far from the low
     p, hi, lo = x["regularMarketPrice"], x.get("fiftyTwoWeekHigh"), x.get("fiftyTwoWeekLow")
-    return bool(hi and lo) and p >= 0.75 * hi and p >= 1.8 * lo
+    return bool(hi and lo) and p >= 0.75 * hi and p >= 1.3 * lo
 
 
 def candles(symbols):
@@ -229,7 +298,7 @@ def candles(symbols):
             if days and days[-1] == now.date().isoformat() and (now.hour, now.minute) < (16, 15):
                 f, days = f.iloc[:-1], days[:-1]  # the session is still open: an unfinished candle is not a candle
             if days:
-                out[sym] = {"d": days, **{a: [float(v) for v in f[c]] for a, c in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close"))}}
+                out[sym] = {"d": days, **{a: [float(v) for v in f[c]] for a, c in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close"), ("v", "Volume"))}}
         time.sleep(2)
     return out
 
@@ -255,22 +324,27 @@ def main():
     bars = candles([x["symbol"] for x in quotes] + ["SPY"])
     if len(quotes) < 50 or len(bars) < 0.95 * len(quotes):
         sys.exit(f"candles for {len(bars)} of {len(quotes)} stocks only; keeping the previous report")
-    listed, young = [], []
+    listed, young, near, sec, spy = [], [], [], sectors(), bars.get("SPY")
+    if not spy:
+        sys.exit("no candles for SPY; keeping the previous report")
     for x in quotes:
         ok, year = gagula1(x, bars[x["symbol"]]) if x["symbol"] in bars else (False, None)
         if ok:
             listed.append(x)
-        elif year is None:
+        if year is not None and 25 < year < 40:
+            near.append(f"{x['symbol']}:{year:.1f}")
+        if year is None:
             young.append(x["symbol"])
     print("LIST", " ".join(sorted(x["symbol"] for x in listed)))
     print("under a year of candles:", " ".join(sorted(young)))
+    print("year change 25-40%:", " ".join(near))
     cand = [x for x in listed if situation_b(x)]
     rows, fails, checked, missing, deals = [], {}, 0, [], []
     newest = max(b["d"][-1] for b in bars.values())
     for x in cand:
         sym = x["symbol"]
         b = bars.get(sym)
-        r = evaluate(b, days_to_report(x)) if b and b["d"][-1] == newest else None
+        r = evaluate(b, days_to_report(x), spy) if b and b["d"][-1] == newest else None
         if not r:
             missing.append(sym)
             continue
@@ -281,16 +355,18 @@ def main():
         for k in TESTS:
             fails[k] = fails.get(k, 0) + (r["tests"][k] is False)
         r.update(sym=sym, tv=EXCH[x["exchange"]] + ":" + sym.replace("-", "."), name=x.get("shortName") or sym, grade=grade(r),
-                 off_high=round((1 - x["regularMarketPrice"] / x["fiftyTwoWeekHigh"]) * 100, 1), earn_days=days_to_report(x))
+                 sector=sec.get(sym), earn_days=days_to_report(x))
         r["when"]["earn"] = [report_date(x)] if report_date(x) else None
         rows.append(r)
-    rows.sort(key=lambda r: (sum(v is False for v in r["tests"].values()), r["off_high"]))
+    # quality: other stocks of the same sector that are ripe too (full pass or watch list)
+    for r in rows:
+        r["q"]["peers"] = bool(r["sector"]) and sum(o["sector"] == r["sector"] and o["grade"] != "no" for o in rows) >= 3
+        r["score"] = sum(r["q"][k] for k in QUALITY)
+    rows.sort(key=lambda r: (sum(v is False for v in r["tests"].values()), -r["score"], r["off_high"]))
     watch = [r for r in rows if r["grade"] == "watch"]
-    spy, market = bars.get("SPY"), None
-    if spy:
-        c, e = spy["c"], evaluate(spy)
-        market = {"d3": round((c[-1] / c[-4] - 1) * 100, 1),
-                  "lps": bool(e and all(e["tests"][k] for k in ("bars", "smaller", "half", "narrow", "seller")))}
+    c, e = spy["c"], evaluate(spy)
+    market = {"d3": round((c[-1] / c[-4] - 1) * 100, 1),
+              "lps": bool(e and all(e["tests"][k] for k in ("bars", "smaller", "half", "narrow", "seller")))}
     doc = {"ts": int(time.time() * 1000), "date": newest, "source": "Yahoo Finance", "screened": len(listed), "cand": len(cand),
            "checked": checked, "missing": missing, "deals": deals, "fails": fails, "market": market,
            "pass": [r for r in rows if r["grade"] == "pass"], "watch": watch[:MAX_WATCH], "watch_total": len(watch)}
@@ -298,7 +374,7 @@ def main():
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "deals", "fails", "market", "watch_total")})
     for r in doc["pass"] + watch:
-        print(r["grade"], r["sym"], r["shakeout"], r["top"], r["bars_n"], "missing:", [k for k in TESTS if r["tests"][k] is False], "earn", r["earn_days"], r["when"] if r["grade"] == "pass" else "")
+        print(r["grade"], r["sym"], r["sector"], r["score"], r["range"], r["rs"]["say"], r["shakeout"], r["top"], r["bars_n"], "missing:", [k for k in TESTS if r["tests"][k] is False], "earn", r["earn_days"], r["when"] if r["grade"] == "pass" else "")
     for r in doc["pass"]:  # a short tail in the run log, to look at each full pass by eye
         b = bars[r["sym"]]
         print(r["sym"], " ".join(f"{b['d'][i][5:]}:{b['o'][i]:.2f}/{b['h'][i]:.2f}/{b['l'][i]:.2f}/{b['c'][i]:.2f}" for i in range(len(b["c"]) - 30, len(b["c"]))))

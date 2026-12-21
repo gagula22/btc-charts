@@ -17,3 +17,8 @@
 .ss-tests .bad{color:#b91c1c;font-weight:600}.ss-tests .unk{color:#92400e}
 .ss-card details,.ss-how{margin-top:8px;font-size:.88rem}.ss-card summary,.ss-how summary{cursor:pointer}
 @media(max-width:820px){.ss-grid{grid-template-columns:minmax(0,1fr)}.ss-chart{height:360px}}
+.ss-sec{font-size:.8rem;padding:2px 10px;border-radius:999px;background:#e0e7ff;color:#3730a3}
+.ss-rs{border:1px solid #d1d5db;border-radius:8px;padding:8px 10px;margin-bottom:10px;font-size:.86rem}
+.ss-rs.strong{border-color:#16a34a}.ss-rs.strong>b{color:#166534}.ss-rs.weak{border-color:#dc2626}.ss-rs.weak>b{color:#b91c1c}
+.ss-rs table{width:100%;border-collapse:collapse;margin-top:4px}.ss-rs td,.ss-rs th{border:1px solid #e5e7eb;padding:3px 6px;text-align:center}.ss-rs td:first-child{text-align:start}
+.ss-q{font-size:.86rem;margin-top:8px}
