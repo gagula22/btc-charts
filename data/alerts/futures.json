@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797852723100,
+ "at": 1797856290317,
  "prem": {
-  "lastFundingRate": "0.0001"
+  "lastFundingRate": "0.0000636"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797746400000,
-   "sumOpenInterestValue": 3558265795.3025
-  },
-  {
    "timestamp": 1797750000000,
    "sumOpenInterestValue": 3534826183.042092
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797850800000,
-   "sumOpenInterestValue": 3344368230.25272
+   "sumOpenInterestValue": 3349872816.117888
+  },
+  {
+   "timestamp": 1797854400000,
+   "sumOpenInterestValue": 3348148576.90077
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796990400000,
-   "sumOpenInterestValue": 3315469927.3234
-  },
   {
    "timestamp": 1797004800000,
    "sumOpenInterestValue": 3263435617.687354
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797840000000,
-   "sumOpenInterestValue": 3362825114.40096
+   "sumOpenInterestValue": 3349872816.117888
+  },
+  {
+   "timestamp": 1797854400000,
+   "sumOpenInterestValue": 3348148576.90077
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1797768000000,
-   "longShortRatio": 1.4278853849847928,
-   "longAccount": 0.5881189424408255
-  },
   {
    "timestamp": 1797771600000,
    "longShortRatio": 1.4376586164551781,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797850800000,
-   "longShortRatio": 1.6565495207667733,
-   "longAccount": 0.6235718580877931
+   "longShortRatio": 1.7246956205705979,
+   "longAccount": 0.632986527944511
+  },
+  {
+   "timestamp": 1797854400000,
+   "longShortRatio": 1.7223281576318896,
+   "longAccount": 0.6326673559921283
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797768000000,
-   "buySellRatio": 0.8661934475685114
-  },
   {
    "timestamp": 1797771600000,
    "buySellRatio": 1.0432069283616345
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797850800000,
-   "buySellRatio": 0.0910553117154927
+   "buySellRatio": 0.8902637765303305
+  },
+  {
+   "timestamp": 1797854400000,
+   "buySellRatio": 0.6082005601726433
   }
  ]
 }
