@@ -31,4 +31,8 @@ assert big["tests"]["seller"] is False, big
 assert s.grade(s.evaluate(build(GOOD), 3)) == "no"                             # a report within a week
 assert s.evaluate(build(GOOD))["tests"]["earn"] is None                       # unknown date is said, not guessed
 assert s.evaluate({k: v[:300] for k, v in build(GOOD).items()}, 30) is None   # a straight line has no swings: nothing to grade
+deal = {k: v[:] for k, v in build([]).items()}
+for i in range(300, len(deal["c"])):
+    deal["o"][i], deal["h"][i], deal["l"][i], deal["c"][i] = 130, 130.4, 129.8, 130.1
+assert s.looks_like_deal(deal) and not s.looks_like_deal(build(GOOD))
 print("OK — stock scan")

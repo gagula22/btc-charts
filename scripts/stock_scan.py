@@ -140,6 +140,16 @@ def evaluate(b, earnings_days=None):
     }
 
 
+def looks_like_deal(b):
+    """A cash takeover pins the price: one jump of 12%+ in the last year, and very small candles ever since (VREX, 2026-12-21)."""
+    n = len(b["c"])
+    jumps = [i for i in range(max(1, n - 252), n - 5) if b["c"][i] / b["c"][i - 1] >= 1.12]
+    if not jumps:
+        return False
+    after = min(20, n - 1 - jumps[-1])
+    return atr(b, n, after) / b["c"][-1] < 0.016
+
+
 def grade(r):
     t = r["tests"]
     bad = [x for x in TESTS if t[x] is False]
@@ -213,7 +223,7 @@ def main():
     bars = candles([x["symbol"] for x in cand] + ["SPY"])
     if len(bars) < 0.8 * len(cand):
         sys.exit(f"candles for {len(bars)} of {len(cand)} stocks only; keeping the previous report")
-    rows, fails, checked, missing = [], {}, 0, []
+    rows, fails, checked, missing, deals = [], {}, 0, [], []
     newest = max(b["d"][-1] for b in bars.values())
     for x in cand:
         sym = x["symbol"]
@@ -223,6 +233,9 @@ def main():
             missing.append(sym)
             continue
         checked += 1
+        if looks_like_deal(b):
+            deals.append(sym)
+            continue
         for k in TESTS:
             fails[k] = fails.get(k, 0) + (r["tests"][k] is False)
         r.update(sym=sym, tv=EXCH[x["exchange"]] + ":" + sym.replace("-", "."), name=x.get("shortName") or sym, grade=grade(r),
@@ -236,13 +249,16 @@ def main():
         market = {"d3": round((c[-1] / c[-4] - 1) * 100, 1),
                   "lps": bool(e and all(e["tests"][k] for k in ("bars", "smaller", "half", "narrow", "seller")))}
     doc = {"ts": int(time.time() * 1000), "date": newest, "source": "Yahoo Finance", "screened": len(listed), "cand": len(cand),
-           "checked": checked, "missing": missing, "fails": fails, "market": market,
+           "checked": checked, "missing": missing, "deals": deals, "fails": fails, "market": market,
            "pass": [r for r in rows if r["grade"] == "pass"], "watch": watch[:MAX_WATCH], "watch_total": len(watch)}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-    print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "fails", "market", "watch_total")})
+    print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "deals", "fails", "market", "watch_total")})
     for r in doc["pass"] + watch:
         print(r["grade"], r["sym"], r["shakeout"], r["top"], r["bars_n"], "missing:", [k for k in TESTS if r["tests"][k] is False], "earn", r["earn_days"])
+    for r in doc["pass"]:  # a short tail in the run log, to look at each full pass by eye
+        b = bars[r["sym"]]
+        print(r["sym"], " ".join(f"{b['d'][i][5:]}:{b['o'][i]:.2f}/{b['h'][i]:.2f}/{b['l'][i]:.2f}/{b['c'][i]:.2f}" for i in range(len(b["c"]) - 30, len(b["c"]))))
 
 
 if __name__ == "__main__":
