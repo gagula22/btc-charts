@@ -1,9 +1,17 @@
 name: Stock scan (LPS)
 
 # "מניות אחרי סריקה" on the home page: scripts/stock_scan.py -> data/stockscan.json. See the script's docstring.
-# Manual for now: Moshe first looks at one report; the daily schedule (~06:00 Israel) and the e-mail come after his OK.
+# Every morning after a US trading day (Tuesday to Saturday), ready by ~06:00 Israel: 02:37 UTC is 04:37 in winter and 05:37 in summer.
+# 03:37 UTC is a retry; the script skips it when the first run worked. The daily e-mail is not built yet (Moshe: "we will talk about it later").
 on:
+  schedule:
+    - cron: "37 2 * * 2-6"
+    - cron: "37 3 * * 2-6"
   workflow_dispatch:
+    inputs:
+      explain:
+        description: "symbols to explain in the log, e.g. MRK LYV"
+        default: ""
   push:
     branches: [main]
     paths: ["scripts/stock_scan.py", ".github/workflows/stock-scan.yml"]
@@ -27,6 +35,8 @@ jobs:
       - run: pip install -q yfinance==1.9.0
       - run: python tools/stock_scan_test.py
       - run: python scripts/stock_scan.py
+        env:
+          EXPLAIN: ${{ inputs.explain }}
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"

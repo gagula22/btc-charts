@@ -22,3 +22,4 @@
 .ss-rs.strong{border-color:#16a34a}.ss-rs.strong>b{color:#166534}.ss-rs.weak{border-color:#dc2626}.ss-rs.weak>b{color:#b91c1c}
 .ss-rs table{width:100%;border-collapse:collapse;margin-top:4px}.ss-rs td,.ss-rs th{border:1px solid #e5e7eb;padding:3px 6px;text-align:center}.ss-rs td:first-child{text-align:start}
 .ss-q{font-size:.86rem;margin-top:8px}
+.ss-more>summary{cursor:pointer;padding:10px 14px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;line-height:1.6}

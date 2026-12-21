@@ -89,7 +89,11 @@
     h += '<p class="ss-p">' + W('נתוני סגירה של ', 'Closing data of ') + day(d.date) + ' · ' + ISO(d.screened) + W(' מניות אחרי הסינון', ' stocks after the screen') + ' · ' + ISO(d.cand) + W(' קרובות לשיא השנתי ורחוקות מהשפל', ' near the high and far from the low') + ' · ' + ISO(d.checked) + W(' נבדקו נר אחר נר', ' checked candle by candle') + '</p>';
     if (m) h += '<p class="ss-p">' + W('מצב השוק (SPY): ', 'Market (SPY): ') + ISO((m.d3 > 0 ? '+' : '') + m.d3 + '%') + W(' בשלושה ימי מסחר. ', ' in three sessions. ') + (m.lps ? W('השוק עצמו בנסיגה מסודרת.', 'The market itself is in an orderly pullback.') : W('השוק עצמו לא ב-LPS. בצ\'קליסט המעודכן זה כבר לא תנאי חובה, אבל לפי כלל גודל הסיכון זה רבע סיכון.', 'The market is not at an LPS. The updated checklist no longer requires it, but the sizing rule says quarter risk.')) + '</p>';
     h += d.pass.map(card).join('');
-    if (d.watch.length) h += '<h3>' + W('למעקב: ', 'Watch list: ') + ISO(d.watch.length) + (d.watch_total > d.watch.length ? W(' הקרובות ביותר מתוך ', ' closest of ') + ISO(d.watch_total) : '') + '</h3>' + d.watch.map(card).join('');
+    const more = d.watch.slice(TOP);
+    if (d.watch.length) {
+      h += '<h3>' + W('למעקב: ', 'Watch list: ') + ISO(d.watch.length) + '</h3><p class="ss-p">' + W('חסרים להן מבחן אחד או שניים. הסדר: קודם מי שחסר לה פחות, אחר כך ציון האיכות, ואחר כך הקרבה לשיא השנתי.', 'One or two tests are missing. Order: fewer missing first, then quality, then distance from the high.') + '</p>' + d.watch.slice(0, TOP).map(card).join('');
+      if (more.length) h += '<details class="ss-more"><summary>' + W('הצג עוד ', 'Show ') + ISO(more.length) + W(' מניות למעקב: ', ' more: ') + ISO(esc(more.map((r) => r.sym).join(', '))) + '</summary>' + more.map(card).join('') + '</details>';
+    }
     if ((d.deals || []).length) h += '<p class="ss-p ss-mut">' + W('הוצאו מהרשימה, כי הן מתנהגות כמו מניות בהליך רכישה (קפיצה חדה ואחריה נרות זעירים): ', 'Left out, they trade like takeover targets (a jump, then tiny candles): ') + ISO(esc(d.deals.join(', '))) + '</p>';
     if (d.missing.length) h += '<p class="ss-p ss-mut">' + W('לא נבדקו (היסטוריה קצרה או נתונים חסרים): ', 'Not checked (short history or no data): ') + ISO(esc(d.missing.join(', '))) + '</p>';
     h += '<details class="ss-how"><summary>📖 ' + W('איך קוראים', 'How to read') + '</summary><p class="ss-p">' +
@@ -106,11 +110,12 @@
     const s = document.createElement('script');
     s.src = 'https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js';
     s.async = true;
-    s.text = JSON.stringify({ autosize: true, symbol: sym, interval: 'D', timezone: 'America/New_York', theme: 'light', style: '1', locale: he() ? 'he_IL' : 'en', allow_symbol_change: false, hide_side_toolbar: true, hide_volume: false, support_host: 'https://www.tradingview.com' });
+    s.text = JSON.stringify({ autosize: true, symbol: sym, interval: 'D', timezone: 'America/New_York', theme: 'light', style: '1', locale: 'en', allow_symbol_change: false, hide_side_toolbar: true, hide_volume: false, support_host: 'https://www.tradingview.com' });
     c.appendChild(s);
     el.appendChild(c);
   }
 
+  const TOP = 8; // open cards; the rest of the watch list is folded under them
   let open = false, html = null;
   async function show(panel) {
     if (html === null) {

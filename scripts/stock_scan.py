@@ -23,7 +23,6 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "stockscan.json")
 NY = ZoneInfo("America/New_York")
 EXCH = {"NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NYQ": "NYSE", "ASE": "AMEX", "BTS": "CBOE"}
-MAX_WATCH = 8
 SECTORS = ("Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare",
            "Industrials", "Real Estate", "Technology", "Utilities")
 # order = order on the page
@@ -186,7 +185,7 @@ def evaluate(b, earnings_days=None, spy=None):
         "tests": t, "q": q, "when": when, "bars_n": k, "top": [d[top], round(high, 2)], "lps_no": lps_no if shake else None,
         "shakeout": [d[shake["i"]], round(shake["price"], 2), round(shake["ref"], 2)] if shake else None,
         "range": [rg["bars"], round(rg["width"], 1), round(rg["prev"], 1)] if rg else None, "off_high": round(off, 1),
-        "up_low": round((b["c"][last] / y_lo - 1) * 100), "close": round(b["c"][last], 2), "date": d[last], "entry": entry, "stop": stop,
+        "pull": round(down / up * 100) if up > 0 else None, "up_low": round((b["c"][last] / y_lo - 1) * 100), "close": round(b["c"][last], 2), "date": d[last], "entry": entry, "stop": stop,
     }
     if spy:
         out["rs"] = strength(b, spy)
@@ -250,9 +249,11 @@ def ask(*conds):
 
 
 def screen():
-    """The fixed Finviz conditions. The year change is asked loosely (15%) here and measured exactly from the candles in gagula1()."""
+    """The fixed Finviz conditions. The year change is measured exactly from the candles in gagula1(). Here it is
+    only asked loosely, to download fewer candles: Yahoo's own figure is sometimes just 0 (CARS)."""
     rows = ask(("gt", "intradayprice", 3), ("gt", "intradaymarketcap", 300_000_000), ("gt", "avgdailyvol3m", 100_000),
-               ("gt", "fiftytwowkpercentchange", 15))
+               ("gt", "fiftytwowkpercentchange", -1))
+    rows = {s: x for s, x in rows.items() if (x.get("fiftyTwoWeekChangePercent") or 0) > 15 or not x.get("fiftyTwoWeekChangePercent")}
     shells = ask(("eq", "industry", "Shell Companies"), ("gt", "intradaymarketcap", 300_000_000))   # "Stocks Only (ex-Shell Companies)"
     out = [x for s, x in rows.items() if s not in shells and x.get("quoteType") == "EQUITY" and x.get("exchange") in EXCH and "-P" not in s]
     print(f"yahoo screen: {len(rows)}, without shells and preferred shares: {len(out)}")
@@ -269,7 +270,8 @@ def sectors():
 
 
 def gagula1(x, b):
-    """Performance Year +30%, price above SMA50 and above SMA200, price over $3 — measured from the daily closes."""
+    """Performance Year +30%, price above SMA50 and above SMA200, price over $3 — measured from the daily closes.
+    Plain closes, not dividend-adjusted: checked 2026-12-22 against his 367 Finviz tickers, adjusting added 30 stocks Finviz does not show."""
     c, day = b["c"], dt.date.fromisoformat(b["d"][-1])
     ago = day.replace(year=day.year - 1, day=min(day.day, 28)) if day.month == 2 else day.replace(year=day.year - 1)
     old = [i for i, d in enumerate(b["d"]) if d <= ago.isoformat()]
@@ -298,7 +300,7 @@ def candles(symbols):
             if days and days[-1] == now.date().isoformat() and (now.hour, now.minute) < (16, 15):
                 f, days = f.iloc[:-1], days[:-1]  # the session is still open: an unfinished candle is not a candle
             if days:
-                out[sym] = {"d": days, **{a: [float(v) for v in f[c]] for a, c in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close"), ("v", "Volume"))}}
+                out[sym] = {"d": days,  **{a: [float(v) for v in f[c]] for a, c in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close"), ("v", "Volume"))}}
         time.sleep(2)
     return out
 
@@ -319,7 +321,19 @@ def report_date(x):
     return dt.datetime.fromtimestamp(min(t for t in ts if t >= time.time() - 86400), NY).date().isoformat()
 
 
+def fresh():
+    """The second cron of the day is only a retry: skip it when the first one already wrote a report."""
+    try:
+        with open(OUT, encoding="utf-8") as f:
+            return time.time() - json.load(f)["ts"] / 1000 < 5 * 3600
+    except (OSError, ValueError, KeyError):
+        return False
+
+
 def main():
+    if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and fresh():
+        print("a report was written less than 5 hours ago")
+        return
     quotes = screen()
     bars = candles([x["symbol"] for x in quotes] + ["SPY"])
     if len(quotes) < 50 or len(bars) < 0.95 * len(quotes):
@@ -339,6 +353,19 @@ def main():
     print("under a year of candles:", " ".join(sorted(young)))
     print("year change 25-40%:", " ".join(near))
     cand = [x for x in listed if situation_b(x)]
+    # EXPLAIN="MRK LYV": print why a stock is or is not in the report
+    by = {x["symbol"]: x for x in quotes}
+    ask_for = os.environ.get("EXPLAIN", "").split()
+    extra = candles([s for s in ask_for if s not in bars]) if ask_for else {}
+    for s in ask_for:
+        b = bars.get(s) or extra.get(s)
+        if not b:
+            print("EXPLAIN", s, "no candles")
+            continue
+        ok, year = gagula1({}, b)
+        r, a = evaluate(b, days_to_report(by[s]) if s in by else None, spy), b["c"]
+        print("EXPLAIN", s, "screen:", ok, "year", year and round(year, 1), "close", round(a[-1], 2), "sma50", round(st.mean(a[-50:]), 2), "sma200", round(st.mean(a[-200:]), 2),
+              "| failed:", r and [k for k in TESTS if r["tests"][k] is False], "|", r and {k: r[k] for k in ("shakeout", "top", "bars_n", "lps_no", "range", "off_high", "pull")}, "|", r and r["rs"])
     rows, fails, checked, missing, deals = [], {}, 0, [], []
     newest = max(b["d"][-1] for b in bars.values())
     for x in cand:
@@ -369,7 +396,7 @@ def main():
               "lps": bool(e and all(e["tests"][k] for k in ("bars", "smaller", "half", "narrow", "seller")))}
     doc = {"ts": int(time.time() * 1000), "date": newest, "source": "Yahoo Finance", "screened": len(listed), "cand": len(cand),
            "checked": checked, "missing": missing, "deals": deals, "fails": fails, "market": market,
-           "pass": [r for r in rows if r["grade"] == "pass"], "watch": watch[:MAX_WATCH], "watch_total": len(watch)}
+           "pass": [r for r in rows if r["grade"] == "pass"], "watch": watch, "watch_total": len(watch)}
     with open(OUT, "w", encoding="utf-8") as f:
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "deals", "fails", "market", "watch_total")})
