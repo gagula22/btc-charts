@@ -170,11 +170,11 @@ def grade(r):
 
 
 # ---------- Yahoo ----------
-def screen():
+def ask(*conds):
+    """All rows of one Yahoo screen (US listings on NASDAQ / NYSE / AMEX)."""
     import yfinance as yf
     from yfinance import EquityQuery as Q
-    q = Q("and", [Q("eq", ["region", "us"]), Q("is-in", ["exchange", *EXCH]), Q("gt", ["intradayprice", 3]),
-                  Q("gt", ["intradaymarketcap", 300_000_000]), Q("gt", ["avgdailyvol3m", 100_000]), Q("gt", ["fiftytwowkpercentchange", 30])])
+    q = Q("and", [Q("eq", ["region", "us"]), Q("is-in", ["exchange", *EXCH]), *[Q(op, list(v)) for op, *v in conds]])
     rows, total = {}, None
     while total is None or len(rows) < total:
         r = yf.screen(q, offset=len(rows), size=250, sortField="intradaymarketcap", sortAsc=False)
@@ -184,13 +184,29 @@ def screen():
             break
         rows.update({x["symbol"]: x for x in got})
         time.sleep(1)
-    print(f"yahoo screen: {len(rows)} of {total}")
-    return list(rows.values()), total
+    if len(rows) < 0.95 * total:
+        sys.exit(f"the screen returned {len(rows)} of {total} stocks; keeping the previous report")
+    return rows
 
 
-def above_averages(x):
-    p, a, z = x.get("regularMarketPrice"), x.get("fiftyDayAverage"), x.get("twoHundredDayAverage")
-    return x.get("quoteType") == "EQUITY" and x.get("exchange") in EXCH and bool(p and a and z) and p > a and p > z
+def screen():
+    """The fixed Finviz conditions. The year change is asked loosely (15%) here and measured exactly from the candles in gagula1()."""
+    rows = ask(("gt", "intradayprice", 3), ("gt", "intradaymarketcap", 300_000_000), ("gt", "avgdailyvol3m", 100_000),
+               ("gt", "fiftytwowkpercentchange", 15))
+    shells = ask(("eq", "industry", "Shell Companies"), ("gt", "intradaymarketcap", 300_000_000))   # "Stocks Only (ex-Shell Companies)"
+    out = [x for s, x in rows.items() if s not in shells and x.get("quoteType") == "EQUITY" and x.get("exchange") in EXCH and "-P" not in s]
+    print(f"yahoo screen: {len(rows)}, without shells and preferred shares: {len(out)}")
+    return out
+
+
+def gagula1(x, b):
+    """Performance Year +30%, price above SMA50 and above SMA200, price over $3 — measured from the daily closes."""
+    c, day = b["c"], dt.date.fromisoformat(b["d"][-1])
+    ago = day.replace(year=day.year - 1, day=min(day.day, 28)) if day.month == 2 else day.replace(year=day.year - 1)
+    old = [i for i, d in enumerate(b["d"]) if d <= ago.isoformat()]
+    year = (c[-1] / c[old[-1]] - 1) * 100 if old else None
+    ok = year is not None and year > 30 and c[-1] > 3 and c[-1] > st.mean(c[-50:]) and c[-1] > st.mean(c[-200:])
+    return ok, year
 
 
 def situation_b(x):
@@ -235,14 +251,20 @@ def report_date(x):
 
 
 def main():
-    quotes, total = screen()
-    if len(quotes) < 50 or len(quotes) < 0.95 * (total or 0):
-        sys.exit(f"the screen returned {len(quotes)} of {total} stocks; keeping the previous report")
-    listed = [x for x in quotes if above_averages(x)]
+    quotes = screen()
+    bars = candles([x["symbol"] for x in quotes] + ["SPY"])
+    if len(quotes) < 50 or len(bars) < 0.95 * len(quotes):
+        sys.exit(f"candles for {len(bars)} of {len(quotes)} stocks only; keeping the previous report")
+    listed, young = [], []
+    for x in quotes:
+        ok, year = gagula1(x, bars[x["symbol"]]) if x["symbol"] in bars else (False, None)
+        if ok:
+            listed.append(x)
+        elif year is None:
+            young.append(x["symbol"])
+    print("LIST", " ".join(sorted(x["symbol"] for x in listed)))
+    print("under a year of candles:", " ".join(sorted(young)))
     cand = [x for x in listed if situation_b(x)]
-    bars = candles([x["symbol"] for x in cand] + ["SPY"])
-    if len(bars) < 0.8 * len(cand):
-        sys.exit(f"candles for {len(bars)} of {len(cand)} stocks only; keeping the previous report")
     rows, fails, checked, missing, deals = [], {}, 0, [], []
     newest = max(b["d"][-1] for b in bars.values())
     for x in cand:

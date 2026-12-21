@@ -37,4 +37,8 @@ deal = {k: v[:] for k, v in build([]).items()}
 for i in range(300, len(deal["c"])):
     deal["o"][i], deal["h"][i], deal["l"][i], deal["c"][i] = 130, 130.4, 129.8, 130.1
 assert s.looks_like_deal(deal) and not s.looks_like_deal(build(GOOD))
+g = build(GOOD)
+ok, year = s.gagula1({}, g)
+assert year is not None and ok == (year > 30), (ok, year)
+assert s.gagula1({}, {k: v[-200:] for k, v in g.items()}) == (False, None)    # listed less than a year ago: no year change
 print("OK — stock scan")
