@@ -732,4 +732,5 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 
 
 ## ✅ "בוקר טוב, מניות חמות" (נבנה 21.12.2026)
-צילום יומי (~06:30) של לשונית אחת בגיליון Google של משה: `scripts/sheet_shot.py` + `morning-sheet.yml` → `data/morning/sheet.png|json` → פס בראש דף הבית (`assets/morning.js`). **דורש שהגיליון יהיה "כל מי שיש לו קישור יכול לצפות"** (GitHub לא מחובר ל-Google ולעולם לא מקליד סיסמה). אם `sheet.json` אומר `need-access` — משה צריך לשנות את השיתוף. לשונית ריקה = אין מניות חמות. קישור הגיליון מוסתר מאחורי כפתור.
+משה רק צופה בגיליון (לא הבעלים), לכן GitHub לא יכול לצלם אותו. הפתרון: סקריפט Google Apps Script בחשבון של משה (`tools/apps-script/morning-sheet.gs`, פרסום כ-Web app) שקורא את הלשונית (טקסט, צבעים, מיזוגים) ומחזיר JSON. כל בוקר (~06:30, `morning-sheet.yml`) `scripts/sheet_fetch.py` מביא אותו ל-`data/morning/sheet.json`, ו-`assets/morning.js` מצייר טבלה זהה בפס בראש דף הבית. קישור הגיליון מוסתר מאחורי כפתור. משה אישר להציג באתר הציבורי. לשונית ריקה = אין מניות חמות.
+**מצב:** הקוד באוויר. **חסר: כתובת ה-Web app** ש-משה צריך ליצור (פעם אחת) ולשלוח. לשים אותה ב-`data/morning/config.json` בשדה `url` (חייבת להתחיל ב-`https://script.google.com/`), ואז להריץ את ה-workflow ידנית ולבדוק `data/morning/sheet.json` (status ok).
