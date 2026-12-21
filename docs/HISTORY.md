@@ -172,3 +172,4 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 
 ### 2026-12-21 — "מניות אחרי סריקה" button in the morning strip
 - `scripts/stock_scan.py` + `.github/workflows/stock-scan.yml` (manual run only until Moshe approves a daily schedule and e-mail) rebuild his Finviz screen "gagula1" with Yahoo data, test every candidate against the Book 1 rules (shakeout, LPS, range, weekly/monthly, earnings) and write `data/stockscan.json` (results only, no raw candles). `assets/stockscan.js` / `.css`: button in the strip (made in `morning.js`) and the folded report; charts are TradingView's Advanced Chart widget. Finviz is blocked for Claude; TradingView and StockCharts terms do not allow automated chart capture, hence the widget. Test: `python3 tools/stock_scan_test.py`.
+- 2026-12-22 (stock scan): a date next to every test (`when` in `data/stockscan.json`), all report dates as DD.MM.YY.

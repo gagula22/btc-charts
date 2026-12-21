@@ -8,7 +8,7 @@
   const W = (a, b) => (he() ? a : b);
   const ISO = (x) => '<bdi dir="ltr">' + x + '</bdi>';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-  const day = (d) => { const p = d.split('-'); return ISO(p[2] + '.' + p[1] + '.' + p[0]); };
+  const day = (d) => { const p = d.split('-'); return ISO(p[2] + '.' + p[1] + '.' + p[0].slice(2)); };
   const usd = (x) => ISO('$' + Number(x).toFixed(2));
   // key: [passed, not passed] in Hebrew, then English
   const T = {
@@ -29,6 +29,16 @@
   const KEYS = Object.keys(T);
   const say = (k, ok) => T[k][(he() ? 0 : 2) + (ok ? 0 : 1)];
 
+  // the date next to each test; "as of" tests are a state on the closing day, not an event
+  const STATE = { stretch: 1, weekly: 1, monthly: 1 };
+  function when(r, k) {
+    const w = (r.when || {})[k];
+    if (!w) return '';
+    const pre = k === 'earn' ? W('דוח צפוי: ', 'expected: ') : STATE[k] ? W('נכון ל-', 'as of ') : '';
+    return '<span class="ss-when">' + pre + day(w[0]) + (w[1] && w[1] !== w[0] ? W(' עד ', ' to ') + day(w[1]) : '') + '</span>';
+  }
+  const item = (r, k, ok) => '<li' + (ok ? '' : ' class="bad"') + '><span>' + (ok ? '✓ ' : '✗ ') + say(k, ok) + '</span>' + when(r, k) + '</li>';
+
   function card(r) {
     const pass = r.grade === 'pass', t = r.tests;
     const bad = KEYS.filter((k) => t[k] === false), good = KEYS.filter((k) => t[k] === true);
@@ -37,7 +47,7 @@
     facts.push(W('שיא אחרון ב-', 'Last top ') + day(r.top[0]) + W(' במחיר ', ' at ') + usd(r.top[1]));
     facts.push(r.bars_n ? (r.bars_n === 1 ? W('נר נסיגה אחד מאז', 'one pullback candle since') : ISO(r.bars_n) + W(' נרות נסיגה מאז', ' pullback candles since')) : W('עדיין אין נסיגה', 'no pullback yet'));
     facts.push(ISO(r.off_high + '%') + W(' מתחת לשיא השנתי', ' below the 52-week high'));
-    const li = bad.map((k) => '<li class="bad">✗ ' + say(k, false) + '</li>').join('') +
+    const li = bad.map((k) => item(r, k, false)).join('') +
       (t.earn === null ? '<li class="unk">? ' + W('תאריך הדוח לא ידוע, צריך לבדוק', 'Earnings date unknown, check it') + '</li>' : '');
     const plan = pass ? '<p class="ss-p"><b>' + W('לפי הספר: ', 'By the book: ') + '</b>' + W('כניסה מעל הנר האחרון ב-', 'entry above the last candle ') + usd(r.entry) + W(', סטופ ב-', ', stop ') + usd(r.stop) +
       W(' (מרחק ', ' (distance ') + ISO(((r.entry - r.stop) / r.entry * 100).toFixed(1) + '%') + ').</p>' : '';
@@ -45,7 +55,7 @@
       (pass ? W('עומדת בכל המבחנים', 'Passes every test') : W('למעקב', 'Watch')) + '</span></div><p class="ss-p">' + facts.join(' · ') + '</p>' + plan +
       '<div class="ss-grid"><div class="ss-chart" data-tv="' + esc(r.tv) + '"></div><div>' +
       (li ? '<b>' + W('מה חסר', 'Missing') + '</b><ul class="ss-tests">' + li + '</ul>' : '') +
-      '<details' + (pass ? ' open' : '') + '><summary>' + W('מה עבר (', 'Passed (') + ISO(good.length) + ')</summary><ul class="ss-tests">' + good.map((k) => '<li>✓ ' + say(k, true) + '</li>').join('') + '</ul></details></div></div></article>';
+      '<details' + (pass ? ' open' : '') + '><summary>' + W('מה עבר (', 'Passed (') + ISO(good.length) + ')</summary><ul class="ss-tests">' + good.map((k) => item(r, k, true)).join('') + '</ul></details></div></div></article>';
   }
 
   function report(d) {
@@ -60,7 +70,7 @@
     h += '<details class="ss-how"><summary>📖 ' + W('איך קוראים', 'How to read') + '</summary><p class="ss-p">' +
       W('הסינון: שווי מעל 300 מיליון דולר, עלייה של יותר מ-30% בשנה, מחיר מעל 3 דולר ומעל ממוצעי 50 ו-200, נפח ממוצע מעל 100 אלף. אחר כך כל מניה נבדקת מול כללי הספר. "למעקב" = היה ניעור והקונים חזרו, אבל עד שלושה מבחנים עוד לא עברו. המבחנים הם קירוב אוטומטי, ולכן תמיד מסתכלים בגרף לפני החלטה.',
         'Screen: cap over $300M, up more than 30% in a year, price over $3 and above SMA50/200, average volume over 100K. Each stock is then checked against the course rules. "Watch" = shakeout and buyers are there, up to three tests still fail. The tests are an automatic approximation: always look at the chart.') + '</p></details>';
-    return h + '<p class="ss-p ss-mut">' + W('סריקה: Yahoo Finance, ', 'Scan: Yahoo Finance, ') + ISO(new Date(d.ts).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })) + W(' · גרפים: TradingView · לא ייעוץ השקעות.', ' · Charts: TradingView · Not investment advice.') + '</p>';
+    return h + '<p class="ss-p ss-mut">' + W('סריקה: Yahoo Finance, ', 'Scan: Yahoo Finance, ') + ISO(new Date(d.ts).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })) + W(' · גרפים: TradingView · לא ייעוץ השקעות.', ' · Charts: TradingView · Not investment advice.') + '</p>';
   }
 
   function chart(el) {

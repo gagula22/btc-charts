@@ -131,8 +131,19 @@ def evaluate(b, earnings_days=None):
         "monthly": m10 < mc[-1] < 2 * m10,
         "earn": None if earnings_days is None else not 0 <= earnings_days <= 7,
     }
+    # when each test happened: one date, or [from, to] for a test that looks at a stretch of candles (asked by Moshe 2026-12-22)
+    d = b["d"]
+    now, span = [d[last]], [d[top + 1], d[last]] if k else None
+    dip = [d[min(pull, key=lambda i: b["l"][i])]] if k else None
+    over = next((i for i in range(shake["i"] + 1, n) if b["h"][i] > shake["ref"]), None) if shake and shake["ref"] else None
+    big = [i for i in pull if sells(i)]
+    when = {
+        "shake": [d[shake["i"]]] if shake else None, "buyers": [d[over]] if over else None, "first": span[:1] if span else None,
+        "bars": span, "smaller": dip, "half": dip, "narrow": span, "seller": [d[big[0]]] if big else span,
+        "range": [d[seg[0]], d[top]], "stretch": now, "weekly": now, "monthly": now, "earn": None,
+    }
     return {
-        "tests": t, "bars_n": k, "top": [b["d"][top], round(high, 2)], "lps_no": lps_no if shake else None,
+        "tests": t, "when": when, "bars_n": k, "top": [b["d"][top], round(high, 2)], "lps_no": lps_no if shake else None,
         "shakeout": [b["d"][shake["i"]], round(shake["price"], 2), round(shake["broke"], 2)] if shake else None,
         "pull_pct": round(down / up * 100) if up > 0 else None, "width": round(width, 1),
         "close": round(b["c"][last], 2), "date": b["d"][last],
@@ -214,6 +225,15 @@ def days_to_report(x):
     return int((min(ahead) - now) // 86400) if ahead else None
 
 
+def report_date(x):
+    """Date (New York) of the next earnings report, as Yahoo lists it; often an estimate."""
+    n = days_to_report(x)
+    if n is None:
+        return None
+    ts = [x[k] for k in ("earningsTimestampStart", "earningsTimestamp", "earningsTimestampEnd") if x.get(k)]
+    return dt.datetime.fromtimestamp(min(t for t in ts if t >= time.time() - 86400), NY).date().isoformat()
+
+
 def main():
     quotes, total = screen()
     if len(quotes) < 50 or len(quotes) < 0.95 * (total or 0):
@@ -240,6 +260,7 @@ def main():
             fails[k] = fails.get(k, 0) + (r["tests"][k] is False)
         r.update(sym=sym, tv=EXCH[x["exchange"]] + ":" + sym.replace("-", "."), name=x.get("shortName") or sym, grade=grade(r),
                  off_high=round((1 - x["regularMarketPrice"] / x["fiftyTwoWeekHigh"]) * 100, 1), earn_days=days_to_report(x))
+        r["when"]["earn"] = [report_date(x)] if report_date(x) else None
         rows.append(r)
     rows.sort(key=lambda r: (sum(v is False for v in r["tests"].values()), r["off_high"]))
     watch = [r for r in rows if r["grade"] == "watch"]
@@ -255,7 +276,7 @@ def main():
         json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
     print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "deals", "fails", "market", "watch_total")})
     for r in doc["pass"] + watch:
-        print(r["grade"], r["sym"], r["shakeout"], r["top"], r["bars_n"], "missing:", [k for k in TESTS if r["tests"][k] is False], "earn", r["earn_days"])
+        print(r["grade"], r["sym"], r["shakeout"], r["top"], r["bars_n"], "missing:", [k for k in TESTS if r["tests"][k] is False], "earn", r["earn_days"], r["when"] if r["grade"] == "pass" else "")
     for r in doc["pass"]:  # a short tail in the run log, to look at each full pass by eye
         b = bars[r["sym"]]
         print(r["sym"], " ".join(f"{b['d'][i][5:]}:{b['o'][i]:.2f}/{b['h'][i]:.2f}/{b['l'][i]:.2f}/{b['c'][i]:.2f}" for i in range(len(b["c"]) - 30, len(b["c"]))))

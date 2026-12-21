@@ -24,6 +24,8 @@ GOOD = [(105.8, 106, 105.2, 105.4), (105.4, 105.7, 104.9, 105.1), (105.1, 105.4,
 r = s.evaluate(build(GOOD), 30)
 assert s.grade(r) == "pass", r
 assert r["shakeout"][1] < r["shakeout"][2] and r["bars_n"] == 3 and r["entry"] == 105.41 and r["stop"] == 104.69, r
+w, days = r["when"], build(GOOD)["d"]
+assert set(w) == set(s.TESTS) and w["bars"] == [days[-3], days[-1]] and w["half"] == [days[-1]] and w["shake"][0] < w["buyers"][0] < w["first"][0], w
 one = s.evaluate(build(GOOD[:1]), 30)
 assert one["tests"]["bars"] is False and s.grade(one) == "watch", one
 big = s.evaluate(build([(105.8, 106, 101, 101.2), GOOD[1]]), 30)
