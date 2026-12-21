@@ -1,0 +1,34 @@
+"""Offline test of scripts/stock_scan.py on synthetic candles: a textbook shakeout + LPS passes, broken variants do not."""
+import datetime as dt
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+import stock_scan as s  # noqa: E402
+
+
+def build(tail):
+    path = [50 + i * 0.16 for i in range(300)]                                # long, calm up trend to ~98
+    for a, z, n in ((98, 104, 8), (104, 96, 8), (96, 103, 8), (103, 93, 7), (93, 106, 9)):  # range, then a shakeout under 96
+        path += [a + (z - a) * (i + 1) / n for i in range(n)]
+    bars = [(p, p + .7, p - .7, p + .2) for p in path] + tail
+    d, days = dt.date(2025, 1, 1), []
+    while len(days) < len(bars):
+        if d.weekday() < 5:
+            days.append(d.isoformat())
+        d += dt.timedelta(1)
+    return {"d": days, **{k: [x[i] for x in bars] for i, k in enumerate("ohlc")}}
+
+
+GOOD = [(105.8, 106, 105.2, 105.4), (105.4, 105.7, 104.9, 105.1), (105.1, 105.4, 104.7, 105)]
+r = s.evaluate(build(GOOD), 30)
+assert s.grade(r) == "pass", r
+assert r["shakeout"][1] < r["shakeout"][2] and r["bars_n"] == 3 and r["entry"] == 105.41 and r["stop"] == 104.69, r
+one = s.evaluate(build(GOOD[:1]), 30)
+assert one["tests"]["bars"] is False and s.grade(one) == "watch", one
+big = s.evaluate(build([(105.8, 106, 101, 101.2), GOOD[1]]), 30)
+assert big["tests"]["seller"] is False, big
+assert s.grade(s.evaluate(build(GOOD), 3)) == "no"                             # a report within a week
+assert s.evaluate(build(GOOD))["tests"]["earn"] is None                       # unknown date is said, not guessed
+assert s.evaluate({k: v[:300] for k, v in build(GOOD).items()}, 30) is None   # a straight line has no swings: nothing to grade
+print("OK — stock scan")
