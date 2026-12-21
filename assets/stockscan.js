@@ -117,6 +117,8 @@
 
   const TOP = 8; // open cards; the rest of the watch list is folded under them
   let open = false, html = null;
+  // always on top of the opened panel, also when the report did not load (asked by Moshe 2026-12-22)
+  const own = () => '<p class="ss-p"><a class="mn-btn" href="https://finviz.com/" target="_blank" rel="noopener">' + W('לסינון מניות באופן עצמאי באתר ' + ISO('finviz.com'), 'Screen stocks yourself on finviz.com') + ' ↗</a></p>';
   async function show(panel) {
     if (html === null) {
       panel.innerHTML = '<p class="ss-p">' + W('טוען…', 'Loading…') + '</p>';
@@ -124,9 +126,9 @@
         const r = await fetch('data/stockscan.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' });
         if (!r.ok) throw new Error(r.status);
         html = report(await r.json());
-      } catch (_) { panel.innerHTML = '<p class="ss-p">' + W('הדוח לא נטען. נסה לרענן את הדף.', 'The report did not load. Try refreshing.') + '</p>'; return; }
+      } catch (_) { panel.innerHTML = own() + '<p class="ss-p">' + W('הדוח לא נטען. נסה לרענן את הדף.', 'The report did not load. Try refreshing.') + '</p>'; return; }
     }
-    panel.innerHTML = html;
+    panel.innerHTML = own() + html;
     const io = new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { io.unobserve(e.target); chart(e.target); } }), { rootMargin: '200px' });
     panel.querySelectorAll('.ss-chart').forEach((x) => io.observe(x));
   }
