@@ -26,8 +26,11 @@
     });
     const W0 = cols.reduce((a, b) => a + b, 0);
     let h = '<table class="mn-t" dir="ltr" style="width:' + W0 + 'px"><colgroup>' + cols.map((w) => (w ? '<col style="width:' + w + 'px">' : '')).join('') + '</colgroup>';
+    // last row that holds real content (checkbox-only template rows below it are cut, so the strip stays short)
+    let last = 0;
+    g.cells.forEach((line, r) => { if (line.some((c) => !c.cb && String(c.v || '').trim())) last = r; });
     g.cells.forEach((line, r) => {
-      if (!rows[r]) return;
+      if (!rows[r] || r > last) return;
       h += '<tr style="height:' + rows[r] + 'px">';
       line.forEach((c, j) => {
         if (!cols[j] || skip[r + ',' + j]) return;

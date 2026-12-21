@@ -167,3 +167,4 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 
 ### 2026-12-21 — "בוקר טוב, מניות חמות" strip
 - Moshe is only a VIEWER of the sheet ("Alchemists Watchlist new"), so a screenshot by GitHub is impossible (not signed in to Google). Solution: `tools/apps-script/morning-sheet.gs` (web app in HIS Google account, read-only) returns the tab as JSON; `scripts/sheet_fetch.py` + `.github/workflows/morning-sheet.yml` (crons 03:25 and 04:25 UTC = ~06:25 Israel) store it in `data/morning/sheet.json`; `assets/morning.js` draws the table (text, colors, merges, widths) in a strip at the top of index.html. Web-app URL goes in `data/morning/config.json`.
+- 2026-12-21 (late) — Morning strip live: Apps Script web app authorized (needs full `spreadsheets` scope; readonly fails on openById; doGet swallows errors so run `authorize()` in the editor to force consent). Real data status ok. morning.js trims trailing checkbox-only rows (v=4).
