@@ -1,4 +1,4 @@
-/* stockscan.js — button "מניות אחרי סריקה" + folded report in the strip "בוקר טוב, מניות חמות" (asked by Moshe 2026-12-21).
+/* stockscan.js — button "מניות אחרי סינון" + folded report in the strip "בוקר טוב, מניות חמות" (asked by Moshe 2026-12-21).
  * Report: data/stockscan.json from scripts/stock_scan.py. Charts: TradingView's free Advanced Chart widget (their live chart, embedded the
  * way they offer it, with their attribution line) — each is loaded only when the panel is open and the card is on screen.
  */
@@ -133,7 +133,7 @@
   function bind() {
     const btn = document.querySelector('#morning .mn-scan'), panel = document.getElementById('stockscan');
     if (!btn || !panel) return;
-    const paint = () => { btn.textContent = W('מניות אחרי סריקה', 'Stocks after scan') + (open ? ' ▲' : ' ▼'); btn.setAttribute('aria-expanded', open); panel.hidden = !open; };
+    const paint = () => { btn.textContent = W('מניות אחרי סינון', 'Stocks after screening') + (open ? ' ▲' : ' ▼'); btn.setAttribute('aria-expanded', open); panel.hidden = !open; };
     btn.onclick = () => { open = !open; paint(); if (open) show(panel); };
     paint();
     if (open) show(panel);

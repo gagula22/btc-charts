@@ -1,4 +1,4 @@
-"""stock_scan.py — "מניות אחרי סריקה" on the home page (asked by Moshe 2026-12-21).
+"""stock_scan.py — "מניות אחרי סינון" on the home page (asked by Moshe 2026-12-21).
 
 1. Screen: the conditions of Moshe's Finviz screen "gagula1" (US stocks, market cap > $300M, 52-week change > 30%, price > $3 and above
    SMA50 and SMA200, average volume > 100K). Data: Yahoo Finance through yfinance (one small run per scan).

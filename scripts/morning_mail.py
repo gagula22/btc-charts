@@ -2,7 +2,7 @@
 
 `shot`: draws the home page strip opened, with Chromium, into data/morning/mail.png (the same table the site shows).
 `send`: opens a GitHub issue that mentions the owner (GitHub e-mails it, like the other site mails): the picture plus the sheet link,
-or "אין עדכון היום" plus the link. Run by .github/workflows/morning-sheet.yml after scripts/sheet_fetch.py. TEST_MAIL=true marks a
+or "אין עדכון היום" plus the link. Under it: the "מניות אחרי סינון" report (scripts/stock_mail.py). Run by .github/workflows/morning-sheet.yml after scripts/sheet_fetch.py. TEST_MAIL=true marks a
 test and does not count as today's e-mail. Issues are left open (closing sends a second e-mail).
 """
 import datetime as dt
@@ -15,6 +15,8 @@ import sys
 import threading
 import urllib.request
 from zoneinfo import ZoneInfo
+
+import stock_mail
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "data", "morning", "sheet.json")
@@ -64,7 +66,7 @@ def message(doc, image_url, test):
         body = ["## אין עדכון היום"]
     else:
         body = [f"![טבלת המניות]({image_url})"]
-    body += ["", f"[פתח את הגיליון]({SHEET}) · [לאתר]({SITE}#morning)", "", "_לא ייעוץ השקעות._"]
+    body += ["", f"[פתח את הגיליון]({SHEET}) · [לאתר]({SITE}#morning)", *stock_mail.lines(), "", "_לא ייעוץ השקעות._"]
     return title, "\n".join(body)
 
 

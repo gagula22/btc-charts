@@ -38,4 +38,16 @@ assert sf.report(doc, ms(23, 6)) is True and doc["fresh"] is True and doc["count
 assert "אין עדכון היום" in morning_mail.message({"fresh": False}, "u", False)[1]
 assert "![" in morning_mail.message({"fresh": True}, "u", False)[1]
 assert "אין מניות" in morning_mail.message({"empty": True}, "u", False)[1]
+import stock_mail  # noqa: E402
+import stock_scan  # noqa: E402
+
+row = {"sym": "AAA", "tv": "NYSE:AAA", "sector": "Energy", "rs": {"say": "strong"}, "entry": 10.0, "stop": 9.0, "score": 5, "tests": {"bars": False, "half": True}}
+rep = {"ts": 1_000_000, "date": "2026-12-21", "pass": [], "watch": [row]}
+txt = "\n".join(stock_mail.section(rep, dt.datetime.fromtimestamp(2000, dt.timezone.utc)))
+assert "21.12.26" in txt and "אין היום מניה" in txt and "אורך הנסיגה" in txt and "אין דוח חדש" not in txt
+rep["pass"] = [row]
+txt = "\n".join(stock_mail.section(rep, dt.datetime.fromtimestamp(200_000, dt.timezone.utc)))
+assert "| 10.00 | 9.00 | 13.00 | 10.50 |" in txt and "אין דוח חדש" in txt
+assert set(stock_mail.MISS) == set(stock_scan.TESTS)
+assert "מניות אחרי סינון" in morning_mail.message({"fresh": False}, "u", False)[1]  # sent also when the sheet has no update
 print("OK — sheet")
