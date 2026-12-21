@@ -17,6 +17,7 @@
    "HqfuQ7TZhDM",
    "K5maYvK9XKY",
    "L9k8o2hECjw",
+   "M8SuPxnk5Cw",
    "N9aNyK85_mA",
    "No0vAtraNq0",
    "Q8Gg5Jz10H4",
@@ -29,6 +30,7 @@
    "T5fPX-aqkjc",
    "Ynh26rnrkGQ",
    "ZOhxuPP4Hk0",
+   "__wW99J2KYE",
    "_ceE_4LS4cQ",
    "aILbj3WupEo",
    "eJ3ujlVlI4w",
@@ -91,16 +93,6 @@
   ]
  },
  "done": {
-  "wts_fE_rfDU": {
-   "id": "wts_fE_rfDU",
-   "title": "Bitcoin Dynamic DCA",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-07T11:30:12+00:00",
-   "title_he": "ביטקוין: אסטרטגיית Dynamic DCA מבוססת סיכון - המדריך המלא של בנימין קוואן",
-   "one_line": "בנימין קוואן מציג את שיטת ה-Dynamic DCA שלו, המשתמשת במדדי סיכון מתמטיים כדי לקבוע מתי לקנות באגרסיביות ומתי לממש רווחים ב-BTC.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-08T03:59:43+00:00"
-  },
   "ZOhxuPP4Hk0": {
    "id": "ZOhxuPP4Hk0",
    "title": "Benjamin Cowen: Investing Through the Cycles Keynote - ITC Conference 2026",
@@ -390,6 +382,16 @@
    "one_line": "ניתוח היסטורי מקיף של תבנית שבירת השפל ב-S&P 500, ההבדל בין 5 המפולות ל-7 אזהרות השווא, והקריטריונים להכרעה בראלי הנוכחי.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-20T19:01:13+00:00"
+  },
+  "M8SuPxnk5Cw": {
+   "id": "M8SuPxnk5Cw",
+   "title": "DXY Faces Resistance",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-21T03:31:36+00:00",
+   "title_he": "מדד הדולר (DXY) פוגש התנגדות קריטית ברמת 106–107: ניתוח מאקרו, השוואה ל-2018 והשלכות על שוק הקריפטו",
+   "one_line": "בנג'מין קאוון מנתח את הגעתו של מדד הדולר (DXY) ליעד ההתנגדות 106–107, מסביר את המנועים הכלכליים מאחורי הזינוק, ומשווה את תנאי המאקרו הנוכחיים למחזורי 2018 ו-2015 תוך בחינת השפעתם הישירה על הביטקוין.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-21T06:24:24+00:00"
   }
  }
 }
