@@ -3,6 +3,7 @@
   "UCRvqjQPSeaWn-uEx-w0XOIg": [
    "-3PlpRFHHnY",
    "172gvF8F7Yo",
+   "2PoKzD_fWJQ",
    "2dQr6DTwdho",
    "3dueKjG3bXo",
    "5-kLRt4sy80",
@@ -33,6 +34,7 @@
    "__wW99J2KYE",
    "_ceE_4LS4cQ",
    "aILbj3WupEo",
+   "ccId9oMarBU",
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
    "jAnTd9nBcsU",
@@ -68,6 +70,7 @@
    "O5c5Th0zuYo",
    "OX6b6tWuBz0",
    "PD0XPtlxdNY",
+   "TNLTIIvmBBQ",
    "Tu_lWjygpcM",
    "cYI_n-JhOos",
    "enbXfUiDDyA",
@@ -93,16 +96,6 @@
   ]
  },
  "done": {
-  "ZOhxuPP4Hk0": {
-   "id": "ZOhxuPP4Hk0",
-   "title": "Benjamin Cowen: Investing Through the Cycles Keynote - ITC Conference 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-07T17:46:23+00:00",
-   "title_he": "השקעה דרך המחזורים: הרצאת המפתח של בנג'מין קוואן - ועידת ITC 2026",
-   "one_line": "ניתוח מעמיק של מצב השוק בסוף 2026, המסביר מדוע BTC נסחר ב-50% מתחת לשיאו למרות שיאי כל הזמנים בנזילות ובמניות, תוך התמקדות במחזוריות הכלכלית ובכוחות המאקרו.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-08T06:33:08+00:00"
-  },
   "hxWHVkGOnIo": {
    "id": "hxWHVkGOnIo",
    "title": "Is Bitcoin Still Following the Four-Year Cycle? ITC Conference 2026",
@@ -392,6 +385,16 @@
    "one_line": "בנג'מין קאוון מנתח את הגעתו של מדד הדולר (DXY) ליעד ההתנגדות 106–107, מסביר את המנועים הכלכליים מאחורי הזינוק, ומשווה את תנאי המאקרו הנוכחיים למחזורי 2018 ו-2015 תוך בחינת השפעתם הישירה על הביטקוין.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-21T06:24:24+00:00"
+  },
+  "2PoKzD_fWJQ": {
+   "id": "2PoKzD_fWJQ",
+   "title": "Bitcoin: The Capitulation Process",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-21T20:41:42+00:00",
+   "title_he": "ביטקוין: תהליך הכניעה (Capitulation Process) והדרך לתחתית המחזור",
+   "one_line": "בנג'מין קוואן מנתח את תהליך הכניעה בביטקוין, נפחי המסחר השבועיים, הקורלציה למדד S&P 500 ומדדי On-chain המצביעים על חולשה שעלולה להימשך עד אביב 2027.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-21T23:20:34+00:00"
   }
  }
 }
