@@ -29,8 +29,27 @@
     // last row that holds real content (checkbox-only template rows below it are cut, so the strip stays short)
     let last = 0;
     g.cells.forEach((line, r) => { if (line.some((c) => !c.cb && String(c.v || '').trim())) last = r; });
+    // +3 rows of air under the table (Moshe 2026-12-21); the message rows above the list are spread wide and centred, as in the sheet
+    const first = g.cells.findIndex((line) => line.some((c) => c.cb));
+    const has = (c) => c && !c.cb && String(c.v || '').trim();
+    for (let r = 1; r < first; r++) {
+      const at = g.cells[r].map((c, j) => (has(c) ? j : -1)).filter((j) => j >= 0);
+      if (at.length !== 1 || span[r + ',' + at[0]] || String(g.cells[r][at[0]].v).length < 8) continue;
+      let a = at[0], b = at[0], w = cols[a];
+      while (w < 560) {
+        const l = a > 0 && !skip[r + ',' + (a - 1)], rt = b < cols.length - 1 && !skip[r + ',' + (b + 1)];
+        if (!l && !rt) break;
+        if (l) w += cols[--a];
+        if (rt) w += cols[++b];
+      }
+      while (a < at[0] && !cols[a]) a++;
+      const msg = Object.assign({}, g.cells[r][at[0]], { h: 'CENTER' });
+      span[r + ',' + a] = [1, cols.slice(a, b + 1).filter(Boolean).length];
+      for (let j = a + 1; j <= b; j++) skip[r + ',' + j] = 1;
+      g.cells[r][a] = msg;
+    }
     g.cells.forEach((line, r) => {
-      if (!rows[r] || r > last) return;
+      if (!rows[r] || r > last + 3) return;
       h += '<tr style="height:' + rows[r] + 'px">';
       line.forEach((c, j) => {
         if (!cols[j] || skip[r + ',' + j]) return;
@@ -48,25 +67,41 @@
 
   function fit() {
     const wrap = box.querySelector('.mn-scale'), t = box.querySelector('.mn-t');
-    if (!wrap || !t) return;
+    if (!wrap || !t || !wrap.clientWidth) return;
     const k = Math.min(1, wrap.clientWidth / t.offsetWidth);
     t.style.transform = 'scale(' + k + ')';
     t.style.transformOrigin = 'top left';
     wrap.style.height = Math.ceil(t.offsetHeight * k) + 'px';
   }
 
+  // the line that is visible while the strip is folded
+  function state(d) {
+    if (d.status !== 'ok') return W('העדכון האחרון מהגיליון לא הצליח. מוצג העותק הקודם.', 'The last update failed; showing the previous copy.');
+    const when = d.upd_ts ? W(' · עדכון אחרון ב-', ' · last update ') + fmt(d.upd_ts) : '';
+    if (d.empty) return W('אין מניות חמות היום', 'No hot stocks today') + when;
+    if (d.fresh === false) return W('אין עדכון היום', 'No update today') + when;
+    return W('יש עדכון', 'Updated') + (d.count ? ' · ' + ISO(d.count) + W(' מניות ברשימה', ' stocks listed') : '') + when;
+  }
+
+  let open = false; // folded by default (Moshe 2026-12-21)
+
   async function draw() {
     let d = null;
     try { const r = await fetch('data/morning/sheet.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }); if (r.ok) d = await r.json(); } catch (_) { d = null; }
-    let body;
+    let line, body = '';
     if (!d || !d.grid) {
-      body = '<p class="mn-note">' + W(d && d.status === 'error' ? 'הקריאה מהגיליון נכשלה. נסה שוב מחר בבוקר.' : 'עדיין לא מחובר: מחכה להפעלת הסקריפט בחשבון Google. אחרי החיבור הטבלה תופיע כאן כל בוקר בסביבות ' + ISO('06:30') + '.', 'Not connected yet.') + '</p>';
+      line = W(d && d.status === 'error' ? 'הקריאה מהגיליון נכשלה. ניסיון נוסף מחר בבוקר.' : 'עדיין לא מחובר לגיליון.', 'Not connected yet.');
     } else {
-      const warn = d.status !== 'ok' ? '<p class="mn-warn">' + W('העדכון של היום לא הצליח. מוצג העדכון האחרון.', 'Today\'s update failed; showing the last one.') + '</p>' : '';
-      body = warn + '<div class="mn-scale">' + table(d.grid).html + '</div><p class="mn-note">' + W('עודכן ב-', 'Updated ') + fmt(d.ts) + (d.changed_ts ? W(' · התוכן השתנה לאחרונה ב-', ' · content last changed ') + fmt(d.changed_ts) : '') + '</p>';
+      line = state(d);
+      body = '<div class="mn-body"' + (open ? '' : ' hidden') + '><div class="mn-scale">' + table(d.grid).html + '</div><p class="mn-note">' + W('נקרא מהגיליון ב-', 'Read from the sheet ') + fmt(d.ts) + '</p></div>';
     }
-    box.innerHTML = '<div class="mn-head"><h2>☀️ ' + W('בוקר טוב, מניות חמות', 'Good morning, hot stocks') + '</h2><a class="mn-btn" href="' + SHEET + '" target="_blank" rel="noopener">' + W('פתח את הגיליון', 'Open the sheet') + '</a></div>' + body;
-    fit();
+    const toggle = body ? '<button type="button" class="mn-btn mn-toggle" aria-expanded="' + open + '" style="cursor:pointer;font-family:inherit"></button> ' : '';
+    box.innerHTML = '<div class="mn-head"><h2>☀️ ' + W('בוקר טוב, מניות חמות', 'Good morning, hot stocks') + '</h2><span>' + toggle + '<a class="mn-btn" href="' + SHEET + '" target="_blank" rel="noopener">' + W('פתח את הגיליון', 'Open the sheet') + '</a></span></div><p class="mn-note mn-state">' + line + '</p>' + body;
+    const btn = box.querySelector('.mn-toggle'), panel = box.querySelector('.mn-body');
+    if (!btn) return;
+    const paint = () => { btn.textContent = open ? W('כיווץ ▲', 'Collapse ▲') : W('הרחבה ▼', 'Expand ▼'); btn.setAttribute('aria-expanded', open); panel.hidden = !open; fit(); };
+    btn.addEventListener('click', () => { open = !open; paint(); });
+    paint();
   }
   window.addEventListener('resize', fit);
   draw();

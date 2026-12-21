@@ -38,6 +38,7 @@
 | `assets/snapshot.js` / `liqheat.js` | `node tools/snapshot-smoketest.js` → חייב להסתיים ב-`OK — engine ran without errors` |
 | `scripts/analyst.py` / `track_record.py` / `alerts_run.py` | `python3 tools/track_record_test.py` → `OK — track record`, ו-`python3 -m pyflakes scripts/*.py` |
 | `scripts/paper_bot.py` / `intraday_wy.py` / `paper_intraday.py` / `paper_chart.py` / `paper_watchdog.py` / `paper.js` | `python3 tools/paper_bot_test.py` → `OK — paper bot`, ו-`python3 -m pyflakes scripts/*.py`; צילום מסך של `paper.html` (שרת מקומי + נתוני דמה בעותק זמני, לא לשמור נתוני דמה במאגר) |
+| `sheet_fetch.py` / `morning_mail.py` / `morning.js` | `python3 tools/sheet_test.py` → `OK — sheet`, `pyflakes`, צילום מסך מקופל ופתוח |
 | `flow.html` / `flow.js` / `footprint.js` | בדיקות Playwright ב-`tools/flow-tests/` (README שם) |
 | גרפים או דפי האתר | `python3 scripts/site_check.py BTC` (או ה-workflow `site-check.yml`) |
 | כל HTML/CSS/JS שנטען בדף | להקפיץ `?v=N` בכל קובצי ה-HTML שטוענים אותו |

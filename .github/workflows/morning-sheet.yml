@@ -8,13 +8,20 @@ on:
   schedule:
     - cron: "25 3 * * *"
     - cron: "25 4 * * *"
+    - cron: "55 4 * * *"   # retry, in case the read or the e-mail failed
   workflow_dispatch:
+    inputs:
+      test_mail:
+        description: "send a test e-mail now"
+        type: boolean
+        default: false
   push:
     branches: [main]
-    paths: ["scripts/sheet_fetch.py", ".github/workflows/morning-sheet.yml", "data/morning/config.json"]
+    paths: ["scripts/sheet_fetch.py", "scripts/morning_mail.py", ".github/workflows/morning-sheet.yml", "data/morning/config.json"]
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: morning-sheet
@@ -30,7 +37,13 @@ jobs:
         with:
           python-version: "3.12"
       - name: Fetch the sheet tab
+        id: fetch
         run: python scripts/sheet_fetch.py
+      - name: Picture of the table for the e-mail
+        if: steps.fetch.outputs.due == '1' || inputs.test_mail
+        run: |
+          pip install playwright pillow && python -m playwright install --with-deps chromium
+          python scripts/morning_mail.py shot
       - name: Commit
         run: |
           git config user.name "github-actions[bot]"
@@ -38,5 +51,17 @@ jobs:
           git add data/morning
           git diff --cached --quiet && exit 0
           git commit -m "Morning sheet copy" -q
+          for i in 1 2 3 4; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
+          exit 1
+      - name: E-mail
+        if: steps.fetch.outputs.due == '1' || inputs.test_mail
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TEST_MAIL: ${{ inputs.test_mail }}
+        run: |
+          python scripts/morning_mail.py send
+          git add data/morning
+          git diff --cached --quiet && exit 0
+          git commit -m "Morning e-mail sent" -q
           for i in 1 2 3 4; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
           exit 1

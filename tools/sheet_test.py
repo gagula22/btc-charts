@@ -1,0 +1,41 @@
+"""Tests of the morning strip logic: python3 tools/sheet_test.py -> "OK — sheet"."""
+import copy
+import datetime as dt
+import os
+import sys
+from zoneinfo import ZoneInfo
+
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts"))
+import morning_mail  # noqa: E402
+import sheet_fetch as sf  # noqa: E402
+
+
+def cell(v="", cb=0):
+    return {"v": v, "cb": cb}
+
+
+def ms(day, hour):
+    return int(dt.datetime(2026, 12, day, hour, 30, tzinfo=ZoneInfo("Asia/Jerusalem")).timestamp() * 1000)
+
+
+head = [cell(""), cell(""), cell("Symbol"), cell("% Change"), cell("Time Added")]
+grid = {"cells": [head, [cell(), cell(), cell("21/12/2026"), cell(), cell()], [cell(), cell(), cell("הודעה"), cell(), cell()],
+                  [cell("FALSE", 1), cell("L"), cell("MRK"), cell("0.04%"), cell("21/12/26 20:25")]]}
+doc = {"grid": grid}
+assert sf.report(doc, ms(21, 23)) is False and doc["count"] == 1 and "fresh" not in doc  # night run: baseline only
+g2 = copy.deepcopy(grid)
+g2["cells"][3][3] = cell("3.00%")
+g2["cells"][1][2] = cell("22/12/2026")
+doc["grid"] = g2
+assert sf.report(doc, ms(22, 6)) is True and doc["fresh"] is False  # prices and dates are not an update
+assert sf.report(doc, ms(22, 7)) is True  # not mailed yet: retry
+doc["mailed_day"] = doc["rep_day"]
+assert sf.report(doc, ms(22, 8)) is False
+g3 = copy.deepcopy(g2)
+g3["cells"].append([cell("FALSE", 1), cell("S"), cell("META"), cell(), cell("22/12/26 20:00")])
+doc["grid"] = g3
+assert sf.report(doc, ms(23, 6)) is True and doc["fresh"] is True and doc["count"] == 2
+assert "אין עדכון היום" in morning_mail.message({"fresh": False}, "u", False)[1]
+assert "![" in morning_mail.message({"fresh": True}, "u", False)[1]
+assert "אין מניות" in morning_mail.message({"empty": True}, "u", False)[1]
+print("OK — sheet")
