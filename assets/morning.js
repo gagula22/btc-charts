@@ -96,7 +96,8 @@
       body = '<div class="mn-body"' + (open ? '' : ' hidden') + '><div class="mn-scale">' + table(d.grid).html + '</div><p class="mn-note">' + W('נקרא מהגיליון ב-', 'Read from the sheet ') + fmt(d.ts) + '</p></div>';
     }
     const toggle = body ? '<button type="button" class="mn-btn mn-toggle" aria-expanded="' + open + '" style="cursor:pointer;font-family:inherit"></button> ' : '';
-    box.innerHTML = '<div class="mn-head"><h2>☀️ ' + W('בוקר טוב, מניות חמות', 'Good morning, hot stocks') + '</h2><span>' + toggle + '<a class="mn-btn" href="' + SHEET + '" target="_blank" rel="noopener">' + W('פתח את הגיליון', 'Open the sheet') + '</a></span></div><p class="mn-note mn-state">' + line + '</p>' + body;
+    box.innerHTML = '<div class="mn-head"><h2>☀️ ' + W('בוקר טוב, מניות חמות', 'Good morning, hot stocks') + '</h2><span><button type="button" class="mn-btn mn-scan" aria-expanded="false" aria-controls="stockscan" style="cursor:pointer;font-family:inherit"></button> ' + toggle + '<a class="mn-btn" href="' + SHEET + '" target="_blank" rel="noopener">' + W('פתח את הגיליון', 'Open the sheet') + '</a></span></div><p class="mn-note mn-state">' + line + '</p>' + body + '<div id="stockscan" hidden></div>';
+    document.dispatchEvent(new Event('morning:drawn')); // assets/stockscan.js fills the "stocks after scan" button and panel
     const btn = box.querySelector('.mn-toggle'), panel = box.querySelector('.mn-body');
     if (!btn) return;
     const paint = () => { btn.textContent = open ? W('כיווץ ▲', 'Collapse ▲') : W('הרחבה ▼', 'Expand ▼'); btn.setAttribute('aria-expanded', open); panel.hidden = !open; fit(); };
