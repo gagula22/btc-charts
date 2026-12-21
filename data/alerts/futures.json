@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1797822979581,
+ "at": 1797826524870,
  "prem": {
-  "lastFundingRate": "0.0000377"
+  "lastFundingRate": "0.0000258"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797717600000,
-   "sumOpenInterestValue": 3496957953.415628
-  },
-  {
    "timestamp": 1797721200000,
    "sumOpenInterestValue": 3492821367.8493
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1797822000000,
-   "sumOpenInterestValue": 3285064136.12662
+   "sumOpenInterestValue": 3315729198.170786
+  },
+  {
+   "timestamp": 1797825600000,
+   "sumOpenInterestValue": 3318638543.80304
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1796961600000,
-   "sumOpenInterestValue": 3266466134.540752
-  },
   {
    "timestamp": 1796976000000,
    "sumOpenInterestValue": 3373036508.59761
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1797811200000,
-   "sumOpenInterestValue": 3324302209.06224
+   "sumOpenInterestValue": 3315729198.170786
+  },
+  {
+   "timestamp": 1797825600000,
+   "sumOpenInterestValue": 3318638543.80304
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1797739200000,
-   "longShortRatio": 1.3885821016728925,
-   "longAccount": 0.5813415836534864
-  },
   {
    "timestamp": 1797742800000,
    "longShortRatio": 1.3886469924205773,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1797822000000,
-   "longShortRatio": 1.552808010448411,
-   "longAccount": 0.6082744977659539
+   "longShortRatio": 1.5824204486176316,
+   "longAccount": 0.6127663872336127
+  },
+  {
+   "timestamp": 1797825600000,
+   "longShortRatio": 1.5797013370376802,
+   "longAccount": 0.6123582270386699
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797739200000,
-   "buySellRatio": 0.7866638389233431
-  },
   {
    "timestamp": 1797742800000,
    "buySellRatio": 1.0987855660784167
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1797822000000,
-   "buySellRatio": 2.3492903229814823
+   "buySellRatio": 1.1872492781594306
+  },
+  {
+   "timestamp": 1797825600000,
+   "buySellRatio": 1.9754717732832232
   }
  ]
 }
