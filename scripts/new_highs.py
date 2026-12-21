@@ -163,6 +163,10 @@ def main():
                 events.append({"id": eid, "sym": r["sym"], "name": r["name"], "crit": cr, "day": today, "t": t,
                                "price": r["price"], "old": r["old"].get(cr), "rvol": r["rvol"]})
     # Wyckoff check after the close: did the day's close hold above the old high?
+    # (a coin that has since dropped out of the top 100 still gets its candles, 2026-12-21: EGLD's 20.12 event stayed open)
+    need = {e["sym"] for e in events if e["day"] < today and not e.get("close_state") and e.get("old") and e["sym"] not in ks}
+    for sym in need:
+        ks[sym] = klines(sym)
     for e in events:
         if e["day"] >= today or e.get("close_state") or not e.get("old"):
             continue

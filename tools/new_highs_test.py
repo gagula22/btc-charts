@@ -60,4 +60,10 @@ o["events"].append({"id": "CCC|1M|" + y, "sym": "CCC", "name": "Ccc", "crit": "1
 json.dump(o, open(nh.OUT, "w")); nh.main()
 e = next(x for x in json.load(open(nh.OUT))["events"] if x["id"] == "CCC|1M|" + y)
 assert e["close_state"] == "failed" and e["close"] == 99.0, e
+# a coin no longer in the universe still gets its close check
+o = json.load(open(nh.OUT))
+o["events"].append({"id": "EEE|1M|" + y, "sym": "EEE", "name": "Eee", "crit": "1M", "day": y, "t": 1, "price": 101, "old": 98.5, "rvol": 1})
+json.dump(o, open(nh.OUT, "w")); K["EEE"] = series(399, 100, 99, 98); nh.main()
+e = next(x for x in json.load(open(nh.OUT))["events"] if x["id"] == "EEE|1M|" + y)
+assert e["close_state"] == "held" and e["close"] == 99.0, e
 print("OK — new highs")
