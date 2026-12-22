@@ -16,8 +16,9 @@
     ['High', 'גבוה', 'המחיר הגבוה ביותר באותו יום מסחר. זה הגבוה היומי, לא השנתי.', 'Highest price of the session (not of the year).'],
     ['Low', 'נמוך', 'המחיר הנמוך ביותר באותו יום מסחר. זה הנמוך היומי, לא השנתי.', 'Lowest price of the session (not of the year).'],
     ['Prev', 'סגירה קודמת', 'מחיר הסגירה של יום המסחר הקודם. ממנו מחשבים את השינוי.', 'Previous close; the change is measured from it.'],
+    ['52W', 'מול השיא השנתי', 'איפה הסגירה האחרונה נמצאת ביחס למחיר הגבוה ביותר בשנה שלפניה. מינוס: כמה אחוזים מתחת לשיא. פלוס: המניה פרצה את השיא, ובכמה אחוזים היא מעליו. מתעדכן פעם ביום, אחרי הסגירה.', 'The last close against the highest price of the year before it. Minus: percent below that high. Plus: it broke out, percent above. Updated once a day.'],
   ];
-  // order of the list: label, then compare; r[3], r[4], r[5] = the stock's place in the sector by day change, year change, distance from the high
+  // order of the list: label, then compare; r[3], r[4], r[5] = the stock's place in the sector by day change, year change, distance from the high; r[6] = percent from the high
   const ORDER = {
     cap: ['שווי שוק: מהגדולה לקטנה', 'Market value: biggest first', null],
     up: ['העולות ביותר ביום האחרון, באחוזים', 'Top gainers, last session (%)', (a, b) => a[3] - b[3]],
@@ -28,6 +29,7 @@
   };
   const ISO = (x) => '<bdi dir="ltr">' + x + '</bdi>', esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const pc = (x) => '<span class="' + (x > 0 ? 'g' : x < 0 ? 'r' : '') + '">' + ISO((x > 0 ? '+' : '') + x.toFixed(1) + '%') + '</span>';
+  const vs = (r) => (r[6] == null ? '—' : (r[6] > 0 ? '+' : r[6] < 0 ? '−' : '') + Math.abs(r[6]).toFixed(1) + '%');
   const label = (s) => W(HE[s] || s, s), tv = (r) => r[1] + ':' + r[0].replace('-', '.');
   let D = null, STAR = new Set(), per = 2, open = null, page = 0, only = false, order = 'cap', sym = null, q = '', timer = 0;
 
@@ -66,8 +68,10 @@
       (q ? '' : '<label class="sx-order">' + W('סדר: ', 'Order: ') + '<select id="sx-order">' + Object.keys(ORDER).map((k) => '<option value="' + k + '"' + (k === order ? ' selected' : '') + '>' + W(ORDER[k][0], ORDER[k][1]) + '</option>').join('') + '</select></label>') +
       (stars ? '<label><input type="checkbox" id="sx-only"' + (only ? ' checked' : '') + '> ' + W('רק ⭐ מניות אחרי סינון (', 'Only ⭐ stocks after screening (') + ISO(stars) + ')</label>' : '') + '<button type="button" class="sx-x">' + W('סגירה', 'Close') + ' ✕</button></div>' +
       (now.length ? '<div class="sx-pick"><b>' + W('פתיחת גרף כאן בעמוד:', 'Open a chart here:') + '</b> ' + now.map((r) => '<button type="button" data-y="' + esc(r[0]) + '" title="' + esc(r[2]) + '" aria-expanded="false">' + ISO(esc(r[0])) + (STAR.has(r[0]) ? ' ⭐' : '') + '</button>').join('') + '</div><div class="sx-here"></div>' +
-        '<div class="sx-help">' + W('מה אומרת כל עמודה:', 'What each column means:') + ' ' + HELP.map((c, i) => '<button type="button" data-h="' + i + '">' + (he() ? c[1] + ' ' + ISO('(' + c[0] + ')') : c[0]) + '</button>').join('') + '</div>' +
-        '<div class="sx-quotes" style="height:' + (now.length * 36 + 84) + 'px"></div>' : '<p class="sx-pick">' + W('לא נמצאה מניה כזאת ברשימה.', 'No such stock in the list.') + '</p>') +
+        '<div class="sx-help">' + W('מה אומרת כל עמודה:', 'What each column means:') + ' <span class="sx-small">' + W('(בסוגריים ליד הסימול: מול השיא השנתי) ', '(in brackets: vs the 52-week high) ') + '</span>' + HELP.map((c, i) => '<button type="button" data-h="' + i + '">' + (he() ? c[1] + ' ' + ISO('(' + c[0] + ')') : c[0]) + '</button>').join('') + '</div>' +
+        '<div class="sx-table"><div class="sx-quotes" style="height:' + (now.length * 36 + 84) + 'px"></div>' +
+        // our own column beside the widget: same heights (54px heading, 36px rows); each cell repeats the symbol so a row can never be misread
+        '<div class="sx-col"><button type="button" class="sx-colh" data-h="7">' + W('מול השיא השנתי', 'vs 52-week high') + '</button>' + now.map((r) => '<div><b>' + esc(r[0]) + '</b><span class="' + (r[6] > 0 ? 'g' : r[6] < 0 ? 'r' : '') + '">' + vs(r) + '</span></div>').join('') + '</div></div>' : '<p class="sx-pick">' + W('לא נמצאה מניה כזאת ברשימה.', 'No such stock in the list.') + '</p>') +
       (pages > 1 ? '<div class="sx-pages"><button type="button" class="sx-x2" data-d="-1"' + (page ? '' : ' disabled') + '>' + W('הקודמות', 'Previous') + '</button><span>' + ISO((page * PAGE + 1) + '–' + (page * PAGE + now.length)) + W(' מתוך ', ' of ') + ISO(L.length) + '</span><button type="button" class="sx-x2" data-d="1"' + (page < pages - 1 ? '' : ' disabled') + '>' + W('הבאות', 'Next') + '</button></div>' : '');
     $('.sx-x', p).onclick = () => { open = null; q = ''; $('#sx-q').value = ''; tiles(); };
     const o = $('#sx-only', p); if (o) o.onchange = () => { only = o.checked; page = 0; sym = null; draw(p); };
@@ -82,11 +86,12 @@
       embed($('.sx-chart', here), 'advanced-chart', { autosize: true, symbol: tv(r), interval: 'D', timezone: 'America/New_York', theme: 'light', style: '1', locale: 'en', allow_symbol_change: false, hide_side_toolbar: false, hide_volume: false, support_host: 'https://www.tradingview.com' }, 'https://www.tradingview.com/symbols/' + tv(r).replace(':', '-') + '/', tv(r) + ' chart');
     }; });
     p.querySelectorAll('.sx-help button').forEach(help);
+    const ch = $('.sx-colh', p); if (ch) { help(ch); if (!q) ch.addEventListener('click', () => by(order === 'high' ? 'cap' : 'high')); }
     const box = $('.sx-quotes', p); clearTimeout(timer);
     if (box) timer = setTimeout(() => { // while typing in the search box, wait for a pause
-      embed(box, 'market-quotes', { width: '100%', height: '100%', symbolsGroups: [{ name: q ? 'Search' : open, symbols: now.map((r) => ({ name: tv(r), displayName: r[0] + ' · ' + r[2].slice(0, 28) })) }], showSymbolLogo: true, isTransparent: false, colorTheme: 'light', locale: 'en', largeChartUrl: new URL('chart.html', location.href).href }, 'https://www.tradingview.com/markets/stocks-usa/', 'Stock quotes');
+      embed(box, 'market-quotes', { width: '100%', height: '100%', symbolsGroups: [{ name: q ? 'Search' : open, symbols: now.map((r) => ({ name: tv(r), displayName: matchMedia('(max-width:1000px)').matches ? r[0] + ' (' + vs(r) + ')' : r[0] + ' · ' + r[2].slice(0, 28) })) }], showSymbolLogo: true, isTransparent: false, colorTheme: 'light', locale: 'en', largeChartUrl: new URL('chart.html', location.href).href }, 'https://www.tradingview.com/markets/stocks-usa/', 'Stock quotes');
       // the widget is a foreign frame, so the help sits in clear spots over its headings (columns of 75px from the right edge)
-      HELP.forEach((c, i) => { const s = document.createElement('button'); s.type = 'button'; s.className = 'sx-spot'; s.dataset.h = i; s.tabIndex = -1; s.style.right = ((HELP.length - 1 - i) * 75 + 5) + 'px'; s.setAttribute('aria-label', c[0]); box.appendChild(s); help(s); if (!q && (i === 1 || i === 2)) s.addEventListener('click', () => by(order === 'up' ? 'down' : 'up')); });
+      HELP.slice(0, 7).forEach((c, i) => { const s = document.createElement('button'); s.type = 'button'; s.className = 'sx-spot'; s.dataset.h = i; s.tabIndex = -1; s.style.right = ((6 - i) * 75 + 5) + 'px'; s.setAttribute('aria-label', c[0]); box.appendChild(s); help(s); if (!q && (i === 1 || i === 2)) s.addEventListener('click', () => by(order === 'up' ? 'down' : 'up')); });
     }, q ? 500 : 0);
   }
 

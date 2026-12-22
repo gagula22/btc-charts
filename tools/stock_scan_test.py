@@ -50,6 +50,10 @@ import stock_sectors as sec  # noqa: E402
 qs = {"B": {"quoteType": "EQUITY", "exchange": "NYQ", "marketCap": 5, "regularMarketChangePercent": 2.0}, "A": {"quoteType": "EQUITY", "exchange": "NMS", "marketCap": 9, "shortName": "Aaa",
                                                                                         "regularMarketChangePercent": -1.0, "fiftyTwoWeekChangePercent": 8},
       "C-PA": {"quoteType": "EQUITY", "exchange": "NYQ", "marketCap": 7}, "D": {"quoteType": "ETF", "exchange": "NYQ", "marketCap": 7}}
-assert sec.rows(qs, set()) == [["A", "NASDAQ", "Aaa", 1, 0, 0], ["B", "NYSE", "B", 0, 1, 1]] and sec.rows(qs, {"A"}) == [["B", "NYSE", "B", 0, 0, 0]]
+assert sec.rows(qs, set()) == [["A", "NASDAQ", "Aaa", 1, 0, 0, None], ["B", "NYSE", "B", 0, 1, 1, None]]
+hq = {s: {"quoteType": "EQUITY", "exchange": "NYQ", "marketCap": 1, "regularMarketPrice": p, "fiftyTwoWeekHigh": 110.0, "regularMarketDayHigh": h}
+      for s, p, h in (("UP", 108.0, 110.0), ("LOW", 88.0, 90.0))}
+assert sec.new_highs(hq) == ["UP"] and sec.earlier_high({"h": [100.0] * 30 + [110.0]}) == 100.0
+assert {r[0]: r[5:] for r in sec.rows(hq, set(), {"UP": 100.0})} == {"UP": [0, 8.0], "LOW": [1, -20.0]}   # above the old high: plus
 assert sec.change([100.0] * 63 + [110.0]) == [10.0] * 4
 print("OK — stock scan")

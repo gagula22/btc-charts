@@ -41,3 +41,10 @@
 .sx-tip{position:absolute;z-index:60;max-width:min(300px,calc(100vw - 24px));background:#1e2329;color:#fff;border-radius:10px;padding:10px 13px;font-size:.92rem;line-height:1.55;direction:rtl;text-align:start;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none}
 .sx-tip[dir=ltr]{direction:ltr}.sx-tip b{display:block;margin-bottom:2px}
 @media(max-width:1000px){.sx-spot{display:none}}
+/* our column next to the widget: 52-week high */
+.sx-table{display:grid;grid-template-columns:minmax(0,1fr) 172px;direction:ltr}
+.sx-col{border-left:1px solid #e0e3eb;font-size:.9rem;color:#1e2329}.sx-col>div{height:36px;display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-bottom:1px solid #e0e3eb;font-variant-numeric:tabular-nums}
+.sx-col b{font-weight:600;color:#6b7280;font-size:.82rem}.sx-col span{font-weight:700}
+.sx-colh{display:block;width:100%;height:54px;border:0;border-bottom:1px solid #e0e3eb;background:#f9fafb;color:#1e2329;font-size:.86rem;font-weight:700;cursor:help;padding:0 6px}
+.sx-small{display:none}
+@media(max-width:1000px){.sx-table{display:block}.sx-col{display:none}.sx-small{display:inline}}
