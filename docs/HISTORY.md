@@ -186,3 +186,7 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - Menu item in all pages (`navStocks`), button in the morning strip.
 - Same day: a column "מול השיא השנתי" beside the TradingView table (percent of the last close against the high of the year before the last session; plus = breakout). It is our own column (a widget cannot take one), aligned by 54px heading / 36px rows, and repeats the symbol. On narrow screens the number is inside the stock name.
 - Same day: sortable headings (Name, Change, Chg%, 52-week high) are red with an arrow; the last click, or the button "↺ ברירת מחדל", returns to market value.
+- Same day: the row height of our column fixed to match the widget at any browser zoom (measured on Moshe's screenshot at 110%: 3px drift over 14 rows).
+
+### 2026-12-22 (09:30) — documentation pass
+- Asked by Moshe, so that a new agent can continue. HANDOFF.md: new §00 (state, what to check first, what is open), §15 (everything about stocks), new rows in §2, §3, §5, §11, §13 and pitfalls 16–20. CLAUDE.md: stock rules, tests and a lesson. README.md, tools/README.md, data/README.md brought up to date. Found on the way and not fixed: the bubbles page has fallen back to 149 stocks since about 17.12 (HANDOFF §13, row 17).

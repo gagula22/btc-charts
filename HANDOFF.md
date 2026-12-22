@@ -4,11 +4,35 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-15 23:55 Israel time** (CLAUDE.md + the engine's track record; before that 2026-12-09 22:45) (after the analyst engine, the 07:00 daily / Monday weekly e-mails and the alerts archive). **Start with §00 below.**
+> Last updated: **2026-12-22 09:30 Israel time** (the stocks work: daily screen, morning e-mail, stocks page). **Start with §00 below.**
 
 ---
 
-## 00. ⏩ איפה עצרנו (15.12.2026, 23:55) — קרא קודם את זה
+## 00. ⏩ איפה עצרנו (22.12.2026, 09:30) — קרא קודם את זה
+
+**במשפט אחד:** האתר חי, ובשני הימים האחרונים נוסף לו צד של **מניות**: פס בוקר מגיליון, סינון יומי לפי שיטת הספר, מייל בוקר, ודף "📈 מניות" לפי סקטורים. פרטים טכניים מלאים ב-**§15**.
+
+| מה נבנה | איפה רואים | קבצים |
+|---|---|---|
+| "בוקר טוב, מניות חמות": עותק של גיליון גוגל | פס בראש דף הבית | `sheet_fetch.py`, `morning.js`, `morning-sheet.yml` |
+| "מניות אחרי סינון": הסינון gagula1 של משה + מבחני הספר | כפתור באותו פס | `stock_scan.py`, `stockscan.js/.css`, `stock-scan.yml` |
+| מייל הבוקר: הגיליון ומתחתיו דוח הסינון | issue עם `@gagula22` | `morning_mail.py`, `stock_mail.py` |
+| גיבוי שמפעיל את שניהם כש-GitHub מדלג על cron | לולאת הנתונים | `morning_kick.py` |
+| "📈 מניות": 11 סקטורים מול SPY, מחירים וגרפים של TradingView | `stocks.html`, תפריט + כפתור בפס | `stock_sectors.py`, `stocks.js/.css` |
+
+**✅ לבדוק בתחילת הסשן הבא (לפי הסדר):**
+1. **23.12 בבוקר, המבחן האמיתי הראשון של הגיבוי:** `data/stockscan.json` עם `date` = 2026-12-22, ו-issue חדש "☀️ בוקר טוב, מניות חמות 23.12.2026" (`mailed_day` ב-`data/morning/sheet.json`). ב-22.12 GitHub דילג על שני ה-cron, והמייל נשלח ידנית ב-07:45. נקבעה תזכורת בשיחה המקורית ל-23.12 07:15. מי הפעיל: `gh run list --workflow stock-scan.yml` (‏`workflow_dispatch` = הלולאה, `schedule` = cron).
+2. **`stocks.html` אצל משה אחרי רענון:** הכותרות האדומות (Name, Change, Chg%) יושבות על הכותרות של TradingView. הרוחב נמדד מצילום שלו, אבל עוד לא ראינו צילום אחרי השינוי.
+3. שהלולאה חיה (§0, צעד 2).
+4. **תקלה פתוחה:** דף הבועות מציג 149 מניות במקום כ-1,000, מאז 17.12 בערך (§13, שורה 17). לא תוקנה; לשאול את משה.
+
+**⏳ פתוח, מחכה למשה (לא להתחיל בלי שיבקש):**
+- "המחברת שלי" (מאגר נפרד, `gagula22/hamachberet-sheli`): האצת הטעינה מוכנה בענף `perf/lazy-loading`, לא מוזגה. נקודת ההמשך: הרשומה העליונה ב-`UPDATES.md` בענף. תזכורת קבועה ל-28.12.
+- רעיונות שמשה עוד לא החליט עליהם: §13, שורות 14–16. מספרי השורות שם אינם סדר עדיפויות.
+
+**איך משה עובד:** רוצה לראות דוגמה (קובץ HTML) לפני שינוי גדול באתר החי, משווה בין גרסאות, ומאשר. תאריכים בפורמט `22.12.26`. שולח צילומי מסך עם סימונים; `github.io`, TradingView ו-Finviz חסומים לסוכן, ולכן הצילומים שלו הם הבדיקה היחידה של הטבלה החיה.
+
+## 00-ישן (15–16.12.2026)
 
 **🚀 שיאים חדשים ב-100 המטבעות (נוסף ב-16.12, משה אישר תוכנית + אפשרות א'):** `scripts/new_highs.py` בלולאת 15 הדקות → `data/newhighs.json`; פס בראש דף הבית + סעיף `alts.html#newhighs` (`assets/newhighs.js`); פעמון ב-`snapshot.js` (`checkNewHighs`, קופץ רק על 52 שבועות / כל הזמנים); שורה במייל 07:00 (`newhighs_md` ב-`alerts_run.py`). כל הקריטריונים שמטבע עומד בהם מוצגים. בדיקה: `python3 tools/new_highs_test.py`. פירוט: docs/HISTORY.md.
 
@@ -20,7 +44,7 @@
 3. **לבדוק ב-16.12 07:00:** המייל היומי כולל את פסקת "📈 כמה המסקנות צדקו" החדשה (עם בסיס ויתרון וקישור לדף), `alerts/accuracy.html` עודכן ומקור המחירים בו הוא "נרות שעתיים של Binance", והרשומה החדשה ב-conclusions.json כוללת `cm`, `cs`, `v`, `dca`.
 4. **רעיונות שאושרו לבחינה בהמשך** (מהפוסט על 15 המודלים הכמותיים): HMM לזיהוי מצב שוק (מתחבר לשלבי וויקוף), תנודתיות EWMA, מתאמים משתנים DCC-GARCH בעמוד האלטים, מסנן קלמן כקו מגמה. **כל מודל חדש נכנס קודם במשקל אפס ונבדק בדף הדיוק** לפני שהוא משפיע על המסקנה.
 
-## 00-ישן. איפה עצרנו (10.12.2026, 22:05)
+## 00-ישן-יותר. איפה עצרנו (10.12.2026, 22:05)
 
 **המצב בשורה אחת:** האתר חי ומתעדכן לבד. ב-10.12 נבנו: מנוע מסקנות מכויל (בק-טסט), 6 אינדיקטורים בסגנון TradingView, שכבה שעתית ופוטפרינט 1H/4H/1D במייל, נתוני חוזים ממקור Gate.io במייל, **מפת חיסולים בסגנון Coinglass + לונג/שורט לפי חשבונות** (liq.html#map), ו**אופציות ופקיעות מ-Deribit** (liq.html#options). פירוט מלא לפי מספר ב-§14 (סעיפים 80–95).
 
@@ -106,6 +130,8 @@
 | `snapshot.html` | Snapshot for BTC/ETH on 4H, daily and weekly. Each timeframe has: verdict, confidence, written summary, candle chart with levels, a signals table (hover → chart popup, double-click → full chart), levels map, track record and trade calculator. |
 | `bubbles.html` | Market bubbles (crypto + stocks), dark full-screen, tool bar on the left. See item 16 in §14. |
 | `alts.html` | Market breadth, altseason, ETH/BTC, a chart per coin, correlations, a top-20 correlation matrix. |
+| `stocks.html` | US stocks by sector against SPY, TradingView price table and charts (2026-12-22). §15.4. |
+| `flow.html`, `liq.html`, `odds.html`, `heatmap.html`, `chart.html`, `paper.html`, `videos/`, `alerts/` | Added 2026-12-02 → 12-16: see the table in the older §00 and §14. |
 
 **Charts:** 142 `add()` specs in app.js, plus generated "priced in BTC" and others, for about 162 items in the nav. 11 categories on the Bitcoin page:
 - projection 9
@@ -193,6 +219,8 @@
 | `assets/boot.js` | KEYS + early prefetch | Add a key here when the Bitcoin page needs a new data file |
 | `scripts/fetch_data.py` | Data pipeline (stdlib only) | §4 |
 | `.github/workflows/update-data.yml` | Self-renewing data loop | §4 |
+| `scripts/stock_scan.py`, `stock_sectors.py`, `stock_mail.py`, `sheet_fetch.py`, `morning_mail.py`, `morning_kick.py` | Everything about stocks and the morning e-mail | §15 |
+| `assets/morning.js`, `stockscan.js/.css`, `stocks.js/.css` | The morning strip, the screened-stocks panel, the stocks page | §15 |
 | `tools/` | Smoke test and live chart checker | [`tools/README.md`](tools/README.md) |
 
 ---
@@ -263,6 +291,9 @@
 | snapshot.html | re-runs every 5 min (keeps open sections and scroll) |
 | Ticker | prices every 60 s, list and metals every 15 min |
 | Cycle alerts | values sent from `updateCards` at most once a minute |
+| Google-sheet copy + morning e-mail | once a day, ~06:25 Israel (backup from the data loop, 06:15 on) |
+| Screened stocks and sector lists | Tuesday–Saturday, ~04:45 Israel (backup 05:00 on), from the last US close |
+| Stock prices on `stocks.html` | live from TradingView, delayed |
 
 ---
 
@@ -485,6 +516,8 @@
 - **News in simple Hebrew** (not word-for-word): titles + snippets via Gemini; in Hebrew mode an article opens through Google Translate (`<host-with-dashes>.translate.goog/...?_x_tr_sl=en&_x_tr_tl=iw`), with a second link to the English original.
 - **Bias alerts** must explain exactly what moved (see §7 / item 17); no fixed one-liners.
 - **Electric Floor Cost** is computed by us with Bitbo's published method and calibrated to their chart — not scraped.
+- **Stocks page (2026-12-22):** the version with TradingView's price table; no Yahoo prices stored or shown there. Dates in the stock reports as `22.12.26`. Red heading = sortable. The screened-stocks report is part of the existing morning e-mail, not a separate one.
+- **Charts of other sites:** he first asked for automatic screenshots of Finviz / TradingView. TradingView and StockCharts do not allow automated capture, so we embed TradingView's own widgets.
 - **On-chain from BigQuery:** the user chose "option 2". Every chart built this way must say "נבנה על ידינו משאיבת נתונים אונליין" and link to the original page.
 
 ---
@@ -506,6 +539,11 @@
 13. **Python patch scripts with JS inside:** triple-quoted strings that end next to a `'` break; use raw `r'''…'''` strings in a file (`/tmp/x.py`) and assert every replacement.
 14. **Regex from asset names:** strip non-Latin characters first and require a minimum length, or an empty pattern matches every headline (币安人生 bug).
 15. **CoinGecko free API** allows only a few calls a minute: everything goes through `getJSON` (TTL cache, 45 s back-off on 429). Do not add per-bubble CoinGecko calls.
+16. **A cron here is a hint, not a promise.** On 2026-12-22 GitHub skipped both morning crons. Anything with a fixed hour must also be started from the data loop (`morning_kick.py`, `check_health.py`).
+17. **A trial branch runs workflows too.** `update-data.yml` has no branch filter on `push`, so pushing a side branch started a data run on it. Harmless on 2026-12-22 (the loop itself works on `main`). Agents may be refused when deleting a branch (HTTP 403): `scan-trial` is still there, holds only trial copies and can be deleted by Moshe. To try a scanner change without touching the live site: push a side branch whose `stock-scan.yml` has no commit step, then `gh workflow run stock-scan.yml --ref <branch>` and read the log.
+18. **`gh run view --log` lines start with job/step/time columns** — strip them (`sed 's/^[^\t]*\t[^\t]*\t[^ ]* //'`) before grepping for our own prints.
+19. **Clear TradingView sizes come from Moshe's screenshots** (his browser is at 110% zoom): divide by 1.1 before comparing with CSS pixels.
+20. **`python3` in the repo rewrites tracked `scripts/__pycache__/*.pyc`**: `git checkout -- scripts/__pycache__` before `git pull --rebase`, or the pull is refused.
 
 ---
 
@@ -526,6 +564,10 @@
 | 12 | Risk model next phases | FRED macro (§14 item 23) and cycles (item 24) done. Next: on-chain extras (5) → tools (7) |
 | 13 | **⚠ פתוח (משה ביקש לסגור): מחיקת מיילי התראות מעל 50 (issues)** | **מחכה למשה:** ליצור fine-grained token (רק btc-charts, Issues: Read and write) ולשמור כסוד `ISSUES_ADMIN_TOKEN`, ואז לומר "הוספתי". אחרי ההרצה הבאה של alerts-daily לבדוק בלוג "deleted issue" בלי errors; אם deleteIssue נכשל על הרשאה — להוסיף הרשאת Administration. עד אז: הדפים באתר נמחקים מעל 50, ה-issues מצטברים (לא שובר כלום) |
 | 11 | Bubbles: Banter's "Research"/"Alpha" news tabs, wallet swap, Spotlight | Intentionally not built |
+| 14 | Stocks: relative strength per industry, or a live sort during the session | Ideas only. The sort uses the last close; a live one needs a licensed feed |
+| 15 | Stocks: send the screened report even when the Google sheet cannot be read | Today both parts wait for the sheet (§15.3). Small change in `morning-sheet.yml` / `sheet_fetch.report`; ask Moshe |
+| 16 | `data/stocks.json` (bubbles page, since 2026-12-01) publishes stock prices from Nasdaq / Yahoo | Same licensing question as the one Moshe decided for `stocks.html`. Raise it with him; do not change alone |
+| 17 | **⚠ Fault found 2026-12-22, not fixed: the bubbles page shows 149 stocks instead of ~1,000** | Since 17.12 (afternoon) the Nasdaq screener call in `scripts/fetch_bubbles.py` (`api.nasdaq.com/api/screener/stocks`) times out from GitHub, and the script falls back to its fixed list (`source` = "fixed list + Yahoo Finance", no market cap or sector). Nothing alerts on it: `check_health.py` does not look at this file. Possible replacement: the Yahoo screen used by `stock_scan.ask()` |
 
 ---
 
@@ -731,15 +773,36 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 
 
 
-## ✅ "בוקר טוב, מניות חמות" (נבנה 21.12.2026)
+## 15. מניות: הפס, הסינון והדף (21–22.12.2026)
+
+### 15.1 ✅ "בוקר טוב, מניות חמות" (נבנה 21.12.2026)
 משה רק צופה בגיליון (לא הבעלים), לכן GitHub לא יכול לצלם אותו. הפתרון: סקריפט Google Apps Script בחשבון של משה (`tools/apps-script/morning-sheet.gs`, פרסום כ-Web app) שקורא את הלשונית (טקסט, צבעים, מיזוגים) ומחזיר JSON. כל בוקר (~06:30, `morning-sheet.yml`) `scripts/sheet_fetch.py` מביא אותו ל-`data/morning/sheet.json`, ו-`assets/morning.js` מצייר טבלה זהה בפס בראש דף הבית. קישור הגיליון מוסתר מאחורי כפתור. משה אישר להציג באתר הציבורי. לשונית ריקה = אין מניות חמות.
 **מצב (21.12.2026): עובד.** הכתובת ב-`data/morning/config.json`, סטטוס `ok`, הגיליון האמיתי מוצג. הסקריפט רץ עם הרשאת `spreadsheets` המלאה (`readonly` לא מספיק ל-`openById`), והקוד רק קורא. אם משנים את הסקריפט: "ניהול פריסות" ← עיפרון ← גרסה חדשה (כך הכתובת נשארת). אם ההרשאה נופלת: להריץ ידנית את `authorize()` בעורך. הפס מציג רק עד השורה האחרונה עם תוכן (שורות תבנית עם תיבות סימון בלבד נחתכות).
 **עדכון (21.12, מאוחר):** הפס מקופל כברירת מחדל (כפתור "הרחבה"), 3 שורות ריקות מתחת לטבלה, ההודעה מוצגת רחבה וממורכזת. "אין עדכון היום" = אותה הודעה, אותן מניות ואותם זמני הוספה כמו בדוח הבוקר הקודם (מחירים ותאריכים לא נחשבים). דוח הבוקר = הריצה המוצלחת הראשונה בין 06:00 ל-18:00; אז `scripts/morning_mail.py` שולח issue חדש עם `@gagula22` (תמונה + קישור). ניסיון: להריץ את ה-workflow עם `test_mail=true`. בדיקה: `python3 tools/sheet_test.py`.
 
-## "מניות אחרי סינון" (נבנה 21.12.2026)
-כפתור בפס "בוקר טוב, מניות חמות" שפותח דוח מקופל. סורק: `scripts/stock_scan.py` → `data/stockscan.json` (workflow `stock-scan.yml`). תצוגה: `assets/stockscan.js`, גרפים חיים של TradingView (הטמעה, לא צילום: התנאים שלהם אוסרים איסוף אוטומטי). בדיקה: `python3 tools/stock_scan_test.py` → `OK — stock scan`.
-**עדכון (22.12.2026):** המבחנים לפי הצ'קליסט המעודכן של הספר (פירוט ב-docstring של `stock_scan.py`). קירובים שצריך לזכור: "הדשדוש הקודם" נמדד באותו מספר נרות לפני תחילת העלייה האחרונה; "תחילת תנועה עולה" = מעל ממוצע 30 שבועות ו-10 חודשים, ועד 6 שבועות או 3 חודשים של שפלים עולים. לא נבדק אוטומטית: הדשדוש הראשון או השני במגמה, מיני-דשדוש בתוך הדשדוש, ומהירות החזרה לגבוה. הסינון הושווה לרשימה האמיתית של משה מ-Finviz: 362 מתוך 367. **העדכון היומי פועל** (שלישי עד שבת לפנות בוקר, `stock-scan.yml`). **המייל:** הדוח מצורף למייל הבוקר הקיים (`scripts/stock_mail.py` בתוך `morning_mail.py`), אחרי הטבלה של "מניות חמות".
-**הפעלה בבוקר:** ה-cron של GitHub לא אמין. לולאת הנתונים מפעילה את הסריקה (מ-05:00) ואת המייל (מ-06:15) אם הם חסרים, דרך `scripts/morning_kick.py`.
+### 15.2 "מניות אחרי סינון" (21–22.12.2026)
+**הזרימה:** `stock-scan.yml` → `scripts/stock_scan.py` → `data/stockscan.json` → `assets/stockscan.js` (פאנל מקופל בפס) + `scripts/stock_mail.py` (מייל).
 
-## דף "📈 מניות" (נבנה 22.12.2026)
-`stocks.html` + `assets/stocks.js` / `stocks.css`: 11 סקטורים מול SPY, רשימת מניות לכל סקטור, מחירים בטבלה של TradingView וגרף בתוך העמוד. נתונים: `scripts/stock_sectors.py` → `data/stocksectors.json` (רצה אחרי הסריקה ב-`stock-scan.yml`; כישלון שלה לא עוצר את הדוח היומי). **לא לשמור שם מחירים**: רק סימולים, שמות ומיקומים למיון. ההסברים לכותרות יושבים מעל הטבלה של TradingView לפי רוחב עמודה של 75 פיקסלים; אם TradingView ישנו את הרוחב, לעדכן ב-`stocks.js`. בדיקה: `python3 tools/stock_scan_test.py`.
+1. **סינון (gagula1 מ-Finviz):** מניות בארה"ב, שווי מעל 300 מיליון, +30% בשנה, מעל ממוצעי 50 ו-200, מחיר מעל 3 דולר, נפח ממוצע מעל 100 אלף, בלי חברות מעטפת ומניות בכורה. שנה וממוצעים מחושבים מסגירות רגילות (לא מתואמות לדיבידנד: התאמה הוסיפה 30 מניות שלא היו ב-Finviz). הושווה לרשימה האמיתית של משה: 362 מתוך 367. חסרות HAFN, IRDM, MDA, SLDE, TASK; עודפות BIP, TRVG.
+2. **קדם-סינון:** עד 25% מהשיא השנתי ולפחות 30% מעל השפל. מניות שנראות כמו רכישה (קפיצה של 12%+ ואחריה נרות זעירים) יוצאות ונרשמות בשדה `deals`.
+3. **15 מבחנים (`TESTS`)** לפי **הצ'קליסט המעודכן** של ספר 1 ("אלכימאים להשקעות"), ולא לפי הישן: סעודה אחרונה (ניסיון פריצה וירידה גדולה מהקודמות; **לא** חייבת לשבור שפל, שיעור 8.5), חזרה לגבוה, LPS ראשון, 2–5 ימי נסיגה, קטנה מהירידה הקודמת ומחצי העלייה, נרות צרים, בלי נר מוכרים גדול, ירידה דועכת, דשדוש של 20+ נרות וצר מהקודם, קרוב לדשדוש, עד 20% מהשיא, שבועי/חודשי בתחילת עלייה, אין דוח בשבוע הקרוב.
+4. **ציון:** הכול עבר = `pass` (עם כניסה, סטופ, יעד פי 3 ומחיר גאפ לוויתור). חסרים 1–2 שאינם ב-`CORE` = `watch`. 7 נקודות איכות (`QUALITY`) רק מדרגות. מצב השוק אינו תנאי, רק משפיע על גודל הסיכון.
+5. **למה מניה X לא בדוח:** `gh workflow run stock-scan.yml -f explain="MRK LYV"` ואז שורות `EXPLAIN` בלוג.
+
+**קירובים שצריך לזכור:** "הדשדוש הקודם" = אותו מספר נרות לפני תחילת העלייה האחרונה; "תחילת תנועה עולה" = מעל ממוצע 30 שבועות ו-10 חודשים, ועד 6 שבועות או 3 חודשים של שפלים עולים. **לא נבדק אוטומטית:** דשדוש ראשון או שני במגמה, מיני-דשדוש, מהירות החזרה לגבוה. אם משנים מבחן, לקרוא קודם בספר (קובץ ה-Word אצל משה במחשב, בתיקיית "הכשרת אלכימאים"; רק בגישה שהוא מאשר) ולא להעתיק ממנו טקסט למאגר הציבורי.
+
+### 15.3 מייל הבוקר והתזמון
+- מייל אחד ביום, גם אם אין עדכון בגיליון: `morning_mail.message()` = הגיליון (תמונה, או "אין עדכון היום") + `stock_mail.lines()` = טבלת הסינון עם קישור לגרף לכל מניה. בלי תמונות של גרפים (תנאי TradingView). אם הדוח ישן מ-30 שעות, נכתב "אין דוח חדש הבוקר".
+- נשלח פעם ביום בין 06:00 ל-18:00, רק אם הגיליון נקרא בהצלחה. **אם הקריאה מהגיליון נכשלת, גם דוח הסינון לא נשלח** (נשאר באתר).
+- **תזמון (ישראל, חורף):** סריקה 04:37 ו-05:37 (שלישי–שבת), מייל 05:25/06:25/06:55. `morning_kick.py` בלולאת הנתונים מפעיל מה שחסר: סריקה מ-05:00, מייל מ-06:15 (מחכה לסריקה עד 07:00), עד 3 ניסיונות ביום. הרצה כפולה לא מזיקה: `fresh()` בסורק ו-`mailed_day` במייל.
+- לשלוח ידנית: `gh workflow run morning-sheet.yml` (לא ישלח פעמיים באותו יום). ניסיון: `-f test_mail=true`.
+- שתי שורות המצב בפס נפרדות בכוונה: "הגיליון: נבדק / השתנה" ו"מניות אחרי סינון: עודכן / לפי הסגירה של". השורה הישנה בלבלה את משה.
+
+### 15.4 דף "📈 מניות" — `stocks.html` (22.12.2026)
+- **נתונים:** `scripts/stock_sectors.py` (רץ אחרי הסריקה, `continue-on-error`) → `data/stocksectors.json`: `spy` ו-`ch` לכל סקטור = שינוי ב-[יום, שבוע, חודש, 3 חודשים] לפי תעודת הסל (XLK וכו'), ולכל מניה `[סימול, בורסה, שם, מקום ביום, מקום בשנה, מקום מול השיא, אחוז מול השיא]`. כ-1,950 מניות מעל 2 מיליארד דולר, מסודרות לפי שווי שוק.
+- **החלטה של משה (22.12):** מתוך שלוש גרסאות נבחרה זו עם המחירים של TradingView. **לא לשמור ולא להציג בדף הזה מחירים מ-Yahoo.** רק סימולים, שמות, מקומות למיון ואחוזים.
+- **"מול השיא השנתי":** הסגירה האחרונה מול המחיר הגבוה בשנה **שלפני** יום המסחר האחרון, ולכן פריצה מקבלת פלוס. למניות שנגעו בשיא מורידים נרות (`new_highs`, `earlier_high`).
+- **הטבלה היא iframe של TradingView** (`embed-widget-market-quotes.js`): אי אפשר להוסיף לה עמודה או לצבוע בה. לכן: העמודה "מול השיא" היא שלנו ועומדת לידה (`.sx-col`, 53+1 פיקסל לכותרת, 35+1 לשורה, `content-box` כדי להתאים בכל זום), והכותרות האדומות וההסברים הם כפתורים שקופים/אטומים מעליה (`.sx-spot`, עמודות של 75 פיקסלים מימין). **אם TradingView משנים מידות, לתקן את המספרים האלה.** מתחת ל-1000 פיקסלים הכפתורים והעמודה מוסתרים והאחוז נכנס לשם המניה.
+- **מיון:** `ORDER` (6 אפשרויות) + `SORT` (כותרות אדומות; הלחיצה האחרונה חוזרת לברירת המחדל) + כפתור "↺ ברירת מחדל". הסדר לפי הסגירה האחרונה, לא חי.
+- לחיצה בתוך הטבלה פותחת את `chart.html?tvwidgetsymbol=…`; לחיצה על סימול בשורה שמעליה פותחת גרף בתוך העמוד.
+- **בדיקה מקומית:** TradingView חסום בסביבה. ב-Playwright להחליף את `**/s3.tradingview.com/**` בסקריפט דמה (`page.route`) שמצייר שורות של 36 פיקסלים.
