@@ -91,6 +91,8 @@ jobs:
             if python3 -c "import json,datetime,zoneinfo,sys,os; n=datetime.datetime.now(zoneinfo.ZoneInfo('Asia/Jerusalem')); d=n.strftime('%Y-%m-%d'); m=json.load(open('data/alerts/meta.json')) if os.path.exists('data/alerts/meta.json') else {}; sys.exit(0 if n.hour>=20 and m.get('mailed')!=d and not os.path.exists('/tmp/alerts-kick-'+d) else 1)"; then
               gh workflow run alerts-daily.yml --ref main && touch "/tmp/alerts-kick-$(TZ=Asia/Jerusalem date +%F)" && echo "started alerts-daily (20:00 e-mail backup)" || echo "could not start alerts-daily"
             fi
+            # the same for the morning: stock scan (05:00) and the "מניות חמות" e-mail (06:15), if GitHub skipped their crons (2026-12-22)
+            python scripts/morning_kick.py || echo "morning kick failed (cycle $i)"
             if [ "$i" -lt "$LOOPS" ]; then
               left=$(( 900 - ($(date +%s) - start) )); [ "$left" -gt 0 ] && sleep "$left"
             fi
