@@ -48,3 +48,10 @@
 .sx-colh{display:block;width:100%;height:54px;border:0;border-bottom:1px solid #e0e3eb;background:#f9fafb;color:#1e2329;font-size:.86rem;font-weight:700;cursor:help;padding:0 6px}
 .sx-small{display:none}
 @media(max-width:1000px){.sx-table{display:block}.sx-col{display:none}.sx-small{display:inline}}
+/* sortable headings are red (Moshe 2026-12-22); over the widget they are opaque labels that cover its grey text */
+.sx-spot.sx-sort{background:#fff;color:#c81e1e;font-family:inherit;font-weight:700;font-size:13px;text-align:right;padding:0 5px;white-space:nowrap;cursor:pointer}
+.sx-spot.sx-sort:hover{background:#fef2f2}.sx-spot.sx-first{left:1px;right:auto;width:150px;text-align:left;padding:0 11px}
+.sx-colh.sx-sort{color:#c81e1e;cursor:pointer}.sx-red{color:#c81e1e;font-weight:700}
+.sx-tip i{display:block;font-style:normal;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,.25);color:#fecaca}
+.sx-x:disabled{opacity:.45;cursor:default}
+@media(max-width:1000px){.sx-red{display:none}}
