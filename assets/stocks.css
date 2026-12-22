@@ -1,0 +1,43 @@
+/* stocks.html — stocks by sector */
+.sx{padding-top:18px;padding-bottom:40px}
+.sx button,.sx input{font-family:inherit}
+.sx-bar{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin-bottom:8px}
+.sx-seg{display:inline-flex;border:1px solid #d1d5db;border-radius:10px;overflow:hidden;background:#fff}
+.sx-seg button{border:0;background:#fff;color:#374151;padding:9px 15px;font-size:.95rem;cursor:pointer;border-inline-start:1px solid #d1d5db}
+.sx-seg button:first-child{border-inline-start:0}.sx-seg button[aria-pressed=true]{background:#1e2329;color:#fff}
+.sx-find{flex:1;min-width:220px;max-width:380px;border:1px solid #d1d5db;border-radius:10px;padding:9px 13px;font-size:1rem;color:#1e2329;background:#fff}
+.sx-note{color:#6b7280;font-size:.88rem;margin:6px 0 14px;line-height:1.6}
+.sx-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
+.sx-tile{display:block;width:100%;text-align:start;background:#fff;border:1px solid #d1d5db;border-radius:12px;padding:13px 15px;cursor:pointer;color:#1e2329}
+.sx-tile:hover{border-color:#6b7280}.sx-tile[aria-expanded=true]{border:2px solid #1e2329;padding:12px 14px;background:#f9fafb}
+.sx button:focus-visible,.sx input:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.sx-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.sx-h b{font-size:1.1rem}.sx-h span{color:#6b7280;font-size:.84rem;white-space:nowrap}
+.sx-big{font-size:1.55rem;font-weight:700;margin:5px 0 2px}
+.sx-vs{font-size:.86rem;color:#4b5563}.sx-vs b.g,.g{color:#15803d}.sx-vs b.r,.r{color:#b91c1c}
+.sx-panel{grid-column:1/-1;background:#fff;border:1px solid #9ca3af;border-radius:12px;overflow:hidden}
+.sx-ph{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;justify-content:space-between;padding:12px 15px;border-bottom:1px solid #d1d5db}
+.sx-ph h2{margin:0;font-size:1.15rem}.sx-ph label{font-size:.92rem;cursor:pointer}
+.sx-x{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:6px 13px;cursor:pointer;color:#1e2329;font-size:.92rem}
+.sx-chart{height:620px;position:relative;direction:ltr;background:#fff}
+.sx-chart .tradingview-widget-container{height:100%;display:flex;flex-direction:column}.sx-chart .tradingview-widget-container__widget{flex:1;min-height:0}
+.sx-chart .tradingview-widget-copyright{font-size:12px;line-height:24px;text-align:center}
+.sx-fall{position:absolute;inset:0 0 24px;display:flex;align-items:center;justify-content:center;text-align:center;direction:rtl;color:#4b5563;padding:20px;line-height:1.7}
+@media(max-width:1000px){.sx-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:720px){.sx-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.sx-chart{height:460px}.sx-tile{padding:10px 11px}.sx-tile[aria-expanded=true]{padding:9px 10px}.sx-h{display:block}.sx-h span{display:block}.sx-big{font-size:1.3rem}}
+.sx-pick{display:flex;flex-wrap:wrap;gap:7px;align-items:center;padding:12px 15px;border-bottom:1px solid #e5e7eb;margin:0}
+.sx-pick button{border:1px solid #d1d5db;background:#fff;border-radius:8px;padding:5px 10px;cursor:pointer;color:#1d4ed8;font-weight:700;font-size:.9rem}
+.sx-pick button:hover{border-color:#6b7280}.sx-pick button[aria-expanded=true]{background:#1e2329;color:#fff}
+.sx-here .sx-chart{border-bottom:2px solid #1e2329}
+.sx-order select{font-family:inherit;font-size:.95rem;color:#1e2329;background:#fff;border:1px solid #d1d5db;border-radius:8px;padding:7px 10px;max-width:100%}
+.sx-quotes{position:relative;direction:ltr}.sx-quotes .tradingview-widget-container{height:100%;display:flex;flex-direction:column}
+.sx-quotes .tradingview-widget-container__widget{flex:1;min-height:0}.sx-quotes .tradingview-widget-copyright{font-size:12px;line-height:24px;text-align:center}
+.sx-pages{display:flex;gap:14px;justify-content:center;align-items:center;padding:12px;border-top:1px solid #d1d5db}
+.sx-x2{border:1px solid #d1d5db;background:#fff;color:#1e2329;border-radius:8px;padding:7px 18px;cursor:pointer}.sx-x2:disabled{opacity:.4;cursor:default}
+/* column help: a row of terms above the table, and invisible spots over the widget's own English headings */
+.sx-help{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:9px 15px;font-size:.88rem;border-bottom:1px solid #e5e7eb;color:#4b5563}
+.sx-help button{border:0;border-bottom:1px dotted #6b7280;background:none;color:#1e2329;padding:3px 5px;cursor:help;font-size:.88rem}
+.sx-spot{position:absolute;top:0;height:50px;width:75px;z-index:3;border:0;background:transparent;padding:0;cursor:help}
+.sx-spot:hover{background:rgba(37,99,235,.09)}
+.sx-tip{position:absolute;z-index:60;max-width:min(300px,calc(100vw - 24px));background:#1e2329;color:#fff;border-radius:10px;padding:10px 13px;font-size:.92rem;line-height:1.55;direction:rtl;text-align:start;box-shadow:0 6px 20px rgba(0,0,0,.25);pointer-events:none}
+.sx-tip[dir=ltr]{direction:ltr}.sx-tip b{display:block;margin-bottom:2px}
+@media(max-width:1000px){.sx-spot{display:none}}

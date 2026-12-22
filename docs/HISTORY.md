@@ -179,3 +179,8 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - 2026-12-22 (stock scan): link to finviz.com (new tab) at the top of the opened panel.
 - 2026-12-22 (morning): GitHub skipped the crons of the stock scan and the morning e-mail. The data loop now starts both when they are missing (`scripts/morning_kick.py`, test `tools/morning_kick_test.py`).
 - 2026-12-22 (morning strip): two separate status lines, one for the sheet (checked / last changed) and one for the screened stocks (updated / closing day). The single old line looked as if both were from yesterday.
+
+### 2026-12-22 — new page "📈 מניות" (`stocks.html`), stocks by sector
+- Moshe compared three sample versions and chose the one with TradingView's prices. 11 sectors (last day / week / month / 3 months, against SPY), a list per sector, order by market value / day change / year / distance from the high / A–Z, search, ⭐ for stocks of the daily screen, chart inside the page.
+- Lists: `scripts/stock_sectors.py` → `data/stocksectors.json`, run by `stock-scan.yml` after the scan. It stores only symbols, names and places (ranks), no prices: Yahoo limits redistribution. Prices: TradingView Market Data widget; charts: Advanced Chart widget. The Hebrew column help sits in transparent buttons over the widget's headings (columns are 75px wide, measured on Moshe's screen) and in a row above the table.
+- Menu item in all pages (`navStocks`), button in the morning strip.

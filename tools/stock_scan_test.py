@@ -45,4 +45,11 @@ assert r["shakeout"][2] > r["shakeout"][1] and r["range"][1] < r["range"][2], r[
 rs = s.evaluate(build(GOOD), 30, {k: ([x * 0 + 100 for x in v] if k != "d" else v) for k, v in build(GOOD).items()})["rs"]
 assert rs["say"] == "strong" and rs["m3"][1] == 0, rs                          # against a flat index a rising stock is stronger
 assert s.gagula1({}, {k: v[-200:] for k, v in g.items()}) == (False, None)    # listed less than a year ago: no year change
+import stock_sectors as sec  # noqa: E402
+
+qs = {"B": {"quoteType": "EQUITY", "exchange": "NYQ", "marketCap": 5, "regularMarketChangePercent": 2.0}, "A": {"quoteType": "EQUITY", "exchange": "NMS", "marketCap": 9, "shortName": "Aaa",
+                                                                                        "regularMarketChangePercent": -1.0, "fiftyTwoWeekChangePercent": 8},
+      "C-PA": {"quoteType": "EQUITY", "exchange": "NYQ", "marketCap": 7}, "D": {"quoteType": "ETF", "exchange": "NYQ", "marketCap": 7}}
+assert sec.rows(qs, set()) == [["A", "NASDAQ", "Aaa", 1, 0, 0], ["B", "NYSE", "B", 0, 1, 1]] and sec.rows(qs, {"A"}) == [["B", "NYSE", "B", 0, 0, 0]]
+assert sec.change([100.0] * 63 + [110.0]) == [10.0] * 4
 print("OK — stock scan")
