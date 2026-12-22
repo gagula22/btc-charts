@@ -35,4 +35,8 @@ assert [r["day"] for r in m.apart(rows)] == ["2026-01-01", "2026-02-02"] and m.s
 assert m.cut(bars(flat), "2026-01-03")["d"][-1] == "2026-01-03"
 up = bars(flat + [105.0])
 assert m.extreme(up) == (1, round((105 / 101 - 1) * 100, 2)) and m.extreme(bars(flat + [90.0]))[0] == -1 and m.extreme(bars(flat)) == (0, None) and m.extreme(bars([1.0] * 100)) == (0, None)
+new = bars([100.0] * 270 + [102.0, 104.0, 103.0])            # passed 101 on the first of the three days, still above it two sessions later
+assert m.held(new) == [new["d"][270], 2, round((103 / 101 - 1) * 100, 2)], m.held(new)
+assert m.held(bars([100.0] * 270 + [104.0, 100.5])) is False and m.held(bars([100.0] * 273)) is None     # fell back under it / never passed
+assert m.held(bars([100.0] * 255 + [110.0] + [109.0] * 20)) is None and m.held(bars([1.0] * 100)) is None   # passed long before / too young
 print("OK — stock market")

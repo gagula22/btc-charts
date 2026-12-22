@@ -7,7 +7,8 @@ archive  "does our screen find good stocks": runs the screen of stock_scan.py as
 Limits: today's market values, no delisted companies, past earnings dates unknown (14 tests, not 15). Percentages only: no prices are published.
 Information only: nothing here decides which stocks enter data/stockscan.json.
 Output: data/stockmarket.json, and data/stockabove.json (every one of those stocks with its percent from the three averages, and
-whether the last session passed the yearly high (1) or low (-1) and by how much; the page loads it
+whether the last session passed the yearly high (1) or low (-1) and by how much,
+and the stocks that passed the yearly high in the last two weeks and are still above it; the page loads it
 only when a list is opened). Run by .github/workflows/stock-market.yml after the morning scan (about 10 minutes).
 """
 import datetime as dt
@@ -65,6 +66,20 @@ def extreme(b):
     hi, lo = max(h[-252:-1]), min(low[-252:-1])
     side = 1 if h[-1] > hi else -1 if low[-1] < lo else 0
     return side, round((b["c"][-1] / (hi if side > 0 else lo) - 1) * 100, 2) if side else None
+
+
+def held(b):
+    """Passed its yearly high in the last two weeks and still closes above it. The high is the highest price of the year BEFORE those two weeks.
+    -> None (did not pass), False (passed, closed back below) or [day it first passed, sessions since then, last close against that high in percent]"""
+    day = (dt.date.fromisoformat(b["d"][-1]) - dt.timedelta(days=14)).isoformat()
+    w = next(i for i, d in enumerate(b["d"]) if d > day)   # first session of the two weeks
+    if w < 252:
+        return None
+    hi = max(b["h"][w - 252:w])
+    i = next((k for k in range(w, len(b["d"])) if b["h"][k] > hi), None)
+    if i is None:
+        return None
+    return [b["d"][i], len(b["d"]) - 1 - i, round((b["c"][-1] / hi - 1) * 100, 2)] if b["c"][-1] > hi else False
 
 
 def trade(b, i, j, e, s):
@@ -156,7 +171,7 @@ def main():
     # breadth
     hist, by = {d: [[0, 0] for _ in MA] for d in days[-120:]}, {n: [[0, 0] for _ in MA] + [0, 0] for n in sec.ETF}
     nh = nl = 0
-    each = []
+    each, two = [], [0, 0]
     for s in big:
         b = bars.get(s)
         if not b or b["d"][-1] != today or len(b["c"]) < 60:
@@ -177,14 +192,17 @@ def main():
                 z[k][1] += 1
                 z[k][0] += c[-1] > (pre[-1] - pre[-1 - n]) / n
         side, past = extreme(b)
-        each.append([tv[s], name[s], where[s], *[round((c[-1] / ((pre[-1] - pre[-1 - n]) / n) - 1) * 100, 2) if len(c) >= n else None for n in MA], side, past])
+        kept = held(b)
+        two[0] += bool(kept)
+        two[1] += kept is not None
+        each.append([tv[s], name[s], where[s], *[round((c[-1] / ((pre[-1] - pre[-1 - n]) / n) - 1) * 100, 2) if len(c) >= n else None for n in MA], side, past, *([kept] if kept else [])])
         z[4] += 1
         z[3] += c[-1] >= 0.95 * max(b["h"][-252:])
         nh += side > 0
         nl += side < 0
     pct = lambda a: round(100 * a[0] / a[1]) if a[1] else None  # noqa: E731
     doc = {"ts": int(time.time() * 1000), "date": today, "idx": {s: state(base[s]) for s in IDX},
-           "breadth": [[d, *[pct(x) for x in v]] for d, v in hist.items()], "n": sum(z[4] for z in by.values()), "nh": nh, "nl": nl,
+           "breadth": [[d, *[pct(x) for x in v]] for d, v in hist.items()], "n": sum(z[4] for z in by.values()), "nh": nh, "nl": nl, "held": two,
            "sectors": {n: {"above": [pct(z[k]) for k in range(3)], "near": pct(z[3:5]), "n": z[4]} for n, z in by.items()}}
     # archive
     back = days[-1 - BACK:-1]
