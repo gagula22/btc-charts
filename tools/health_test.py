@@ -46,4 +46,27 @@ cut = f.RENAMED["TBIT"]
 json.dump({"series": [[cut - 86400, 1.0], [cut, 2.0]]}, open(os.path.join(f.DATA, "arkb.json"), "w"))
 assert f.after_rename("arkb", "TBIT", [[cut, 9.0], [cut + 86400, 3.0]]) == [[cut - 86400, 1.0], [cut, 2.0], [cut + 86400, 3.0]]
 assert f.after_rename("ibit", "IBIT", [[1, 1.0]]) == [[1, 1.0]]
+
+# blockchain.com stops, is down, or the second source is down: the series must go on and never lose days
+D = 86400
+now = int(f.time.time()) // D * D
+real = [[now - D * i, 100.0 + i % 3] for i in range(60, 13, -1)]  # ends 14 days ago
+second = {now - D * i: 50.0 + (i % 3) / 2 for i in range(60, -1, -1)}
+f.FRESH_FALLBACK["utxo"] = ("two", lambda: second)
+f.fetch_blockchain = lambda n: [list(p) for p in real]
+s, src = f.with_fallback("utxo", "x")
+assert src == "blockchain.com + two" and s[-1] == [now - D, 101.0] and len(s) == 60 and f.REAL_TO["utxo"] == now - 14 * D
+f.write_series("utxo", s)
+
+
+def down(*a):
+    raise RuntimeError("down")
+
+
+f.fetch_blockchain = down
+assert f.with_fallback("utxo", "x")[0] == s, "blockchain.com down"
+f.FRESH_FALLBACK["utxo"] = ("two", down)
+assert f.with_fallback("utxo", "x")[0] == s, "both down: our days stay"
+f.fetch_blockchain = lambda n: [[t, 7.0] for t, _ in s]
+assert {v for _, v in f.with_fallback("utxo", "x")[0]} == {7.0}, "blockchain.com is back: its own numbers replace ours"
 print("OK — health")

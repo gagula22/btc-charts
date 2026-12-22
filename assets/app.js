@@ -758,7 +758,7 @@
       const out = []; for (let tm = start; tm <= end; tm += DAY) { const wd = new Date(tm * 1000).getUTCDay(); if (wd === 0 || wd === 6) continue; let s = 0; keys.forEach((k) => { const raw = state.rawMap[k]; const x = raw && raw.get(tm); if (x > 0) s += x; }); if (s > 0) out.push({ time: tm, value: s }); }
       return [{ n: N('נפח מסחר כולל', 'Total volume'), c: 'rgba(31,58,95,.7)', data: out, hist: true, fmt: usd }, { n: '20D', c: COL.gold, data: (() => { const v = out.map((p) => p.value); const m = sma(v, 20); return out.map((p, i) => ({ time: p.time, value: m[i] })).filter((p) => fin(p.value)); })(), fmt: usd }];
     } }), { wide: true });
-    [['ibit', 'IBIT (BlackRock)'], ['fbtc', 'FBTC (Fidelity)'], ['gbtc', 'GBTC (Grayscale)'], ['arkb', 'ARKB (ARK 21Shares)']].forEach(([k, n]) => add('etf', k, etf(k, n)));
+    [['ibit', 'IBIT (BlackRock)'], ['fbtc', 'FBTC (Fidelity)'], ['gbtc', 'GBTC (Grayscale)'], ['arkb', 'TBIT (21shares)']].forEach(([k, n]) => add('etf', k, etf(k, n)));
 
     // ===== calculators =====
     add('calc', 'dca', (box) => dcaCalc(box, d), { wide: true, html: true });
@@ -4147,8 +4147,10 @@
     const bad = ks.filter((x) => !x[1].ok), k0 = (bad[0] || ks[0])[1];
     const dt = k0.last ? new Date(k0.last * 1000).toLocaleDateString(H ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
     const live = LIVE_CATS.includes(cat) ? (H ? 'מחיר חי כל כמה שניות · ' : 'live price every few seconds · ') : '';
-    const base = (H ? 'מתעדכן: ' : 'Updates: ') + live + (H ? 'נבדק ' : 'checked ') + k0.fetch[H ? 0 : 1] + ' · ' + (H ? 'נתון ' : 'data ') + k0.data[H ? 0 : 1] + (dt ? (H ? ' · הנתון האחרון: ' : ' · latest point: ') + dt : '');
-    if (bad.length) return { warn: true, text: '⚠ ' + base + (H ? ' · באיחור! (בדרך כלל לא יותר מ-' + Math.round(k0.max_days) + ' ימים). נשלחה התראה.' : ' · LATE! (normally at most ' + Math.round(k0.max_days) + ' days). An alert was raised.') };
+    const e0 = ks.map((x) => x[1].est_from).find(Boolean), ed = e0 ? new Date(e0 * 1000).toLocaleDateString(H ? 'he-IL' : 'en-GB', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' }) : '';
+    const est = e0 ? (H ? ' · נפח ההעברות מ-' + ed + ' והלאה הוא הערכה שלנו, כי blockchain.com הפסיק לפרסם אותו. הוא יוחלף בנתון המקורי כשיתפרסם' : ' · transfer volume from ' + ed + ' on is our estimate, because blockchain.com stopped publishing it. It will be replaced when the original is published') : '';
+    const base = (H ? 'מתעדכן: ' : 'Updates: ') + live + (H ? 'נבדק ' : 'checked ') + k0.fetch[H ? 0 : 1] + ' · ' + (H ? 'נתון ' : 'data ') + k0.data[H ? 0 : 1] + (dt ? (H ? ' · הנתון האחרון: ' : ' · latest point: ') + dt : '') + est;
+    if (bad.length) return { warn: true, text: '⚠ ' + base + (H ? ' · באיחור! (בדרך כלל לא יותר מ-' + Math.round(k0.max_days) + ' ימים).' : ' · LATE! (normally at most ' + Math.round(k0.max_days) + ' days).') };
     return { warn: false, text: '✓ ' + base };
   };
   // charts built on data that is published late: a note next to the "updated" line

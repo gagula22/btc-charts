@@ -161,6 +161,17 @@ def fetch_coinmetrics(metric):
 CM_FIRST = {"price": "PriceUSD", "market_cap": "CapMrktCurUSD"}
 
 
+REAL_TO = {}  # key -> the last day that came from blockchain.com itself (later days: FRESH_FALLBACK); kept in meta.json as real_to
+
+
+def stored(key):
+    try:
+        with open(os.path.join(DATA, f"{key}.json"), encoding="utf-8") as f:
+            return json.load(f)["series"]
+    except (OSError, ValueError, KeyError):
+        return []
+
+
 def with_fallback(key, name):
     """blockchain.com first; for keys with a CoinMetrics equivalent, fall back to it."""
     if key in CM_FIRST:
@@ -169,9 +180,21 @@ def with_fallback(key, name):
         except Exception:  # noqa: BLE001
             pass
     try:
-        series = fetch_blockchain(name)
-        series, fb = extend_fresh(key, series)
-        return series, "blockchain.com" + (" + " + fb if fb else "")
+        try:
+            series = fetch_blockchain(name)
+            REAL_TO[key] = int(series[-1][0])
+        except Exception:  # noqa: BLE001  - blockchain.com is down: go on from its last real day in our own file
+            if key not in FRESH_FALLBACK or not REAL_TO.get(key):
+                raise
+            series = [p for p in stored(key) if p[0] <= REAL_TO[key]]
+            if len(series) < 30:
+                raise
+        fresh, fb = extend_fresh(key, series)
+        if key in FRESH_FALLBACK:  # days we already completed are never lost, also when the second source is down today
+            have = {p[0]: p for p in stored(key) if p[0] > series[-1][0]}
+            have.update({p[0]: p for p in fresh[len(series):]})
+            fresh = series + [have[t] for t in sorted(have)]
+        return fresh, "blockchain.com" + (" + " + fb if fb else "")
     except Exception as e:  # noqa: BLE001
         if key not in COINMETRICS:
             raise
@@ -186,8 +209,12 @@ def with_fallback(key, name):
 # all its charts ended on 8.12 although the API answered "ok"), and the site went stale. When its newest point is more
 # than a day old, the missing recent days are taken from another free source that answers GitHub's runners (checked in
 # probe-onchain.yml) and scaled to blockchain.com's level (median ratio over the overlapping 30 days), so the series
-# continues without a jump. The source shows as "blockchain.com + <fallback>". Series without any free equivalent
-# (tx_volume_usd, utxo) keep blockchain.com's own pace and get a longer limit in check_health.py.
+# continues without a jump. The source shows as "blockchain.com + <fallback>".
+# utxo and tx_volume_usd (2026-12-22): bitview.space, an open-source index of the whole chain (Bitcoin Research Kit), free, no key.
+#   utxo: its count equals mempool.space's to the last unit and blockchain.com's at a constant ratio (1.007, spread 0.0001): exact.
+#   tx_volume_usd: blockchain.com subtracts change with a method of its own that nobody else publishes. The nearest series is the
+#   value sent from P2SH addresses (correlation 0.91 over 800 days; in a back test of 14-day gaps the typical error was 18% for a day
+#   and 9% for the average of the gap; total transfer volume: 24% and 10%). So these days are an ESTIMATE; the site says so (est_from).
 _FB_CACHE = {}
 
 
@@ -233,6 +260,31 @@ def _binance_qv():
     return _FB_CACHE["bqv"]
 
 
+BV0 = 1230768000  # 2009-01-01, day 0 of bitview.space
+
+
+def _bitview(name):
+    """Last 90 days of a daily bitview.space series -> {day: value}."""
+    j = get_json(f"https://bitview.space/api/series/{name}/day1?start=-90")
+    return {BV0 + 86400 * (int(j["start"]) + i): float(v) for i, v in enumerate(j["data"]) if v}
+
+
+def _utxo():
+    try:
+        return _bitview("utxo_count")
+    except Exception as e:  # noqa: BLE001
+        print(f"bitview utxo: {e}; trying mempool.space", file=sys.stderr)
+    # the number at the end of a day = the set size in that day's last block; 5 days known from blockchain.com + the last 6 days
+    real, today, out = REAL_TO.get("utxo", 0), int(time.time()) // 86400 * 86400, {}
+    for d in sorted({real - 86400 * i for i in range(5)} | {today - 86400 * i for i in range(1, 7)}):
+        h = int(get_json(f"https://mempool.space/api/v1/mining/blocks/timestamp/{d + 86399}")["height"])
+        v = get_json(f"https://mempool.space/api/v1/blocks/{h}")[0]["extras"].get("utxoSetSize")
+        if v:
+            out[d] = float(v)
+        time.sleep(0.4)
+    return out
+
+
 def _mul(a, b):
     return {d: a[d] * b[d] for d in a if d in b}
 
@@ -250,6 +302,8 @@ FRESH_FALLBACK = {
     "difficulty": ("mempool.space", lambda: _mempool("difficulty")),
     "block_size": ("mempool.space", lambda: _mempool("block_size")),
     "trade_volume": ("Binance", _binance_qv),
+    "utxo": ("bitview.space", _utxo),
+    "tx_volume_usd": ("bitview.space", lambda: _bitview("p2sh_transfer_volume_sum_24h_usd")),
 }
 
 
@@ -761,6 +815,8 @@ def main():
     except Exception:  # noqa: BLE001
         meta = {}
     meta.setdefault("sources", {})
+    REAL_TO.update({k: v.get("real_to") or v["last"] for k, v in meta["sources"].items() if k in FRESH_FALLBACK and v.get("last")
+                    and (v.get("real_to") or v.get("source") == "blockchain.com")})
 
     jobs = [(k, "blockchain.com", lambda k=k, n=n: with_fallback(k, n)) for k, n in BLOCKCHAIN.items()]
     jobs += [(k, "Yahoo Finance", lambda k=k, s=s: after_rename(k, s, fetch_yahoo(s))) for k, s in YAHOO.items()]
@@ -781,7 +837,8 @@ def main():
                 raise RuntimeError(f"too few points ({len(series)})")
             write_series(key, series)
             meta["sources"][key] = {"source": source, "ok": True, "updated": now,
-                                    "points": len(series), "last": series[-1][0]}
+                                    "points": len(series), "last": series[-1][0],
+                                    **({"real_to": REAL_TO[key]} if key in REAL_TO and source.startswith("blockchain.com") else {})}
             ok += 1
             print(f"ok   {key:15s} {len(series)} points")
         except Exception as e:  # noqa: BLE001

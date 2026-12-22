@@ -36,11 +36,12 @@ FETCH = {
 }
 # files that are not plain {"series": [[t, v], ...]}
 SPECIAL = {"oc_bg": ("oc_bg.json", 1), "oc_chains": ("oc_chains.json", 1)}
-# blockchain.com series with no free fallback (scripts/fetch_data.py FRESH_FALLBACK covers the rest): blockchain.com
-# sometimes pauses for several days, so these get a longer limit instead of a false alarm. 2026-12-13.
-NO_FALLBACK_DAYS = {"tx_volume_usd": 10, "utxo": 10,
-                    "mx_house": 125}  # Case-Shiller: a month is published on the last Tuesday two months later, so 119 days is normal
+# series with a longer limit than their rhythm suggests
+NO_FALLBACK_DAYS = {"mx_house": 125}  # Case-Shiller: a month is published on the last Tuesday two months later, so 119 days is normal
 WIDE = 20  # so many sources (of about 105) stuck for a day = something is broken on our side
+
+
+ESTIMATED = {"tx_volume_usd"}  # its completed days are an estimate, not the same measure (fetch_data.py FRESH_FALLBACK)
 
 
 def rhythm(key):
@@ -111,6 +112,8 @@ def main():
                             "fetched_h": round(fetched_h, 2) if fetched_h is not None else None,
                             "data_days": round(data_d, 2) if data_d is not None else None, "max_days": round(mx, 1),
                             "ok": not problems}
+        if key in ESTIMATED and last and s.get("real_to") and last > s["real_to"]:
+            out["keys"][key]["est_from"] = s["real_to"] + DAY  # the site says that these days are our estimate
         if problems:
             out["stale"].append({"key": key, "src": src, "why": "; ".join(problems)})
     if run_age_h is not None and run_age_h > 1:

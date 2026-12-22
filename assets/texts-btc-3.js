@@ -396,7 +396,7 @@ Why it is useful: it shows the mood of the global economy, part of the backdrop 
 
   // ===== ETFs =====
   E('etfvolume', ['נפח מסחר כולל ב-ETF', 'Total ETF trading volume'],
-    ['סך נפח המסחר היומי בדולרים של IBIT, FBTC, GBTC ו-ARKB, עם ממוצע של 20 יום.', 'Total daily dollar volume of IBIT, FBTC, GBTC and ARKB, with a 20-day average.'],
+    ['סך נפח המסחר היומי בדולרים של IBIT, FBTC, GBTC ו-TBIT (לשעבר ARKB), עם ממוצע של 20 יום.', 'Total daily dollar volume of IBIT, FBTC, GBTC and TBIT (formerly ARKB), with a 20-day average.'],
     [`מה זה: כמה דולרים נסחרו בכל יום בארבע קרנות הביטקוין הגדולות בארה"ב.
 
 איך לקרוא: נפח גבוה מסמן עניין גדול של משקיעים מסורתיים, גם בקנייה וגם במכירה. קפיצות נפח באות בדרך כלל עם תנועות מחיר גדולות.
@@ -412,7 +412,7 @@ Note: this is trading volume, not flows. Flows are new money entering or leaving
   ETF('ibit', 'IBIT (BlackRock)', 'מה זה: הקרן של בלקרוק, הגדולה מבין קרנות הביטקוין הנסחרות. היא התחילה להיסחר בינואר 2024 והפכה לאחת ההשקות המצליחות בהיסטוריה של קרנות סל.', 'What it is: BlackRock\'s fund, the largest spot bitcoin ETF. It started trading in January 2024 and became one of the most successful ETF launches ever.');
   ETF('fbtc', 'FBTC (Fidelity)', 'מה זה: הקרן של פידליטי, השנייה בגודלה. פידליטי מחזיקה את הביטקוין בעצמה ולא דרך משמורן חיצוני.', 'What it is: Fidelity\'s fund, the second largest. Fidelity holds the bitcoin itself rather than through an outside custodian.');
   ETF('gbtc', 'GBTC (Grayscale)', 'מה זה: הקרן הוותיקה של גרייסקייל, שהייתה נאמנות סגורה לפני שהוסבה ל-ETF בינואר 2024. בגלל דמי ניהול גבוהים יחסית, היו ממנה יציאות כספים גדולות.', 'What it is: Grayscale\'s veteran fund, a closed-end trust before it converted to an ETF in January 2024. Its relatively high fee led to large outflows.');
-  ETF('arkb', 'ARKB (ARK 21Shares)', 'מה זה: הקרן המשותפת של ARK Invest של קת\'י ווד ו-21Shares.', 'What it is: the joint fund of Cathie Wood\'s ARK Invest and 21Shares.');
+  ETF('arkb', 'TBIT (21shares)', 'מה זה: קרן הביטקוין של 21shares. עד 14.12.2026 היא נקראה ARKB והייתה משותפת ל-21shares ול-ARK Invest של קת\'י ווד. מ-15.12.2026 היא נסחרת בסימול TBIT. זו אותה קרן, ולכן הגרף מציג את כל ההיסטוריה שלה ברצף.', 'What it is: the bitcoin fund of 21shares. Until 14 December 2026 it was called ARKB and was run jointly with Cathie Wood\'s ARK Invest. Since 15 December 2026 it trades as TBIT. It is the same fund, so the chart shows its whole history without a break.');
 
   // ===== calculators =====
   E('dca', ['מחשבון DCA', 'DCA calculator'],

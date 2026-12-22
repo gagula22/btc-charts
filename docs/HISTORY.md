@@ -214,3 +214,8 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 ## Data alerts: no more e-mail flood (2026-12-22, evening)
 - Moshe got 71 e-mails in a week from issue #47: every change of the list of failing sources was a comment. Now: one new issue, only for a serious lasting problem, at most once a week (`check_health.serious`). Issue #47 stays open and silent (closing it would send one more e-mail).
 - Causes: short failures of FRED / Yahoo that recovered alone; `mx_house` limit too short (105 → 125 days); ARKB became TBIT on 15.12 (`RENAMED` in fetch_data.py keeps our old days and adds the new symbol's); blockchain.com publishes no new `tx_volume_usd` / `utxo` since 8–9.12 (no free replacement).
+
+## A reliable second source for UTXO count and transfer volume; ARKB shown as TBIT (2026-12-22, 21:00)
+- Asked by Moshe. Probed from GitHub (branch `source-trial`, never merge): CoinMetrics community answers 403 for both, blockchain.info/stats was stuck too, its charts API returned 502/503 at times. bitview.space (open source, whole chain) and mempool.space work.
+- `utxo`: both agree to the unit; ratio to blockchain.com constant. `tx_volume_usd`: only an estimate is possible, from P2SH transfer volume (best of 106 series in a back test); labelled on the four charts that use it.
+- `with_fallback()` now also goes on when blockchain.com is down, and completed days are never lost (all FRESH_FALLBACK series). Limits in check_health.py back to 3 days. The late note no longer says "an alert was sent".

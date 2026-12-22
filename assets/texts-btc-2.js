@@ -349,12 +349,16 @@ Limits: one address is not one user. Exchanges pool many users, and advanced use
 
 איך לקרוא: הנפח עולה עם המחיר ועם השימוש. השוואה שלו לשווי השוק היא הבסיס של מדד NVT. ימים חריגים מופיעים לעיתים קרובות בזמן אירועי שוק גדולים.
 
-מגבלות: זו הערכה. העברות בין ארנקים של אותו גוף נספרות גם הן.`,
+מגבלות: זו הערכה. העברות בין ארנקים של אותו גוף נספרות גם הן.
+
+כש-blockchain.com מפסיק לפרסם, אנחנו משלימים את הימים החסרים בהערכה לפי נתוני הרשת של bitview.space. ההערכה ליום בודד יכולה לסטות בעשרות אחוזים, ולכן עדיף להסתכל על הממוצע של 30 יום. כשיש ימים כאלה, זה כתוב ליד הגרף.`,
     `What it is: blockchain.com's estimate of the economic value of each day's transactions, after removing change returned to the sender.
 
 How to read it: volume rises with price and usage. Comparing it with market cap is the basis of NVT. Unusual days often coincide with major market events.
 
-Limits: this is an estimate; transfers between wallets of the same entity are counted too.`]);
+Limits: this is an estimate; transfers between wallets of the same entity are counted too.
+
+When blockchain.com stops publishing, we complete the missing days with an estimate based on the chain data of bitview.space. A single estimated day can be off by tens of percent, so look at the 30-day average. When there are such days, it says so next to the chart.`]);
   E('avgtx', ['ערך טרנזקציה ממוצע', 'Average transaction value'],
     ['נפח הטרנזקציות היומי חלקי מספר הטרנזקציות.', 'Daily transaction volume divided by the number of transactions.'],
     [`מה זה: כמה דולרים עוברים בממוצע בכל טרנזקציה.
@@ -385,12 +389,16 @@ Why it is useful: it shows how much the network is subsidized by new issuance, a
 
 איך לקרוא: עלייה מתמשכת מראה הפצה של ביטקוין ליותר ידיים ולשימוש רחב יותר. קפיצות חדות הופיעו עם Ordinals ו-Runes, שיצרו הרבה UTXO קטנים. ירידה יכולה להעיד על איחוד יתרות, למשל בזמן עמלות נמוכות.
 
-למה זה שימושי: מדד עקיף לפיזור הבעלות ולשימוש ברשת.`,
+למה זה שימושי: מדד עקיף לפיזור הבעלות ולשימוש ברשת.
+
+מקור: blockchain.com. ימים שהוא לא פרסם מושלמים מ-bitview.space, שסופר ישירות את הרשת.`,
     `What it is: in bitcoin, a balance is made of separate pieces called UTXOs. The total count shows how many pieces exist.
 
 How to read it: a steady rise points to bitcoin spreading across more hands and broader use. Sharp jumps appeared with Ordinals and Runes, which created many small UTXOs. A decline can signal consolidation of balances, for example when fees are low.
 
-Why it is useful: an indirect gauge of ownership distribution and network use.`]);
+Why it is useful: an indirect gauge of ownership distribution and network use.
+
+Source: blockchain.com. Days it has not published are completed from bitview.space, which counts the chain directly.`]);
   E('blocksize', ['גודל בלוק ממוצע', 'Average block size'],
     ['הגודל הממוצע של בלוק ב-MB.', 'The average block size in MB.'],
     [`מה זה: כמה מידע נכנס בממוצע לכל בלוק.
