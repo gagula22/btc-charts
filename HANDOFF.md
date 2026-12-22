@@ -24,7 +24,7 @@
 1. **23.12 בבוקר, המבחן האמיתי הראשון של הגיבוי:** `data/stockscan.json` עם `date` = 2026-12-22, ו-issue חדש "☀️ בוקר טוב, מניות חמות 23.12.2026" (`mailed_day` ב-`data/morning/sheet.json`). ב-22.12 GitHub דילג על שני ה-cron, והמייל נשלח ידנית ב-07:45. נקבעה תזכורת בשיחה המקורית ל-23.12 07:15. מי הפעיל: `gh run list --workflow stock-scan.yml` (‏`workflow_dispatch` = הלולאה, `schedule` = cron).
 2. **`stocks.html` אצל משה אחרי רענון:** הכותרות האדומות (Name, Change, Chg%) יושבות על הכותרות של TradingView. הרוחב נמדד מצילום שלו, אבל עוד לא ראינו צילום אחרי השינוי.
 3. שהלולאה חיה (§0, צעד 2).
-4. **תקלה פתוחה:** דף הבועות מציג 149 מניות במקום כ-1,000, מאז 17.12 בערך (§13, שורה 17). לא תוקנה; לשאול את משה.
+4. **תוקן ב-22.12:** דף הבועות הציג 149 מניות במקום כ-1,000 מאז 17.12. הרשימה מגיעה עכשיו מ-Yahoo (§13, שורה 17). נשאר פתוח: אין טקסט "אודות" למניות שנכנסו לרשימה אחרי 17.12.
 
 **⏳ פתוח, מחכה למשה (לא להתחיל בלי שיבקש):**
 - "המחברת שלי" (מאגר נפרד, `gagula22/hamachberet-sheli`): האצת הטעינה מוכנה בענף `perf/lazy-loading`, לא מוזגה. נקודת ההמשך: הרשומה העליונה ב-`UPDATES.md` בענף. תזכורת קבועה ל-28.12.
@@ -228,7 +228,7 @@
 ## 4. Data pipeline
 
 **Bubbles data (`scripts/fetch_bubbles.py`, called at the end of `fetch_data.py` main(), every cycle; wrapped so a failure never stops the main update):**
-- `data/stocks.json` — 999 US common stocks by market cap (Nasdaq screener; bonds/preferred/warrants/units skipped; one line per company). Top 200: Yahoo 1y daily + 5d 5-min → 1H/4H/1D/1W/1M/1Y. Ranks 201–1000: price + 1D from the screener, 1W/1M/1Y from `data/stocks-daily.json` (1y daily, ~110 refreshed per cycle, each ~daily). Also `idx` (NASDAQ, S&P 500, Dow) and `full` (=200).
+- `data/stocks.json` — 999 US common stocks by market cap (Nasdaq screener; bonds/preferred/warrants/units skipped; one line per company). Top 200: Yahoo 1y daily + 5d 5-min → 1H/4H/1D/1W/1M/1Y. Ranks 201–1000: price + 1D from the screener, 1W/1M/1Y from `data/stocks-daily.json` (1y daily, ~110 refreshed per cycle, each ~daily). Also `idx` (NASDAQ, S&P 500, Dow) and `full` (=200). **Since 2026-12-22 the list comes from Yahoo's screener** (`stock_list()`: Yahoo → Nasdaq → previous list → fixed list); name, sector, industry and country come from `data/stocks-meta.json` (Nasdaq's values of 17.12, read only), new stocks get Yahoo's sector. Test: `python3 tools/bubbles_stocks_test.py`.
 - `data/stocks-hist-0/1/2.json` — popup chart history split by rank (≤200 with intraday, 201–600, 601–1000).
 - `data/stocks-profile.json` — Nasdaq company profile (description ≤700 chars, website, address), 25 per cycle, refreshed monthly.
 - `data/news.json` — RSS headlines (crypto: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine, CryptoSlate; stocks: CNBC ×2, MarketWatch, Nasdaq, Seeking Alpha, Investing.com), ≤80 per kind, title + link + source + time + image + ≤220-char snippet. **Hebrew:** `th`/`xh` written by Google Gemini (`GEMINI_API_KEY` env ← repo secret, saved by the user as `GEMINI_API_KE`; key in the `x-goog-api-key` header; 503 busy → retry, then gemini-flash-lite-latest / gemini-2.5-flash), batches of 15, ≤200 per cycle, cached by url+title in `data/news-he.json` (each headline translated once). GitHub Models was tried first and only answered "OK" — left as an unused fallback.
@@ -567,7 +567,7 @@
 | 14 | Stocks: relative strength per industry, or a live sort during the session | Ideas only. The sort uses the last close; a live one needs a licensed feed |
 | 15 | Stocks: send the screened report even when the Google sheet cannot be read | Today both parts wait for the sheet (§15.3). Small change in `morning-sheet.yml` / `sheet_fetch.report`; ask Moshe |
 | 16 | `data/stocks.json` (bubbles page, since 2026-12-01) publishes stock prices from Nasdaq / Yahoo | Same licensing question as the one Moshe decided for `stocks.html`. Raise it with him; do not change alone |
-| 17 | **⚠ Fault found 2026-12-22, not fixed: the bubbles page shows 149 stocks instead of ~1,000** | Since 17.12 (afternoon) the Nasdaq screener call in `scripts/fetch_bubbles.py` (`api.nasdaq.com/api/screener/stocks`) times out from GitHub, and the script falls back to its fixed list (`source` = "fixed list + Yahoo Finance", no market cap or sector). Nothing alerts on it: `check_health.py` does not look at this file. Possible replacement: the Yahoo screen used by `stock_scan.ask()` |
+| 17 | ✅ Fixed 2026-12-22: the bubbles page showed 149 stocks instead of ~1,000 (since 17.12) | The Nasdaq screener stopped answering GitHub. `fetch_bubbles.stock_list()` now asks Yahoo's screener first (yfinance, installed on first use), then Nasdaq, then the previous list, then the fixed list. `check_health.py` opens an issue when fewer than 800 stocks are shown. **Left open:** company descriptions also come from api.nasdaq.com, so stocks that joined the list after 17.12 have no "About" text; stocks not in `data/stocks-meta.json` have no industry / country |
 
 ---
 

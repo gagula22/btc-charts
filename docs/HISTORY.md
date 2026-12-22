@@ -190,3 +190,10 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 
 ### 2026-12-22 (09:30) — documentation pass
 - Asked by Moshe, so that a new agent can continue. HANDOFF.md: new §00 (state, what to check first, what is open), §15 (everything about stocks), new rows in §2, §3, §5, §11, §13 and pitfalls 16–20. CLAUDE.md: stock rules, tests and a lesson. README.md, tools/README.md, data/README.md brought up to date. Found on the way and not fixed: the bubbles page has fallen back to 149 stocks since about 17.12 (HANDOFF §13, row 17).
+
+## Bubbles page: full stock list again (2026-12-22)
+- Since 17.12 Nasdaq's screener timed out from GitHub and the page fell to a fixed list of 149 stocks without market cap or sector. Moshe approved moving the list to Yahoo.
+- `scripts/fetch_bubbles.py`: `stock_list()` = Yahoo's screener (6 pages of 250, yfinance installed on first use) → Nasdaq → previous list → fixed list. `one_per_company()` prefers the share class already known (BRK-B, not BRK-A). A short emergency list no longer deletes cached charts and texts. After 3 Nasdaq profile failures the cycle moves on.
+- `data/stocks-meta.json` (new): name, sector, industry, country from the last good Nasdaq file. `data/stocks-profile.json` restored from git (994 texts).
+- `scripts/check_health.py`: alert issue under 800 stocks. Test: `tools/bubbles_stocks_test.py`.
+- Trial on GitHub (branch `bubbles-trial`, never merge): 999 stocks, 53 seconds.
