@@ -197,3 +197,8 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - `data/stocks-meta.json` (new): name, sector, industry, country from the last good Nasdaq file. `data/stocks-profile.json` restored from git (994 texts).
 - `scripts/check_health.py`: alert issue under 800 stocks. Test: `tools/bubbles_stocks_test.py`.
 - Trial on GitHub (branch `bubbles-trial`, never merge): 999 stocks, 53 seconds.
+
+## Stocks page: market line, watch list by sector, look-back (2026-12-22)
+- Approved by Moshe after four HTML examples, as additions only. New: `scripts/stock_market.py`, `stock-market.yml`, `assets/stockmarket.js/.css`, `tools/stock_market_test.py`. Small hooks in `assets/stocks.js` (`window.SX`).
+- Averages 50 / 150 / 200 and the yearly high / low open the list of stocks behind the number. Wording rewritten after he did not understand the first version.
+- Old and new page compared with Playwright (tiles, panel, sorting, search, chart, menu): identical, also without the new data file.

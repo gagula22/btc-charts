@@ -41,6 +41,7 @@
 | `scripts/analyst.py` / `track_record.py` / `alerts_run.py` | `python3 tools/track_record_test.py` → `OK — track record`, ו-`python3 -m pyflakes scripts/*.py` |
 | `scripts/paper_bot.py` / `intraday_wy.py` / `paper_intraday.py` / `paper_chart.py` / `paper_watchdog.py` / `paper.js` | `python3 tools/paper_bot_test.py` → `OK — paper bot`, ו-`python3 -m pyflakes scripts/*.py`; צילום מסך של `paper.html` (שרת מקומי + נתוני דמה בעותק זמני, לא לשמור נתוני דמה במאגר) |
 | `stock_scan.py` / `stock_sectors.py` / `stockscan.js` / `stocks.js` | `python3 tools/stock_scan_test.py` → `OK — stock scan`, `pyflakes`, צילום מסך במחשב ובנייד (TradingView מוחלף בדמה, HANDOFF §15.4) |
+| `stock_market.py` / `stockmarket.js` | `python3 tools/stock_market_test.py` → `OK — stock market`, `pyflakes`, צילום מסך; הדף חייב להישאר תקין גם בלי `data/stockmarket.json` |
 | `fetch_bubbles.py` | `python3 tools/bubbles_stocks_test.py` → `OK — bubbles stocks`, `pyflakes` |
 | `morning_kick.py` | `python3 tools/morning_kick_test.py` → `OK — morning kick` |
 | `sheet_fetch.py` / `morning_mail.py` / `stock_mail.py` / `morning.js` | `python3 tools/sheet_test.py` → `OK — sheet`, `pyflakes`, צילום מסך מקופל ופתוח |
@@ -61,6 +62,7 @@
 - 2026-12-15 — מדד "יתרון" שמשווה רק לבסיס של אותו כיוון לא תפס שכבה שאומרת תמיד "למטה" בשוק עולה — שכבה עם 40% הצלחה או פחות מסומנת חלשה גם בלי יתרון שלילי (track_record.py).
 - 2026-12-22 — הבטחתי למשה דוח ומייל בבוקר לפי cron של GitHub, ו-GitHub דילג על שניהם — משימה שחייבת לצאת בשעה קבועה מופעלת גם מלולאת הנתונים (`scripts/morning_kick.py`), לא רק מ-cron.
 - 2026-12-22 — דיווחתי שמניה עברה את כל המבחנים לפני שהשוויתי אותם לצ'קליסט המעודכן בספר, ואחר כך היא נפלה — לפני שמציגים תוצאה של מבחן חדש, בודקים את הכללים מול המקור ואת המניות שעברו בעין ובחדשות (VREX הייתה מניה בהליך רכישה).
+- 2026-12-22 — כתבתי בדף ניסוחים מקוצרים ("4 ימים עולים ברצף", "החזקים קודם", "שיא שנתי חדש: 36") ומשה לא הבין על מה מדובר — כל כיתוב הוא משפט מלא שאומר מה השתנה, בכמה ובאיזה תאריך, ומספר של מניות תמיד נפתח לרשימה.
 - 2026-12-21 — צמצמתי הרשאה ל-`spreadsheets.readonly` בלי לבדוק שהקוד עובד איתה (`openById` דורש הרשאה מלאה), ומשה עשה סבב פריסות מיותר — לפני שמבקשים ממשה צעדים ידניים, בודקים בתיעוד הרשמי שמה שמציעים תומך בקוד.
 
 ## 6. עבודה במקביל

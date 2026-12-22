@@ -568,7 +568,7 @@
 | 15 | Stocks: send the screened report even when the Google sheet cannot be read | Today both parts wait for the sheet (§15.3). Small change in `morning-sheet.yml` / `sheet_fetch.report`; ask Moshe |
 | 16 | `data/stocks.json` (bubbles page, since 2026-12-01) publishes stock prices from Nasdaq / Yahoo | Same licensing question as the one Moshe decided for `stocks.html`. Raise it with him; do not change alone |
 | 17 | ✅ Fixed 2026-12-22: the bubbles page showed 149 stocks instead of ~1,000 (since 17.12) | The Nasdaq screener stopped answering GitHub. `fetch_bubbles.stock_list()` now asks Yahoo's screener first (yfinance, installed on first use), then Nasdaq, then the previous list, then the fixed list. `check_health.py` opens an issue when fewer than 800 stocks are shown. **Left open:** company descriptions also come from api.nasdaq.com, so stocks that joined the list after 17.12 have no "About" text; stocks not in `data/stocks-meta.json` have no industry / country |
-| 18 | stocks.html v2 (2026-12-22): Moshe asked for an HTML example first; he found the wording of version 1 unclear, version 3 (plain sentences: what rose, from when to when, what the section is for) sent 22.12, waiting for his decision. Do not publish before it | (1) stocks on the watch list per sector and clusters, (2) market line SPY/QQQ/DIA/IWM + share of stocks above the 50/150/200-day averages, information only, never a filter, (3) archive "what happened next". The calculation is `scripts/stock_market.py` on branch `stocks-trial` (never merge the branch: its stock-scan.yml is a trial; take only the script). **Finding (look-back 23.6–18.12.26, 126 sessions):** the watch list did not do better than stocks that failed the tests: 91 of 575 finished entries reached 3R before the stop (16%) against 416 of 2,121 (20%); only 7 stocks passed everything. Limits: today's market caps, delisted stocks missing, no old earnings dates, no trailing stop |
+| 18 | ✅ stocks.html additions, live 2026-12-22 (§15.5) | Approved on condition that nothing existing changes. **Finding (look-back 23.6–18.12.26, 126 sessions):** the watch list did not do better than stocks that failed the tests: 91 of 575 finished entries reached 3R before the stop (16%) against 416 of 2,121 (20%); only 7 stocks passed everything. Limits: today's market caps, delisted stocks missing, no old earnings dates, no trailing stop. **Next, only if he asks:** find which tests really help before changing the screen |
 
 ---
 
@@ -807,3 +807,12 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 - **מיון:** `ORDER` (6 אפשרויות) + `SORT` (כותרות אדומות; הלחיצה האחרונה חוזרת לברירת המחדל) + כפתור "↺ ברירת מחדל". הסדר לפי הסגירה האחרונה, לא חי.
 - לחיצה בתוך הטבלה פותחת את `chart.html?tvwidgetsymbol=…`; לחיצה על סימול בשורה שמעליה פותחת גרף בתוך העמוד.
 - **בדיקה מקומית:** TradingView חסום בסביבה. ב-Playwright להחליף את `**/s3.tradingview.com/**` בסקריפט דמה (`page.route`) שמצייר שורות של 36 פיקסלים.
+
+### 15.5 תוספות לדף המניות (22.12.2026): מצב השוק, מעקב לפי סקטור, "האם הסינון שלנו באמת מוצא מניות טובות"
+- **תוספת בלבד (תנאי של משה):** `assets/stockmarket.js/.css` מתחברים ל-`stocks.js` דרך `window.SX`. אם `data/stockmarket.json` חסר, הדף נראה כמו קודם. ברירת המחדל של סדר הסקטורים לא השתנתה.
+- **ריצה נפרדת:** `stock-market.yml` מתחיל כש-`Stock scan (LPS)` מסתיים (כ-10 דקות), ולכן לא יכול לעכב את דוח הבוקר או את המייל. `scripts/stock_market.py` → `data/stockmarket.json` (מדדים, רוחב שוק ל-120 ימים, סקטורים, בדיקה לאחור של 126 ימי מסחר שמחושבת מחדש כל יום) ו-`data/stockabove.json` (כל מניה: אחוז מממוצע 50/150/200, ואם עברה שיא או שפל שנתי ביום האחרון), שנטען רק בלחיצה.
+- **לחיצות (ביקש משה):** ממוצע 50/150/200 → המניות שמעליו. "הצגת הרשימה" ליד השיא/השפל השנתי → המניות שעברו אותו. לחיצה על סימול → גרף.
+- **מידע בלבד:** ממוצע 150 ומצב השוק לא מסננים מניות. אחוזים בלבד, בלי מחירים מ-Yahoo.
+- **ניסוח (חשוב למשה):** כל משפט אומר מה השתנה, בכמה, ומאיזה תאריך עד איזה תאריך. בלי קיצורים כמו "4 ימים עולים" או "החזקים קודם".
+- בדיקה: `python3 tools/stock_market_test.py` → `OK — stock market`.
+
