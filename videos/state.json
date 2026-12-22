@@ -66,6 +66,7 @@
    "7MjDVvCAei8",
    "CJB-F9OQ2l8",
    "G9slsMlt3-8",
+   "HQ3T_o7TPFw",
    "N5JJU6_1YmI",
    "O5c5Th0zuYo",
    "OX6b6tWuBz0",
@@ -215,16 +216,6 @@
    "one_line": "ניתוח מעמיק של שנת 2027 כצומת דרכים היסטורי בין מחזור ה-Halving לבין מדיניות הריבית של ה-Fed, עם תחזית להתאוששות משמעותית לאחר שפל מוקדם.",
    "model": "gemini-3-flash-preview",
    "added": "2026-12-14T19:22:22+00:00"
-  },
-  "jGup-k-j1d4": {
-   "id": "jGup-k-j1d4",
-   "title": "Every Bitcoin Bottom Started Like THIS",
-   "channel": "CryptoHyper",
-   "published": "2026-12-08T17:00:06+00:00",
-   "title_he": "כל תחתית בביטקוין התחילה ככה: ניתוח עומק של שבירת המחיר הממומש",
-   "one_line": "ניתוח היסטורי של חמש נקודות השבירה של הביטקוין מתחת למחיר הממומש (Realized Price) והמשמעות של הקריסה הנוכחית בדצמבר 2026.",
-   "model": "gemini-3.6-flash",
-   "added": "2026-12-14T20:26:03+00:00"
   },
   "kq2iR-wKU7k": {
    "id": "kq2iR-wKU7k",
@@ -395,6 +386,16 @@
    "one_line": "בנג'מין קוואן מנתח את תהליך הכניעה בביטקוין, נפחי המסחר השבועיים, הקורלציה למדד S&P 500 ומדדי On-chain המצביעים על חולשה שעלולה להימשך עד אביב 2027.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-21T23:20:34+00:00"
+  },
+  "HQ3T_o7TPFw": {
+   "id": "HQ3T_o7TPFw",
+   "title": "WARNING: MEGA DEATH CROSS COMING – DO THIS NOW",
+   "channel": "Crypto Crew University",
+   "published": "2026-12-22T14:15:20+00:00",
+   "title_he": "אזהרה: ה-Mega Death Cross השבועי מגיע - מה לעשות עכשיו?",
+   "one_line": "סטיב מנתח את ה-Death Cross השבועי השני בהיסטוריה של ביטקוין ומסביר מדוע האירוע הדובי לכאורה עשוי לסמן דווקא את תחילתה של שנה שורית אדירה ב-2027.",
+   "model": "gemini-3-flash-preview",
+   "added": "2026-12-22T16:42:55+00:00"
   }
  }
 }
