@@ -35,14 +35,14 @@
   const pc = (x) => '<span class="' + (x > 0 ? 'g' : x < 0 ? 'r' : '') + '">' + ISO((x > 0 ? '+' : '') + x.toFixed(1) + '%') + '</span>';
   const vs = (r) => (r[6] == null ? '—' : (r[6] > 0 ? '+' : r[6] < 0 ? '−' : '') + Math.abs(r[6]).toFixed(1) + '%');
   const label = (s) => W(HE[s] || s, s), tv = (r) => r[1] + ':' + r[0].replace('-', '.');
-  let D = null, STAR = new Set(), per = 2, open = null, page = 0, only = false, order = 'cap', sym = null, q = '', timer = 0;
+  let D = null, STAR = new Set(), per = 2, open = null, page = 0, only = false, order = 'cap', sym = null, q = '', timer = 0, EX = null, rank = 'ch'; // EX: the additions of assets/stockmarket.js; rank: 'ch' (default) or 'watch'
 
   function tiles() {
     const g = $('#sx-grid');
-    g.innerHTML = D.sectors.slice().sort((a, b) => b.ch[per] - a.ch[per]).map((s) => {
+    g.innerHTML = D.sectors.slice().sort((a, b) => (rank === 'watch' && EX ? EX.count(b.name) - EX.count(a.name) || EX.near(b.name) - EX.near(a.name) : b.ch[per] - a.ch[per])).map((s) => {
       const d = s.ch[per] - D.spy[per];
       return '<button type="button" class="sx-tile" data-s="' + esc(s.name) + '" aria-expanded="' + (open === s.name) + '"><span class="sx-h"><b>' + label(s.name) + '</b><span>' + ISO(s.stocks.length) + W(' מניות', ' stocks') + '</span></span><div class="sx-big">' + pc(s.ch[per]) + '</div><div class="sx-vs">' +
-        (Math.abs(d) < 0.05 ? W('כמו SPY', 'Same as SPY') : '<b class="' + (d > 0 ? 'g">' + W('חזק', 'Stronger') : 'r">' + W('חלש', 'Weaker')) + '</b>' + W(' מ-SPY ב-', ' than SPY by ') + ISO(Math.abs(d).toFixed(1) + '%')) + '</div></button>';
+        (Math.abs(d) < 0.05 ? W('כמו SPY', 'Same as SPY') : '<b class="' + (d > 0 ? 'g">' + W('חזק', 'Stronger') : 'r">' + W('חלש', 'Weaker')) + '</b>' + W(' מ-SPY ב-', ' than SPY by ') + ISO(Math.abs(d).toFixed(1) + '%')) + '</div>' + (EX ? EX.tile(s.name) : '') + '</button>';
     }).join('');
     g.querySelectorAll('.sx-tile').forEach((t) => { t.onclick = () => { open = open === t.dataset.s ? null : t.dataset.s; reset(); q = ''; $('#sx-q').value = ''; tiles(); if (open) $('[data-s="' + open + '"]').scrollIntoView({ block: 'nearest' }); }; });
     panel();
@@ -71,7 +71,7 @@
     p.innerHTML = '<div class="sx-ph"><h2>' + (q ? W('תוצאות חיפוש: ', 'Search results: ') + ISO(L.length) : label(open) + ' · ' + ISO(L.length) + W(' מניות', ' stocks')) + '</h2>' +
       (q ? '' : '<label class="sx-order">' + W('סדר: ', 'Order: ') + '<select id="sx-order">' + Object.keys(ORDER).map((k) => '<option value="' + k + '"' + (k === order ? ' selected' : '') + '>' + W(ORDER[k][0], ORDER[k][1]) + '</option>').join('') + '</select> <button type="button" class="sx-x" id="sx-def"' + (order === 'cap' ? ' disabled' : '') + '>↺ ' + W('ברירת מחדל', 'Default order') + '</button></label>') +
       (stars ? '<label><input type="checkbox" id="sx-only"' + (only ? ' checked' : '') + '> ' + W('רק ⭐ מניות אחרי סינון (', 'Only ⭐ stocks after screening (') + ISO(stars) + ')</label>' : '') + '<button type="button" class="sx-x sx-close">' + W('סגירה', 'Close') + ' ✕</button></div>' +
-      (now.length ? '<div class="sx-pick"><b>' + W('פתיחת גרף כאן בעמוד:', 'Open a chart here:') + '</b> ' + now.map((r) => '<button type="button" data-y="' + esc(r[0]) + '" title="' + esc(r[2]) + '" aria-expanded="false">' + ISO(esc(r[0])) + (STAR.has(r[0]) ? ' ⭐' : '') + '</button>').join('') + '</div><div class="sx-here"></div>' +
+      (EX && !q ? EX.list(open) : '') + (now.length ? '<div class="sx-pick"><b>' + W('פתיחת גרף כאן בעמוד:', 'Open a chart here:') + '</b> ' + now.map((r) => '<button type="button" data-y="' + esc(r[0]) + '" title="' + esc(r[2]) + '" aria-expanded="false">' + ISO(esc(r[0])) + (STAR.has(r[0]) ? ' ⭐' : '') + '</button>').join('') + '</div><div class="sx-here"></div>' +
         '<div class="sx-help">' + W('מה אומרת כל עמודה:', 'What each column means:') + '<span class="sx-red">' + (q ? '' : W('כותרת אדומה = אפשר למיין', 'red heading = sortable')) + '</span>' + ' <span class="sx-small">' + W('(בסוגריים ליד הסימול: מול השיא השנתי) ', '(in brackets: vs the 52-week high) ') + '</span>' + HELP.map((c, i) => '<button type="button" data-h="' + i + '">' + (he() ? c[1] + ' ' + ISO('(' + c[0] + ')') : c[0]) + '</button>').join('') + '</div>' +
         '<div class="sx-table"><div class="sx-quotes" style="height:' + (now.length * 36 + 84) + 'px"></div>' +
         // our own column beside the widget: same heights (54px heading, 36px rows); each cell repeats the symbol so a row can never be misread
@@ -82,12 +82,13 @@
     const by = (k) => { order = k; page = 0; sym = null; hide(); draw(p); };
     const sel = $('#sx-order', p); if (sel) { sel.onchange = () => by(sel.value); $('#sx-def', p).onclick = (e) => { e.preventDefault(); by('cap'); }; }
     p.querySelectorAll('.sx-x2').forEach((b) => { b.onclick = () => { page += +b.dataset.d; sym = null; draw(p); p.scrollIntoView({ block: 'start' }); }; });
-    p.querySelectorAll('.sx-pick button').forEach((b) => { b.onclick = () => {
-      const was = sym, here = $('.sx-here', p); here.innerHTML = ''; p.querySelectorAll('.sx-pick button').forEach((x) => x.setAttribute('aria-expanded', 'false'));
+    p.querySelectorAll('.sx-pick button, .sx-go').forEach((b) => { b.onclick = () => {
+      const was = sym, here = $('.sx-here', p); if (!here) return; here.innerHTML = ''; p.querySelectorAll('.sx-pick button').forEach((x) => x.setAttribute('aria-expanded', 'false'));
       if (was === b.dataset.y) { sym = null; return; }
       sym = b.dataset.y; b.setAttribute('aria-expanded', 'true'); here.innerHTML = '<div class="sx-chart"></div>';
-      const r = L.find((x) => x[0] === sym);
-      embed($('.sx-chart', here), 'advanced-chart', { autosize: true, symbol: tv(r), interval: 'D', timezone: 'America/New_York', theme: 'light', style: '1', locale: 'en', allow_symbol_change: false, hide_side_toolbar: false, hide_volume: false, support_host: 'https://www.tradingview.com' }, 'https://www.tradingview.com/symbols/' + tv(r).replace(':', '-') + '/', tv(r) + ' chart');
+      const r = L.find((x) => x[0] === sym) || EX.find(open, sym);
+      if (b.classList.contains('sx-go')) here.scrollIntoView({ block: 'start', behavior: 'smooth' });
+      chart($('.sx-chart', here), tv(r));
     }; });
     p.querySelectorAll('.sx-help button').forEach(help);
     const ch = $('.sx-colh', p); if (ch) { help(ch); if (!q) ch.addEventListener('click', () => by(turn(SORT[7]))); }
@@ -106,6 +107,8 @@
       }
     }, q ? 500 : 0);
   }
+
+  const chart = (box, s) => embed(box, 'advanced-chart', { autosize: true, symbol: s, interval: 'D', timezone: 'America/New_York', theme: 'light', style: '1', locale: 'en', allow_symbol_change: false, hide_side_toolbar: false, hide_volume: false, support_host: 'https://www.tradingview.com' }, 'https://www.tradingview.com/symbols/' + s.replace(':', '-') + '/', s + ' chart');
 
   function embed(box, name, conf, url, text) {
     box.innerHTML = '<div class="sx-fall">' + W('טוען מ-TradingView…', 'Loading from TradingView…') + '</div><div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div><div class="tradingview-widget-copyright"><a href="' + url + '" rel="noopener nofollow" target="_blank">' + esc(text) + '</a> by TradingView</div></div>';
@@ -137,10 +140,17 @@
     seg.setAttribute('aria-label', W('תקופה', 'Period')); f.placeholder = W('חיפוש מניה בכל הסקטורים, למשל NVDA', 'Find a stock in any sector, e.g. NVDA'); f.setAttribute('aria-label', f.placeholder);
     seg.innerHTML = PER.map((t, i) => '<button type="button" data-i="' + i + '" aria-pressed="' + (i === per) + '">' + W(t[0], t[1]) + '</button>').join('');
     seg.querySelectorAll('button').forEach((b) => { b.onclick = () => { per = +b.dataset.i; texts(); tiles(); }; });
-    $('#sx-note').innerHTML = W('הסקטורים מסודרים מהחזק לחלש · SPY: ', 'Sectors: strongest first · SPY: ') + pc(D.spy[per]) + W(' · נתוני סגירה של ', ' · closing data of ') + ISO(p[2] + '.' + p[1] + '.' + p[0].slice(2)) + W(' · ביצועי הסקטור לפי תעודת הסל שלו (למשל ' + ISO('XLK') + ' לטכנולוגיה)', ' · sector performance by its ETF (e.g. XLK for technology)');
+    $('#sx-lper').textContent = W('שינוי המחיר לפי:', 'Price change over:');
+    const rk = $('#sx-rank'), lb = $('#sx-lrank'); lb.parentNode.hidden = !EX; lb.textContent = W('איזה סקטור יופיע ראשון:', 'Which sector comes first:'); rk.setAttribute('aria-label', lb.textContent);
+    rk.innerHTML = [['ch', 'המחיר עלה הכי הרבה', 'Price rose most'], ['watch', 'הכי הרבה מניות במעקב', 'Most stocks on the watch list']].map((t) => '<button type="button" data-r="' + t[0] + '" aria-pressed="' + (rank === t[0]) + '">' + W(t[1], t[2]) + '</button>').join('');
+    rk.querySelectorAll('button').forEach((b) => { b.onclick = () => { rank = b.dataset.r; texts(); tiles(); }; });
+    $('#sx-note').innerHTML = (rank === 'watch' ? W('ראשון מופיע הסקטור שיש בו הכי הרבה מניות במעקב מהסינון היומי (מקבץ = ' + ISO(3) + ' ומעלה)', 'First: the sector with most stocks on the watch list of the daily screen (cluster = 3 or more)')
+      : W('ראשון מופיע הסקטור שהמחיר שלו עלה הכי הרבה ' + ['ביום המסחר האחרון', 'בשבוע האחרון', 'בחודש האחרון', 'ב-' + ISO(3) + ' החודשים האחרונים'][per] + ', ואחרון זה שירד הכי הרבה', 'First: the sector whose price rose most in the period; last: the one that fell most')) + W(' · לשם השוואה, המחיר של ' + ISO('SPY') + ' השתנה באותו זמן: ', ' · for comparison, SPY changed: ') + pc(D.spy[per]) + W(' · נתוני סגירה של ', ' · closing data of ') + ISO(p[2] + '.' + p[1] + '.' + p[0].slice(2)) + W(' · ביצועי הסקטור לפי תעודת הסל שלו (למשל ' + ISO('XLK') + ' לטכנולוגיה)', ' · sector performance by its ETF (e.g. XLK for technology)');
     $('#sx-foot').innerHTML = W('מניות ששוויין מעל 2 מיליארד דולר ונסחרות בבורסות ארה"ב · ⭐ = מופיעה גם ב"מניות אחרי סינון" · מחירים וגרפים: TradingView (באיחור) · רשימות וביצועי סקטורים: Yahoo Finance · לא ייעוץ השקעות.', 'US-listed stocks worth over $2B · ⭐ = also in "Stocks after screening" · prices and charts: TradingView (delayed) · lists and sector performance: Yahoo Finance · not investment advice.');
   }
 
+  // for assets/stockmarket.js, which only adds to this page
+  window.SX = { he, W, $, ISO, esc, pc, label, embed, chart, add: (x) => { EX = x; if (D) { texts(); tiles(); } } };
   if (window.I18N) window.I18N.apply();
   const get = (f) => fetch(f + '?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
   Promise.all([get('data/stocksectors.json'), get('data/stockscan.json').catch(() => null)]).then(([d, s]) => {

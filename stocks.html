@@ -10,6 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;700;800&family=Open+Sans:wght@400;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/styles.css?v=163">
 <link rel="stylesheet" href="assets/stocks.css?v=4">
+<link rel="stylesheet" href="assets/stockmarket.css?v=1">
 </head>
 <body>
 <header class="top">
@@ -36,14 +37,17 @@
 </header>
 
 <main class="wrap sx">
-  <div class="sx-bar"><div class="sx-seg" id="sx-per" role="group"></div><input class="sx-find" id="sx-q" type="search"></div>
+  <section class="mk" id="mk"></section>
+  <div class="sx-bar"><div class="sx-lb"><span id="sx-lper"></span><div class="sx-seg" id="sx-per" role="group"></div></div><div class="sx-lb" hidden><span id="sx-lrank"></span><div class="sx-seg" id="sx-rank" role="group"></div></div><input class="sx-find" id="sx-q" type="search"></div>
   <p class="sx-note" id="sx-note"></p>
   <div class="sx-grid" id="sx-grid"></div>
+  <section id="ar"></section>
   <p class="sx-note" id="sx-foot"></p>
 </main>
 
 <script src="assets/i18n.js?v=112"></script>
-<script src="assets/stocks.js?v=3"></script>
+<script src="assets/stocks.js?v=4"></script>
+<script src="assets/stockmarket.js?v=1"></script>
 <script src="assets/ticker.js?v=92"></script>
 </body>
 </html>

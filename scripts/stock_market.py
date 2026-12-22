@@ -1,0 +1,196 @@
+"""stock_market.py — the market line, breadth and look-back of stocks.html (approved by Moshe 2026-12-22). Adds to the page, replaces nothing.
+
+idx      SPY / QQQ / DIA / IWM on the daily chart: percent from the 52-week high and from the 50 / 150 / 200-day averages, sessions in a row, state.
+breadth  share of the US stocks worth over $2B that closed above their 50 / 150 / 200-day averages: the last 120 sessions, and now by sector.
+archive  "does our screen find good stocks": runs the screen of stock_scan.py as it would have looked on each of the last 126 sessions and
+         follows every stock for 30 days. Recalculated from scratch every day, so there is no state to lose.
+Limits: today's market values, no delisted companies, past earnings dates unknown (14 tests, not 15). Percentages only: no prices are published.
+Information only: nothing here decides which stocks enter data/stockscan.json.
+Output: data/stockmarket.json, and data/stockabove.json (every one of those stocks with its percent from the three averages; the page loads it
+only when an average is clicked). Run by .github/workflows/stock-market.yml after the morning scan (about 10 minutes).
+"""
+import datetime as dt
+import json
+import os
+import statistics as st
+import sys
+import time
+from multiprocessing import Pool
+
+import stock_scan as scan
+import stock_sectors as sec
+
+OUT = os.path.join(scan.ROOT, "data", "stockmarket.json")
+ABOVE = os.path.join(scan.ROOT, "data", "stockabove.json")
+IDX = ["SPY", "QQQ", "DIA", "IWM"]
+MA = (50, 150, 200)
+BACK = 126
+
+
+def state(b):
+    c, h = b["c"], b["h"]
+    hi = max(h[-252:])
+    m = {n: st.mean(c[-n:]) for n in MA}
+    off, gap = (c[-1] / hi - 1) * 100, {n: (c[-1] / m[n] - 1) * 100 for n in MA}
+    k, up = 1, c[-1] > c[-2]
+    while k < 30 and (c[-1 - k] > c[-2 - k]) == up:
+        k += 1
+    wide = (max(h[-40:]) / min(b["l"][-40:]) - 1) * 100
+    a = scan.atr(b, len(c), 14) / c[-1] * 100
+    # stretched = distance from the 50-day average in units of a normal day
+    if off >= -3 and gap[50] >= 3 * a:
+        s = "stretched"
+    elif c[-1] < m[50] and c[-1] < m[200]:
+        s = "down"
+    elif c[-1] < m[50]:
+        s = "pullback"
+    elif wide <= 8 * a and abs(gap[50]) < 2 * a:
+        s = "range"
+    else:
+        s = "up"
+    return {"state": s, "off": round(off, 1), "gap": [round(gap[n], 1) for n in MA], "run": k if up else -k, "wide40": round(wide, 1), "atr": round(a, 2)}
+
+
+def cut(b, day):
+    n = next((i for i in range(len(b["d"]) - 1, -1, -1) if b["d"][i] <= day), -1) + 1
+    return {k: v[max(0, n - 520):n] for k, v in b.items()}
+
+
+def trade(b, i, j, e, s):
+    """The plan of the book: buy above the high of candle i (within 5 sessions), stop under the pullback, first target 3R.
+    A day that touches both counts as a stop. -> none (never bought) / open / stop / 3R"""
+    how = "none"
+    for k in j:
+        if how == "none":
+            if b["l"][k] <= s and b["o"][k] < e:
+                break
+            if b["h"][k] < e:
+                if k - i >= 5:
+                    break
+                continue
+            how, e = "open", max(e, b["o"][k])
+        if b["l"][k] <= s:
+            return "stop"
+        if b["h"][k] >= e + 3 * (e - s):
+            return "3R"
+    return how
+
+
+def apart(rows):
+    """One line per stock per 30 days."""
+    out, last = [], {}
+    for r in rows:
+        d = dt.date.fromisoformat(r["day"])
+        if r["sym"] not in last or (d - last[r["sym"]]).days >= 30:
+            last[r["sym"]] = d
+            out.append(r)
+    return out
+
+
+def summary(rows):
+    how = [r["how"] for r in rows if r["full"]]
+    return {"n": len(how), "r3": how.count("3R"), "stop": how.count("stop")}
+
+
+def look(job):
+    sym, b, days = job
+    out = []
+    for day in days:
+        x = cut(b, day)
+        if len(x["c"]) < 260 or x["d"][-1] != day:
+            continue
+        ok, _ = scan.gagula1({}, x)
+        p, hi, lo = x["c"][-1], max(x["h"][-252:]), min(x["l"][-252:])
+        if not ok or p < 0.75 * hi or p < 1.3 * lo or scan.looks_like_deal(x):
+            continue
+        r = scan.evaluate(x)
+        if not r:
+            continue
+        i = b["d"].index(day)
+        end = (dt.date.fromisoformat(day) + dt.timedelta(days=30)).isoformat()
+        j = [k for k in range(i + 1, len(b["d"])) if b["d"][k] <= end]
+        if not j:
+            continue
+        res = {"max30": round((max(b["h"][k] for k in j) / p - 1) * 100, 1), "min30": round((min(b["l"][k] for k in j) / p - 1) * 100, 1),
+               "end30": round((b["c"][j[-1]] / p - 1) * 100, 1), "now": round((b["c"][-1] / p - 1) * 100, 1), "full": b["d"][-1] >= end}
+        how = trade(b, i, j, r["entry"], r["stop"])
+        out.append({"sym": sym, "day": day, "g": scan.grade(r), "bad": [t for t in scan.TESTS if r["tests"][t] is False], "how": how, **res})
+    return out
+
+
+def main():
+    old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run" and time.time() * 1000 - old.get("ts", 0) < 5 * 3600 * 1000:
+        print("written less than 5 hours ago")
+        return
+    base = scan.candles(IDX)
+    if len(base) < len(IDX):
+        sys.exit("no candles for the indexes; keeping the previous file")
+    quotes = {n: scan.ask(("eq", "sector", n), ("gt", "intradaymarketcap", 300_000_000), ("gt", "avgdailyvol3m", 100_000), ("gt", "intradayprice", 3)) for n in sec.ETF}
+    where, big, name, tv = {}, set(), {}, {}
+    for n, q in quotes.items():
+        for s, x in q.items():
+            if x.get("quoteType") == "EQUITY" and x.get("exchange") in scan.EXCH and "-P" not in s and s not in where:
+                where[s] = n
+                name[s] = (x.get("shortName") or s)[:40]
+                tv[s] = scan.EXCH[x["exchange"]] + ":" + s.replace("-", ".")
+                if (x.get("marketCap") or 0) > 2e9:
+                    big.add(s)
+    bars = scan.candles(sorted(where))
+    days = base["SPY"]["d"]
+    today = days[-1]
+    print("stocks", len(where), "candles", len(bars), "big", len(big))
+    if len(where) < 2000 or len(bars) < 0.95 * len(where):
+        sys.exit("too few candles; keeping the previous file")
+    # breadth
+    hist, by = {d: [[0, 0] for _ in MA] for d in days[-120:]}, {n: [[0, 0] for _ in MA] + [0, 0] for n in sec.ETF}
+    nh = nl = 0
+    each = []
+    for s in big:
+        b = bars.get(s)
+        if not b or b["d"][-1] != today or len(b["c"]) < 60:
+            continue
+        c, pos = b["c"], {d: i for i, d in enumerate(b["d"])}
+        pre = [0.0]
+        for v in c:
+            pre.append(pre[-1] + v)
+        for d, cell in hist.items():
+            i = pos.get(d)
+            for k, n in enumerate(MA):
+                if i is not None and i + 1 >= n:
+                    cell[k][1] += 1
+                    cell[k][0] += c[i] > (pre[i + 1] - pre[i + 1 - n]) / n
+        z = by[where[s]]
+        for k, n in enumerate(MA):
+            if len(c) >= n:
+                z[k][1] += 1
+                z[k][0] += c[-1] > (pre[-1] - pre[-1 - n]) / n
+        each.append([tv[s], name[s], where[s], *[round((c[-1] / ((pre[-1] - pre[-1 - n]) / n) - 1) * 100, 2) if len(c) >= n else None for n in MA]])
+        z[4] += 1
+        z[3] += c[-1] >= 0.95 * max(b["h"][-252:])
+        if len(c) >= 252:
+            nh += b["h"][-1] >= max(b["h"][-252:])
+            nl += b["l"][-1] <= min(b["l"][-252:])
+    pct = lambda a: round(100 * a[0] / a[1]) if a[1] else None  # noqa: E731
+    doc = {"ts": int(time.time() * 1000), "date": today, "idx": {s: state(base[s]) for s in IDX},
+           "breadth": [[d, *[pct(x) for x in v]] for d, v in hist.items()], "n": sum(z[4] for z in by.values()), "nh": nh, "nl": nl,
+           "sectors": {n: {"above": [pct(z[k]) for k in range(3)], "near": pct(z[3:5]), "n": z[4]} for n, z in by.items()}}
+    # archive
+    back = days[-1 - BACK:-1]
+    with Pool() as p:
+        got = [r for part in p.imap_unordered(look, [(s, b, back) for s, b in bars.items()], chunksize=20) for r in part]
+    got.sort(key=lambda r: (r["day"], r["sym"]))
+    groups = {g: apart([r for r in got if (r["g"] == "no") == (g == "rest")]) for g in ("list", "rest")}
+    first = groups["list"]
+    doc["sum"] = {"pass": summary([r for r in first if r["g"] == "pass"]), "watch": summary([r for r in first if r["g"] == "watch"]), "rest": summary(groups["rest"])}
+    doc["from"], doc["to"] = back[0], back[-1]
+    doc["archive"] = [{**{k: r[k] for k in ("sym", "day", "g", "bad", "how", "max30", "min30", "now", "full")}, "sector": where[r["sym"]], "name": name[r["sym"]], "tv": tv[r["sym"]]} for r in first]
+    with open(ABOVE, "w", encoding="utf-8") as f:
+        json.dump({"date": today, "rows": sorted(each)}, f, ensure_ascii=False, separators=(",", ":"))
+    with open(OUT, "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    print({k: doc[k] for k in ("date", "from", "to", "idx", "n", "nh", "nl", "sectors", "sum")}, doc["breadth"][-2:], "archive", len(first))
+
+
+if __name__ == "__main__":
+    main()
