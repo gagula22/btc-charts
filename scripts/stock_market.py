@@ -70,7 +70,8 @@ def extreme(b):
 
 def held(b):
     """Passed its yearly high in the last two weeks and still closes above it. The high is the highest price of the year BEFORE those two weeks.
-    -> None (did not pass), False (passed, closed back below) or [day it first passed, sessions since then, last close against that high in percent]"""
+    -> None (did not pass), False (passed, closed back below) or [day it first passed, sessions since then, last close against that high in percent,
+    sessions that closed above it, the day it passed included]"""
     day = (dt.date.fromisoformat(b["d"][-1]) - dt.timedelta(days=14)).isoformat()
     w = next(i for i, d in enumerate(b["d"]) if d > day)   # first session of the two weeks
     if w < 252:
@@ -79,7 +80,7 @@ def held(b):
     i = next((k for k in range(w, len(b["d"])) if b["h"][k] > hi), None)
     if i is None:
         return None
-    return [b["d"][i], len(b["d"]) - 1 - i, round((b["c"][-1] / hi - 1) * 100, 2)] if b["c"][-1] > hi else False
+    return [b["d"][i], len(b["d"]) - 1 - i, round((b["c"][-1] / hi - 1) * 100, 2), sum(c > hi for c in b["c"][i:])] if b["c"][-1] > hi else False
 
 
 def trade(b, i, j, e, s):
@@ -171,7 +172,7 @@ def main():
     # breadth
     hist, by = {d: [[0, 0] for _ in MA] for d in days[-120:]}, {n: [[0, 0] for _ in MA] + [0, 0] for n in sec.ETF}
     nh = nl = 0
-    each, two = [], [0, 0]
+    each, two = [], [0, 0, [0, 0, 0]]   # still above, passed in all, still above by sessions since: 0-2, 3-5, 6+
     for s in big:
         b = bars.get(s)
         if not b or b["d"][-1] != today or len(b["c"]) < 60:
@@ -195,6 +196,8 @@ def main():
         kept = held(b)
         two[0] += bool(kept)
         two[1] += kept is not None
+        if kept:
+            two[2][min(2, kept[1] // 3)] += 1
         each.append([tv[s], name[s], where[s], *[round((c[-1] / ((pre[-1] - pre[-1 - n]) / n) - 1) * 100, 2) if len(c) >= n else None for n in MA], side, past, *([kept] if kept else [])])
         z[4] += 1
         z[3] += c[-1] >= 0.95 * max(b["h"][-252:])
