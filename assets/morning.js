@@ -74,14 +74,19 @@
     wrap.style.height = Math.ceil(t.offsetHeight * k) + 'px';
   }
 
-  // the line that is visible while the strip is folded
+  // 22.12.26, 07:47 — with "today" in front when it is today
+  const stamp = (ts) => {
+    const o = { timeZone: 'Asia/Jerusalem' }, day = (x) => new Date(x).toLocaleDateString('en-GB', { ...o, day: '2-digit', month: '2-digit', year: '2-digit' }).replace(/\//g, '.');
+    return (day(ts) === day(Date.now()) ? W('היום, ', 'today, ') : '') + ISO(day(ts) + ', ' + new Date(ts).toLocaleTimeString('en-GB', { ...o, hour: '2-digit', minute: '2-digit' }));
+  };
+  // the lines that are visible while the strip is folded: when the sheet was read, and (apart from it) when it last changed (Moshe 2026-12-22)
   function state(d) {
-    if (d.status !== 'ok') return W('העדכון האחרון מהגיליון לא הצליח. מוצג העותק הקודם.', 'The last update failed; showing the previous copy.');
-    const when = d.upd_ts ? W(' · עדכון אחרון ב-', ' · last update ') + fmt(d.upd_ts) : '';
-    if (d.empty) return W('אין מניות חמות היום', 'No hot stocks today') + when;
-    if (d.fresh === false) return W('אין עדכון היום', 'No update today') + when;
-    return W('יש עדכון', 'Updated') + (d.count ? ' · ' + ISO(d.count) + W(' מניות ברשימה', ' stocks listed') : '') + when;
+    const name = '<b>' + W('הגיליון: ', 'Sheet: ') + '</b>';
+    if (d.status !== 'ok') return name + W('הבדיקה האחרונה לא הצליחה, מוצג העותק הקודם. ניסיון אחרון: ', 'the last check failed, showing the previous copy. Last try: ') + stamp(d.ts);
+    return name + W('נבדק ', 'checked ') + stamp(d.ts) + ' · ' + (d.empty ? W('אין בו מניות חמות', 'no hot stocks') : ISO(d.count) + W(' מניות ברשימה', ' stocks listed')) +
+      (d.upd_ts ? ' · ' + W('הרשימה או ההודעה השתנו לאחרונה: ', 'list or message last changed: ') + stamp(d.upd_ts) : '');
   }
+  window.MorningStamp = stamp; // also used by assets/stockscan.js
 
   let open = false; // folded by default (Moshe 2026-12-21)
 
@@ -96,7 +101,7 @@
       body = '<div class="mn-body"' + (open ? '' : ' hidden') + '><div class="mn-scale">' + table(d.grid).html + '</div><p class="mn-note">' + W('נקרא מהגיליון ב-', 'Read from the sheet ') + fmt(d.ts) + '</p></div>';
     }
     const toggle = body ? '<button type="button" class="mn-btn mn-toggle" aria-expanded="' + open + '" style="cursor:pointer;font-family:inherit"></button> ' : '';
-    box.innerHTML = '<div class="mn-head"><h2>☀️ ' + W('בוקר טוב, מניות חמות', 'Good morning, hot stocks') + '</h2><span><button type="button" class="mn-btn mn-scan" aria-expanded="false" aria-controls="stockscan" style="cursor:pointer;font-family:inherit"></button> ' + toggle + '<a class="mn-btn" href="' + SHEET + '" target="_blank" rel="noopener">' + W('פתח את הגיליון', 'Open the sheet') + '</a></span></div><p class="mn-note mn-state">' + line + '</p>' + body + '<div id="stockscan" hidden></div>';
+    box.innerHTML = '<div class="mn-head"><h2>☀️ ' + W('בוקר טוב, מניות חמות', 'Good morning, hot stocks') + '</h2><span><button type="button" class="mn-btn mn-scan" aria-expanded="false" aria-controls="stockscan" style="cursor:pointer;font-family:inherit"></button> ' + toggle + '<a class="mn-btn" href="' + SHEET + '" target="_blank" rel="noopener">' + W('פתח את הגיליון', 'Open the sheet') + '</a></span></div><p class="mn-note mn-state">' + line + '</p><p class="mn-note mn-state mn-scan-state"></p>' + body + '<div id="stockscan" hidden></div>';
     document.dispatchEvent(new Event('morning:drawn')); // assets/stockscan.js fills the "stocks after scan" button and panel
     const btn = box.querySelector('.mn-toggle'), panel = box.querySelector('.mn-body');
     if (!btn) return;

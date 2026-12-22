@@ -86,7 +86,7 @@
   function report(d) {
     const n = d.pass.length, m = d.market;
     let h = '<h3>' + (n ? W('עומדות בכל המבחנים: ', 'Pass every test: ') + ISO(n) : W('אין היום מניה שעומדת בכל המבחנים', 'No stock passes every test today')) + '</h3>';
-    h += '<p class="ss-p">' + W('נתוני סגירה של ', 'Closing data of ') + day(d.date) + ' · ' + ISO(d.screened) + W(' מניות אחרי הסינון', ' stocks after the screen') + ' · ' + ISO(d.cand) + W(' קרובות לשיא השנתי ורחוקות מהשפל', ' near the high and far from the low') + ' · ' + ISO(d.checked) + W(' נבדקו נר אחר נר', ' checked candle by candle') + '</p>';
+    h += '<p class="ss-p">' + '<b>' + W('הדוח ', 'Report ') + updated(d) + '</b> · ' + ISO(d.screened) + W(' מניות אחרי הסינון', ' stocks after the screen') + ' · ' + ISO(d.cand) + W(' קרובות לשיא השנתי ורחוקות מהשפל', ' near the high and far from the low') + ' · ' + ISO(d.checked) + W(' נבדקו נר אחר נר', ' checked candle by candle') + '</p>';
     if (m) h += '<p class="ss-p">' + W('מצב השוק (SPY): ', 'Market (SPY): ') + ISO((m.d3 > 0 ? '+' : '') + m.d3 + '%') + W(' בשלושה ימי מסחר. ', ' in three sessions. ') + (m.lps ? W('השוק עצמו בנסיגה מסודרת.', 'The market itself is in an orderly pullback.') : W('השוק עצמו לא ב-LPS. בצ\'קליסט המעודכן זה כבר לא תנאי חובה, אבל לפי כלל גודל הסיכון זה רבע סיכון.', 'The market is not at an LPS. The updated checklist no longer requires it, but the sizing rule says quarter risk.')) + '</p>';
     h += d.pass.map(card).join('');
     const more = d.watch.slice(TOP);
@@ -116,16 +116,28 @@
   }
 
   const TOP = 8; // open cards; the rest of the watch list is folded under them
-  let open = false, html = null;
+  let open = false, html = null, loading = null;
+  // one download for both the status line of the strip and the panel; a failed one is tried again on the next click
+  function load() {
+    loading = loading || fetch('data/stockscan.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { loading = null; throw e; });
+    return loading;
+  }
+  const updated = (d) => W('עודכן ', 'updated ') + (window.MorningStamp ? window.MorningStamp(d.ts) : ISO(new Date(d.ts).toLocaleString('he-IL'))) + W(' · לפי הסגירה של ', ' · closing data of ') + day(d.date);
+  async function status() {
+    const el = document.querySelector('#morning .mn-scan-state');
+    if (!el) return;
+    try {
+      const d = await load();
+      el.innerHTML = '<b>' + W('מניות אחרי סינון: ', 'Stocks after screening: ') + '</b>' + updated(d) + ' · ' + (d.pass.length ? ISO(d.pass.length) + W(' עומדות בכל המבחנים', ' pass every test') : W('אין מניה שעומדת בכל המבחנים', 'none passes every test')) + ' · ' + ISO(d.watch.length) + W(' למעקב', ' to watch');
+    } catch (_) { el.textContent = ''; }
+  }
   // always on top of the opened panel, also when the report did not load (asked by Moshe 2026-12-22)
   const own = () => '<p class="ss-p"><a class="mn-btn" href="https://finviz.com/" target="_blank" rel="noopener">' + W('לסינון מניות באופן עצמאי באתר ' + ISO('finviz.com'), 'Screen stocks yourself on finviz.com') + ' ↗</a></p>';
   async function show(panel) {
     if (html === null) {
       panel.innerHTML = '<p class="ss-p">' + W('טוען…', 'Loading…') + '</p>';
       try {
-        const r = await fetch('data/stockscan.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' });
-        if (!r.ok) throw new Error(r.status);
-        html = report(await r.json());
+        html = report(await load());
       } catch (_) { panel.innerHTML = own() + '<p class="ss-p">' + W('הדוח לא נטען. נסה לרענן את הדף.', 'The report did not load. Try refreshing.') + '</p>'; return; }
     }
     panel.innerHTML = own() + html;
@@ -138,6 +150,7 @@
     const paint = () => { btn.textContent = W('מניות אחרי סינון', 'Stocks after screening') + (open ? ' ▲' : ' ▼'); btn.setAttribute('aria-expanded', open); panel.hidden = !open; };
     btn.onclick = () => { open = !open; paint(); if (open) show(panel); };
     paint();
+    status();
     if (open) show(panel);
   }
   document.addEventListener('morning:drawn', bind);

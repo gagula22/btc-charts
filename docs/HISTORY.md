@@ -178,3 +178,4 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - 2026-12-22 (stock scan): button renamed "מניות אחרי סינון"; the report is now a second part of the existing 06:30 morning e-mail (`scripts/stock_mail.py`), tables with links to live charts, no pictures.
 - 2026-12-22 (stock scan): link to finviz.com (new tab) at the top of the opened panel.
 - 2026-12-22 (morning): GitHub skipped the crons of the stock scan and the morning e-mail. The data loop now starts both when they are missing (`scripts/morning_kick.py`, test `tools/morning_kick_test.py`).
+- 2026-12-22 (morning strip): two separate status lines, one for the sheet (checked / last changed) and one for the screened stocks (updated / closing day). The single old line looked as if both were from yesterday.
