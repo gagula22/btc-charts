@@ -1,53 +1,35 @@
-name: Stock scan (LPS)
-
-# "מניות אחרי סינון" on the home page: scripts/stock_scan.py -> data/stockscan.json. See the script's docstring.
-# Every morning after a US trading day (Tuesday to Saturday), ready by ~06:00 Israel: 02:37 UTC is 04:37 in winter and 05:37 in summer.
-# 03:37 UTC is a retry; the script skips it when the first run worked. The report goes out inside the 06:30 mail of morning-sheet.yml (scripts/stock_mail.py).
+name: Stock scan
 on:
-  schedule:
-    - cron: "37 2 * * 2-6"
-    - cron: "37 3 * * 2-6"
   workflow_dispatch:
-    inputs:
-      explain:
-        description: "symbols to explain in the log, e.g. MRK LYV"
-        default: ""
-  push:
-    branches: [main]
-    paths: ["scripts/stock_scan.py", "scripts/stock_sectors.py", ".github/workflows/stock-scan.yml"]
-
 permissions:
-  contents: write
-
-concurrency:
-  group: stock-scan
-  cancel-in-progress: false
-
+  contents: read
 jobs:
-  scan:
+  trial:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: main   # the newest state, not the one at trigger time: a queued second run must see that the work is done
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q yfinance==1.9.0
-      - run: python tools/stock_scan_test.py
-      - run: python scripts/stock_scan.py
-        env:
-          EXPLAIN: ${{ inputs.explain }}
-      # the lists of stocks.html; a failure here must not stop the daily report
-      - run: python scripts/stock_sectors.py
-        continue-on-error: true
-      - name: Commit
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/stockscan.json data/stocksectors.json || git add data/stockscan.json
-          git diff --cached --quiet && exit 0
-          git commit -m "Stock scan report" -q
-          for i in 1 2 3 4; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
-          exit 1
+      - run: |
+          cat > /tmp/t.py <<'P'
+          import sys, time, json, collections
+          sys.path.insert(0, "scripts")
+          import fetch_bubbles as b
+          t = time.time(); print("ROWS", b.fetch_stocks(), "sec", round(time.time() - t))
+          d = json.load(open("data/stocks.json")); R = d["rows"]
+          print(d["source"], len(R), "failed", d["failed"], d["idx"])
+          print(collections.Counter(r["sec"] for r in R)); print("no industry", sum(not r["ind"] for r in R), "no pct", sum(r["c"]["d"] is None for r in R))
+          print([(r["s"], r["n"], r["p"], r["cap"], r["c"]["d"]) for r in R[:12] + R[-4:]])
+          print("new", [(r["s"], r["n"], r["sec"]) for r in R if not r["ind"]])
+          old = json.load(open("data/stocks-meta.json")); S = {r["s"] for r in R}; print("gone", [k for k in old if k not in S])
+          print("daily", len(json.load(open("data/stocks-daily.json"))), "profiles", len(json.load(open("data/stocks-profile.json"))))
+          t = time.time(); print("second run", b.fetch_stocks(), round(time.time() - t))
+          print("daily", len(json.load(open("data/stocks-daily.json"))))
+          P
+          python /tmp/t.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stocks
+          path: data/stocks*.json
