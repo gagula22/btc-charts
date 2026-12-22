@@ -1,6 +1,7 @@
 """Data for the bubbles page (bubbles.html) that a browser cannot fetch itself (no CORS):
 
-  data/stocks.json       top US stocks by market cap: price, market cap, volume, % change 1H/1D/1W/1M/1Y,
+  data/stocks-meta.json  name, sector, industry and country of ~1,000 stocks as Nasdaq had them on 2026-12-17 (read only; Yahoo has no industry / country)
+  data/stocks.json       top US stocks by market cap (list: Yahoo's screener since 2026-12-22): price, market cap, volume, % change 1H/1D/1W/1M/1Y,
                          sector + the Nasdaq Composite / S&P 500 / Dow change for the header
   data/stocks-hist.json  per stock: today's 5-minute closes and one year of daily closes (popup chart)
   data/news.json         latest headlines from public RSS feeds (crypto + stocks): title, link, source,
@@ -38,7 +39,7 @@ BROWSER_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHT
               "Chrome/126.0 Safari/537.36")
 TOP_N = 1000
 
-# used only when the Nasdaq screener cannot be reached (ranked by market cap at the end of 2026, roughly)
+# used only when no list at all can be reached (ranked by market cap at the end of 2026, roughly)
 FALLBACK = ("NVDA AAPL MSFT GOOGL AMZN META AVGO TSLA BRK-B LLY JPM WMT V ORCL MA XOM NFLX COST JNJ HD PLTR ABBV "
             "BAC PG AMD CVX KO GE CSCO UNH TMUS WFC IBM PM MS GS CRM ABT AXP LIN MCD RTX DIS CAT MU T INTU PEP "
             "UBER NOW MRK TMO VZ BKNG ANET ISRG BLK GEV SCHW C QCOM TXN BA ACN AMGN LRCX SPGI ADBE AMAT NEE "
@@ -85,8 +86,10 @@ def r4(x):
 # ---------------- stocks ----------------
 def screener():
     """Nasdaq's public screener: every US-listed stock with last price, % change and market cap."""
-    raw = json.loads(http("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true"))
+    raw = json.loads(http("https://api.nasdaq.com/api/screener/stocks?tableonly=true&download=true", tries=1, timeout=20))
     rows = (raw.get("data") or {}).get("rows") or []
+    if len(rows) < 1000:
+        raise RuntimeError(f"only {len(rows)} rows")
     out = []
     for r in rows:
         sym = (r.get("symbol") or "").strip().replace("/", "-")
@@ -99,8 +102,12 @@ def screener():
             continue
         out.append({"s": sym, "n": (r.get("name") or "").replace(" Common Stock", "").replace(" Class A", "").strip(),
                     "cap": cap, "last": num(r.get("lastsale")), "pct": num(r.get("pctchange")), "vol": num(r.get("volume")), "sec": r.get("sector") or "", "ind": r.get("industry") or "", "cty": r.get("country") or ""})
+    return one_per_company(out)
+
+
+def one_per_company(out):
+    """the TOP_N largest, one listing per company (GOOGL/GOOG, BRK-A/BRK-B ...): keep the larger line"""
     out.sort(key=lambda x: -x["cap"])
-    # one listing per company (GOOGL/GOOG, BRK-A/BRK-B ...): keep the larger line
     seen, uniq = set(), []
     for x in out:
         key = re.sub(r"\bclass [a-z].*$|\b(capital stock|ordinary shares|common shares|depositary shares)\b.*$", "", x["n"].lower())
@@ -110,6 +117,70 @@ def screener():
         seen.add(key)
         uniq.append(x)
     return uniq[:TOP_N]
+
+
+US_EXCHANGES = ("NMS", "NGM", "NCM", "NYQ", "ASE", "BTS")
+# Yahoo's sector names -> the names the page has used from the start (Nasdaq's), for stocks that are not in stocks-meta.json
+SECTOR = {"Technology": "Technology", "Healthcare": "Health Care", "Financial Services": "Finance", "Energy": "Energy", "Industrials": "Industrials",
+          "Communication Services": "Telecommunications", "Consumer Cyclical": "Consumer Discretionary", "Consumer Defensive": "Consumer Staples",
+          "Basic Materials": "Basic Materials", "Real Estate": "Real Estate", "Utilities": "Utilities"}
+
+
+def yahoo_rows():
+    """The largest US-listed stocks from Yahoo's screener: 6 requests of 250. yfinance only handles Yahoo's cookie; the data loop
+    installs nothing else, so it is installed here on first use."""
+    try:
+        import yfinance as yf
+    except ImportError:
+        subprocess.run([sys.executable, "-m", "pip", "install", "-q", "yfinance==1.9.0"], check=True, timeout=180)
+        import yfinance as yf
+    q = yf.EquityQuery("and", [yf.EquityQuery("eq", ["region", "us"]), yf.EquityQuery("is-in", ["exchange", *US_EXCHANGES]),
+                               yf.EquityQuery("gt", ["intradaymarketcap", 2_000_000_000])])
+    rows = []
+    for k in range(6):
+        got = yf.screen(q, offset=250 * k, size=250, sortField="intradaymarketcap", sortAsc=False).get("quotes") or []
+        rows += got
+        if len(got) < 250:
+            break
+        time.sleep(0.5)
+    return rows
+
+
+def yahoo_list(quotes, info, sectors):
+    """quotes -> the same rows as screener(). info: stocks-meta.json {symbol: [name, sector, industry, country]}; sectors: {symbol: Yahoo sector}"""
+    out, seen = [], set()
+    for x in quotes:
+        sym, cap, last = x.get("symbol") or "", x.get("marketCap"), x.get("regularMarketPrice")
+        if not cap or not last or sym in seen or x.get("quoteType") != "EQUITY" or x.get("exchange") not in US_EXCHANGES or "-P" in sym:
+            continue
+        seen.add(sym)
+        name, sec, ind, cty = info.get(sym) or [(x.get("longName") or x.get("shortName") or sym).strip(), SECTOR.get(sectors.get(sym), ""), "", ""]
+        out.append({"s": sym, "n": name, "cap": cap, "last": last, "pct": x.get("regularMarketChangePercent"), "vol": x.get("regularMarketVolume"),
+                    "sec": sec, "ind": ind, "cty": cty})
+    if len(out) < 900:
+        raise RuntimeError(f"only {len(out)} stocks")
+    return one_per_company(out)
+
+
+def stock_list():
+    """-> (rows, source). Nasdaq's screener stopped answering GitHub's servers on 2026-12-17, so Yahoo comes first, then Nasdaq, then the
+    list of the previous cycle, and only then the short fixed list (149 stocks without market cap)."""
+    def from_yahoo():
+        lists = load_json("stocksectors.json", {}).get("sectors") or []
+        return yahoo_list(yahoo_rows(), load_json("stocks-meta.json", {}), {r[0]: s["name"] for s in lists for r in s["stocks"]})
+
+    def from_last():
+        rows = load_json("stocks.json", {}).get("rows") or []
+        if len(rows) < 800:
+            raise RuntimeError("the previous list is short too")
+        return [{"s": r["s"], "n": r["n"], "cap": r["cap"], "last": r["p"], "pct": r["c"].get("d"), "vol": None, "sec": r["sec"], "ind": r["ind"], "cty": r["cty"]} for r in rows]
+
+    for name, get in (("yahoo screener", from_yahoo), ("nasdaq screener", screener), ("previous list", from_last)):
+        try:
+            return get(), name
+        except Exception as e:  # noqa: BLE001
+            print(f"bubbles: {name} failed ({str(e)[:200]})", file=sys.stderr)
+    return [{"s": s, "n": s, "cap": 0} for s in FALLBACK], "fixed list"
 
 
 def yahoo(sym, rng, interval):
@@ -195,7 +266,7 @@ def stock_lite(base, daily):
 
 
 def nasdaq_profile(sym):
-    raw = json.loads(http(f"https://api.nasdaq.com/api/company/{urllib.request.quote(sym)}/company-profile", timeout=20))
+    raw = json.loads(http(f"https://api.nasdaq.com/api/company/{urllib.request.quote(sym)}/company-profile", tries=1, timeout=10))
     d = raw.get("data") or {}
     val = lambda k: ((d.get(k) or {}).get("value") or "").strip()  # noqa: E731
     desc = clean(val("CompanyDescription"), 700)
@@ -203,13 +274,7 @@ def nasdaq_profile(sym):
 
 
 def fetch_stocks():
-    try:
-        base = screener()
-        src = "nasdaq screener"
-    except Exception as e:  # noqa: BLE001
-        print(f"bubbles: nasdaq screener failed ({e}); using the fixed list", file=sys.stderr)
-        base = [{"s": s, "n": s, "cap": 0} for s in FALLBACK]
-        src = "fixed list"
+    base, src = stock_list()
     top, rest = base[:FULL_N], base[FULL_N:]
     rows, hist, failed = [], {}, []
 
@@ -246,7 +311,8 @@ def fetch_stocks():
             if val:
                 dcache[sym] = val
     keep = {b["s"] for b in rest}
-    dcache = {k: v for k, v in dcache.items() if k in keep}
+    if len(base) >= 800:
+        dcache = {k: v for k, v in dcache.items() if k in keep}
     for b in rest:
         r = stock_lite(b, dcache.get(b["s"]))
         if r:
@@ -269,13 +335,19 @@ def fetch_stocks():
     want = [r["s"] for r in rows]
     due_p = sorted([s for s in want if now_ts - (prof.get(s) or {}).get("ts", 0) > 30 * 86400],
                    key=lambda s: (prof.get(s) or {}).get("ts", 0))[:PROFILE_PER_RUN]
+    misses = 0
     for sym in due_p:
         try:
             prof[sym] = nasdaq_profile(sym)
+            misses = 0
         except Exception:  # noqa: BLE001
-            prof[sym] = {"ts": now_ts - 29 * 86400}  # retry in a day
+            prof[sym] = {**(prof.get(sym) or {}), "ts": now_ts - 29 * 86400}  # keep the old text, retry in a day
+            misses += 1
+            if misses >= 3:  # Nasdaq is not answering at all: do not hold up the data loop
+                break
         time.sleep(0.3)
-    prof = {k: v for k, v in prof.items() if k in set(want)}
+    if len(rows) >= 800:  # a short emergency list must not delete the texts of all the others
+        prof = {k: v for k, v in prof.items() if k in set(want)}
 
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
     write("stocks.json", {"updated": now, "source": src + " + Yahoo Finance", "idx": idx, "rows": rows, "full": FULL_N,

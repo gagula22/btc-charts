@@ -113,6 +113,13 @@ def main():
             out["stale"].append({"key": key, "src": src, "why": "; ".join(problems)})
     if run_age_h is not None and run_age_h > 1:
         out["stale"].insert(0, {"key": "_run", "src": "GitHub Actions", "why": f"the data loop has not finished a cycle for {run_age_h:.1f} h"})
+    try:  # the bubbles page: on 2026-12-17 its list silently fell from 999 to 149 stocks and nobody was told for five days
+        with open(os.path.join(DATA, "stocks.json"), encoding="utf-8") as f:
+            n = len(json.load(f)["rows"])
+        if n < 800:
+            out["stale"].append({"key": "bubbles_stocks", "src": "Yahoo Finance", "why": f"only {n} stocks on the bubbles page (about 1,000 expected)"})
+    except (OSError, ValueError, KeyError) as e:
+        print(f"health: stocks.json not checked: {e}")
     prev = {}
     try:
         with open(os.path.join(DATA, "health.json"), encoding="utf-8") as f:
