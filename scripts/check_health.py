@@ -95,6 +95,8 @@ def main():
     for key, s in sorted(meta.get("sources", {}).items()):
         src = s.get("source", "")
         fl, fmax = FETCH.get(src, FETCH["default"])
+        if key in ("altseason", "breadth"):  # computed once in 6 hours (fetch_data.py)
+            fl, fmax = ["כל 6 שעות", "every 6 hours"], 14
         upd = s.get("updated")
         fetched_h = (now - datetime.fromisoformat(upd).timestamp()) / 3600 if upd else None
         last = s.get("last") if isinstance(s.get("last"), (int, float)) else None
