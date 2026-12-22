@@ -206,3 +206,7 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - 13:00, approved by Moshe after an example: the breadth chart was replaced by the two-week yearly-high part (bars by date, days closed above the high), and sessions in a row above each average were added (median under each bar, a column in each list; `streak()`).
 - Afternoon, approved after an example: parts 4–7 of the research (stocks that held up while SPY fell, commodities, stock card with a position calculator, industries inside a sector). New data file `stockcards.json`. Old and new page compared again: identical apart from the card above each chart.
 - 15:30, approved after an example: 12th tile "commodities" next to the sectors, 12 commodities with their related stocks. The study of the 15 tests is in docs/SCREEN-STUDY.md (screen unchanged).
+
+## Documentation pass (2026-12-22, 16:00)
+- Asked by Moshe. HANDOFF.md: §00 rewritten (state, first checks on 23.12, what waits for him), §15.5 corrected (16 minutes, 12 commodities), new §15.6 (trial branches, example file, comparison with the live page, side branches, the proposed check of the lecturer's trades).
+- The two helpers used today were saved: `tools/stocks_page_compare.py`, `tools/stocks_example.py`.

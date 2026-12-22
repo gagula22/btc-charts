@@ -41,7 +41,7 @@
 | `scripts/analyst.py` / `track_record.py` / `alerts_run.py` | `python3 tools/track_record_test.py` → `OK — track record`, ו-`python3 -m pyflakes scripts/*.py` |
 | `scripts/paper_bot.py` / `intraday_wy.py` / `paper_intraday.py` / `paper_chart.py` / `paper_watchdog.py` / `paper.js` | `python3 tools/paper_bot_test.py` → `OK — paper bot`, ו-`python3 -m pyflakes scripts/*.py`; צילום מסך של `paper.html` (שרת מקומי + נתוני דמה בעותק זמני, לא לשמור נתוני דמה במאגר) |
 | `stock_scan.py` / `stock_sectors.py` / `stockscan.js` / `stocks.js` | `python3 tools/stock_scan_test.py` → `OK — stock scan`, `pyflakes`, צילום מסך במחשב ובנייד (TradingView מוחלף בדמה, HANDOFF §15.4) |
-| `stock_market.py` / `stockmarket.js` | `python3 tools/stock_market_test.py` → `OK — stock market`, `pyflakes`, צילום מסך; הדף חייב להישאר תקין גם בלי `data/stockmarket.json` |
+| `stock_market.py` / `stockmarket.js` | `python3 tools/stock_market_test.py` → `OK — stock market`, `pyflakes`, צילום מסך, ו-`python3 tools/stocks_page_compare.py` (מה שהיה קיים לא השתנה, גם בלי `data/stockmarket.json`). שיטת העבודה: HANDOFF §15.6 |
 | `fetch_bubbles.py` | `python3 tools/bubbles_stocks_test.py` → `OK — bubbles stocks`, `pyflakes` |
 | `morning_kick.py` | `python3 tools/morning_kick_test.py` → `OK — morning kick` |
 | `sheet_fetch.py` / `morning_mail.py` / `stock_mail.py` / `morning.js` | `python3 tools/sheet_test.py` → `OK — sheet`, `pyflakes`, צילום מסך מקופל ופתוח |

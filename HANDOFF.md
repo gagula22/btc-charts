@@ -4,31 +4,37 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-22 09:30 Israel time** (the stocks work: daily screen, morning e-mail, stocks page). **Start with §00 below.**
+> Last updated: **2026-12-22 16:00 Israel time** (stocks page additions, bubbles list, study of the screen). **Start with §00 below.**
 
 ---
 
-## 00. ⏩ איפה עצרנו (22.12.2026, 09:30) — קרא קודם את זה
+## 00. ⏩ איפה עצרנו (22.12.2026, 16:00) — קרא קודם את זה
 
-**במשפט אחד:** האתר חי, ובשני הימים האחרונים נוסף לו צד של **מניות**: פס בוקר מגיליון, סינון יומי לפי שיטת הספר, מייל בוקר, ודף "📈 מניות" לפי סקטורים. פרטים טכניים מלאים ב-**§15**.
+**במשפט אחד:** האתר חי. מאז 20.12 נוסף לו צד של **מניות**: פס בוקר מגיליון, סינון יומי לפי שיטת הספר, מייל בוקר, ודף "📈 מניות". ב-22.12 הדף הורחב (מצב השוק, רשימות מניות, סחורות, כרטיס מניה עם מחשבון). כל מה שמשה אישר נמצא באתר החי, ואין עבודה חצי גמורה. פרטים טכניים ב-**§15**.
 
 | מה נבנה | איפה רואים | קבצים |
 |---|---|---|
 | "בוקר טוב, מניות חמות": עותק של גיליון גוגל | פס בראש דף הבית | `sheet_fetch.py`, `morning.js`, `morning-sheet.yml` |
-| "מניות אחרי סינון": הסינון gagula1 של משה + מבחני הספר | כפתור באותו פס | `stock_scan.py`, `stockscan.js/.css`, `stock-scan.yml` |
+| "מניות אחרי סינון": הסינון gagula1 של משה + 15 מבחני הספר | כפתור באותו פס | `stock_scan.py`, `stockscan.js/.css`, `stock-scan.yml` |
 | מייל הבוקר: הגיליון ומתחתיו דוח הסינון | issue עם `@gagula22` | `morning_mail.py`, `stock_mail.py` |
 | גיבוי שמפעיל את שניהם כש-GitHub מדלג על cron | לולאת הנתונים | `morning_kick.py` |
-| "📈 מניות": 11 סקטורים מול SPY, מחירים וגרפים של TradingView | `stocks.html`, תפריט + כפתור בפס | `stock_sectors.py`, `stocks.js/.css` |
+| "📈 מניות": 11 סקטורים מול SPY + ריבוע סחורות, מחירים וגרפים של TradingView | `stocks.html` | `stock_sectors.py`, `stocks.js/.css` |
+| **22.12:** מצב השוק, שיאים וממוצעים, מעקב לפי סקטור, מניות שהחזיקו כשהשוק ירד, סחורות, ענפים, כרטיס מניה ומחשבון, "האם הסינון מוצא מניות טובות" | באותו דף | `stock_market.py`, `stockmarket.js/.css`, `stock-market.yml` (§15.5) |
+| **22.12:** דף הבועות חזר לכ-1,000 מניות (מ-Yahoo) | `bubbles.html` | `fetch_bubbles.py` (§13, שורה 17) |
+| **22.12:** מחקר: אילו מ-15 המבחנים באמת עוזרים | לא באתר | `docs/SCREEN-STUDY.md`, `tools/test_study.py` |
 
 **✅ לבדוק בתחילת הסשן הבא (לפי הסדר):**
-1. **23.12 בבוקר, המבחן האמיתי הראשון של הגיבוי:** `data/stockscan.json` עם `date` = 2026-12-22, ו-issue חדש "☀️ בוקר טוב, מניות חמות 23.12.2026" (`mailed_day` ב-`data/morning/sheet.json`). ב-22.12 GitHub דילג על שני ה-cron, והמייל נשלח ידנית ב-07:45. נקבעה תזכורת בשיחה המקורית ל-23.12 07:15. מי הפעיל: `gh run list --workflow stock-scan.yml` (‏`workflow_dispatch` = הלולאה, `schedule` = cron).
-2. **`stocks.html` אצל משה אחרי רענון:** הכותרות האדומות (Name, Change, Chg%) יושבות על הכותרות של TradingView. הרוחב נמדד מצילום שלו, אבל עוד לא ראינו צילום אחרי השינוי.
-3. שהלולאה חיה (§0, צעד 2).
-4. **תוקן ב-22.12:** דף הבועות הציג 149 מניות במקום כ-1,000 מאז 17.12. הרשימה מגיעה עכשיו מ-Yahoo (§13, שורה 17). נשאר פתוח: אין טקסט "אודות" למניות שנכנסו לרשימה אחרי 17.12.
+1. **23.12 בבוקר, הדוח והמייל:** `data/stockscan.json` עם `date` = 2026-12-22, ו-issue חדש "☀️ בוקר טוב, מניות חמות 23.12.2026" (`mailed_day` ב-`data/morning/sheet.json`). ב-22.12 GitHub דילג על שני ה-cron, והמייל נשלח ידנית ב-07:45. מי הפעיל: `gh run list --workflow stock-scan.yml` (‏`workflow_dispatch` = הגיבוי, `schedule` = cron). תזכורת בשיחה המקורית: 23.12 07:15.
+2. **23.12 בבוקר, ההרצה האוטומטית המלאה הראשונה של דף המניות:** `gh run list --workflow stock-market.yml` עם אירוע `workflow_run`, כ-16 דקות אחרי סוף הסריקה, ו-`data/stockmarket.json` עם `date` = 2026-12-22 ו-12 סחורות ב-`com`. עד עכשיו כל החישובים המלאים הופעלו ב-push. אם לא רץ: `gh workflow run stock-market.yml`.
+3. **`stocks.html` אצל משה:** הכותרות האדומות יושבות על הכותרות של TradingView, והסחורות מוצגות עם מחירים. לא ראינו צילום שלו אחרי השינויים האלה.
+4. שהלולאה חיה (§0, צעד 2).
 
 **⏳ פתוח, מחכה למשה (לא להתחיל בלי שיבקש):**
+- **הוצע ב-22.12, עוד לא אושר:** להריץ את הסורק על עסקאות העבר של המרצה (פרק "טבלת העסקאות המושלמות" בספר 1) בתאריכי הכניסה שלהן, ולראות אם הוא מזהה אותן ואיזה מבחן מפיל אותן. בדיקה בלבד, בלי שינוי בסינון. איך: §15.6.
+- **הסינון עצמו לא משתנה בלי אישור.** ממצאי המחקר (§13 שורה 18, `docs/SCREEN-STUDY.md`): אף מבחן לא מעלה את הסיכוי באופן ברור; מצב השוק משפיע יותר מכולם.
 - "המחברת שלי" (מאגר נפרד, `gagula22/hamachberet-sheli`): האצת הטעינה מוכנה בענף `perf/lazy-loading`, לא מוזגה. נקודת ההמשך: הרשומה העליונה ב-`UPDATES.md` בענף. תזכורת קבועה ל-28.12.
 - רעיונות שמשה עוד לא החליט עליהם: §13, שורות 14–16. מספרי השורות שם אינם סדר עדיפויות.
+- חסר קטן: אין טקסט "אודות" בדף הבועות למניות שנכנסו לרשימה אחרי 17.12.
 
 **איך משה עובד:** רוצה לראות דוגמה (קובץ HTML) לפני שינוי גדול באתר החי, משווה בין גרסאות, ומאשר. תאריכים בפורמט `22.12.26`. שולח צילומי מסך עם סימונים; `github.io`, TradingView ו-Finviz חסומים לסוכן, ולכן הצילומים שלו הם הבדיקה היחידה של הטבלה החיה.
 
@@ -219,8 +225,8 @@
 | `assets/boot.js` | KEYS + early prefetch | Add a key here when the Bitcoin page needs a new data file |
 | `scripts/fetch_data.py` | Data pipeline (stdlib only) | §4 |
 | `.github/workflows/update-data.yml` | Self-renewing data loop | §4 |
-| `scripts/stock_scan.py`, `stock_sectors.py`, `stock_mail.py`, `sheet_fetch.py`, `morning_mail.py`, `morning_kick.py` | Everything about stocks and the morning e-mail | §15 |
-| `assets/morning.js`, `stockscan.js/.css`, `stocks.js/.css` | The morning strip, the screened-stocks panel, the stocks page | §15 |
+| `scripts/stock_scan.py`, `stock_sectors.py`, `stock_market.py`, `stock_mail.py`, `sheet_fetch.py`, `morning_mail.py`, `morning_kick.py` | Everything about stocks and the morning e-mail | §15 |
+| `assets/morning.js`, `stockscan.js/.css`, `stocks.js/.css`, `stockmarket.js/.css` | The morning strip, the screened-stocks panel, the stocks page | §15 |
 | `tools/` | Smoke test and live chart checker | [`tools/README.md`](tools/README.md) |
 
 ---
@@ -228,7 +234,7 @@
 ## 4. Data pipeline
 
 **Bubbles data (`scripts/fetch_bubbles.py`, called at the end of `fetch_data.py` main(), every cycle; wrapped so a failure never stops the main update):**
-- `data/stocks.json` — 999 US common stocks by market cap (Nasdaq screener; bonds/preferred/warrants/units skipped; one line per company). Top 200: Yahoo 1y daily + 5d 5-min → 1H/4H/1D/1W/1M/1Y. Ranks 201–1000: price + 1D from the screener, 1W/1M/1Y from `data/stocks-daily.json` (1y daily, ~110 refreshed per cycle, each ~daily). Also `idx` (NASDAQ, S&P 500, Dow) and `full` (=200). **Since 2026-12-22 the list comes from Yahoo's screener** (`stock_list()`: Yahoo → Nasdaq → previous list → fixed list); name, sector, industry and country come from `data/stocks-meta.json` (Nasdaq's values of 17.12, read only), new stocks get Yahoo's sector. Test: `python3 tools/bubbles_stocks_test.py`.
+- `data/stocks.json` — 999 US common stocks by market cap (until 17.12 from Nasdaq's screener; bonds/preferred/warrants/units skipped; one line per company). Top 200: Yahoo 1y daily + 5d 5-min → 1H/4H/1D/1W/1M/1Y. Ranks 201–1000: price + 1D from the screener, 1W/1M/1Y from `data/stocks-daily.json` (1y daily, ~110 refreshed per cycle, each ~daily). Also `idx` (NASDAQ, S&P 500, Dow) and `full` (=200). **Since 2026-12-22 the list comes from Yahoo's screener** (`stock_list()`: Yahoo → Nasdaq → previous list → fixed list); name, sector, industry and country come from `data/stocks-meta.json` (Nasdaq's values of 17.12, read only), new stocks get Yahoo's sector. Test: `python3 tools/bubbles_stocks_test.py`.
 - `data/stocks-hist-0/1/2.json` — popup chart history split by rank (≤200 with intraday, 201–600, 601–1000).
 - `data/stocks-profile.json` — Nasdaq company profile (description ≤700 chars, website, address), 25 per cycle, refreshed monthly.
 - `data/news.json` — RSS headlines (crypto: CoinDesk, Cointelegraph, Decrypt, The Block, Bitcoin Magazine, CryptoSlate; stocks: CNBC ×2, MarketWatch, Nasdaq, Seeking Alpha, Investing.com), ≤80 per kind, title + link + source + time + image + ≤220-char snippet. **Hebrew:** `th`/`xh` written by Google Gemini (`GEMINI_API_KEY` env ← repo secret, saved by the user as `GEMINI_API_KE`; key in the `x-goog-api-key` header; 503 busy → retry, then gemini-flash-lite-latest / gemini-2.5-flash), batches of 15, ≤200 per cycle, cached by url+title in `data/news-he.json` (each headline translated once). GitHub Models was tried first and only answered "OK" — left as an unused fallback.
@@ -810,10 +816,10 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 
 ### 15.5 תוספות לדף המניות (22.12.2026): מצב השוק, מעקב לפי סקטור, "האם הסינון שלנו באמת מוצא מניות טובות"
 - **תוספת בלבד (תנאי של משה):** `assets/stockmarket.js/.css` מתחברים ל-`stocks.js` דרך `window.SX`. אם `data/stockmarket.json` חסר, הדף נראה כמו קודם. ברירת המחדל של סדר הסקטורים לא השתנתה.
-- **ריצה נפרדת:** `stock-market.yml` מתחיל כש-`Stock scan (LPS)` מסתיים (כ-10 דקות), ולכן לא יכול לעכב את דוח הבוקר או את המייל. `scripts/stock_market.py` → `data/stockmarket.json` (מדדים, רוחב שוק ל-120 ימים, סקטורים, בדיקה לאחור של 126 ימי מסחר שמחושבת מחדש כל יום) ו-`data/stockabove.json` (כל מניה: אחוז מממוצע 50/150/200, ואם עברה שיא או שפל שנתי ביום האחרון), שנטען רק בלחיצה.
+- **ריצה נפרדת:** `stock-market.yml` מתחיל כש-`Stock scan (LPS)` מסתיים (כ-16 דקות), ולכן לא יכול לעכב את דוח הבוקר או את המייל. `scripts/stock_market.py` → `data/stockmarket.json` (מדדים, רוחב שוק ל-120 ימים, סקטורים, בדיקה לאחור של 126 ימי מסחר שמחושבת מחדש כל יום) ו-`data/stockabove.json` (כל מניה: אחוז מממוצע 50/150/200, ואם עברה שיא או שפל שנתי ביום האחרון), שנטען רק בלחיצה.
 - **לחיצות (ביקש משה):** ממוצע 50/150/200 → המניות שמעליו. "הצגת הרשימה" ליד השיא/השפל השנתי → המניות שעברו אותו. שורה שלישית (`held`): עברו את השיא השנתי בשבועיים האחרונים ועדיין נסגרות מעליו, עם היום שבו עברו וכמה ימים עברו; השיא = המחיר הכי גבוה ב-252 ימי המסחר שלפני השבועיים. לחיצה על סימול → גרף.
 - **עודכן ואושר (22.12, 13:00):** הגרף של אחוז המניות מעל הממוצעים ירד לבקשת משה (הנתונים של 120 ימים עדיין ב-`breadth`, ומהם מחושב "לפני חודש"). במקומו "אילו מניות עברו את השיא השנתי ונשארו מעליו?": שלושה פסים (`held` = [עדיין מעל, עברו בסך הכול, [0–2, 3–5, 6+ ימי מסחר]]), ובטבלה "כמה ימים נסגרה מעל השיא". מתחת לכל ממוצע: החציון של ימי המסחר ברצף מעליו (`days`), וברשימה עמודה לכל מניה. שורה ב-`stockabove.json`: [סימול, שם, סקטור, % מ-50/150/200, שיא/שפל, % ממנו, פרטי השבועיים או null, ימים ברצף מעל 50/150/200].
-- **סעיפים 4–7, באתר מ-22.12 (אושר אחרי דוגמה):** `cards()` ב-`stock_market.py` → `data/stockcards.json` (כ-350KB, נטען בלחיצה הראשונה; מבנה השורה בהערה ב-`stockmarket.js`), ובתוך `stockmarket.json`: `dip` (הירידה העמוקה של SPY ב-60 ימי המסחר האחרונים, `last_dip`, וכמה מניות החזיקו) ו-`com` (`GLD, SLV, CPER, CORN`). בדף: "אילו מניות החזיקו כשהשוק ירד", "מה קורה בסחורות", כרטיס למניה מעל כל גרף (מבחנים, דוח הבא, מחשבון כמות), ו"הענפים בתוך…" בסקטור פתוח.
+- **סעיפים 4–7, באתר מ-22.12 (אושר אחרי דוגמה):** `cards()` ב-`stock_market.py` → `data/stockcards.json` (כ-350KB, נטען בלחיצה הראשונה; מבנה השורה בהערה ב-`stockmarket.js`), ובתוך `stockmarket.json`: `dip` (הירידה העמוקה של SPY ב-60 ימי המסחר האחרונים, `last_dip`, וכמה מניות החזיקו) ו-`com` (12 סחורות, ראה בהמשך). בדף: "אילו מניות החזיקו כשהשוק ירד", "מה קורה בסחורות", כרטיס למניה מעל כל גרף (מבחנים, דוח הבא, מחשבון כמות), ו"הענפים בתוך…" בסקטור פתוח.
   - **המחשבון:** בלי מחירים מ-Yahoo. המשתמש מקליד מחיר קנייה, והסטופ מתמלא לפי אחוז (`r[12]`). גודל התיק נשמר רק בדפדפן שלו (`sx-account`).
   - **הגנה:** אם `cards()` נכשל, `dip`/`com` לא נכתבים והדף מוצג בלי החלקים האלה. הריצה היומית: כ-16 דקות.
   - **ממצאים (22.12):** הענפים של Yahoo אמינים (3,147 מתוך 3,148 מניות עם ענף, כולן תואמות לסקטור, זהב 15/15 מול Nasdaq). מניות במעקב שעלו כשהשוק ירד לא הצליחו יותר: 15% מול 16% (`dip.test`, מחושב כל יום ומוצג בדף).
@@ -821,5 +827,17 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 - **ריבוע "סחורות" (22.12, באתר):** תמיד אחרון, לא סקטור רשמי. 12 סחורות ב-`COM` (`GLD SLV CPER CORN USO UNG WEAT PPLT SRUUF PALL SOYB CANE`); הסדר והשמות ב-`CM` ב-`stockmarket.js`. בריבוע 8 הראשונות, בטבלה כולן, בתיבה העליונה 4 וכפתור "הצגת כל הסחורות". קרן שהפסיקה להיסחר נעלמת לבד. משה שאל אם אלה כל הסחורות: לא נכנסו קפה, קקאו, כותנה, בעלי חיים, בנזין ומתכות תעשייה אחרות (אין מניות קשורות או אין קרן על המחיר עצמו).
 - **מידע בלבד:** ממוצע 150 ומצב השוק לא מסננים מניות. אחוזים בלבד, בלי מחירים מ-Yahoo.
 - **ניסוח (חשוב למשה):** כל משפט אומר מה השתנה, בכמה, ומאיזה תאריך עד איזה תאריך. בלי קיצורים כמו "4 ימים עולים" או "החזקים קודם".
-- בדיקה: `python3 tools/stock_market_test.py` → `OK — stock market`.
+- בדיקה: `python3 tools/stock_market_test.py` → `OK — stock market`, ואז §15.6 שלב 4.
+
+### 15.6 איך עובדים על דף המניות (שיטה שנבדקה ב-22.12)
+Yahoo, TradingView, Finviz ו-`github.io` חסומים בסביבת הסוכן, ולכן:
+1. **ניסוי עם נתונים אמיתיים = ענף צד ב-GitHub.** ענף חדש, ובו `stock-scan.yml` מוחלף במשימת ניסוי (`permissions: contents: read`, בלי commit), ואז `gh workflow run stock-scan.yml --ref <branch>`. קובצי artifact חסומים להורדה, לכן מדפיסים את התוצאה ללוג כשורות base64 עם קידומת `BLOB` ומחלצים: `gh run view <id> --log | sed 's/^[^\t]*\t[^\t]*\t[^ ]* //'`.
+2. **דוגמה למשה לפני האתר:** `python3 tools/stocks_example.py OUT.html [תיקיית נתונים מהניסוי]` → קובץ אחד עם פס צהוב "דוגמה בלבד". שולחים לו את הקובץ, ומחכים לאישור.
+3. אחרי אישור: הקפצת `?v=` ב-`stocks.html`, ובדיקות סעיף 4 ב-CLAUDE.md.
+4. **שלא נפגע כלום ממה שקיים:** `python3 tools/stocks_page_compare.py [ref]` משווה כל חלק בדף מול הגרסה החיה (מחשב ונייד), וגם בלי `stockmarket.json`. שינוי מכוון מופיע כ-`DIFF` ונבדק בעין.
+5. push ל-`main`. שינוי ב-`stock_market.py` מפעיל חישוב מלא (כ-16 דקות).
+
+**ענפי צד שקיימים ב-GitHub ולא ממזגים לעולם:** `bubbles-trial`, `cards-trial` (ובו `preview-v2/`), `com-trial`, `days-trial`, `held-trial`, `scan-trial`, `stocks-trial`, `stocks-trial2`, `study-trial` (ובו `preview-v3/`). אפשר למחוק אותם; מהסביבה של הסוכן המחיקה נדחתה (403), אז רק משה יכול, בדף Branches.
+
+**הבדיקה שהוצעה (עסקאות המרצה):** אין לזה סקריפט מוכן. `one()` ב-`tools/test_study.py` מראה איך: חותכים את הנרות של המניה ושל SPY ביום הכניסה (520 נרות אחורה) ומריצים `stock_scan.gagula1` ואז `evaluate`. צריך סקריפט קטן שמקבל רשימה של סימול + תאריך, ולהריץ אותו ב-GitHub. הרשימה בספר 1 (Word) בתיקייה במחשב של משה, `C:\Users\ACER\Documents\קריפטו\הכשרת אלכימאים`, לקריאה בלבד. **אסור להעתיק טקסט מהספר למאגר הציבורי.** בחלק מהשורות אין תאריך מדויק, ואז מזהים את היום לפי מחיר הכניסה או מדלגים ומדווחים.
 
