@@ -43,7 +43,7 @@
       const d = s.ch[per] - D.spy[per];
       return '<button type="button" class="sx-tile" data-s="' + esc(s.name) + '" aria-expanded="' + (open === s.name) + '"><span class="sx-h"><b>' + label(s.name) + '</b><span>' + ISO(s.stocks.length) + W(' מניות', ' stocks') + '</span></span><div class="sx-big">' + pc(s.ch[per]) + '</div><div class="sx-vs">' +
         (Math.abs(d) < 0.05 ? W('כמו SPY', 'Same as SPY') : '<b class="' + (d > 0 ? 'g">' + W('חזק', 'Stronger') : 'r">' + W('חלש', 'Weaker')) + '</b>' + W(' מ-SPY ב-', ' than SPY by ') + ISO(Math.abs(d).toFixed(1) + '%')) + '</div>' + (EX ? EX.tile(s.name) : '') + '</button>';
-    }).join('');
+    }).join('') + (EX && EX.comTile ? EX.comTile(per, open === '@com') : '');
     g.querySelectorAll('.sx-tile').forEach((t) => { t.onclick = () => { open = open === t.dataset.s ? null : t.dataset.s; reset(); q = ''; $('#sx-q').value = ''; tiles(); if (open) $('[data-s="' + open + '"]').scrollIntoView({ block: 'nearest' }); }; });
     panel();
   }
@@ -62,6 +62,7 @@
   }
 
   function draw(p) {
+    if (open === '@com' && !q) { EX.comPanel(p, () => { open = null; tiles(); }); return; }
     let L = q ? D.sectors.flatMap((x) => x.stocks) : D.sectors.find((x) => x.name === open).stocks;
     if (q) { const k = q.toLowerCase(); L = L.filter((r) => r[0].toLowerCase().startsWith(k) || r[2].toLowerCase().includes(k)).sort((a, b) => (b[0].toLowerCase() === k) - (a[0].toLowerCase() === k)); }
     const stars = L.filter((r) => STAR.has(r[0])).length;

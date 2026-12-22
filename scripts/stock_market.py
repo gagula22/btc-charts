@@ -27,7 +27,8 @@ import stock_sectors as sec
 OUT = os.path.join(scan.ROOT, "data", "stockmarket.json")
 ABOVE = os.path.join(scan.ROOT, "data", "stockabove.json")
 CARDS = os.path.join(scan.ROOT, "data", "stockcards.json")
-COM = {"GLD": ["Gold"], "SLV": ["Silver"], "CPER": ["Copper"], "CORN": ["Agricultural Inputs", "Farm Products"]}   # the commodity's fund -> related industries
+COM = {"GLD": ["Gold"], "SLV": ["Silver"], "CPER": ["Copper"], "USO": ["Oil & Gas E&P", "Oil & Gas Integrated"], "UNG": ["Oil & Gas E&P"], "SRUUF": ["Uranium"],
+       "PPLT": ["Other Precious Metals & Mining"], "PALL": ["Other Precious Metals & Mining"], **{k: ["Agricultural Inputs", "Farm Products"] for k in ("CORN", "WEAT", "SOYB", "CANE")}}   # the commodity's fund -> related industries
 SPY = {}   # filled in main(), read by the worker processes
 IDX = ["SPY", "QQQ", "DIA", "IWM"]
 MA = (50, 150, 200)
@@ -209,7 +210,7 @@ def cards(doc, bars, quotes, where, name, tv, big, today):
                      round((r["entry"] - r["stop"]) / r["entry"] * 100, 1) if r else None, scan.report_date(quotes[s])])
     base = scan.candles(list(COM))
     doc["dip"] = {"from": a, "to": z, "spy": fall, "up": count[0], "less": count[1], "n": count[2]}
-    doc["com"] = {k: {**state(base[k]), "ch": sec.change(base[k]["c"])} for k in COM if k in base}
+    doc["com"] = {k: {**state(base[k]), "ch": sec.change(base[k]["c"])} for k in COM if k in base and base[k]["d"][-1] >= SPY["d"][-6]}   # a fund that stopped trading is left out
     with open(CARDS, "w", encoding="utf-8") as f:
         json.dump({"date": today, "sec": secs, "ind": names, "com": COM, "rows": sorted(rows)}, f, ensure_ascii=False, separators=(",", ":"))
     print("CARDS", len(rows), "with industry", sum(r[3] is not None for r in rows), "industries", len(names), doc["dip"], doc["com"], "no report date", sum(r[13] is None for r in rows))
