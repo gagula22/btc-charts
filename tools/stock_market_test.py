@@ -36,7 +36,12 @@ assert m.cut(bars(flat), "2026-01-03")["d"][-1] == "2026-01-03"
 up = bars(flat + [105.0])
 assert m.extreme(up) == (1, round((105 / 101 - 1) * 100, 2)) and m.extreme(bars(flat + [90.0]))[0] == -1 and m.extreme(bars(flat)) == (0, None) and m.extreme(bars([1.0] * 100)) == (0, None)
 new = bars([100.0] * 270 + [102.0, 104.0, 103.0])            # passed 101 on the first of the three days, still above it two sessions later
-assert m.held(new) == [new["d"][270], 2, round((103 / 101 - 1) * 100, 2)], m.held(new)
+assert m.held(new) == [new["d"][270], 2, round((103 / 101 - 1) * 100, 2), 3], m.held(new)
+assert m.held(bars([100.0] * 270 + [102.0, 100.0, 103.0]))[3] == 2       # one of the three days closed back under it
 assert m.held(bars([100.0] * 270 + [104.0, 100.5])) is False and m.held(bars([100.0] * 273)) is None     # fell back under it / never passed
 assert m.held(bars([100.0] * 255 + [110.0] + [109.0] * 20)) is None and m.held(bars([1.0] * 100)) is None   # passed long before / too young
+sums = lambda c: [sum(c[:i]) for i in range(len(c) + 1)]  # noqa: E731
+up3 = [100.0] * 60 + [99.0, 103.0, 104.0, 105.0]
+assert m.streak(up3, sums(up3), 50) == 3 and m.streak([100.0] * 60, sums([100.0] * 60), 50) == 0
+assert m.streak([1.0 + i for i in range(60)], sums([1.0 + i for i in range(60)]), 50) == 11   # only the sessions that have a 50-day average
 print("OK — stock market")

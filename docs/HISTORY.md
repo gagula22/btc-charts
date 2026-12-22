@@ -203,3 +203,4 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - Averages 50 / 150 / 200 and the yearly high / low open the list of stocks behind the number. Wording rewritten after he did not understand the first version.
 - Old and new page compared with Playwright (tiles, panel, sorting, search, chart, menu): identical, also without the new data file.
 - Same day, asked by Moshe: third line and list, stocks that passed the yearly high in the last two weeks and still close above it, with the day and the time since (`held()` in stock_market.py).
+- 13:00, approved by Moshe after an example: the breadth chart was replaced by the two-week yearly-high part (bars by date, days closed above the high), and sessions in a row above each average were added (median under each bar, a column in each list; `streak()`).
