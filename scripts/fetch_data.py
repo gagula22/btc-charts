@@ -49,10 +49,13 @@ YAHOO = {
     "copper": "HG=F", "tnx": "^TNX", "vix": "^VIX", "eurusd": "EURUSD=X", "tlt": "TLT",
     "aapl": "AAPL", "tsla": "TSLA", "nvda": "NVDA", "msft": "MSFT", "amzn": "AMZN",
     "googl": "GOOGL", "meta_stock": "META", "coin": "COIN", "mara": "MARA", "riot": "RIOT",
-    "ibit": "IBIT", "fbtc": "FBTC", "gbtc": "GBTC", "arkb": "ARKB",
+    "ibit": "IBIT", "fbtc": "FBTC", "gbtc": "GBTC", "arkb": "TBIT",
     "usdils": "ILS=X",
     "platinum": "PL=F", "palladium": "PA=F",   # top ticker metals (with gold, silver, copper)
 }
+# a fund that changed its symbol: the days up to the change stay from our own file, only later days come from the new symbol.
+# ARKB (ARK 21Shares) became TBIT (21shares Bitcoin ETF) on 2026-12-15; the site keeps the key "arkb".
+RENAMED = {"TBIT": 1797206400}  # 2026-12-14, the last day under the old symbol
 # for these Yahoo symbols the daily dollar volume is saved too, as <key>_vol
 WITH_VOLUME = {"ibit", "fbtc", "gbtc", "arkb"}
 
@@ -299,6 +302,19 @@ def fetch_yahoo(symbol, field="close"):
 
 
 HISTORY_FROM = 1104537600  # 2005-01-01: no chart shows anything before 2009; older rows only made the site slower to load
+
+
+def after_rename(key, symbol, new):
+    """Our stored days up to the change of the symbol + Yahoo's days after it."""
+    cut = RENAMED.get(symbol)
+    if not cut:
+        return new
+    with open(os.path.join(DATA, f"{key}.json"), encoding="utf-8") as f:
+        old = [p for p in json.load(f)["series"] if p[0] <= cut]
+    new = [p for p in new if p[0] > cut]
+    if not new:
+        raise RuntimeError(f"no days after the change of the symbol to {symbol}")
+    return old + new
 
 
 def write_series(key, series):
@@ -747,8 +763,8 @@ def main():
     meta.setdefault("sources", {})
 
     jobs = [(k, "blockchain.com", lambda k=k, n=n: with_fallback(k, n)) for k, n in BLOCKCHAIN.items()]
-    jobs += [(k, "Yahoo Finance", lambda s=s: fetch_yahoo(s)) for k, s in YAHOO.items()]
-    jobs += [(k + "_vol", "Yahoo Finance", lambda s=YAHOO[k]: fetch_yahoo(s, "dollar_volume")) for k in sorted(WITH_VOLUME)]
+    jobs += [(k, "Yahoo Finance", lambda k=k, s=s: after_rename(k, s, fetch_yahoo(s))) for k, s in YAHOO.items()]
+    jobs += [(k + "_vol", "Yahoo Finance", lambda k=k, s=YAHOO[k]: after_rename(k + "_vol", s, fetch_yahoo(s, "dollar_volume"))) for k in sorted(WITH_VOLUME)]
 
     # forget sources that are no longer fetched (keeps meta.json honest)
     keys = {k for k, _, _ in jobs}

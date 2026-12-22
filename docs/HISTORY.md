@@ -210,3 +210,7 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 ## Documentation pass (2026-12-22, 16:00)
 - Asked by Moshe. HANDOFF.md: §00 rewritten (state, first checks on 23.12, what waits for him), §15.5 corrected (16 minutes, 12 commodities), new §15.6 (trial branches, example file, comparison with the live page, side branches, the proposed check of the lecturer's trades).
 - The two helpers used today were saved: `tools/stocks_page_compare.py`, `tools/stocks_example.py`.
+
+## Data alerts: no more e-mail flood (2026-12-22, evening)
+- Moshe got 71 e-mails in a week from issue #47: every change of the list of failing sources was a comment. Now: one new issue, only for a serious lasting problem, at most once a week (`check_health.serious`). Issue #47 stays open and silent (closing it would send one more e-mail).
+- Causes: short failures of FRED / Yahoo that recovered alone; `mx_house` limit too short (105 → 125 days); ARKB became TBIT on 15.12 (`RENAMED` in fetch_data.py keeps our old days and adds the new symbol's); blockchain.com publishes no new `tx_volume_usd` / `utxo` since 8–9.12 (no free replacement).

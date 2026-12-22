@@ -67,7 +67,7 @@ jobs:
             git rebase --abort >/dev/null 2>&1 || true
             git fetch -q origin main && git reset -q --hard origin/main
             python scripts/fetch_data.py || echo "fetch failed (cycle $i)"
-            # is every source really updating? writes data/health.json and opens / closes a GitHub issue (emails the owner)
+            # is every source really updating? writes data/health.json; an e-mail (issue) only for a serious, lasting problem
             python scripts/check_health.py || echo "health check failed (cycle $i)"
             # the paper-trading day accounts (30m / 15m Wyckoff, 2026-12-15): walks the new 15-minute candles, may place an order; its files are in data/ so they are committed below
             python scripts/paper_intraday.py || echo "paper intraday failed (cycle $i)"

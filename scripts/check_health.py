@@ -7,8 +7,8 @@ The rhythm of every series is measured from its own file (median gap between rec
 series is not flagged for being 40 days old while a daily on-chain series is flagged after 3 days.
 
 Writes data/health.json (read by the site: the "updates every …" line and the warning under every chart) and,
-when GITHUB_TOKEN is set, opens a GitHub issue labelled data-alert when something goes stale, comments when the
-list changes, and closes it when everything is healthy again. GitHub emails the repository owner about the issue.
+when GITHUB_TOKEN is set, opens a GitHub issue (= an e-mail to Moshe) only for a serious problem that lasts: see serious().
+Single sources that fail or lag send nothing; `alert.since` in health.json tells the next agent how long each one is stuck.
 """
 import json
 import os
@@ -38,7 +38,9 @@ FETCH = {
 SPECIAL = {"oc_bg": ("oc_bg.json", 1), "oc_chains": ("oc_chains.json", 1)}
 # blockchain.com series with no free fallback (scripts/fetch_data.py FRESH_FALLBACK covers the rest): blockchain.com
 # sometimes pauses for several days, so these get a longer limit instead of a false alarm. 2026-12-13.
-NO_FALLBACK_DAYS = {"tx_volume_usd": 10, "utxo": 10}
+NO_FALLBACK_DAYS = {"tx_volume_usd": 10, "utxo": 10,
+                    "mx_house": 125}  # Case-Shiller: a month is published on the last Tuesday two months later, so 119 days is normal
+WIDE = 20  # so many sources (of about 105) stuck for a day = something is broken on our side
 
 
 def rhythm(key):
@@ -145,26 +147,45 @@ def gh(method, path, body=None):
         return json.loads(r.read().decode() or "null")
 
 
-def alert(out):
-    """One open issue while something is stale; comment on changes; close when healthy."""
+def lasting(out, now):
+    """Remember since when each source has a problem (in out["alert"]["since"]); a source that recovers is forgotten.
+    -> {key: hours}"""
+    old = out["alert"].get("since") or {}
+    since = {x["key"]: old.get(x["key"], int(now)) for x in out["stale"]}
+    out["alert"]["since"] = since
+    return {k: (now - t) / 3600 for k, t in since.items()}
+
+
+def serious(hours):
+    """Is this worth an e-mail? Returns the reasons in Hebrew (empty = stay silent)."""
+    why = []
+    if hours.get("_run", 0) >= 6:
+        why.append("כל נתוני האתר לא מתעדכנים כבר יותר מ-6 שעות.")
+    if hours.get("price", 0) >= 6:
+        why.append("מחיר הביטקוין בגרפים לא מתעדכן כבר יותר מ-6 שעות.")
+    if hours.get("bubbles_stocks", 0) >= 24:
+        why.append("בדף הבועות חסרות הרבה מניות כבר יותר מיממה.")
+    n = sum(h >= 24 for h in hours.values())
+    if n >= WIDE:
+        why.append(f"{n} מקורות נתונים לא מתעדכנים כבר יותר מיממה.")
+    return why
+
+
+def alert(out, now=None):
+    """One e-mail (a new issue), only for a serious and lasting problem, at most once a week. No comments and no "healthy again":
+    every comment is an e-mail, and Moshe got 71 of them in one week (2026-12-22). Everything else: data/health.json and the site."""
+    now = now or time.time()
     st = out["alert"]
-    sig = sorted(x["key"] for x in out["stale"])
+    for k in ("sig", "issue"):  # the old way: one issue with a comment on every change
+        st.pop(k, None)
+    why = serious(lasting(out, now))
+    if not why or now - st.get("mailed", 0) < 7 * DAY:
+        return
+    body = "\n".join("- " + w for w in why) + ("\n\nאין צורך שתתקן משהו בעצמך. אפשר להעביר את ההודעה הזאת ל-Claude ולבקש ממנו לבדוק."
+           "\nלא יישלח מייל נוסף על תקלות נתונים בשבוע הקרוב.\n\nhttps://gagula22.github.io/btc-charts/\n\n<sub>@" + (os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22") + "</sub>")
     try:
-        if sig and sig != st.get("sig"):
-            lines = "\n".join(f"- **{x['key']}** ({x['src']}): {x['why']}" for x in out["stale"])
-            body = ("נתונים באתר הפסיקו להתעדכן כמו שצריך / Some site data stopped updating.\n\n" + lines +
-                    f"\n\nנבדק / checked: {out['checked']}\nhttps://gagula22.github.io/btc-charts/")
-            if st.get("issue"):
-                gh("POST", f"/issues/{st['issue']}/comments", {"body": body})
-            else:
-                j = gh("POST", "/issues", {"title": "⚠ התראת נתונים: מקור לא מתעדכן / data source stale", "body": body + "\n\n<sub>@" + (os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22") + "</sub>"})
-                if j:
-                    st["issue"] = j.get("number")
-            st["sig"] = sig
-        elif not sig and st.get("issue"):
-            gh("POST", f"/issues/{st['issue']}/comments", {"body": f"✅ כל המקורות מתעדכנים שוב / all sources healthy again ({out['checked']})"})
-            gh("PATCH", f"/issues/{st['issue']}", {"state": "closed"})
-            st.clear()
+        if gh("POST", "/issues", {"title": "⚠ תקלה רצינית בנתוני האתר", "body": body}):
+            st["mailed"] = int(now)
     except Exception as e:  # noqa: BLE001
         print(f"alert failed: {e}", file=sys.stderr)
 
