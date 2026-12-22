@@ -88,7 +88,7 @@
       sym = b.dataset.y; b.setAttribute('aria-expanded', 'true'); here.innerHTML = '<div class="sx-chart"></div>';
       const r = L.find((x) => x[0] === sym) || EX.find(open, sym);
       if (b.classList.contains('sx-go')) here.scrollIntoView({ block: 'start', behavior: 'smooth' });
-      chart($('.sx-chart', here), tv(r));
+      chart($('.sx-chart', here), tv(r)); if (EX && EX.card) EX.card(here, tv(r));
     }; });
     p.querySelectorAll('.sx-help button').forEach(help);
     const ch = $('.sx-colh', p); if (ch) { help(ch); if (!q) ch.addEventListener('click', () => by(turn(SORT[7]))); }

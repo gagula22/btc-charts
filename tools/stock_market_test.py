@@ -44,4 +44,6 @@ sums = lambda c: [sum(c[:i]) for i in range(len(c) + 1)]  # noqa: E731
 up3 = [100.0] * 60 + [99.0, 103.0, 104.0, 105.0]
 assert m.streak(up3, sums(up3), 50) == 3 and m.streak([100.0] * 60, sums([100.0] * 60), 50) == 0
 assert m.streak([1.0 + i for i in range(60)], sums([1.0 + i for i in range(60)]), 50) == 11   # only the sessions that have a 50-day average
+fall = {"d": [f"d{i:03d}" for i in range(100)], "c": [100.0] * 60 + [110.0, 100.0, 90.0, 95.0] + [96.0] * 36}
+assert m.last_dip(fall) == ["d060", "d062", -18.2] and m.over(fall, "d060", "d062") == -18.2 and m.over(fall, "x", "d062") is None
 print("OK — stock market")

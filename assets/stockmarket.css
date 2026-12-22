@@ -35,3 +35,11 @@
 @media(max-width:720px){.mk-two .mk-row{grid-template-columns:218px minmax(24px,1fr) 26px}}
 .mk-d{grid-column:1/-1;margin:2px 0 6px;color:#4b5563;font-size:.88rem;line-height:1.45}
 .mk-b .mk-row{row-gap:0}.mk-d{margin:0 0 8px}
+.mk-b2{margin-top:12px}.mk-b2 .mk-two .mk-row{grid-template-columns:104px minmax(40px,1fr) 46px 112px}.mk-b2 .mk-row .mk-a{white-space:normal}.sx-warn{margin:12px 0 0;padding:9px 12px;border:1px solid #e5cf73;background:#fffbea;border-radius:9px;font-size:.92rem;line-height:1.6;color:#4a3b00}
+#mk-up:not(:empty){scroll-margin-top:60px}
+.cd{padding:14px 16px;direction:inherit;text-align:start;background:#fbfbfc;border-bottom:1px solid #d1d5db;color:#1e2329}.cd-h{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;margin-bottom:10px}.cd h4{margin:0;font-size:1.12rem}.cd-h span{color:#4b5563;font-size:.92rem}.cd-h a{margin-inline-start:auto;color:#1d4ed8;font-size:.92rem}
+.cd-g{display:grid;grid-template-columns:1fr 1fr 1.25fr;gap:12px}.cd section{background:#fff;border:1px solid #d1d5db;border-radius:10px;padding:11px 14px;min-width:0}.cd h5{margin:0 0 6px;font-size:1rem}.cd section h5:not(:first-child){margin-top:12px}.cd ul{margin:0;padding-inline-start:18px;line-height:1.75;font-size:.93rem}.cd p{margin:4px 0;font-size:.93rem;line-height:1.6}
+.cd-v{font-weight:700}.cd-v.r{color:#991b1b}.cd-v.g{color:#166534}.cd-v.o{color:#9a3412}.cd-i{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px}.cd-i label{font-size:.86rem;color:#4b5563;display:block}.cd-i input{display:block;width:100%;margin-top:3px;border:1px solid #9ca3af;border-radius:8px;padding:7px 10px;font:inherit;font-size:1rem;color:#1e2329;background:#fff;direction:ltr;text-align:left}.cd-q{font-size:1.2rem!important;font-weight:700}
+.ind{border-bottom:1px solid #e5e7eb;padding:10px 15px}.ind summary{cursor:pointer;font-weight:700}.in-go{border:0;background:none;color:#1d4ed8;font:inherit;font-weight:700;text-decoration:underline;cursor:pointer;padding:0;text-align:start}
+@media(max-width:1000px){.cd-g{grid-template-columns:1fr}}
+@media(max-width:720px){.mk-b2 .mk-two .mk-row{grid-template-columns:96px minmax(30px,1fr) 42px}.ar-ch .cd{position:sticky;inset-inline-start:0;width:calc(100vw - 58px)}}

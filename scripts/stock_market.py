@@ -4,13 +4,14 @@ idx      SPY / QQQ / DIA / IWM on the daily chart: percent from the 52-week high
 breadth  share of the US stocks worth over $2B that closed above their 50 / 150 / 200-day averages: the last 120 sessions, and now by sector.
 archive  "does our screen find good stocks": runs the screen of stock_scan.py as it would have looked on each of the last 126 sessions and
          follows every stock for 30 days. Recalculated from scratch every day, so there is no state to lose.
+data/stockcards.json (cards()): one line per stock for the stock card, the industries, the commodities and "held up while the market fell".
 Limits: today's market values, no delisted companies, past earnings dates unknown (14 tests, not 15). Percentages only: no prices are published.
 Information only: nothing here decides which stocks enter data/stockscan.json.
 Output: data/stockmarket.json, and data/stockabove.json (every one of those stocks with its percent from the three averages, and
 whether the last session passed the yearly high (1) or low (-1) and by how much,
 the stocks that passed the yearly high in the last two weeks and are still above it, and how many sessions in a row each stock has closed above
 each average; the page loads it
-only when a list is opened). Run by .github/workflows/stock-market.yml after the morning scan (about 10 minutes).
+only when a list is opened). Run by .github/workflows/stock-market.yml after the morning scan (about 16 minutes).
 """
 import datetime as dt
 import json
@@ -25,6 +26,9 @@ import stock_sectors as sec
 
 OUT = os.path.join(scan.ROOT, "data", "stockmarket.json")
 ABOVE = os.path.join(scan.ROOT, "data", "stockabove.json")
+CARDS = os.path.join(scan.ROOT, "data", "stockcards.json")
+COM = {"GLD": ["Gold"], "SLV": ["Silver"], "CPER": ["Copper"], "CORN": ["Agricultural Inputs", "Farm Products"]}   # the commodity's fund -> related industries
+SPY = {}   # filled in main(), read by the worker processes
 IDX = ["SPY", "QQQ", "DIA", "IWM"]
 MA = (50, 150, 200)
 BACK = 126
@@ -82,6 +86,32 @@ def held(b):
     if i is None:
         return None
     return [b["d"][i], len(b["d"]) - 1 - i, round((b["c"][-1] / hi - 1) * 100, 2), sum(c > hi for c in b["c"][i:])] if b["c"][-1] > hi else False
+
+
+def last_dip(b, n=60):
+    """The deepest fall of the last n sessions, by closes -> [day of the top, day of the bottom, percent]"""
+    d, c = b["d"][-n:], b["c"][-n:]
+    lo = max(range(1, len(c)), key=lambda i: max(c[:i]) / c[i])
+    hi = max(range(lo), key=lambda i: c[i])
+    return [d[hi], d[lo], round((c[lo] / c[hi] - 1) * 100, 1)]
+
+
+def over(b, a, z):
+    """Change in percent from the close of day a to the close of day z."""
+    pos = {d: i for i, d in enumerate(b["d"])}
+    return round((b["c"][pos[z]] / b["c"][pos[a]] - 1) * 100, 1) if a in pos and z in pos else None
+
+
+def industries():
+    """symbol -> industry, one Yahoo screen for each of its ~145 industries."""
+    from yfinance import const
+    out = {}
+    for name in sorted({i for v in const.EQUITY_SCREENER_EQ_MAP["industry"].values() for i in v}):
+        try:
+            out.update({s: name for s in scan.ask(("eq", "industry", name), ("gt", "intradaymarketcap", 300_000_000), ("gt", "avgdailyvol3m", 100_000), ("gt", "intradayprice", 3))})
+        except (Exception, SystemExit) as e:  # noqa: BLE001
+            print("industry failed:", name, str(e)[:100])
+    return out
 
 
 def streak(c, pre, n, cap=500):
@@ -150,8 +180,39 @@ def look(job):
         res = {"max30": round((max(b["h"][k] for k in j) / p - 1) * 100, 1), "min30": round((min(b["l"][k] for k in j) / p - 1) * 100, 1),
                "end30": round((b["c"][j[-1]] / p - 1) * 100, 1), "now": round((b["c"][-1] / p - 1) * 100, 1), "full": b["d"][-1] >= end}
         how = trade(b, i, j, r["entry"], r["stop"])
+        if scan.grade(r) != "no" and SPY:
+            m = cut(SPY, day)
+            q = last_dip(m)
+            res["dp"] = [over(x, q[0], q[1]), q[2]]   # what the stock did in the last fall of SPY known on that day
         out.append({"sym": sym, "day": day, "g": scan.grade(r), "bad": [t for t in scan.TESTS if r["tests"][t] is False], "how": how, **res})
     return out
+
+
+def cards(doc, bars, quotes, where, name, tv, big, today):
+    """data/stockcards.json: one line per stock for the stock card, the industries, the commodities and "held up while the market fell"."""
+    ind = industries()
+    names, secs = sorted(set(ind.values())), list(sec.ETF)
+    a, z, fall = last_dip(SPY)
+    rows, count = [], [0, 0, 0]
+    for s, b in bars.items():
+        if b["d"][-1] != today or len(b["c"]) < 60:
+            continue
+        c, chg = b["c"], over(b, a, z)
+        r = scan.evaluate(b, scan.days_to_report(quotes[s]))
+        gap = [round((c[-1] / st.mean(c[-n:]) - 1) * 100, 1) if len(c) >= n else None for n in MA]
+        if s in big and chg is not None:
+            count[0] += chg >= 0
+            count[1] += fall / 2 < chg < 0
+            count[2] += 1
+        rows.append([tv[s], name[s], secs.index(where[s]), names.index(ind[s]) if s in ind else None, int(s in big), chg, round((c[-1] / max(b["h"][-252:]) - 1) * 100, 1), *gap,
+                     int(scan.gagula1({}, b)[0]), [scan.TESTS.index(k) for k in scan.TESTS if r["tests"][k] is False] if r else None,
+                     round((r["entry"] - r["stop"]) / r["entry"] * 100, 1) if r else None, scan.report_date(quotes[s])])
+    base = scan.candles(list(COM))
+    doc["dip"] = {"from": a, "to": z, "spy": fall, "up": count[0], "less": count[1], "n": count[2]}
+    doc["com"] = {k: {**state(base[k]), "ch": sec.change(base[k]["c"])} for k in COM if k in base}
+    with open(CARDS, "w", encoding="utf-8") as f:
+        json.dump({"date": today, "sec": secs, "ind": names, "com": COM, "rows": sorted(rows)}, f, ensure_ascii=False, separators=(",", ":"))
+    print("CARDS", len(rows), "with industry", sum(r[3] is not None for r in rows), "industries", len(names), doc["dip"], doc["com"], "no report date", sum(r[13] is None for r in rows))
 
 
 def main():
@@ -173,6 +234,7 @@ def main():
                 if (x.get("marketCap") or 0) > 2e9:
                     big.add(s)
     bars = scan.candles(sorted(where))
+    SPY.update(base["SPY"])
     days = base["SPY"]["d"]
     today = days[-1]
     print("stocks", len(where), "candles", len(bars), "big", len(big))
@@ -227,6 +289,14 @@ def main():
     doc["sum"] = {"pass": summary([r for r in first if r["g"] == "pass"]), "watch": summary([r for r in first if r["g"] == "watch"]), "rest": summary(groups["rest"])}
     doc["from"], doc["to"] = back[0], back[-1]
     doc["archive"] = [{**{k: r[k] for k in ("sym", "day", "g", "bad", "how", "max30", "min30", "now", "full")}, "sector": where[r["sym"]], "name": name[r["sym"]], "tv": tv[r["sym"]]} for r in first]
+    try:  # the newer parts must never cost the older ones: without them the page simply does not show these parts
+        cards(doc, bars, {s: x for q in quotes.values() for s, x in q.items()}, where, name, tv, big, today)
+        done = [r for r in first if r.get("dp") and r["dp"][0] is not None]
+        doc["dip"]["test"] = {"up": summary([r for r in done if r["dp"][0] >= 0]), "all": summary(done)}
+    except (Exception, SystemExit) as e:  # noqa: BLE001
+        print("stock cards failed:", repr(e)[:300])
+        doc.pop("dip", None)
+        doc.pop("com", None)
     with open(ABOVE, "w", encoding="utf-8") as f:
         json.dump({"date": today, "rows": sorted(each)}, f, ensure_ascii=False, separators=(",", ":"))
     with open(OUT, "w", encoding="utf-8") as f:
