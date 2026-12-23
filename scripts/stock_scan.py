@@ -285,17 +285,42 @@ def situation_b(x):  # lesson 10: near the high, far from the low
     return bool(hi and lo) and p >= 0.75 * hi and p >= 1.3 * lo
 
 
+def closes(symbols):
+    """The official close of the last finished session, from Yahoo's quotes -> {symbol: (day, close)}."""
+    from yfinance.data import YfData
+    out = {}
+    for s in range(0, len(symbols), 100):
+        j = YfData().get_raw_json("https://query1.finance.yahoo.com/v7/finance/quote", params={"symbols": ",".join(symbols[s:s + 100])})
+        for x in j["quoteResponse"]["result"]:
+            t = x.get("regularMarketTime")
+            if t and x.get("regularMarketPrice"):
+                out[x["symbol"]] = (dt.datetime.fromtimestamp(t, NY).date().isoformat(), float(x["regularMarketPrice"]))
+        time.sleep(1)
+    return out
+
+
+def fill_close(f, quote):
+    """Until about 08:00 Israel time Yahoo's last daily candle has open, high, low and volume but no close (2026-12-23: the whole report
+    came out empty). Take the close from the quote, only when it is of the same day and inside the candle."""
+    if len(f) and quote and f["Close"].isna().iloc[-1] and f.index[-1].date().isoformat() == quote[0]:
+        lo, hi = f["Low"].iloc[-1], f["High"].iloc[-1]
+        if lo * 0.999 <= quote[1] <= hi * 1.001:
+            f = f.copy()
+            f.loc[f.index[-1], "Close"] = quote[1]
+    return f
+
+
 def candles(symbols):
     import yfinance as yf
     out, now = {}, dt.datetime.now(NY)
     for s in range(0, len(symbols), 40):
         part = symbols[s:s + 40]
         df = yf.download(part, period="3y", interval="1d", auto_adjust=False, group_by="ticker", progress=False, threads=2)
-        for sym in part:
-            try:
-                f = df[sym].dropna(subset=["Open", "High", "Low", "Close"])
-            except KeyError:
-                continue
+        have = {sym: df[sym].dropna(subset=["Open", "High", "Low"]) for sym in part if sym in df.columns.get_level_values(0)}
+        lack = [sym for sym, f in have.items() if len(f) and f["Close"].isna().iloc[-1]]
+        quote = closes(lack) if lack else {}
+        for sym, f in have.items():
+            f = fill_close(f, quote.get(sym)).dropna(subset=["Close"])
             days = [i.date().isoformat() for i in f.index]
             if days and days[-1] == now.date().isoformat() and (now.hour, now.minute) < (16, 15):
                 f, days = f.iloc[:-1], days[:-1]  # the session is still open: an unfinished candle is not a candle
@@ -368,6 +393,9 @@ def main():
               "| failed:", r and [k for k in TESTS if r["tests"][k] is False], "|", r and {k: r[k] for k in ("shakeout", "top", "bars_n", "lps_no", "range", "off_high", "pull")}, "|", r and r["rs"])
     rows, fails, checked, missing, deals = [], {}, 0, [], []
     newest = max(b["d"][-1] for b in bars.values())
+    late = [x["symbol"] for x in cand if bars[x["symbol"]]["d"][-1] != newest]
+    if spy["d"][-1] != newest or len(late) > 0.1 * len(cand):  # better yesterday's report, marked as such, than an empty one; morning_kick.py tries again
+        sys.exit(f"{len(late)} of {len(cand)} stocks have no candle of {newest} yet (SPY: {spy['d'][-1]}); keeping the previous report")
     for x in cand:
         sym = x["symbol"]
         b = bars.get(sym)
