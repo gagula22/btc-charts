@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798052766692,
+ "at": 1798056185217,
  "prem": {
-  "lastFundingRate": "0.0000317"
+  "lastFundingRate": "0.0000282"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1797948000000,
-   "sumOpenInterestValue": 3567255040.29606
-  },
-  {
    "timestamp": 1797951600000,
    "sumOpenInterestValue": 3597373660.672
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798052400000,
-   "sumOpenInterestValue": 3609029456.756416
+   "sumOpenInterestValue": 3618847908.72416
+  },
+  {
+   "timestamp": 1798056000000,
+   "sumOpenInterestValue": 3619915948.3424
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797192000000,
-   "sumOpenInterestValue": 3241065336.91512
-  },
   {
    "timestamp": 1797206400000,
    "sumOpenInterestValue": 3238372200.14528
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798041600000,
-   "sumOpenInterestValue": 3589293836.0748
+   "sumOpenInterestValue": 3618847908.72416
+  },
+  {
+   "timestamp": 1798056000000,
+   "sumOpenInterestValue": 3619915948.3424
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1797969600000,
-   "longShortRatio": 1.4431635161481733,
-   "longAccount": 0.5906946082853376
-  },
   {
    "timestamp": 1797973200000,
    "longShortRatio": 1.3806283602150538,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798052400000,
-   "longShortRatio": 1.5296678903782122,
-   "longAccount": 0.6046911913601081
+   "longShortRatio": 1.5176400578083822,
+   "longAccount": 0.602802633800439
+  },
+  {
+   "timestamp": 1798056000000,
+   "longShortRatio": 1.5181972789115645,
+   "longAccount": 0.6028905247518065
   }
  ],
  "taker": [
-  {
-   "timestamp": 1797969600000,
-   "buySellRatio": 1.3029250998226676
-  },
   {
    "timestamp": 1797973200000,
    "buySellRatio": 1.1457152323448476
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798052400000,
-   "buySellRatio": 0.4767395307870926
+   "buySellRatio": 1.082736033590792
+  },
+  {
+   "timestamp": 1798056000000,
+   "buySellRatio": 3.301686196056016
   }
  ]
 }
