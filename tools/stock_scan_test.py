@@ -56,4 +56,13 @@ hq = {s: {"quoteType": "EQUITY", "exchange": "NYQ", "marketCap": 1, "regularMark
 assert sec.new_highs(hq) == ["UP"] and sec.earlier_high({"h": [100.0] * 30 + [110.0]}) == 100.0
 assert {r[0]: r[5:] for r in sec.rows(hq, set(), {"UP": 100.0})} == {"UP": [0, 8.0], "LOW": [1, -20.0]}   # above the old high: plus
 assert sec.change([100.0] * 63 + [110.0]) == [10.0] * 4
+
+# Yahoo's last candle without a close (2026-12-23): filled from a quote of the same day only
+import pandas as pd  # noqa: E402
+import stock_scan as sc  # noqa: E402
+
+fr = pd.DataFrame({"Low": [1.0, 1.0], "High": [2.0, 2.0], "Close": [1.5, float("nan")]}, index=pd.to_datetime(["2026-12-21", "2026-12-22"]))
+assert sc.fill_close(fr, ("2026-12-22", 1.7))["Close"].iloc[-1] == 1.7
+for q in (None, ("2026-12-21", 1.7), ("2026-12-22", 3.0)):
+    assert sc.fill_close(fr, q)["Close"].isna().iloc[-1]
 print("OK — stock scan")

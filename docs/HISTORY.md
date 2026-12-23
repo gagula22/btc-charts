@@ -219,3 +219,6 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 - Asked by Moshe. Probed from GitHub (branch `source-trial`, never merge): CoinMetrics community answers 403 for both, blockchain.info/stats was stuck too, its charts API returned 502/503 at times. bitview.space (open source, whole chain) and mempool.space work.
 - `utxo`: both agree to the unit; ratio to blockchain.com constant. `tx_volume_usd`: only an estimate is possible, from P2SH transfer volume (best of 106 series in a back test); labelled on the four charts that use it.
 - `with_fallback()` now also goes on when blockchain.com is down, and completed days are never lost (all FRESH_FALLBACK series). Limits in check_health.py back to 3 days. The late note no longer says "an alert was sent".
+
+## Empty stock report fixed (2026-12-23, morning)
+- The 05:14 scan ran and the mail went out at 06:31, but with 0 of 338 stocks checked: overnight Yahoo's last daily candle has no close. Now the close comes from Yahoo's quote (same day, inside the candle); a report without data is not saved; up to 5 tries; `morning_kick.py` also starts `stock-market.yml`.

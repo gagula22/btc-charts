@@ -24,8 +24,8 @@
 | **22.12:** מחקר: אילו מ-15 המבחנים באמת עוזרים | לא באתר | `docs/SCREEN-STUDY.md`, `tools/test_study.py` |
 
 **✅ לבדוק בתחילת הסשן הבא (לפי הסדר):**
-1. **23.12 בבוקר, הדוח והמייל:** `data/stockscan.json` עם `date` = 2026-12-22, ו-issue חדש "☀️ בוקר טוב, מניות חמות 23.12.2026" (`mailed_day` ב-`data/morning/sheet.json`). ב-22.12 GitHub דילג על שני ה-cron, והמייל נשלח ידנית ב-07:45. מי הפעיל: `gh run list --workflow stock-scan.yml` (‏`workflow_dispatch` = הגיבוי, `schedule` = cron). תזכורת בשיחה המקורית: 23.12 07:15.
-2. **23.12 בבוקר, ההרצה האוטומטית המלאה הראשונה של דף המניות:** `gh run list --workflow stock-market.yml` עם אירוע `workflow_run`, כ-16 דקות אחרי סוף הסריקה, ו-`data/stockmarket.json` עם `date` = 2026-12-22 ו-12 סחורות ב-`com`. עד עכשיו כל החישובים המלאים הופעלו ב-push. אם לא רץ: `gh workflow run stock-market.yml`.
+1. **24.12 בבוקר, הדוח והמייל:** `data/stockscan.json` עם `date` = 2026-12-23 **ו-`checked` קרוב ל-`cand`** (לא 0), ו-issue חדש של הבוקר. ב-23.12 שניהם יצאו בזמן דרך הגיבוי, אבל הדוח היה ריק: עד בערך 08:00 שעון ישראל אין ב-Yahoo מחיר סגירה בנר האחרון. תוקן: `closes()` / `fill_close()` ב-`stock_scan.py` לוקחים אותו מהציטוט, ודוח בלי נתונים כבר לא נשמר.
+2. **24.12 בבוקר, דף המניות:** `data/stockmarket.json` עם `date` = 2026-12-23. ההפעלה `workflow_run` לא עובדת כשהסריקה הופעלה מהגיבוי, ולכן `morning_kick.py` מפעיל עכשיו גם את `stock-market.yml`.
 3. **`stocks.html` אצל משה:** הכותרות האדומות יושבות על הכותרות של TradingView, והסחורות מוצגות עם מחירים. לא ראינו צילום שלו אחרי השינויים האלה.
 4. שהלולאה חיה (§0, צעד 2).
 
@@ -839,7 +839,7 @@ Yahoo, TradingView, Finviz ו-`github.io` חסומים בסביבת הסוכן, 
 4. **שלא נפגע כלום ממה שקיים:** `python3 tools/stocks_page_compare.py [ref]` משווה כל חלק בדף מול הגרסה החיה (מחשב ונייד), וגם בלי `stockmarket.json`. שינוי מכוון מופיע כ-`DIFF` ונבדק בעין.
 5. push ל-`main`. שינוי ב-`stock_market.py` מפעיל חישוב מלא (כ-16 דקות).
 
-**ענפי צד שקיימים ב-GitHub ולא ממזגים לעולם:** `bubbles-trial`, `cards-trial` (ובו `preview-v2/`), `com-trial`, `days-trial`, `held-trial`, `scan-trial`, `stocks-trial`, `stocks-trial2`, `source-trial`, `study-trial` (ובו `preview-v3/`). אפשר למחוק אותם; מהסביבה של הסוכן המחיקה נדחתה (403), אז רק משה יכול, בדף Branches.
+**ענפי צד שקיימים ב-GitHub ולא ממזגים לעולם:** `bubbles-trial`, `cards-trial` (ובו `preview-v2/`), `com-trial`, `days-trial`, `held-trial`, `scan-trial`, `stocks-trial`, `stocks-trial2`, `source-trial`, `yahoo-trial`, `study-trial` (ובו `preview-v3/`). אפשר למחוק אותם; מהסביבה של הסוכן המחיקה נדחתה (403), אז רק משה יכול, בדף Branches.
 
 **הבדיקה שהוצעה (עסקאות המרצה):** אין לזה סקריפט מוכן. `one()` ב-`tools/test_study.py` מראה איך: חותכים את הנרות של המניה ושל SPY ביום הכניסה (520 נרות אחורה) ומריצים `stock_scan.gagula1` ואז `evaluate`. צריך סקריפט קטן שמקבל רשימה של סימול + תאריך, ולהריץ אותו ב-GitHub. הרשימה בספר 1 (Word) בתיקייה במחשב של משה, `C:\Users\ACER\Documents\קריפטו\הכשרת אלכימאים`, לקריאה בלבד. **אסור להעתיק טקסט מהספר למאגר הציבורי.** בחלק מהשורות אין תאריך מדויק, ואז מזהים את היום לפי מחיר הכניסה או מדלגים ומדווחים.
 
