@@ -35,6 +35,7 @@
    "__wW99J2KYE",
    "_ceE_4LS4cQ",
    "aILbj3WupEo",
+   "aZK1UcF2liE",
    "ccId9oMarBU",
    "eJ3ujlVlI4w",
    "hxWHVkGOnIo",
@@ -42,6 +43,7 @@
    "kPUa6jnTyts",
    "kq2iR-wKU7k",
    "kv-m8EFYvi8",
+   "nV7tjtX9bRE",
    "oGzMA9J2Qr0",
    "pYsCzyWm0qs",
    "qPDybUrE06k",
@@ -100,16 +102,6 @@
   ]
  },
  "done": {
-  "eJ3ujlVlI4w": {
-   "id": "eJ3ujlVlI4w",
-   "title": "The Macro Outlook: What Comes Next? - ITC Conference 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-09T11:18:46+00:00",
-   "title_he": "התחזית המקרו-כלכלית: מה צפוי לנו בהמשך? - פאנל מומחים מוועידת ITC 2026",
-   "one_line": "דיון מעמיק של מארק יוסקו, גארת' סולוואי וג'ייסון פיזינו על מחזורי שוק ארוכי טווח, קריסת מניות הטכנולוגיה והאסטרטגיות המנצחות לקראת 2027.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-09T17:33:25+00:00"
-  },
   "w_D7oCravg0": {
    "id": "w_D7oCravg0",
    "title": "NFA Live with Benjamin Cowen, Rob Wolff, Guy Turner - ITC Conference 2026",
@@ -399,6 +391,16 @@
    "one_line": "בנג'מין קוון מנתח את ביטקוין כנכס המונע מנזילות עודפת עולמית, ומסביר כי עד שמשטר הנזילות ההדוק לא יתחלף בהקלה מוניטרית בעקבות משבר, ביטקוין יתקשה להציג ביצועי יתר עקביים מול מניות וזהב.",
    "model": "gemini-3.8-flash",
    "added": "2026-12-23T02:59:59+00:00"
+  },
+  "nV7tjtX9bRE": {
+   "id": "nV7tjtX9bRE",
+   "title": "Bitcoin: 'Twas The Night Before Christmas",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-24T19:48:35+00:00",
+   "title_he": "ביטקוין: הלילה שלפני חג המולד והניתוח ההיסטורי של שפלי המחזור",
+   "one_line": "בנג'מין קאוון מנתח את התנהגות ביטקוין סביב חג המולד, מציג את חלון הזמנים ההיסטורי לשפל המחזור בין 21 בנובמבר ל-14 בינואר, ומסביר מדוע המטרה המרכזית בשנות אמצע הכהונה היא שרידות ההון.",
+   "model": "gemini-3.5-flash",
+   "added": "2026-12-24T23:24:28+00:00"
   }
  }
 }
