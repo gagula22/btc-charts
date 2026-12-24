@@ -1,6 +1,4 @@
 name: Probe on-chain APIs (manual)
-# When blockchain.com stops publishing new daily points: which free sources answer from GitHub's runners and how fresh
-# are they (CoinMetrics community metrics, mempool.space). Used to build the fallback in scripts/fetch_data.py.
 on:
   workflow_dispatch:
 permissions:
@@ -9,31 +7,5 @@ jobs:
   run:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-      - run: |
-          python3 - <<'PY'
-          import urllib.request, json, time
-          def g(u):
-              with urllib.request.urlopen(urllib.request.Request(u, headers={"User-Agent": "btc-charts"}), timeout=30) as r:
-                  return json.loads(r.read())
-          for n in ["hash-rate", "n-transactions", "difficulty", "trade-volume", "utxo-count"]:
-              try:
-                  v = g(f"https://api.blockchain.info/charts/{n}?timespan=30days&sampled=false&format=json")["values"]
-                  print("BC", n, time.strftime("%Y-%m-%d", time.gmtime(v[-1]["x"])), v[-1]["y"])
-              except Exception as e:
-                  print("BC ERR", n, e)
-          M = ["HashRate", "TxCnt", "AdrActCnt", "FeeTotNtv", "FeeTotUSD", "SplyCur", "TxTfrValAdjUSD", "RevUSD", "DiffLast", "DiffMean", "BlkSizeMeanByte", "BlkSizeByte", "UTXOCnt", "TxTfrValUSD", "BlkCnt"]
-          for m in M:
-              try:
-                  d = g(f"https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics={m}&frequency=1d&start_time=2026-12-01&page_size=100")["data"]
-                  print("CM", m, d[-1]["time"][:10] if d else "-", d[-1].get(m) if d else "")
-              except Exception as e:
-                  print("CM ERR", m, str(e)[:80])
-          for u in ["https://mempool.space/api/v1/mining/hashrate/1m", "https://mempool.space/api/v1/difficulty-adjustment", "https://mempool.space/api/v1/mining/blocks/fees/1m", "https://mempool.space/api/v1/mining/blocks/sizes-weights/1m"]:
-              try:
-                  j = g(u); print("MP", u, json.dumps(j)[:300])
-              except Exception as e:
-                  print("MP ERR", u, e)
-          PY
+      - uses: actions/checkout@v4
+      - run: python3 probe.py
