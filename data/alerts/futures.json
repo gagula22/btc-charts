@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798110676868,
+ "at": 1798114125315,
  "prem": {
-  "lastFundingRate": "0.0000787"
+  "lastFundingRate": "0.0000679"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798005600000,
-   "sumOpenInterestValue": 3545940915.979704
-  },
-  {
    "timestamp": 1798009200000,
    "sumOpenInterestValue": 3585385421.21536
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798110000000,
-   "sumOpenInterestValue": 4161762178.633748
+   "sumOpenInterestValue": 4174143134.848668
+  },
+  {
+   "timestamp": 1798113600000,
+   "sumOpenInterestValue": 4175612457.5128
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797249600000,
-   "sumOpenInterestValue": 3170827515.293544
-  },
   {
    "timestamp": 1797264000000,
    "sumOpenInterestValue": 3236060890.697738
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798099200000,
-   "sumOpenInterestValue": 4274815519.41222
+   "sumOpenInterestValue": 4174143134.848668
+  },
+  {
+   "timestamp": 1798113600000,
+   "sumOpenInterestValue": 4175612457.5128
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798027200000,
-   "longShortRatio": 1.3892713031094233,
-   "longAccount": 0.5814623484999006
-  },
   {
    "timestamp": 1798030800000,
    "longShortRatio": 1.4028274164085457,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798110000000,
-   "longShortRatio": 1.2792043936470239,
-   "longAccount": 0.5612504070335396
+   "longShortRatio": 1.2361465084103982,
+   "longAccount": 0.5528021101305807
+  },
+  {
+   "timestamp": 1798113600000,
+   "longShortRatio": 1.2336482558139534,
+   "longAccount": 0.5523019359036928
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798027200000,
-   "buySellRatio": 1.176494919353788
-  },
   {
    "timestamp": 1798030800000,
    "buySellRatio": 0.9424593315788898
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798110000000,
-   "buySellRatio": 0.7137427322956917
+   "buySellRatio": 0.9959108937082215
+  },
+  {
+   "timestamp": 1798113600000,
+   "buySellRatio": 0.9358853157690818
   }
  ]
 }
