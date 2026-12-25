@@ -30,6 +30,7 @@
    "Sd6pFoy4UQc",
    "T5fPX-aqkjc",
    "XxW1KzUENe4",
+   "Y9GgouRfpk0",
    "Ynh26rnrkGQ",
    "ZOhxuPP4Hk0",
    "__wW99J2KYE",
@@ -38,6 +39,7 @@
    "aZK1UcF2liE",
    "ccId9oMarBU",
    "eJ3ujlVlI4w",
+   "hek1zzwkNRw",
    "hxWHVkGOnIo",
    "jAnTd9nBcsU",
    "kPUa6jnTyts",
@@ -68,6 +70,7 @@
    "4ClJy4f3gU8",
    "5zHintj8uUs",
    "7MjDVvCAei8",
+   "AKkSm8RjMEs",
    "CJB-F9OQ2l8",
    "G9slsMlt3-8",
    "HQ3T_o7TPFw",
@@ -102,16 +105,6 @@
   ]
  },
  "done": {
-  "w_D7oCravg0": {
-   "id": "w_D7oCravg0",
-   "title": "NFA Live with Benjamin Cowen, Rob Wolff, Guy Turner - ITC Conference 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-10T10:36:14+00:00",
-   "title_he": "NFA Live עם בנג'מין קוואן, רוב וולף וגאי טרנר - כנס ITC מיאמי 2026",
-   "one_line": "פאנל מומחים בשידור חי הדן במצב השוק, השפעת האינפלציה, אסטרטגיות השקעה ב-BTC מול MSTR, והשפעת ה-AI על עתיד הקריפטו.",
-   "model": "gemini-3-flash-preview",
-   "added": "2026-12-10T11:05:47+00:00"
-  },
   "_ceE_4LS4cQ": {
    "id": "_ceE_4LS4cQ",
    "title": "Cem Karsan: An Opportunity is Coming -  Fireside Chat with David Lin - ITC Conference 2026",
@@ -401,6 +394,16 @@
    "one_line": "בנג'מין קאוון מנתח את התנהגות ביטקוין סביב חג המולד, מציג את חלון הזמנים ההיסטורי לשפל המחזור בין 21 בנובמבר ל-14 בינואר, ומסביר מדוע המטרה המרכזית בשנות אמצע הכהונה היא שרידות ההון.",
    "model": "gemini-3.5-flash",
    "added": "2026-12-24T23:24:28+00:00"
+  },
+  "Y9GgouRfpk0": {
+   "id": "Y9GgouRfpk0",
+   "title": "Bitcoin: The Ghost of Christmas Past",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-25T17:46:36+00:00",
+   "title_he": "ביטקוין: רוח חג המולד של העבר והשוואת שווקים דוביים",
+   "one_line": "בנג'מין קואן מנתח את ביצועי ביטקוין סביב חג המולד בשנות מחזור אמצע קדנציה (Midterm), ומסביר מדוע היסטורית רוב הירידות כבר מאחורינו בשלב זה.",
+   "model": "gemini-3.5-flash",
+   "added": "2026-12-25T21:50:31+00:00"
   }
  }
 }
