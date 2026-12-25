@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798227767303,
+ "at": 1798231428965,
  "prem": {
-  "lastFundingRate": "-0.0000465"
+  "lastFundingRate": "-0.0000411"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798120800000,
-   "sumOpenInterestValue": 4324147071.236608
-  },
-  {
    "timestamp": 1798124400000,
    "sumOpenInterestValue": 4177891727.6112
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798225200000,
-   "sumOpenInterestValue": 4346648854.431832
+   "sumOpenInterestValue": 4345012023.0099
+  },
+  {
+   "timestamp": 1798228800000,
+   "sumOpenInterestValue": 4344639033.933006
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797364800000,
-   "sumOpenInterestValue": 3017157595.38688
-  },
   {
    "timestamp": 1797379200000,
    "sumOpenInterestValue": 3132093336.556044
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798214400000,
-   "sumOpenInterestValue": 4465635736.653792
+   "sumOpenInterestValue": 4345012023.0099
+  },
+  {
+   "timestamp": 1798228800000,
+   "sumOpenInterestValue": 4344639033.933006
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798142400000,
-   "longShortRatio": 1.0967878275570584,
-   "longAccount": 0.5230800241886716
-  },
   {
    "timestamp": 1798146000000,
    "longShortRatio": 1.1092116417066968,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798225200000,
-   "longShortRatio": 1.1013114085751172,
-   "longAccount": 0.52410670978173
+   "longShortRatio": 1.0981387478849407,
+   "longAccount": 0.5233870967741935
+  },
+  {
+   "timestamp": 1798228800000,
+   "longShortRatio": 1.098409475465313,
+   "longAccount": 0.5234485872790607
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798142400000,
-   "buySellRatio": 1.282938037936423
-  },
   {
    "timestamp": 1798146000000,
    "buySellRatio": 0.9200073637788972
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798225200000,
-   "buySellRatio": 2.518957919713331
+   "buySellRatio": 2.562546948846045
+  },
+  {
+   "timestamp": 1798228800000,
+   "buySellRatio": 1.7311115935735997
   }
  ]
 }
