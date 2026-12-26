@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798313350771,
+ "at": 1798317395786,
  "prem": {
-  "lastFundingRate": "0.0000156"
+  "lastFundingRate": "0.000032"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798207200000,
-   "sumOpenInterestValue": 3954357009.5289
-  },
-  {
    "timestamp": 1798210800000,
    "sumOpenInterestValue": 4465917592.13756
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798311600000,
-   "sumOpenInterestValue": 3839911090.084692
+   "sumOpenInterestValue": 3825428979.359184
+  },
+  {
+   "timestamp": 1798315200000,
+   "sumOpenInterestValue": 3825921161.70069
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797451200000,
-   "sumOpenInterestValue": 3644844465.739264
-  },
   {
    "timestamp": 1797465600000,
    "sumOpenInterestValue": 3651619283.498636
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798300800000,
-   "sumOpenInterestValue": 3785734417.822946
+   "sumOpenInterestValue": 3825428979.359184
+  },
+  {
+   "timestamp": 1798315200000,
+   "sumOpenInterestValue": 3825921161.70069
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798228800000,
-   "longShortRatio": 1.1028513238289206,
-   "longAccount": 0.524455205811138
-  },
   {
    "timestamp": 1798232400000,
    "longShortRatio": 1.1257786799188072,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798311600000,
-   "longShortRatio": 1.1597930938067944,
-   "longAccount": 0.5369926856107191
+   "longShortRatio": 1.1564355052727147,
+   "longAccount": 0.5362717792603149
+  },
+  {
+   "timestamp": 1798315200000,
+   "longShortRatio": 1.15731749912679,
+   "longAccount": 0.5364613690823133
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798228800000,
-   "buySellRatio": 0.7507435348300722
-  },
   {
    "timestamp": 1798232400000,
    "buySellRatio": 1.4415636267311127
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798311600000,
-   "buySellRatio": 0.175358462088414
+   "buySellRatio": 1.1882064091171487
+  },
+  {
+   "timestamp": 1798315200000,
+   "buySellRatio": 0.5932166061006497
   }
  ]
 }
