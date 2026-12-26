@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798255222371,
+ "at": 1798259047004,
  "prem": {
-  "lastFundingRate": "-0.0001033"
+  "lastFundingRate": "-0.0000797"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798149600000,
-   "sumOpenInterestValue": 3504337750.5708
-  },
-  {
    "timestamp": 1798153200000,
    "sumOpenInterestValue": 3537635629.6602
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798254000000,
-   "sumOpenInterestValue": 4338289878.45992
+   "sumOpenInterestValue": 4194383121.44658
+  },
+  {
+   "timestamp": 1798257600000,
+   "sumOpenInterestValue": 4191726837.834348
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797393600000,
-   "sumOpenInterestValue": 3217713303.0742
-  },
   {
    "timestamp": 1797408000000,
    "sumOpenInterestValue": 3475545443.99776
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798243200000,
-   "sumOpenInterestValue": 4374405146.35088
+   "sumOpenInterestValue": 4194383121.44658
+  },
+  {
+   "timestamp": 1798257600000,
+   "sumOpenInterestValue": 4191726837.834348
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798171200000,
-   "longShortRatio": 1.050154270334143,
-   "longAccount": 0.5122318283701569
-  },
   {
    "timestamp": 1798174800000,
    "longShortRatio": 1.038711776187378,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798254000000,
-   "longShortRatio": 1.1072426245145466,
-   "longAccount": 0.5254461976202793
+   "longShortRatio": 1.1200867254161422,
+   "longAccount": 0.5283211823310132
+  },
+  {
+   "timestamp": 1798257600000,
+   "longShortRatio": 1.1184532550171318,
+   "longAccount": 0.5279574861367838
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798171200000,
-   "buySellRatio": 0.7482389492809779
-  },
   {
    "timestamp": 1798174800000,
    "buySellRatio": 0.9065216755750001
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798254000000,
-   "buySellRatio": 0.5034184535080088
+   "buySellRatio": 1.0263436969818804
+  },
+  {
+   "timestamp": 1798257600000,
+   "buySellRatio": 1.948885013955611
   }
  ]
 }
