@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798284677318,
+ "at": 1798288301516,
  "prem": {
-  "lastFundingRate": "0.0000194"
+  "lastFundingRate": "0.0000616"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798178400000,
-   "sumOpenInterestValue": 3877244992.36174
-  },
-  {
    "timestamp": 1798182000000,
    "sumOpenInterestValue": 3887786980.593776
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798282800000,
-   "sumOpenInterestValue": 3844797915.24738
+   "sumOpenInterestValue": 3801413383.57704
+  },
+  {
+   "timestamp": 1798286400000,
+   "sumOpenInterestValue": 3800608604.150864
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797422400000,
-   "sumOpenInterestValue": 3241335150.26196
-  },
   {
    "timestamp": 1797436800000,
    "sumOpenInterestValue": 3513907633.115264
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798272000000,
-   "sumOpenInterestValue": 4441421015.49048
+   "sumOpenInterestValue": 3801413383.57704
+  },
+  {
+   "timestamp": 1798286400000,
+   "sumOpenInterestValue": 3800608604.150864
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798200000000,
-   "longShortRatio": 1.101470686992143,
-   "longAccount": 0.5241427795353593
-  },
   {
    "timestamp": 1798203600000,
    "longShortRatio": 1.0916757344940151,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798282800000,
-   "longShortRatio": 1.1821691570744264,
-   "longAccount": 0.5417403839853221
+   "longShortRatio": 1.1608142137660884,
+   "longAccount": 0.5372114855459519
+  },
+  {
+   "timestamp": 1798286400000,
+   "longShortRatio": 1.1617101672381218,
+   "longAccount": 0.5374032952448775
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798200000000,
-   "buySellRatio": 1.069624891393206
-  },
   {
    "timestamp": 1798203600000,
    "buySellRatio": 1.1147249689818792
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798282800000,
-   "buySellRatio": 0.4475530921054687
+   "buySellRatio": 0.7205865867671623
+  },
+  {
+   "timestamp": 1798286400000,
+   "buySellRatio": 0.7506267209139851
   }
  ]
 }
