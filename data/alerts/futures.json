@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798371573515,
+ "at": 1798376208013,
  "prem": {
-  "lastFundingRate": "-0.0000373"
+  "lastFundingRate": "-0.0000223"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798264800000,
-   "sumOpenInterestValue": 4429559811.1464
-  },
-  {
    "timestamp": 1798268400000,
    "sumOpenInterestValue": 4437500895.73217
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798369200000,
-   "sumOpenInterestValue": 4005955363.30186
+   "sumOpenInterestValue": 4095905489.885944
+  },
+  {
+   "timestamp": 1798372800000,
+   "sumOpenInterestValue": 4088664858.31216
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797508800000,
-   "sumOpenInterestValue": 3639731141.218128
-  },
   {
    "timestamp": 1797523200000,
    "sumOpenInterestValue": 3630908502.082098
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798358400000,
-   "sumOpenInterestValue": 3897281045.5306
+   "sumOpenInterestValue": 4095905489.885944
+  },
+  {
+   "timestamp": 1798372800000,
+   "sumOpenInterestValue": 4088664858.31216
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798286400000,
-   "longShortRatio": 1.149494529843512,
-   "longAccount": 0.5347743452630223
-  },
   {
    "timestamp": 1798290000000,
    "longShortRatio": 1.169708411999161,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798369200000,
-   "longShortRatio": 1.0998745791801439,
-   "longAccount": 0.523781082015655
+   "longShortRatio": 1.1011655011655013,
+   "longAccount": 0.5240736631905925
+  },
+  {
+   "timestamp": 1798372800000,
+   "longShortRatio": 1.0973956949242627,
+   "longAccount": 0.5232182451694647
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798286400000,
-   "buySellRatio": 1.3849422878652473
-  },
   {
    "timestamp": 1798290000000,
    "buySellRatio": 1.028071032786044
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798369200000,
-   "buySellRatio": 0.9628594584020345
+   "buySellRatio": 1.0854768359997273
+  },
+  {
+   "timestamp": 1798372800000,
+   "buySellRatio": 0.764243112318278
   }
  ]
 }
