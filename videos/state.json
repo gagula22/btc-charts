@@ -100,22 +100,13 @@
    "jGup-k-j1d4",
    "jMiVkTsYS2g",
    "kK70xumyswk",
+   "oTjisBrI0Ec",
    "rF40-1d4-RA",
    "wYCQsI81x3U",
    "yXzOiGnOql0"
   ]
  },
  "done": {
-  "_ceE_4LS4cQ": {
-   "id": "_ceE_4LS4cQ",
-   "title": "Cem Karsan: An Opportunity is Coming -  Fireside Chat with David Lin - ITC Conference 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-10T21:52:19+00:00",
-   "title_he": "סאם קרסאן: הזדמנות ענקית בדרך - שיחה על מחזורי מאקרו, משבר הנזילות של 2026 ומתי הפד יחזור להדפסת כספים",
-   "one_line": "מומחה הנגזרות והמאקרו סאם קרסאן מנתח את נקודת המפנה ההיסטורית בשווקים, צופה ירידה של 25% עד 40% במדד S&P 500 בשיא משבר המחזור, ומסביר מדוע תגיע הדפסת כספים חסרת תקדים שתזניק את הזהב והקריפטו.",
-   "model": "gemini-3.6-flash",
-   "added": "2026-12-11T06:15:41+00:00"
-  },
   "qPDybUrE06k": {
    "id": "qPDybUrE06k",
    "title": "Bitcoin: Dubious Speculation",
@@ -405,6 +396,16 @@
    "one_line": "ניתוח מקיף של 17 קריסות היסטוריות בביטקוין מראה כי 13 מתוך 17 השפלים היו שפלי סרק, ומתווה רמות מחיר ותאריך יעד לקביעה אם השפל כבר מאחורינו.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-26T16:45:24+00:00"
+  },
+  "oTjisBrI0Ec": {
+   "id": "oTjisBrI0Ec",
+   "title": "Will Michael Saylor Be Forced to Sell His Bitcoin?",
+   "channel": "CryptoHyper",
+   "published": "2026-12-27T13:30:21+00:00",
+   "title_he": "האם מייקל סיילור ייאלץ למכור את ביטקוין? ניתוח עומק של חובות Strategy ומנגנוני השוק",
+   "one_line": "ניתוח מקיף של תשקיפי Strategy מראה שמחיר ביטקוין אינו יכול לכפות מכירה על מייקל סיילור, אך תאריכי פדיון החוב ב-2028 ודילול מניות עשויים להוביל למכירות מרצון.",
+   "model": "gemini-3.6-flash",
+   "added": "2026-12-27T14:03:55+00:00"
   }
  }
 }
