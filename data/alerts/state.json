@@ -1,6 +1,6 @@
 {
  "fng": "fear",
- "BTC-bias-h4": 0,
+ "BTC-bias-h4": 1,
  "BTC-bias-d1": 0,
  "BTC-inv-d1": "ok",
  "BTC-bias-w1": 0,
@@ -17,7 +17,7 @@
  "M5-dom": "n",
  "S4-jobs-2026-12-04": "done",
  "S4-fomc-2026-12-09": "done",
- "L3-valx": "n",
+ "L3-valx": "cheap",
  "M1-capit": "cap",
  "M2-ribbons": "cap",
  "M2-efloor": "below",
