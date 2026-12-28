@@ -1,6 +1,7 @@
 /* paper.js — "🤖 בוט דמה" page (paper.html). Built 2026-12-15 (Moshe: a paper-trading bot, 100$ start, 2% risk per trade).
  * Only DISPLAYS data/paper/<account>.json, which scripts/paper_bot.py writes (swing: hourly from the alerts run; day accounts: every
- * 15 minutes from the data loop). No trading happens in the browser, no keys, no real money. Three accounts, three tabs:
+ * 15 minutes from the data loop). No trading happens in the browser, no keys, no real money. Four accounts, four tabs:
+ *   sos = 4-hour range breakouts on 55 coins (scripts/paper_sos.py; drawn by assets/papersos.js, 2026-12-28) ·
  *   btc = 4-hour swing (the engine's GO plan) · btc-m30 / btc-m15 = day trading on the Wyckoff events of 30m / 15m (scripts/intraday_wy.py).
  * Hebrew bidi: every number inside a sentence is wrapped in ISO(). Exposes window.PaperBot.card(acct) for the home card.
  */
@@ -11,6 +12,7 @@
   const ISO = (x) => '⁦' + x + '⁩';
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const ACCTS = [
+    { id: 'sos', he: '🚀 פריצות מטווח בגרף 4 שעות, 55 מטבעות', en: '🚀 4H range breakouts, 55 coins' },
     { id: 'btc', he: '🏔 סווינג 4 שעות', en: '🏔 4H swing' },
     { id: 'btc-m30', he: '⚡ יומי 30 דקות', en: '⚡ Day 30m' },
     { id: 'btc-m15', he: '⚡ יומי 15 דקות', en: '⚡ Day 15m' },
@@ -29,7 +31,7 @@
   const evName = (e, ph) => EV[e] || (ph ? W('שלב ', 'phase ') + ph : '—');
   const reasonName = (r) => ({ target: W('יעד', 'target'), stop: W('סטופ', 'stop'), time: W('זמן', 'time'), be: W('סטופ בכניסה אחרי יעד 1', 'breakeven after target 1'), tp1: W('יעד 1', 'target 1') }[r] || r);
   const img = (f, alt) => (f ? '<a href="data/paper/' + f + '" target="_blank" rel="noopener"><img class="pp-img" loading="lazy" src="data/paper/' + f + '" alt="' + esc(alt) + '"></a>' : '');
-  let cur = 'btc', cache = {};
+  let cur = 'sos', cache = {};
 
   async function get(acct, force) {
     if (!force && cache[acct] && Date.now() - cache[acct].at < 60e3) return cache[acct].st;
@@ -147,6 +149,7 @@
   }
 
   const HELP = {
+    sos: () => window.PaperSos.intro(W, ISO),
     btc: () => W('סווינג של כמה ימים. הבוט נכנס רק כשהמנוע נותן <b>GO</b> ב-4 השעות: הכיוון של 4 השעות מסכים עם היומי ויש אירוע וויקוף (Spring / LPS לקנייה, UT / LPSY למכירה). הכניסה היא פקודה מוגבלת ברמת התוכנית, בתוקף ' + ISO('24') + ' שעות; היציאה בסטופ או ביעד של המנוע, או אחרי ' + ISO('10') + ' ימים בלי תוצאה.',
       'A multi-day swing. The bot enters only when the engine gives <b>GO</b> on 4H: it agrees with the daily and there is a Wyckoff event. Entry is a limit order at the plan level, valid 24 hours; exit at the engine\'s stop or target, or after 10 days.'),
     'btc-m30': () => W('מסחר יומי על גרף 30 דקות. נכנסים רק באירוע וויקוף של 30 דקות (Spring, SOS, LPS לקנייה; UT, SOW, LPSY למכירה) <b>שמסכים עם הכיוון של היומי, של 4 השעות ושל השעתי, כולם יחד</b>. פקודה בתוקף ' + ISO('6') + ' שעות, סגירה בזמן אחרי ' + ISO('24') + ' שעות, יחס סיכוי-סיכון של לפחות ' + ISO('1.5') + ', מינוף עד ' + ISO('10x') + '.',
@@ -170,13 +173,14 @@
     const st = await get(cur, force);
     let h = tabs + '<div class="pp-intro">' + HELP[cur]() + '</div>';
     if (!st) h += '<p class="pp-note">' + W('הבוט יתחיל בהרצה הקרובה של המערכת (בדרך כלל תוך שעה). הדף יתמלא אז.', 'The bot starts on the next system run (usually within an hour). The page fills in then.') + '</p>';
+    else if (cur === 'sos') h += '<div class="ps-tab">' + window.PaperSos.view(st, { W, I: ISO, esc, money, smoney, R, cls, dt, dtf, ago, chart, img, whyBox }) + '</div>' + (await reviews(st));
     else {
       const n = (st.stats || {}).n || 0;
       if (n < 30) h += '<div class="pp-warn">⚠️ ' + W('יש רק ' + ISO(n) + ' עסקאות סגורות. מתחת ל-' + ISO(30) + ' עסקאות אי אפשר להסיק כלום: התוצאה היא בעיקר מזל. הדף מראה את המצב, לא מוכיח יתרון.', 'Only ' + n + ' closed trades. Under 30 nothing can be concluded; it is mostly luck.') + '</div>';
       h += strip(st) + cards(st) + '<h3>' + W('עקומת ההון', 'Equity curve') + '</h3>' + chart(st) + live(st) + split(st) + '<h3>' + W('כל העסקאות', 'All trades') + '</h3>' + trades(st) + cards2(st) + (await reviews(st)) +
         '<p class="pp-note">' + W('התחיל ב-', 'Started ') + dt(st.start_ts) + W(' · עודכן ', ' · updated ') + dt(st.updated) + W(' · פקודות שפגו: ', ' · expired orders: ') + ISO(st.canceled || 0) + W(' · תוכניות שנדחו: ', ' · rejected plans: ') + ISO(st.skipped || 0) + '</p>';
     }
-    root.innerHTML = h + help();
+    root.innerHTML = h + (cur === 'sos' ? window.PaperSos.help(W, ISO) : help());
     root.querySelectorAll('.pp-tabs button').forEach((b) => b.addEventListener('click', () => { cur = b.dataset.a; draw(false); }));
   }
 
@@ -186,7 +190,7 @@
     const root = document.getElementById('pp-root'); if (!root) return;
     const I = window.I18N;
     if (I) {
-      Object.assign(I.UI, { ppTitle: ['🤖 בוט דמה', '🤖 Paper-trading bot'], ppTagline: ['חשבון של $100 שמשחק את פסיקות ה-GO של המנוע לפי תוכנית וויקוף: סווינג, ויומי על 30 ו-15 דקות. סימולציה בלבד.', 'A $100 paper account that plays the engine\'s Wyckoff GO verdicts: swing and day trading. Simulation only.'] });
+      Object.assign(I.UI, { ppTitle: ['🤖 בוט דמה', '🤖 Paper-trading bot'], ppTagline: ['חשבונות של ⁦$100⁩ שסוחרים לפי תוכנית וויקוף. סימולציה בלבד.', '$100 paper accounts that trade a Wyckoff plan. Simulation only.'] });
       I.apply();
       document.querySelectorAll('.lang-btn').forEach((b) => b.addEventListener('click', () => { I.set(I.lang === 'he' ? 'en' : 'he'); draw(false); }));
     }

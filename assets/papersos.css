@@ -1,0 +1,12 @@
+/* papersos.css — the breakout account tab of paper.html (assets/papersos.js). Prefix ps-. Loaded only by paper.html. */
+.ps-g { color: #089981; } .ps-r { color: #f23645; }
+.ps-btc { border: 2px solid #089981; background: #f0fdf9; border-radius: 12px; padding: 12px 16px; margin: 12px 0; }
+.ps-btc.dn { border-color: #f23645; background: #fff5f5; }
+.ps-btc h3 { margin: 0 0 4px; font-size: 18px; color: #065f46; } .ps-btc.dn h3 { color: #991b1b; }
+.ps-btc p { margin: 4px 0; font-size: 14.5px; line-height: 1.7; } .ps-btc .ps-w2 { border-top: 1px dashed #f59e0b; padding-top: 8px; margin-top: 8px; color: #92400e; }
+.ps-steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 10px 0; }
+.ps-steps div { border: 1px solid #e5e7eb; border-radius: 10px; padding: 9px 12px; background: #fff; font-size: 13.5px; line-height: 1.55; } .ps-steps b { display: block; font-size: 22px; color: #131722; }
+.ps-open { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 14px; }
+.ps-vs { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; } .ps-vs > div { border: 1px solid #e5e7eb; border-radius: 12px; padding: 12px 14px; background: #fff; } .ps-vs h4 { margin: 0 0 6px; font-size: 16px; }
+.ps-bar { height: 12px; border-radius: 99px; background: #eef0f3; overflow: hidden; margin: 10px 0; } .ps-bar i { display: block; height: 100%; background: #2962ff; }
+.ps-tab .pp-t { font-size: 14px; } .ps-tab .pp-note { font-size: 14px; color: #4b5563; } .ps-tab .pp-card .lq-scroll { margin: 10px 0; } .ps-tab .lq-scroll .pp-t { min-width: 640px; } .ps-tab h3 { margin: 24px 0 6px; } .ps-tab .ps-btc h3 { margin: 0 0 4px; }

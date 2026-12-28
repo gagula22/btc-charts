@@ -19,6 +19,7 @@
 | Date | Account | Suggestion (from review id) | Moshe's decision | Rule change / version | Result after the next review |
 |---|---|---|---|---|---|
 | 2026-12-16 | all | Start of the loop: two targets (TP1 half at halfway, never closer than 1R; stop to entry after TP1) | approved | rules v1 | measure at first review |
+| 2026-12-28 | sos (new) | New account: 4H range breakouts on 55 coins, Bitcoin SMA 89 decides the direction, $5 risk, 2 trades, 50% at 3x and 50% at 20x or 30 days, fixed stop | approved ("יש אישור") | `docs/BOT-SOS.md` v1 | conclusion on the page after 30 closed trades |
 
 ## Lessons already learned (by Claude, any session)
 - See `CLAUDE.md §5` for mistakes made while building; this file is for lessons about the bot's *trading behaviour*.

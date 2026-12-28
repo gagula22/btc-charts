@@ -31,6 +31,7 @@
 - **התיקייה המקומית של משה:** `C:\Users\ACER\Documents\claude AI\btc-charts`.
 
 - **בוט הדמה (`paper.html`):** סימולציה בלבד, אף פעם לא כסף אמיתי ולא מפתחות בורסה. שלושה חשבונות של $100 וסיכון 2% לעסקה: סווינג 4 שעות (מהרצת ההתראות השעתית), יומי 30 דקות ויומי 15 דקות (כל 15 דקות מלולאת הנתונים `update-data.yml`). עסקה רק לפי תוכנית וויקוף ובכיוון שמסכימים עליו יחד היומי, 4 השעות והשעתי (בחשבונות היומיים). שני יעדים בכל עסקה: יעד 1 סוגר חצי והסטופ עובר לכניסה, יעד 2 סוגר את השאר. לכל עסקה שני גרפים (בהצבת הפקודה ובסיום) מנרות בינאנס אמיתיים (`scripts/paper_chart.py`). שלושת החשבונות נסרקים כל 15 דקות מלולאת `update-data.yml` (גיבוי שעתי מהרצת ההתראות). משגיח עצמאי `paper-watchdog.yml` (כל 30 דקות, רץ ב-GitHub) בודק שלא נתקע ושלא חרג מהכללים, ופותח issue עם `@gagula22`. **מערכת השיפור:** לכל כניסה נכתב "למה נכנסתי", ואחרי כל 10 עסקאות נבנה ניתוח (`paper_review.py` → `data/paper/reviews.json`, בתחתית הדף תחת "ניתוח 10 עסקאות אחרונות"). **לפני שנוגעים בבוט חייבים לקרוא את `docs/BOT-IMPROVEMENT.md`, ואחרי כל החלטה של משה לתעד שם שורה.** ההצעות מהניתוח הן הצעות בלבד. אסור לשנות את כללי הביצוע (עמלה, החלקה, סטופ קודם, אירוע נלקח פעם אחת) בלי לשאול את משה, כדי שהתוצאות יישארו ברות השוואה.
+- **חשבון רביעי בבוט, "פריצות מטווח" (28.12.2026):** `scripts/paper_sos.py`, הכללים והמחקר ב-`docs/BOT-SOS.md`. ביטקוין קובע כיוון לפי SMA 89 בגרף 4 שעות (לא EMA), סיכון קבוע של $5, עד 2 עסקאות, 50% בפי 3 ו-50% בפי 20 או אחרי 30 ימים, הסטופ לא זז. כללי "סיכון 2%", "עסקה אחת" ו"סטופ לכניסה" לא חלים עליו. שלושת החשבונות הישנים לא השתנו.
 
 ## 4. ✅ שורת הסיום — בדיקות לפני שמדווחים "בוצע"
 להריץ את מה שרלוונטי לשינוי, בשרשרת `&&` עד ה-commit:
@@ -39,7 +40,7 @@
 | כל קובץ JS | `node --check assets/<file>.js` |
 | `assets/snapshot.js` / `liqheat.js` | `node tools/snapshot-smoketest.js` → חייב להסתיים ב-`OK — engine ran without errors` |
 | `scripts/analyst.py` / `track_record.py` / `alerts_run.py` | `python3 tools/track_record_test.py` → `OK — track record`, ו-`python3 -m pyflakes scripts/*.py` |
-| `scripts/paper_bot.py` / `intraday_wy.py` / `paper_intraday.py` / `paper_chart.py` / `paper_watchdog.py` / `paper.js` | `python3 tools/paper_bot_test.py` → `OK — paper bot`, ו-`python3 -m pyflakes scripts/*.py`; צילום מסך של `paper.html` (שרת מקומי + נתוני דמה בעותק זמני, לא לשמור נתוני דמה במאגר) |
+| `scripts/paper_bot.py` / `paper_sos.py` / `papersos.js` / `intraday_wy.py` / `paper_intraday.py` / `paper_chart.py` / `paper_watchdog.py` / `paper.js` | `python3 tools/paper_bot_test.py` → `OK — paper bot`, ו-`python3 -m pyflakes scripts/*.py`; צילום מסך של `paper.html` (שרת מקומי + נתוני דמה בעותק זמני, לא לשמור נתוני דמה במאגר) |
 | `stock_scan.py` / `stock_sectors.py` / `stockscan.js` / `stocks.js` | `python3 tools/stock_scan_test.py` → `OK — stock scan`, `pyflakes`, צילום מסך במחשב ובנייד (TradingView מוחלף בדמה, HANDOFF §15.4) |
 | `stock_market.py` / `stockmarket.js` | `python3 tools/stock_market_test.py` → `OK — stock market`, `pyflakes`, צילום מסך, ו-`python3 tools/stocks_page_compare.py` (מה שהיה קיים לא השתנה, גם בלי `data/stockmarket.json`). שיטת העבודה: HANDOFF §15.6 |
 | `fetch_bubbles.py` | `python3 tools/bubbles_stocks_test.py` → `OK — bubbles stocks`, `pyflakes` |

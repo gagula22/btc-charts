@@ -222,3 +222,6 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 
 ## Empty stock report fixed (2026-12-23, morning)
 - The 05:14 scan ran and the mail went out at 06:31, but with 0 of 338 stocks checked: overnight Yahoo's last daily candle has no close. Now the close comes from Yahoo's quote (same day, inside the candle); a report without data is not saved; up to 5 tries; `morning_kick.py` also starts `stock-market.yml`.
+
+## 2026-12-28 — paper bot: the breakout account (4H, 55 coins)
+New `scripts/paper_sos.py`, `assets/papersos.js`, `assets/papersos.css`, `docs/BOT-SOS.md`; first tab of `paper.html`. `paper_chart.py` accepts other coins, cheap prices and other target names (BTC charts byte-identical, 200/200). The three older accounts are unchanged. Not changed: the home-page card and the e-mails (they still list the three older accounts).

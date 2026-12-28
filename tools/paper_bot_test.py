@@ -441,4 +441,98 @@ assert PR.update({"btc-m15": stx}, saved.append, rp) == 1 and stx["reviewed"] ==
 assert PR.update({"btc-m15": stx}, saved.append, rp) == 0, "one review per batch, never twice"
 assert len(json.load(open(rp, encoding="utf-8"))["reviews"]) == 1
 print("review ok")
+# 26) the breakout account on 55 coins (scripts/paper_sos.py): setup, Bitcoin's direction, entries, exits, limits, watchdog, review
+import math  # noqa: E402
+import paper_sos as PS  # noqa: E402
+H4 = PS.H4
+BAR0 = T0 // PS.DAY * PS.DAY
+def rng_series(brk=1, n=200, vol=5.0, base=100.0, depth=5.0):
+    """n candles of a 96-candle range (after a slow drift), then one breakout candle in direction brk (0 = none)."""
+    k, p = [], base
+    for i in range(n):
+        q = base + depth * math.sin(2 * math.pi * i / 32)
+        k.append({"t": BAR0 + (i - n) * H4, "o": p, "h": max(p, q) + .6, "l": min(p, q) - .6, "c": q, "v": 10.0})
+        p = q
+    if brk:
+        e = base + brk * (depth + 2.5)
+        k.append({"t": BAR0, "o": p, "h": max(p, e) + .1, "l": min(p, e) - .1, "c": e, "v": 10.0 * vol})
+    return k
+up, dn = rng_series(1), rng_series(-1)
+g, gd = PS.signal_of(up, len(up) - 1), PS.signal_of(dn, len(dn) - 1)
+assert g and g["side"] == 1 and 90 <= g["L"] <= 126 and g["stop"] < g["hi"] < up[-1]["c"] < g["far"], g
+assert gd and gd["side"] == -1 and gd["far"] < dn[-1]["c"] < gd["lo"] < gd["stop"], gd
+assert PS.signal_of(rng_series(1, vol=1.5), 200) is None, "low volume is not a breakout"
+assert PS.signal_of(rng_series(0), 199) is None and PS.range_now(rng_series(0))[0] in range(15, 22)
+line = lambda f: [{"t": BAR0 + (i - 200) * H4, "o": f(i), "h": f(i), "l": f(i), "c": f(i), "v": 1.0} for i in range(201)]  # noqa: E731
+assert PS.btc_trend(line(lambda i: 100 + i))["dir"] == 1 and PS.btc_trend(line(lambda i: 300 - i))["dir"] == -1
+x = PS.btc_trend(line(lambda i: 100 + i if i != 198 else 50))
+assert x["dir"] == -1 and x["above"] == 4, "4 of 5 closes above the average is still not an uptrend"
+def world(btc_up, brk):
+    """A fake exchange: Bitcoin trends, the coins in brk break out (1 / -1), the others stay in the range."""
+    btc = line(lambda i: 50000 + 40 * i * (1 if btc_up else -1))
+    def get(c, iv, a, b):
+        if c == "HYPE":
+            raise RuntimeError("down")
+        if iv == "15m":
+            return [{"t": BAR0 + H4, "o": z, "h": z, "l": z, "c": z, "v": 1.0} for z in [58000.0 if c == "BTC" else 107.5]]
+        if iv == "1d":
+            return [{"t": BAR0 - i * PS.DAY, "o": 1, "h": 1, "l": 1, "c": 60000.0, "v": 1} for i in range(60, 0, -1)]
+        k = btc if c == "BTC" else rng_series(brk.get(c, 0)) if brk.get(c) else rng_series(0, n=201)[:0] + [dict(z, t=z["t"] + H4) for z in rng_series(0)]
+        return k + [{"t": BAR0 + H4, "o": k[-1]["c"], "h": k[-1]["c"], "l": k[-1]["c"], "c": k[-1]["c"], "v": 0.1}]
+    return get
+def fresh(btc_up, brk, late=5 * 60000):
+    f = PS.PB.path("sos")
+    if os.path.exists(f):
+        os.remove(f)
+    return PS.step(BAR0 + H4 + late, world(btc_up, brk), draw=False)
+z = fresh(True, {"DOGE": 1, "ETH": 1, "SOL": 1, "ADA": -1})
+assert [p["c"] for p in z["pos"]] == ["ETH", "SOL"], "two places, the larger coins first"
+acts = {a["c"]: a["act"] for a in z["signals"]}
+assert acts == {"ETH": "entered", "SOL": "entered", "DOGE": "full", "ADA": "against"}, acts
+assert z["pending"] == ["HYPE"] and len(z["scan"]["rows"]) == 54, "one failing coin does not stop the scan"
+p = z["pos"][0]
+d = p["entry"] - p["stop"]
+assert close(p["qty"] * d, 5.0, 1e-4) and close(p["tp1"] - p["entry"], 3 * d, 1e-5) and close(p["tgt"] - p["entry"], 20 * d, 1e-5) and any("ביטקוין" in w for w in p["why"])
+again = PS.step(BAR0 + H4 + 20 * 60000, world(True, {"DOGE": 1, "ETH": 1, "SOL": 1}), draw=False)
+assert len(again["pos"]) == 2 and len(again["signals"]) == 4, "a candle is scanned once"
+z = fresh(False, {"ETH": 1, "ADA": -1})
+assert [(p["c"], p["side"]) for p in z["pos"]] == [("ADA", -1)] and z["pos"][0]["tgt"] < z["pos"][0]["tp1"] < z["pos"][0]["entry"] < z["pos"][0]["stop"]
+z = fresh(True, {"ETH": 1}, late=3 * 3600000)
+assert not z["pos"] and z["signals"][0]["act"] == "late"
+def pos_state(side=1):
+    s = PS.new_state(T0, 50000.0)
+    s["pos"].append({"i": 1, "c": "ETH", "side": side, "ev": "sos" if side > 0 else "sow", "entry": 100.0, "stop": 100.0 - 5 * side, "tp1": 100.0 + 15 * side, "tgt": 100.0 + 100 * side, "qty": 1.0, "qty0": 1.0,
+                     "tp1_hit": False, "legs": [], "pnl": 0.0, "fees": 0.0, "notional": 100.0, "capped": False, "rng": [90, 99], "L": 96, "vr": 3.0, "spring": False, "ev_t": T0, "t_sig": T0, "t_fill": T0 + 1000,
+                     "proc": T0 - 1, "deadline": T0 + 1000 + 30 * PS.DAY, "px": 100.0, "why": [], "chart_plan": None, "ctry": 0})
+    return s, s["pos"][0]
+s, p = pos_state()
+PS.walk(s, p, [cd(0, 100, 130, 99, 101), cd(1, 101, 116, 100, 115), cd(2, 115, 118, 99, 100)])
+assert p["tp1_hit"] and close(p["qty"], .5) and p["stop"] == 95.0 and len(p["legs"]) == 1 and p["legs"][0]["px"] == 115, "half at 3x (not in the entry candle), the stop stays"
+PS.walk(s, p, [cd(1, 101, 300, 1, 115), cd(3, 100, 101, 90, 92)])
+t = s["trades"][0]
+assert not s["pos"] and t["reason"] == "stop" and close(t["legs"][1]["px"], 95 * .9997) and 0.9 < t["r"] < 1.0, t
+s, p = pos_state()
+PS.walk(s, p, [cd(1, 100, 116, 94, 100)])
+assert s["trades"][0]["reason"] == "stop" and -1.06 < s["trades"][0]["r"] < -1.0, "stop first when one candle touches both"
+s, p = pos_state()
+PS.walk(s, p, [cd(1, 100, 116, 99, 116), cd(2, 116, 201, 110, 200)])
+assert s["trades"][0]["reason"] == "target" and 11.3 < s["trades"][0]["r"] < 11.5
+s, p = pos_state(-1)
+PS.walk(s, p, [cd(1, 100, 101, 84, 85), cd(30 * 96, 60, 61, 59, 60)])
+assert s["trades"][0]["reason"] == "time" and 5.3 < s["trades"][0]["r"] < 5.5, s["trades"][0]["r"]
+s["updated"], s["scan"] = NOW, {"bar": NOW - H4, "t": NOW, "miss": []}
+assert PS.check(s, NOW + 1000) == [], PS.check(s, NOW + 1000)
+assert any("לא התעדכן" in q for q in PS.check(s, NOW + 5 * PS.HOUR)) and PS.check(None, NOW)
+s["trades"][0]["risk"] = 9.0
+assert any("הסיכון" in q for q in PS.check(s, NOW + 1000))
+s["trades"][0]["risk"] = 5.0
+s["cfg"]["tp2_r"] = 9
+assert any("tp2_r" in q for q in PS.check(s, NOW + 1000)), "changed rule"
+s["trades"] = [{**s["trades"][0], "i": i + 1} for i in range(30)]
+rp = os.path.join(tempfile.mkdtemp(), "reviews.json")
+assert PS.add_reviews(s, rp) == 3 and PS.add_reviews(s, rp) == 0 and json.load(open(rp, encoding="utf-8"))["reviews"][0]["n"] == 3
+assert PS.stats(s)["verdict"]["k"] == "good" and PS.verdict(s["trades"][:29]) is None
+svg = PS.make_chart(s, "out", s["trades"][0], NOW, lambda c, iv, a, b: rng_series(0, n=100, base=.02, depth=.001) and [dict(q, t=T0 + (i - 98) * H4) for i, q in enumerate(rng_series(0, n=120))])
+assert "ETH/USDT" in open(os.path.join(PB.PDIR, svg), encoding="utf-8").read()
+print("breakout account ok")
 print("OK — paper bot")

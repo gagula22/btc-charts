@@ -46,6 +46,13 @@ def main(now_ms=None, only_if_stale=False):
             PB.step(None, now_ms, acct, sig_fn=lambda c=c: IW.signal(c, d))
         except Exception as e:  # noqa: BLE001
             print(f"paper intraday {acct}: {e}", file=sys.stderr)
+    try:  # the 4-hour breakout account on 55 coins (2026-12-28, scripts/paper_sos.py); independent of the three accounts above
+        import paper_sos
+        st = paper_sos.step(now_ms)
+        if st:
+            paper_sos.add_reviews(st)
+    except Exception as e:  # noqa: BLE001
+        print(f"paper sos: {e}", file=sys.stderr)
     try:  # after every 10 closed trades of an account: the plan-conformance review (data/paper/reviews.json)
         import paper_review
         paper_review.update({a: PB.load(a) for a in ("btc", "btc-m30", "btc-m15")}, lambda st: PB.save(st))

@@ -9,8 +9,10 @@ range (dashed grey box with its support and resistance), the event marker, the f
 The numbers (candles) are exactly Binance's; the picture is drawn here, it is not a screenshot of binance.com (which cannot be
 captured automatically: the site blocks automated browsers and has no long/short tool).
 Pure function: render(info, candles, iv_ms, iv_label) -> svg text. candles: dicts t (ms), o, h, l, c, v.
+Other coins and other target names (the breakout account, 2026-12-28): info["sym"], ["src"], ["lab_tp1"], ["lab_tgt"], ["leg_names"].
 """
 import datetime as dt
+import math
 import zoneinfo
 
 UP, DN, INK, MUT, GRID, BLUE = "#0ecb81", "#f6465d", "#1e2329", "#707a8a", "#eaecef", "#2962ff"
@@ -23,6 +25,8 @@ def iso(x):
 
 
 def fp(p):
+    if 0 < abs(p) < 1:  # cheap coins (scripts/paper_sos.py): four significant digits
+        return f"{p:.{min(10, 3 - math.floor(math.log10(abs(p))))}f}"
     return f"{p:,.2f}" if p < 1000 else f"{p:,.1f}" if p < 10000 else f"{p:,.0f}" if p >= 100000 else f"{p:,.2f}"
 
 
@@ -32,7 +36,7 @@ def esc(s):
 
 def nice_step(span, n=7):
     raw = span / n
-    mag = 10 ** (len(str(int(raw))) - 1) if raw >= 1 else 10 ** -2
+    mag = 10 ** (len(str(int(raw))) - 1) if raw >= 1 else 10.0 ** math.floor(math.log10(raw))
     for m in (1, 2, 2.5, 5, 10):
         if raw <= m * mag:
             return m * mag
@@ -95,8 +99,8 @@ def render(info, candles, iv_ms, iv_label):
         o.append(f'<rect x="{x - cw / 2:.1f}" y="{pb + vol_h + 4 - vh:.1f}" width="{cw:.1f}" height="{vh:.1f}" fill="{col}" fill-opacity=".45"/>')
         o.append(f'<line x1="{x:.1f}" x2="{x:.1f}" y1="{Y(k["h"]):.1f}" y2="{Y(k["l"]):.1f}" stroke="{col}"/><rect x="{x - cw / 2:.1f}" y="{Y(max(k["o"], k["c"])):.1f}" width="{cw:.1f}" height="{max(1.1, abs(Y(k["o"]) - Y(k["c"]))):.1f}" fill="{col}"/>')
     # levels (lines, axis tags, names)
-    names = [(info["tgt"], UP, f"יעד 2 · {iso('%+.1fR' % info['r2'])}" if info.get("r2") is not None else "יעד 2", 1),
-             (info.get("tp1"), UP, f"יעד 1 · {iso('%+.1fR' % info['r1'])}" if info.get("r1") is not None else "יעד 1", 1),
+    names = [(info["tgt"], UP, f"{info.get('lab_tgt', 'יעד 2')} · {iso('%+.1fR' % info['r2'])}" if info.get("r2") is not None else "יעד 2", 1),
+             (info.get("tp1"), UP, f"{info.get('lab_tp1', 'יעד 1')} · {iso('%+.1fR' % info['r1'])}" if info.get("r1") is not None else "יעד 1", 1),
              (info["entry"], BLUE, "כניסה · " + ("לונג" if side > 0 else "שורט"), 0), (info["stop"], DN, "סטופ לוס · " + iso("−1R"), 1)]
     for pr, col, label, dash in names:
         if not pr:
@@ -119,14 +123,14 @@ def render(info, candles, iv_ms, iv_label):
         o.append(f'<path d="{tri}" fill="{BLUE}"/><text x="{x:.1f}" y="{y + (26 if up else -16):.1f}" font-size="11.5" font-weight="700" fill="{BLUE}" text-anchor="middle">{esc(info.get("ev_label") or "אירוע")}</text>')
     if not pending:
         o.append(f'<circle cx="{X(idx(info["t_fill"])):.1f}" cy="{Y(ent):.1f}" r="5" fill="{BLUE}" stroke="#fff" stroke-width="1.5"/>')
-    names_why = {"tp1": "יעד 1", "target": "יעד 2", "stop": "סטופ", "be": "יציאה בכניסה", "time": "יציאה בזמן"}
+    names_why = {"tp1": "יעד 1", "target": "יעד 2", "stop": "סטופ", "be": "יציאה בכניסה", "time": "יציאה בזמן", **info.get("leg_names", {})}
     for g in info.get("legs") or []:
         col = UP if g["why"] in ("tp1", "target") else (DN if g["why"] == "stop" else MUT)
         gx, gy = X(min(slots - 1, idx(g["t"]))), Y(g["px"])
         o.append(f'<circle cx="{gx:.1f}" cy="{gy:.1f}" r="5" fill="{col}" stroke="#fff" stroke-width="1.5"/><text x="{gx:.1f}" y="{gy - 9:.1f}" font-size="10.5" font-weight="700" fill="{col}" text-anchor="middle">{names_why.get(g["why"], g["why"])}</text>')
     # header (like Binance's top line) and the result banner
     c = candles[-1]
-    o.append(f'<text x="{L + 4}" y="20" font-size="13" font-weight="700" fill="{INK}">BTC/USDT · {iv_label} · Binance</text><text x="{L + 4}" y="37" font-size="11.5" fill="{MUT}">O {fp(c["o"])}  H {fp(c["h"])}  L {fp(c["l"])}  C <tspan fill="{lcol}">{fp(c["c"])}</tspan></text>')
+    o.append(f'<text x="{L + 4}" y="20" font-size="13" font-weight="700" fill="{INK}">{info.get("sym", "BTC/USDT")} · {iv_label} · {info.get("src", "Binance")}</text><text x="{L + 4}" y="37" font-size="11.5" fill="{MUT}">O {fp(c["o"])}  H {fp(c["h"])}  L {fp(c["l"])}  C <tspan fill="{lcol}">{fp(c["c"])}</tspan></text>')
     if info.get("result"):
         good = info.get("pnl", 0) >= 0
         o.append(f'<rect x="{W - R - 214}" y="8" width="210" height="36" rx="6" fill="{UP if good else DN}" fill-opacity=".92"/><text x="{W - R - 109}" y="23" font-size="12.5" font-weight="700" fill="#fff" text-anchor="middle">{esc(info["result"])}</text><text x="{W - R - 109}" y="38" font-size="11" fill="#fff" text-anchor="middle">{esc(info.get("result2", ""))}</text>')
