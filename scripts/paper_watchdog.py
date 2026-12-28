@@ -145,6 +145,12 @@ def report(problems):
 def main():
     now_ms = int(time.time() * 1000)
     probs = check(load(), now_ms, os.path.join(PDIR))
+    try:  # the breakout account on 55 coins has its own rules and its own checks (2026-12-28)
+        import paper_sos
+        import paper_bot
+        probs += paper_sos.check(paper_bot.load("sos"), now_ms, PDIR)
+    except Exception as e:  # noqa: BLE001
+        probs.append(f"חשבון הפריצות: הבדיקה נכשלה ({e})")
     heal = False
     if os.environ.get("GITHUB_TOKEN") and os.environ.get("GITHUB_REPOSITORY"):  # only inside GitHub Actions
         try:
