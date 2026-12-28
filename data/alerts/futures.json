@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798437783536,
+ "at": 1798441317670,
  "prem": {
-  "lastFundingRate": "0.0000671"
+  "lastFundingRate": "0.0000543"
  },
  "fund": [
   {
@@ -367,10 +367,6 @@
   }
  ],
  "oi1": [
-  {
-   "timestamp": 1798333200000,
-   "sumOpenInterestValue": 3750306051.40976
-  },
   {
    "timestamp": 1798336800000,
    "sumOpenInterestValue": 3767176804.6604
