@@ -39,6 +39,7 @@
    "_ceE_4LS4cQ",
    "aILbj3WupEo",
    "aZK1UcF2liE",
+   "ae21P6siE-Q",
    "ccId9oMarBU",
    "eJ3ujlVlI4w",
    "hek1zzwkNRw",
@@ -63,6 +64,7 @@
    "z2m14KL9KEk",
    "zDHVOna-ER0",
    "zNBlcdc7Zxc",
+   "z_O4cqnNHv0",
    "zihquczEXAY",
    "ztH9dYneQUc"
   ],
@@ -110,16 +112,6 @@
   ]
  },
  "done": {
-  "7MjDVvCAei8": {
-   "id": "7MjDVvCAei8",
-   "title": "WARNING: THEY’RE LYING TO YOU ABOUT CRASH – HERE’S THE TRUTH",
-   "channel": "Crypto Crew University",
-   "published": "2026-12-11T14:00:27+00:00",
-   "title_he": "אזהרה: התקשורת משקרת לכם על הקריסה – הנה האמת מאחורי ירידת ביטקוין",
-   "one_line": "דובר ערוץ Crypto Crew University טוען שהפחד המופץ בתקשורת ממחשבים קוונטיים הוא נרטיב שקרי שחוזר על עצמו בכל שוק דובי, בעוד שביטקוין צנח עקב שבירת תמיכה טכנית ברורה במדד RSI שבועי מ-$62,000-$63,000 ל-$40,000.",
-   "model": "gemini-3.6-flash",
-   "added": "2026-12-12T00:07:49+00:00"
-  },
   "172gvF8F7Yo": {
    "id": "172gvF8F7Yo",
    "title": "What Does Technical Analysis Tell Us About Bitcoin? - ITC Conference 2026",
@@ -409,6 +401,16 @@
    "one_line": "בנימין קואן מסביר מדוע ביטקוין נמצא למעשה בעיצמו של עשור אבוד מאז 2020, כיצד תנאי המאקרו והנזילות מכתיבים זאת, ומדוע עדיין ניתן להרוויח תנודות חזקות בתוך המחזור.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-28T00:34:58+00:00"
+  },
+  "z_O4cqnNHv0": {
+   "id": "z_O4cqnNHv0",
+   "title": "Bitcoin: Dubious Speculation",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-28T20:48:58+00:00",
+   "title_he": "ביטקוין: ספקולציה מפוקפקת וניתוח מחזורי של 4 שנים",
+   "one_line": "בנימין קאוון מנתח את מצב השוק של ביטקוין דרך פריזמה של מחירים ממומשים, מדיניות הפדרל ריזרב ומחזורי זמן היסטוריים, תוך הדגשת החשיבות של סבלנות וניהול סיכונים.",
+   "model": "gemini-3-flash-preview",
+   "added": "2026-12-29T03:27:19+00:00"
   }
  }
 }
