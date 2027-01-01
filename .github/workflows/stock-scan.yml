@@ -17,7 +17,7 @@ on:
     paths: ["scripts/stock_scan.py", "scripts/stock_sectors.py", ".github/workflows/stock-scan.yml"]
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: stock-scan
@@ -30,7 +30,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: main   # the newest state, not the one at trigger time: a queued second run must see that the work is done
+          ref: claude/project-thread-m4it53
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
@@ -42,14 +42,7 @@ jobs:
       # the lists of stocks.html; a failure here must not stop the daily report
       - run: python scripts/stock_sectors.py
         continue-on-error: true
-      # also after a failed scan: data/scanstate.json tells the page why there is no new report
-      - name: Commit
-        if: always()
+      - if: always()
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in stockscan stocksectors scanstate; do [ -f "data/$f.json" ] && git add "data/$f.json"; done
-          git diff --cached --quiet && exit 0
-          git commit -m "Stock scan report" -q
-          for i in 1 2 3 4; do git pull --rebase -q && git push -q && exit 0; sleep 5; done
-          exit 1
+          echo BLOB-stockscan $(gzip -c data/stockscan.json | base64 -w0)
+          echo BLOB-scanstate $(gzip -c data/scanstate.json | base64 -w0)
