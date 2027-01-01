@@ -7,6 +7,7 @@
    "2dQr6DTwdho",
    "3dueKjG3bXo",
    "5-kLRt4sy80",
+   "5nAuqP-6smA",
    "5q_YyGSPpf8",
    "71R8qEDFxgU",
    "7Y5evXvChrM",
@@ -58,6 +59,7 @@
    "sRIX9KQTYHw",
    "te7HLxlUhx8",
    "uC_GdW8Ixy8",
+   "uJ1rZjHVu7Q",
    "v2Jy621Ay1Q",
    "w_D7oCravg0",
    "wts_fE_rfDU",
@@ -117,16 +119,6 @@
   ]
  },
  "done": {
-  "kv-m8EFYvi8": {
-   "id": "kv-m8EFYvi8",
-   "title": "Grant Cardone: Real Estate Bitcoin Hybrid - ITC Conference 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-13T15:38:26+00:00",
-   "title_he": "גרנט קרדון: מודל היברידי של נדל\"ן וביטקוין בכנס ITC של בנג'מין קוואן",
-   "one_line": "גרנט קרדון מציג בכנס ITC מודל השקעה המשלב נדל\"ן מניב מוסדי עם רכישת ביטקוין, המייצר תזרים מזומנים חודשי לצד פוטנציאל עליית ערך קיצוני ושישה נתיבי יציאה מתוחכמים.",
-   "model": "gemini-3.8-flash",
-   "added": "2026-12-13T22:22:51+00:00"
-  },
   "rL70pnGc0uA": {
    "id": "rL70pnGc0uA",
    "title": "Guy Turner: Machine-to-Machine Economy - ITC Conference 2026",
@@ -416,6 +408,16 @@
    "one_line": "סקירה מפורטת של שמונה מודלים כמותיים לחיזוי מחיר BTC בסוף 2027, לצד ניתוח נזילות, אופציות ומפת דרכים למסחר.",
    "model": "gemini-3.6-flash",
    "added": "2026-12-29T21:54:14+00:00"
+  },
+  "5nAuqP-6smA": {
+   "id": "5nAuqP-6smA",
+   "title": "Reflections on 2026",
+   "channel": "Benjamin Cowen",
+   "published": "2026-12-31T18:11:12+00:00",
+   "title_he": "מבט רפלקטיבי על שנת 2026: ניתוח תחזיות ביטקוין, טעויות קריטיות ולקחים לשוק הקריפטו והמאקרו",
+   "one_line": "בנג'מין קואן מסכם את שנת 2026 בניתוח מעמיק של התחזיות שפגעו והחטיאו, הפריצה המדומה בספטמבר מעל שיא מאי, והלקחים המרכזיים למשקיעים בשוק הקריפטו והמאקרו.",
+   "model": "gemini-3.6-flash",
+   "added": "2027-01-01T00:00:57+00:00"
   }
  }
 }
