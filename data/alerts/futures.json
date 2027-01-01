@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798833531012,
+ "at": 1798836425033,
  "prem": {
-  "lastFundingRate": "0.0000228"
+  "lastFundingRate": "0.0000286"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798725600000,
-   "sumOpenInterestValue": 4093587552.09216
-  },
-  {
    "timestamp": 1798729200000,
    "sumOpenInterestValue": 3996352335.09644
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798830000000,
-   "sumOpenInterestValue": 4066277105.139408
+   "sumOpenInterestValue": 4098733216.08084
+  },
+  {
+   "timestamp": 1798833600000,
+   "sumOpenInterestValue": 4105517578.06941
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797969600000,
-   "sumOpenInterestValue": 3356893596.84704
-  },
   {
    "timestamp": 1797984000000,
    "sumOpenInterestValue": 3490611236.20092
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798819200000,
-   "sumOpenInterestValue": 4165812988.05408
+   "sumOpenInterestValue": 4098733216.08084
+  },
+  {
+   "timestamp": 1798833600000,
+   "sumOpenInterestValue": 4105517578.06941
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798747200000,
-   "longShortRatio": 1.4005494962950629,
-   "longAccount": 0.583428710158499
-  },
   {
    "timestamp": 1798750800000,
    "longShortRatio": 1.417353287371784,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798830000000,
-   "longShortRatio": 1.3747457489219754,
-   "longAccount": 0.5789022886117583
+   "longShortRatio": 1.3638573743922204,
+   "longAccount": 0.5769626328419609
+  },
+  {
+   "timestamp": 1798833600000,
+   "longShortRatio": 1.3639899521918808,
+   "longAccount": 0.5769863577157742
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798747200000,
-   "buySellRatio": 0.7960869945212985
-  },
   {
    "timestamp": 1798750800000,
    "buySellRatio": 1.0668398565066954
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798830000000,
-   "buySellRatio": 0.3185478413858438
+   "buySellRatio": 1.3423555586624798
+  },
+  {
+   "timestamp": 1798833600000,
+   "buySellRatio": 1.4457895898357451
   }
  ]
 }
