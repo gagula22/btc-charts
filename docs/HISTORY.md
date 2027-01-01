@@ -228,3 +228,7 @@ New `scripts/paper_sos.py`, `assets/papersos.js`, `assets/papersos.css`, `docs/B
 
 ## 2027-01-01 — weekly e-mail fixed (it failed on 21.12 and 28.12)
 The Monday weekly e-mail failed with HTTP 422: its body (≈95 alerts in full, ≈120k characters) was over GitHub's 65,536-character limit for an issue body. `alerts_run.py`: `fit_alerts()` keeps both e-mails under 60,000 characters (regular alerts become one short line each, then critical ones, then only the newest with a link to the full page on the site; the site pages keep everything); the weekly is remembered on its own (`meta.weekly_mailed`), so the hourly backup runs retry it on Monday; `--force-weekly` now works alone; a failed send prints GitHub's own reason. Approved by Moshe 01.01 20:45; test weekly sent the same evening.
+
+## 2027-01-01 — verify skill, principle docs, shorter CLAUDE.md (branch `setup/verify-and-principles`)
+- Asked by Moshe after comparing his setup with how Boris Cherny (creator of Claude Code) works. New: `.claude/skills/verify/` (SKILL.md + `check.sh`), `docs/PRODUCT.md`, `docs/DESIGN.md`, `docs/SECURITY.md`, `docs/LESSONS.md`. CLAUDE.md went from 14.7 KB to 6.4 KB: the table of checks moved to the skill, the lessons to LESSONS.md, the full paper-bot rules and the engine self-correction to PRODUCT.md, word for word.
+- `check.sh` was tested against a syntax error, an undefined Python name and a changed asset without a new `?v=`: it fails on each, and passes on a clean tree. No page, script or data file of the site changed.
