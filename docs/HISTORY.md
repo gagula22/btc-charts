@@ -241,3 +241,7 @@ The Monday weekly e-mail failed with HTTP 422: its body (≈95 alerts in full, �
 - One run a morning: "written since 04:00 Israel time" replaces "less than 5 hours ago".
 - `stock_mail.py`: "אין דוח חדש הבוקר" never appeared on consecutive days (the limit was 30 hours, yesterday's report is 25 hours old); fixed, and a partial report says so.
 - Screening rules and the 15 tests: unchanged. Tests: `tools/stock_scan_test.py` plays a failed request, a block and a day without any answer.
+
+## 2027-01-02 — HANDOFF.md brought up to date (asked by Moshe)
+- §00: what was built on 01.01.27, new first checks (scan of 02.01, weekly e-mail of 04.01, the first real Yahoo failure), the Wyckoff names (branch `ut-trial`) on hold by Moshe's decision. New §15.2א (what happens when Yahoo fails); §15.3, §5 and §0 corrected (who really starts the morning scan, 5 tries, the 04:00 rule). §9: the verify skill, and a command instead of the outdated table of `?v=` numbers.
+- Documentation only: no page, script or data file changed.

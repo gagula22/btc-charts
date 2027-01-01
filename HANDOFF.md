@@ -4,13 +4,13 @@
 
 > **Read this file first.** It is the single source of truth for the current state of the project.
 > Detailed, dated notes of how each piece was built are in [`docs/HISTORY.md`](docs/HISTORY.md); test tools are in [`tools/`](tools/README.md).
-> Last updated: **2026-12-22 16:00 Israel time** (stocks page additions, bubbles list, study of the screen). **Start with §00 below.**
+> Last updated: **2027-01-02 00:15 Israel time** (stock scan hardened against Yahoo failures, weekly e-mail fixed, verify skill and principle docs). **Start with §00 below.**
 
 ---
 
-## 00. ⏩ איפה עצרנו (22.12.2026, 16:00) — קרא קודם את זה
+## 00. ⏩ איפה עצרנו (לילה שבין 1 ל-2.1.2027) — קרא קודם את זה
 
-**במשפט אחד:** האתר חי. מאז 20.12 נוסף לו צד של **מניות**: פס בוקר מגיליון, סינון יומי לפי שיטת הספר, מייל בוקר, ודף "📈 מניות". ב-22.12 הדף הורחב (מצב השוק, רשימות מניות, סחורות, כרטיס מניה עם מחשבון). כל מה שמשה אישר נמצא באתר החי, ואין עבודה חצי גמורה. פרטים טכניים ב-**§15**.
+**במשפט אחד:** האתר חי. מאז 20.12 נוסף לו צד של **מניות**: פס בוקר מגיליון, סינון יומי לפי שיטת הספר, מייל בוקר, ודף "📈 מניות". ב-22.12 הדף הורחב (מצב השוק, רשימות מניות, סחורות, כרטיס מניה עם מחשבון). ב-1.1.27 הסריקה חוזקה מול תקלות Yahoo, המייל השבועי תוקן, וכללי העבודה קוצרו. כל מה שמשה אישר נמצא באתר החי, ואין עבודה חצי גמורה. פרטים טכניים ב-**§15**.
 
 | מה נבנה | איפה רואים | קבצים |
 |---|---|---|
@@ -22,20 +22,24 @@
 | **22.12:** מצב השוק, שיאים וממוצעים, מעקב לפי סקטור, מניות שהחזיקו כשהשוק ירד, סחורות, ענפים, כרטיס מניה ומחשבון, "האם הסינון מוצא מניות טובות" | באותו דף | `stock_market.py`, `stockmarket.js/.css`, `stock-market.yml` (§15.5) |
 | **22.12:** דף הבועות חזר לכ-1,000 מניות (מ-Yahoo) | `bubbles.html` | `fetch_bubbles.py` (§13, שורה 17) |
 | **22.12:** מחקר: אילו מ-15 המבחנים באמת עוזרים | לא באתר | `docs/SCREEN-STUDY.md`, `tools/test_study.py` |
+| **1.1.27:** הסריקה עמידה לתקלות Yahoo: ניסיונות חוזרים, דוח חלקי, ומשפט בראש הפס שאומר מאיזה תאריך הדוח ולמה אין חדש | הפס בראש דף הבית (רק כשיש תקלה), והמייל | `stock_scan.py`, `stockscan.js`, `data/scanstate.json` (§15.2א) |
+| **1.1.27:** המייל השבועי תוקן (נכשל ב-21.12 וב-28.12 כי היה ארוך מהמותר ב-GitHub) | issue בכל יום שני; ניסיון נשלח ב-1.1 (#110) | `fit_alerts()` ו-`weekly_mailed` ב-`alerts_run.py` |
+| **1.1.27:** סקיל `verify`, מסמכי עקרונות ו-`CLAUDE.md` קצר | לא באתר | `.claude/skills/verify/`, `docs/PRODUCT.md`, `DESIGN.md`, `SECURITY.md`, `LESSONS.md` |
 
-**28.12.2026, חדש:** חשבון רביעי בבוט הדמה, "פריצות מטווח בגרף 4 שעות, 55 מטבעות" (לשונית ראשונה ב-`paper.html`). כללים, מחקר ובדיקות: `docs/BOT-SOS.md`. לבדוק ש-`data/paper/sos.json` מתעדכן וש-`scan.miss` ריק.
+**28.12.2026, חדש:** חשבון רביעי בבוט הדמה, "פריצות מטווח בגרף 4 שעות, 55 מטבעות" (לשונית ראשונה ב-`paper.html`). כללים, מחקר ובדיקות: `docs/BOT-SOS.md`. נבדק ב-1.1.27: `data/paper/sos.json` מתעדכן ו-`scan.miss` ריק.
 
 **✅ לבדוק בתחילת הסשן הבא (לפי הסדר):**
-1. **24.12 בבוקר, הדוח והמייל:** `data/stockscan.json` עם `date` = 2026-12-23 **ו-`checked` קרוב ל-`cand`** (לא 0), ו-issue חדש של הבוקר. ב-23.12 שניהם יצאו בזמן דרך הגיבוי, אבל הדוח היה ריק: עד בערך 08:00 שעון ישראל אין ב-Yahoo מחיר סגירה בנר האחרון. תוקן: `closes()` / `fill_close()` ב-`stock_scan.py` לוקחים אותו מהציטוט, ודוח בלי נתונים כבר לא נשמר.
-2. **24.12 בבוקר, דף המניות:** `data/stockmarket.json` עם `date` = 2026-12-23. ההפעלה `workflow_run` לא עובדת כשהסריקה הופעלה מהגיבוי, ולכן `morning_kick.py` מפעיל עכשיו גם את `stock-market.yml`.
-3. **`stocks.html` אצל משה:** הכותרות האדומות יושבות על הכותרות של TradingView, והסחורות מוצגות עם מחירים. לא ראינו צילום שלו אחרי השינויים האלה.
-4. שהלולאה חיה (§0, צעד 2).
+1. **שבת 2.1, סריקת הבוקר הרגילה הראשונה עם הקוד החדש:** `data/scanstate.json` עם `ok: true`, `data/stockscan.json` שנכתב אחרי 05:00 שעון ישראל, `checked` קרוב ל-`cand`, `missing` קצר, בלי `partial`. ה-`date` נשאר 2026-12-31 (ב-1.1 הבורסה הייתה סגורה). הנתון החדש הראשון: שלישי 5.1, עם `date` = 2027-01-04, ואז גם `data/stockmarket.json` באותו תאריך.
+2. **שני 4.1 אחרי 07:00, המייל השבועי הרגיל הראשון אחרי התיקון:** issue חדש "סיכום קריפטו שבועי מאתר שלי" ו-`weekly_mailed` = 2027-01-04 ב-`data/alerts/meta.json`. אם השליחה נכשלת, הגיבוי השעתי מנסה שוב לאורך אותו יום.
+3. **בתקלת Yahoo האמיתית הראשונה:** החיזוק נבדק על תקלות מדומות (`tools/stock_scan_test.py`) ועל סריקות אמיתיות שהצליחו, אבל עוד לא על תקלה אמיתית. כשתקרה, לקרוא את הלוג של `stock-scan.yml` ולוודא שהמשפט בראש הפס ובמייל נכון.
+4. **`stocks.html` אצל משה (פתוח מ-22.12):** הכותרות האדומות יושבות על הכותרות של TradingView, והסחורות מוצגות עם מחירים. לא תועד צילום שלו אחרי השינויים האלה.
+5. שהלולאה חיה (§0, צעד 2), ו-`alert.since` ב-`data/health.json` ריק (ב-1.1 היה ריק, וכל המקורות תקינים).
 
 **⏳ פתוח, מחכה למשה (לא להתחיל בלי שיבקש):**
 - **הוצע ב-22.12, עוד לא אושר:** להריץ את הסורק על עסקאות העבר של המרצה (פרק "טבלת העסקאות המושלמות" בספר 1) בתאריכי הכניסה שלהן, ולראות אם הוא מזהה אותן ואיזה מבחן מפיל אותן. בדיקה בלבד, בלי שינוי בסינון. איך: §15.6.
-- **24.12, מחכה לאישור: שמות וויקוף מדויקים בטבלת השיאים (`alts.html#newhighs`).** במקום "חשד ל-UT" לכל חזרה מתחת לשיא: UT / UTAD / UTA / SOS / לא אירוע, לפי טווח, מגמה שלפניו ובשלות. המסווג, הבדיקה על 100 מטבעות והדוגמה בענף `ut-trial`, תיקייה `ut/` (לא למזג; אחרי אישור להעביר את `wy_break.py` ל-`scripts/` ולחבר ל-`new_highs.py` + `newhighs.js` + שלושת הטקסטים ב-`snapshot.js`). להשתמש רק בנרות סגורים. ההגדרות עוד לא הושוו לספר 1 (המחשב של משה לא היה מחובר).
+- **⏸ בהמתנה לפי החלטת משה (1.1.27): "את שמות וויקוף להשאיר לבינתיים". לא לגעת בענף `ut-trial` עד שיבקש.** הרקע (24.12): שמות וויקוף מדויקים בטבלת השיאים (`alts.html#newhighs`). במקום "חשד ל-UT" לכל חזרה מתחת לשיא: UT / UTAD / UTA / SOS / לא אירוע, לפי טווח, מגמה שלפניו ובשלות. המסווג, הבדיקה על 100 מטבעות והדוגמה בענף `ut-trial`, תיקייה `ut/` (לא למזג; אחרי אישור להעביר את `wy_break.py` ל-`scripts/` ולחבר ל-`new_highs.py` + `newhighs.js` + שלושת הטקסטים ב-`snapshot.js`). להשתמש רק בנרות סגורים. ההגדרות עוד לא הושוו לספר 1 (המחשב של משה לא היה מחובר).
 - **הסינון עצמו לא משתנה בלי אישור.** ממצאי המחקר (§13 שורה 18, `docs/SCREEN-STUDY.md`): אף מבחן לא מעלה את הסיכוי באופן ברור; מצב השוק משפיע יותר מכולם.
-- "המחברת שלי" (מאגר נפרד, `gagula22/hamachberet-sheli`): האצת הטעינה מוכנה בענף `perf/lazy-loading`, לא מוזגה. נקודת ההמשך: הרשומה העליונה ב-`UPDATES.md` בענף. תזכורת קבועה ל-28.12.
+- "המחברת שלי" (מאגר נפרד, `gagula22/hamachberet-sheli`): האצת הטעינה מוכנה בענף `perf/lazy-loading`, לא מוזגה. נקודת ההמשך: הרשומה העליונה ב-`UPDATES.md` בענף. התזכורת הייתה ל-28.12; המצב שם לא נבדק בעדכון של 1.1.27.
 - רעיונות שמשה עוד לא החליט עליהם: §13, שורות 14–16. מספרי השורות שם אינם סדר עדיפויות.
 - **`utxo` ו-`tx_volume_usd`: תוקן ב-22.12.** כש-blockchain.com לא מפרסם או נופל, הימים מושלמים מ-bitview.space (ול-`utxo` גם גיבוי מ-mempool.space). `real_to` ב-`meta.json` = היום האחרון שהגיע מ-blockchain.com. `utxo` מדויק; `tx_volume_usd` הוא הערכה (סטייה טיפוסית 18% ליום, 9% לממוצע של שבועיים), והאתר כותב את זה ליד הגרפים (`est_from`). הנתון המקורי מחליף את ההערכה לבד כשהוא חוזר.
 - הקרן ARKB מוצגת באתר בשם "TBIT (21shares)" (אושר 22.12); המפתח בקבצים נשאר `arkb`.
@@ -109,6 +113,7 @@
 2. **Is the data alive?** `gh run list --workflow update-data.yml -L 5`. One `workflow_dispatch` run should be `in_progress` (the self-renewing loop) and recent `Update data …` commits should exist. Or open `data/meta.json` and check `updated` (UTC) and `sources[*].ok`. The site's status line ("הנתונים עודכנו לפני N דק'") shows the same.
 3. `node tools/snapshot-smoketest.js`: it must end with `OK — engine ran without errors`.
 3b. Bubbles page: open `bubbles.html`, check bubbles appear, the newsroom shows Hebrew titles (`data/news.json` items have `th`), and `data/stocks.json` `updated` is recent. Run log lines start with `bubbles:` (`gh run view <id> --log | grep bubbles`).
+3c. Stocks: `data/scanstate.json` says how the last scan ended (`ok`, `why`), and `partial` in `data/stockscan.json` means an incomplete report (§15.2א).
 4. Read §12 (pitfalls) before touching code, and §13 (open tasks) to know what is pending.
 5. Talk to Moshe **in Hebrew only**, in plain words, results first (see §1).
 
@@ -303,7 +308,7 @@
 | Ticker | prices every 60 s, list and metals every 15 min |
 | Cycle alerts | values sent from `updateCards` at most once a minute |
 | Google-sheet copy + morning e-mail | once a day, ~06:25 Israel (backup from the data loop, 06:15 on) |
-| Screened stocks and sector lists | Tuesday–Saturday, ~04:45 Israel (backup 05:00 on), from the last US close |
+| Screened stocks and sector lists | Tuesday–Saturday, ~05:05 Israel, started by the data loop (`morning_kick.py`); GitHub's own crons arrive hours late and skip when the morning's report is complete. From the last US close |
 | Stock prices on `stocks.html` | live from TradingView, delayed |
 
 ---
@@ -451,30 +456,15 @@
 
 ## 9. Deploy and verify (every change)
 
+0. Run the `verify` skill: `bash .claude/skills/verify/check.sh` must end with `OK — all checks passed`; `.claude/skills/verify/SKILL.md` lists what else to run for each kind of change.
 1. `node --check` every changed JS file, **chained with `&&` up to and including `git add`/`commit`** (see §12).
-2. **Cache busting:** bump `?v=N` for every changed asset in **all three** HTML files (`index.html`, `snapshot.html`, `alts.html`). Current versions:
-
-   | File | Version |
-   |---|---|
-   | alts.js | 94 |
-   | app.js | 89 |
-   | boot.js | 82 |
-   | i18n.js | 94 |
-   | liqheat.js | 83 |
-   | plotly-adapter.js | 59 |
-   | snapshot.js | 93 |
-   | texts-alts.js | 94 |
-   | texts-btc-1..3.js | 47 |
-   | texts-btc-4.js | 82 |
-   | ticker.js | 92 |
-   | styles.css | 93 |
+2. **Cache busting:** bump `?v=N` for every changed asset in **every** HTML file that loads it. The verify skill fails when one was missed. Versions change too often for a table here; see them with
+   ```
+   grep -ohE "assets/[A-Za-z0-9-]+\.(js|css)\?v=[0-9]+" *.html | sort | uniq -c
+   ```
 
    Note: `sed 's/alts\.js/…/'` also matches `texts-alts.js`.
-3. `git add` only the files you changed. Commit messages are in English and end with:
-   ```
-   Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-   Claude-Session: <session url>
-   ```
+3. `git add` only the files you changed. Commit messages are in English and end with the attribution lines the session was given (`Co-Authored-By`, `Claude-Session`).
    Then `git pull --rebase && git push` (the data loop pushes often, so always pull first).
 4. Wait about 85 s for Pages, then verify on the live site with Claude in Chrome. Use a new query string (`index.html?vNN`) and check `document.scripts` for the new versions. Run the checks in `tools/README.md`. Zero console errors.
 5. Add a short line about the change to `docs/HISTORY.md` and update this file if anything structural changed.
@@ -803,10 +793,19 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 
 **קירובים שצריך לזכור:** "הדשדוש הקודם" = אותו מספר נרות לפני תחילת העלייה האחרונה; "תחילת תנועה עולה" = מעל ממוצע 30 שבועות ו-10 חודשים, ועד 6 שבועות או 3 חודשים של שפלים עולים. **לא נבדק אוטומטית:** דשדוש ראשון או שני במגמה, מיני-דשדוש, מהירות החזרה לגבוה. אם משנים מבחן, לקרוא קודם בספר (קובץ ה-Word אצל משה במחשב, בתיקיית "הכשרת אלכימאים"; רק בגישה שהוא מאשר) ולא להעתיק ממנו טקסט למאגר הציבורי.
 
+### 15.2א כש-Yahoo נופל (1.1.2027, אושר על ידי משה עם ארבע הבהרות)
+- **ניסיונות חוזרים:** כל בקשה עד 3 פעמים נוספות, עם המתנה שגדלה (10, 30, 90 שניות). נרות שלא הגיעו: מבקשים שוב רק אותם (20, 60, 180 שניות). כש-Yahoo חוסם מפסיקים לבקש, מחכים ומחדשים עוגייה. כל ההמתנות בריצה אחת: עד 8 דקות.
+- **נתון משני לא עוצר דוח:** סקטור (וב-`stock_market.py` ענף) שלא הגיע נלקח מ-`data/stockcards.json` של היום הקודם.
+- **דוח חלקי:** ליותר מ-5% מהמניות אין נרות ← `partial` = {none, of, why} ב-`stockscan.json`. הוא לא נחשב לדוח הבוקר, והסריקה הבאה רצה שוב **במלואה** (הנרות עצמם לא נשמרים). דוח חלקי לא מחליף דוח מלא יותר של אותו יום. ליותר מחצי אין נרות ← אין דוח, והקודם נשאר.
+- **מניה שלא נבדקה** רשומה תמיד ב-`missing` ומוצגת בדוח.
+- **`data/scanstate.json`** = {ts, ok, why}, נכתב גם אחרי כישלון. `why`: `silent` (לא ענה), `blocked` (חסם), `late` (הסגירה עוד לא פורסמה), `few` (רק חלק), `error` (תקלה אחרת). `notice()` ב-`stockscan.js` הופך את זה למשפט בראש הפס, שנראה גם כשהדוח מקופל.
+- **סריקה אחת בבוקר:** "דוח מלא שנכתב מאז 04:00 שעון ישראל" (`fresh()`) החליף את "לפני פחות מ-5 שעות".
+- הסינון ו-15 המבחנים לא השתנו. הסיבות שנמצאו בלוגים: `docs/HISTORY.md`, הסעיף של 1.1.27.
+
 ### 15.3 מייל הבוקר והתזמון
-- מייל אחד ביום, גם אם אין עדכון בגיליון: `morning_mail.message()` = הגיליון (תמונה, או "אין עדכון היום") + `stock_mail.lines()` = טבלת הסינון עם קישור לגרף לכל מניה. בלי תמונות של גרפים (תנאי TradingView). אם הדוח ישן מ-30 שעות, נכתב "אין דוח חדש הבוקר".
+- מייל אחד ביום, גם אם אין עדכון בגיליון: `morning_mail.message()` = הגיליון (תמונה, או "אין עדכון היום") + `stock_mail.lines()` = טבלת הסינון עם קישור לגרף לכל מניה. בלי תמונות של גרפים (תנאי TradingView). אם אין דוח של הבוקר (בימי סריקה: לא נכתב מאז 04:00; בשאר הימים: ישן מ-30 שעות), נכתב "אין דוח חדש הבוקר". בדוח חלקי נכתב כמה מניות לא נבדקו.
 - נשלח פעם ביום בין 06:00 ל-18:00, רק אם הגיליון נקרא בהצלחה. **אם הקריאה מהגיליון נכשלת, גם דוח הסינון לא נשלח** (נשאר באתר).
-- **תזמון (ישראל, חורף):** סריקה 04:37 ו-05:37 (שלישי–שבת), מייל 05:25/06:25/06:55. `morning_kick.py` בלולאת הנתונים מפעיל מה שחסר: סריקה מ-05:00, מייל מ-06:15 (מחכה לסריקה עד 07:00), עד 3 ניסיונות ביום. הרצה כפולה לא מזיקה: `fresh()` בסורק ו-`mailed_day` במייל.
+- **תזמון (ישראל, חורף):** סריקה 04:37 ו-05:37 (שלישי–שבת), מייל 05:25/06:25/06:55. בפועל ה-cron של GitHub מגיע באיחור של שעות (בין 23.12 ל-1.1 הסריקות שלו רצו בין 11:00 ל-14:00), ומי שמריץ את הבוקר הוא `morning_kick.py` בלולאת הנתונים: סריקה מ-05:00 עד 12:00 (גם כשהדוח חלקי), מייל מ-06:15 (מחכה לדוח מלא עד 07:00), וחישוב דף המניות כשהוא ישן מהסריקה. עד 5 ניסיונות ביום לכל אחד, במרווח של 25 דקות לפחות. הרצה כפולה לא מזיקה: `fresh()` בסורק ו-`mailed_day` במייל.
 - לשלוח ידנית: `gh workflow run morning-sheet.yml` (לא ישלח פעמיים באותו יום). ניסיון: `-f test_mail=true`.
 - שתי שורות המצב בפס נפרדות בכוונה: "הגיליון: נבדק / השתנה" ו"מניות אחרי סינון: עודכן / לפי הסגירה של". השורה הישנה בלבלה את משה.
 
@@ -838,11 +837,11 @@ NEXT: אחרי שמשה מאשר את הפוטפרינט — שאר האינדי
 Yahoo, TradingView, Finviz ו-`github.io` חסומים בסביבת הסוכן, ולכן:
 1. **ניסוי עם נתונים אמיתיים = ענף צד ב-GitHub.** ענף חדש, ובו `stock-scan.yml` מוחלף במשימת ניסוי (`permissions: contents: read`, בלי commit), ואז `gh workflow run stock-scan.yml --ref <branch>`. קובצי artifact חסומים להורדה, לכן מדפיסים את התוצאה ללוג כשורות base64 עם קידומת `BLOB` ומחלצים: `gh run view <id> --log | sed 's/^[^\t]*\t[^\t]*\t[^ ]* //'`.
 2. **דוגמה למשה לפני האתר:** `python3 tools/stocks_example.py OUT.html [תיקיית נתונים מהניסוי]` → קובץ אחד עם פס צהוב "דוגמה בלבד". שולחים לו את הקובץ, ומחכים לאישור.
-3. אחרי אישור: הקפצת `?v=` ב-`stocks.html`, ובדיקות סעיף 4 ב-CLAUDE.md.
+3. אחרי אישור: הקפצת `?v=` ב-`stocks.html`, והסקיל `verify` (`.claude/skills/verify/SKILL.md`).
 4. **שלא נפגע כלום ממה שקיים:** `python3 tools/stocks_page_compare.py [ref]` משווה כל חלק בדף מול הגרסה החיה (מחשב ונייד), וגם בלי `stockmarket.json`. שינוי מכוון מופיע כ-`DIFF` ונבדק בעין.
 5. push ל-`main`. שינוי ב-`stock_market.py` מפעיל חישוב מלא (כ-16 דקות).
 
-**ענפי צד שקיימים ב-GitHub ולא ממזגים לעולם:** `bubbles-trial`, `cards-trial` (ובו `preview-v2/`), `com-trial`, `days-trial`, `held-trial`, `scan-trial`, `stocks-trial`, `stocks-trial2`, `source-trial`, `yahoo-trial`, `study-trial` (ובו `preview-v3/`). אפשר למחוק אותם; מהסביבה של הסוכן המחיקה נדחתה (403), אז רק משה יכול, בדף Branches.
+**ענפי צד שקיימים ב-GitHub ולא ממזגים לעולם:** `bubbles-trial`, `cards-trial` (ובו `preview-v2/`), `com-trial`, `days-trial`, `held-trial`, `scan-trial`, `stocks-trial`, `stocks-trial2`, `source-trial`, `yahoo-trial`, `study-trial` (ובו `preview-v3/`), `claude/project-thread-m4it53` (ניסוי הסריקה מ-1.1.27, ה-workflows בו לקריאה בלבד). אפשר למחוק אותם; מהסביבה של הסוכן המחיקה נדחתה (403), אז רק משה יכול, בדף Branches.
 
 **הבדיקה שהוצעה (עסקאות המרצה):** אין לזה סקריפט מוכן. `one()` ב-`tools/test_study.py` מראה איך: חותכים את הנרות של המניה ושל SPY ביום הכניסה (520 נרות אחורה) ומריצים `stock_scan.gagula1` ואז `evaluate`. צריך סקריפט קטן שמקבל רשימה של סימול + תאריך, ולהריץ אותו ב-GitHub. הרשימה בספר 1 (Word) בתיקייה במחשב של משה, `C:\Users\ACER\Documents\קריפטו\הכשרת אלכימאים`, לקריאה בלבד. **אסור להעתיק טקסט מהספר למאגר הציבורי.** בחלק מהשורות אין תאריך מדויק, ואז מזהים את היום לפי מחיר הכניסה או מדלגים ומדווחים.
 
