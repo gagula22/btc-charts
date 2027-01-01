@@ -1,6 +1,6 @@
 {
  "fng": "fear",
- "BTC-bias-h4": 0,
+ "BTC-bias-h4": -1,
  "BTC-bias-d1": 0,
  "BTC-inv-d1": "ok",
  "BTC-bias-w1": 0,
@@ -27,6 +27,6 @@
  "S6-cvd": "n",
  "BTC-inv-w1": "ok",
  "BTC-squeeze": "n",
- "weekly-page": "2026-12-28",
+ "weekly-page": "2027-01-01",
  "S4-optexp-2026-12-25": "wait"
 }
