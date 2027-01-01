@@ -3976,7 +3976,7 @@
       if (!en.isIntersecting) return;
       state.thumbIO.unobserve(en.target);
       const spec = state.specById[en.target.dataset.id];
-      if (spec) setTimeout(() => buildSpec(spec, en.target, true), 0);
+      if (spec) window.needPlotly().then(() => setTimeout(() => { if (en.target.isConnected) buildSpec(spec, en.target, true); }, 0));
     }), { rootMargin: '300px 0px' });
   }
   function showHome() {
@@ -4011,13 +4011,20 @@
     const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data], { type: mime })); a.download = name;
     document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
-  function showChart(id) {
+  function showChart(id, libTried) {
     const spec = state.specById[id]; if (!spec) { showHome(); return; }
     loadHealth();
     purgeView();
     document.getElementById('cards').hidden = true; document.getElementById('mkt').hidden = true;
     const tx = TX[id] || {};
     const wrap = document.getElementById('sections'); wrap.replaceChildren();
+    if (!window.Plotly && !libTried) { // the chart library is still on its way (assets/boot.js): draw the page once it is here
+      wrap.append(el('p', 'sec-desc', I.lang === 'he' ? 'הגרף נטען…' : 'Loading the chart…'));
+      const my = state.libWait = {};
+      window.needPlotly().then(() => { if (state.libWait === my && location.hash === '#c-' + id) showChart(id, true); });
+      return;
+    }
+    state.libWait = null;
     const page = el('section', 'cp'); page.id = 'c-' + id;
     const top = el('div', 'cp-top');
     const h = el('h1', null, titleOf(id));
@@ -4068,6 +4075,7 @@
     state.__liveInfo = null;
     const built = buildSpec(spec, box, false);
     if (!built) box.replaceChildren(el('div', 'empty', t('noData')));
+    else if (built.chart && !window.Plotly) box.replaceChildren(el('div', 'empty', I.lang === 'he' ? 'ספריית הגרפים לא נטענה. בדקו את החיבור לאינטרנט ורעננו את הדף.' : 'The chart library did not load. Check your connection and reload the page.'));
     // live "what it says now" box (assets/live.js) for charts that do not draw their own
     const liveEl = el('div', 'cp-live'); page.insertBefore(liveEl, frame);
     const liveInfo = state.__liveInfo;
@@ -4095,15 +4103,24 @@
           b.addEventListener('click', () => { if (b.classList.contains('on')) return; try { localStorage.setItem('btc-charts-style', k); } catch (_) { /* ignore */ } paintStyle(); route(); }); sseg.append(b); });
         bar.insertBefore(sseg, actions);
       }
-      cam.addEventListener('click', () => window.Plotly.downloadImage(box, { format: 'png', width: 1600, height: 900, filename: 'btc-charts-' + id }));
+      cam.addEventListener('click', () => window.Plotly && window.Plotly.downloadImage(box, { format: 'png', width: 1600, height: 900, filename: 'btc-charts-' + id }));
       dl.append(el('span', 'cp-hint', t('zoomHint')));
+      const xmsg = el('span', 'cp-hint'); xmsg.setAttribute('role', 'status'); xmsg.hidden = true; dl.append(xmsg);
       [['CSV', 'csv'], ['XLSX', 'xlsx'], ['JSON', 'json']].forEach(([lbl, kind]) => {
         const b = el('button', 'cp-dl-btn'); b.type = 'button'; b.innerHTML = ICON.dl; b.append(document.createTextNode(' ' + lbl));
         b.addEventListener('click', () => {
           const { head, rows } = ch.exportRows();
           if (kind === 'csv') download(id + '.csv', 'text/csv;charset=utf-8', '﻿' + [head].concat(rows).map((r) => r.map((v) => (/[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v)).join(',')).join('\n'));
           else if (kind === 'json') download(id + '.json', 'application/json', JSON.stringify(rows.map((r) => Object.fromEntries(head.map((k, i) => [k, r[i]])))));
-          else if (window.XLSX) { const ws = window.XLSX.utils.aoa_to_sheet([head].concat(rows)); const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'data'); window.XLSX.writeFile(wb, id + '.xlsx'); }
+          else {
+            b.disabled = true; xmsg.hidden = false; xmsg.textContent = window.XLSX ? '' : I.lang === 'he' ? 'מכין קובץ אקסל…' : 'Preparing the Excel file…';
+            window.needXLSX().then((ok) => {
+              if (!ok) throw new Error('xlsx library not loaded');
+              const ws = window.XLSX.utils.aoa_to_sheet([head].concat(rows)); const wb = window.XLSX.utils.book_new(); window.XLSX.utils.book_append_sheet(wb, ws, 'data'); window.XLSX.writeFile(wb, id + '.xlsx');
+              xmsg.hidden = true;
+            }).catch((e) => { console.warn(e); xmsg.textContent = I.lang === 'he' ? 'קובץ האקסל לא נוצר. בדקו את החיבור לאינטרנט ולחצו שוב, או הורידו CSV.' : 'The Excel file was not created. Check your connection and click again, or download the CSV.'; })
+              .finally(() => { b.disabled = false; });
+          }
         });
         dl.append(b);
       });
@@ -4170,6 +4187,7 @@
     const spec = state.specById[id]; if (!spec || window.innerWidth <= 900) return;
     const p = previewEl(), tx = TX[id] || {};
     PREV.cur = id;
+    if (!window.Plotly) { window.needPlotly().then((ok) => { if (ok && PREV.cur === id) showPreview(a, id); }); return; }
     p.querySelector('.nav-prev-cat').textContent = pick(I.CATS[spec.cat])[0];
     p.querySelector('.nav-prev-t').textContent = pick(tx.t) || id;
     p.querySelector('.nav-prev-d').textContent = pick(tx.d) || '';
