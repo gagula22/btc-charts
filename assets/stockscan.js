@@ -83,6 +83,36 @@
       '<p class="ss-p ss-q"><b>' + W('איכות: ', 'Quality: ') + ISO(q.length + '/' + Object.keys(Q).length) + '</b>' + (q.length ? ' · ' + q.map((k) => Q[k][he() ? 0 : 1]).join(' · ') : '') + '</p></div></div></article>';
   }
 
+  // Why there is no report of this morning, or why it is partial (asked by Moshe 2027-01-01). d.state = data/scanstate.json: how the last scan ended.
+  const WHY = {
+    silent: ['אתר Yahoo, שממנו מגיעים הנתונים, לא ענה לבקשות שלנו', 'Yahoo, the source of the data, did not answer'],
+    blocked: ['אתר Yahoo, שממנו מגיעים הנתונים, חסם אותנו לזמן מה בגלל יותר מדי בקשות', 'Yahoo, the source of the data, blocked us for a while (too many requests)'],
+    late: ['אתר Yahoo עוד לא פרסם את נתוני הסגירה האחרונה', 'Yahoo has not published the last closing data yet'],
+    few: ['אתר Yahoo שלח רק חלק מהנתונים', 'Yahoo sent only a part of the data'],
+    error: ['הסריקה נעצרה בגלל תקלה', 'the scan stopped because of a fault'],
+    norun: ['הסריקה עוד לא רצה', 'the scan has not run yet'],
+  };
+  const ilDay = (ts) => new Date(ts).toLocaleDateString('en-CA', { timeZone: 'Asia/Jerusalem' }); // 2027-01-01
+  // the last morning that should have a report: Tuesday to Saturday, from 07:00 Israel time, or earlier when today's scan already failed
+  function lastScanDay(now, failedToday) {
+    const hour = Number(new Date(now).toLocaleTimeString('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit' }).slice(0, 2));
+    const noon = new Date(ilDay(now) + 'T12:00:00Z');
+    if (hour < 7 && !failedToday) noon.setUTCDate(noon.getUTCDate() - 1);
+    while (noon.getUTCDay() < 2) noon.setUTCDate(noon.getUTCDate() - 1);
+    return noon.toISOString().slice(0, 10);
+  }
+  function notice(d, now) {
+    const s = d.state || {}, failed = s.ok === false, morning = lastScanDay(now, failed && ilDay(s.ts) === ilDay(now));
+    const why = (k) => W('כי ', 'because ') + (WHY[k] || WHY.error)[he() ? 0 : 1];
+    if (ilDay(d.ts) < morning) {
+      const k = failed && ilDay(s.ts) >= morning ? s.why : 'norun';
+      return W('זה דוח קודם, לפי הסגירה של ', 'This is an earlier report, closing data of ') + day(d.date) + W('. אין דוח חדש, ', '. There is no new report, ') + why(k) + '.';
+    }
+    if (d.partial) return W('הדוח הזה חלקי: ', 'This report is partial: ') + ISO(d.partial.none) + W(' מתוך ', ' of ') + ISO(d.partial.of) + W(' מניות לא נבדקו, ', ' stocks were not checked, ') + why(d.partial.why) + W('. הסריקה הבאה תנסה להשלים אותו.', '. The next scan will try to complete it.');
+    return '';
+  }
+  const warn = (d) => { const x = notice(d, Date.now()); return x ? '<span class="ss-warn">⚠️ ' + x + '</span>' : ''; };
+
   function report(d) {
     const n = d.pass.length, m = d.market;
     let h = '<h3>' + (n ? W('עומדות בכל המבחנים: ', 'Pass every test: ') + ISO(n) : W('אין היום מניה שעומדת בכל המבחנים', 'No stock passes every test today')) + '</h3>';
@@ -95,7 +125,10 @@
       if (more.length) h += '<details class="ss-more"><summary>' + W('הצג עוד ', 'Show ') + ISO(more.length) + W(' מניות למעקב: ', ' more: ') + ISO(esc(more.map((r) => r.sym).join(', '))) + '</summary>' + more.map(card).join('') + '</details>';
     }
     if ((d.deals || []).length) h += '<p class="ss-p ss-mut">' + W('הוצאו מהרשימה, כי הן מתנהגות כמו מניות בהליך רכישה (קפיצה חדה ואחריה נרות זעירים): ', 'Left out, they trade like takeover targets (a jump, then tiny candles): ') + ISO(esc(d.deals.join(', '))) + '</p>';
-    if (d.missing.length) h += '<p class="ss-p ss-mut">' + W('לא נבדקו (היסטוריה קצרה או נתונים חסרים): ', 'Not checked (short history or no data): ') + ISO(esc(d.missing.join(', '))) + '</p>';
+    if (d.missing.length) {
+      const name = W('לא נבדקו (היסטוריה קצרה או נתונים חסרים): ', 'Not checked (short history or no data): '), list = ISO(esc(d.missing.join(', ')));
+      h += d.missing.length > 30 ? '<details class="ss-how"><summary>' + name + ISO(d.missing.length) + W(' מניות', ' stocks') + '</summary><p class="ss-p ss-mut">' + list + '</p></details>' : '<p class="ss-p ss-mut">' + name + list + '</p>';
+    }
     h += '<details class="ss-how"><summary>📖 ' + W('איך קוראים', 'How to read') + '</summary><p class="ss-p">' +
       W('הסינון: שווי מעל 300 מיליון דולר, עלייה של יותר מ-30% בשנה, מחיר מעל 3 דולר ומעל ממוצעי 50 ו-200, נפח ממוצע מעל 100 אלף. אחר כך כל מניה נבדקת מול כללי הספר. "למעקב" = הייתה סעודה אחרונה והקונים חזרו לגבוה, אבל חסרים לה מבחן אחד או שניים. נקודות האיכות רק מדרגות ולא פוסלות. המבחנים הם קירוב אוטומטי, ולכן תמיד מסתכלים בגרף לפני החלטה, ובודקים בעין אם זה הדשדוש הראשון או השני במגמה.',
         'Screen: cap over $300M, up more than 30% in a year, price over $3 and above SMA50/200, average volume over 100K. Each stock is then checked against the course rules. "Watch" = shakeout and buyers are there, one or two tests still fail. Quality points only rank. The tests are an automatic approximation: always look at the chart.') + '</p></details>';
@@ -119,7 +152,8 @@
   let open = false, html = null, loading = null;
   // one download for both the status line of the strip and the panel; a failed one is tried again on the next click
   function load() {
-    loading = loading || fetch('data/stockscan.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); }).catch((e) => { loading = null; throw e; });
+    const get = (name) => fetch('data/' + name + '.json?t=' + Math.floor(Date.now() / 6e4), { cache: 'no-store' }).then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); });
+    loading = loading || Promise.all([get('stockscan'), get('scanstate').catch(() => null)]).then(([d, state]) => ({ ...d, state })).catch((e) => { loading = null; throw e; });
     return loading;
   }
   const updated = (d) => W('עודכן ', 'updated ') + (window.MorningStamp ? window.MorningStamp(d.ts) : ISO(new Date(d.ts).toLocaleString('he-IL'))) + W(' · לפי הסגירה של ', ' · closing data of ') + day(d.date);
@@ -128,7 +162,7 @@
     if (!el) return;
     try {
       const d = await load();
-      el.innerHTML = '<b>' + W('מניות אחרי סינון: ', 'Stocks after screening: ') + '</b>' + updated(d) + ' · ' + (d.pass.length ? ISO(d.pass.length) + W(' עומדות בכל המבחנים', ' pass every test') : W('אין מניה שעומדת בכל המבחנים', 'none passes every test')) + ' · ' + ISO(d.watch.length) + W(' למעקב', ' to watch');
+      el.innerHTML = warn(d) + '<b>' + W('מניות אחרי סינון: ', 'Stocks after screening: ') + '</b>' + updated(d) + ' · ' + (d.pass.length ? ISO(d.pass.length) + W(' עומדות בכל המבחנים', ' pass every test') : W('אין מניה שעומדת בכל המבחנים', 'none passes every test')) + ' · ' + ISO(d.watch.length) + W(' למעקב', ' to watch');
     } catch (_) { el.textContent = ''; }
   }
   // always on top of the opened panel, also when the report did not load (asked by Moshe 2026-12-22)

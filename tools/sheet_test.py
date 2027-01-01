@@ -48,6 +48,12 @@ assert "21.12.26" in txt and "אין היום מניה" in txt and "אורך ה�
 rep["pass"] = [row]
 txt = "\n".join(stock_mail.section(rep, dt.datetime.fromtimestamp(200_000, dt.timezone.utc)))
 assert "| 10.00 | 9.00 | 13.00 | 10.50 |" in txt and "אין דוח חדש" in txt
+il = lambda d, h, m=0: dt.datetime(2026, 12, d, h, m, tzinfo=dt.timezone(dt.timedelta(hours=2)))  # noqa: E731
+was = {"ts": il(29, 5, 10).timestamp() * 1000, "date": "2026-12-28", "pass": [], "watch": []}
+assert not stock_mail.old(was, il(29, 6, 20)) and stock_mail.old(was, il(30, 6, 20))      # yesterday's report is said to be yesterday's
+assert not stock_mail.old({"ts": il(26, 5, 10).timestamp() * 1000}, il(27, 6, 20))         # Sunday: Saturday's report is the newest there can be
+txt = "\n".join(stock_mail.section({**was, "partial": {"none": 300, "of": 985, "why": "blocked"}}, il(29, 7, 5)))
+assert "הדוח הזה חלקי" in txt and "300" in txt and "אין דוח חדש" not in txt
 assert set(stock_mail.MISS) == set(stock_scan.TESTS)
 assert "מניות אחרי סינון" in morning_mail.message({"fresh": False}, "u", False)[1]  # sent also when the sheet has no update
 print("OK — sheet")

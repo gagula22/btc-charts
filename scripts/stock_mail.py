@@ -6,6 +6,7 @@ terms do not allow automated chart pictures, so each symbol links to its live ch
 import datetime as dt
 import json
 import os
+from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DOC = os.path.join(ROOT, "data", "stockscan.json")
@@ -37,10 +38,20 @@ def base(r):
     return f"{link(r)} | {SECTOR.get(r.get('sector'), 'לא ידוע')} | {VERSUS.get((r.get('rs') or {}).get('say'), '')}"
 
 
+def old(doc, now):
+    """No report of this morning? On scan days (Tuesday to Saturday) yesterday's report is only 25 hours old, so its age alone does not show it."""
+    il = now.astimezone(ZoneInfo("Asia/Jerusalem"))
+    four = il.replace(hour=4, minute=0, second=0, microsecond=0).timestamp()
+    return now.timestamp() - doc["ts"] / 1000 > 30 * 3600 or (il.weekday() in (1, 2, 3, 4, 5) and il.timestamp() >= four > doc["ts"] / 1000)
+
+
 def section(doc, now):
     out = ["", "---", "", '<div dir="rtl">', "", f"## 🔎 מניות אחרי סינון · סגירה של {day(doc['date'])}", ""]
-    if now.timestamp() - doc["ts"] / 1000 > 30 * 3600:
+    part = doc.get("partial")
+    if old(doc, now):
         out += ["אין דוח חדש הבוקר. זה הדוח האחרון.", ""]
+    elif part:
+        out += [f'הדוח הזה חלקי: <bdi dir="ltr">{part["none"]}</bdi> מתוך <bdi dir="ltr">{part["of"]}</bdi> מניות לא נבדקו.', ""]
     good, watch = doc["pass"], doc["watch"]
     if good:
         out += [f"### ✅ עומדות בכל המבחנים: {len(good)}", "", "| מניה | סקטור | מול SPY | כניסה | סטופ | יעד פי 3 | מוותרים אם נפתחה מעל |", "|---|---|---|---|---|---|---|"]

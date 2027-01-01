@@ -25,6 +25,10 @@ K = "stock-market.yml"
 assert k.missing(at(22, 8), fresh, "2026-12-22", "2026-12-21", "2026-12-18") == [K]
 assert k.missing(at(22, 8), fresh, "2026-12-22", "2026-12-21", "2026-12-21") == []
 assert k.missing(at(22, 5, 5), night, "2026-12-21", "2026-12-18", "2026-12-17") == [S]   # the scan first
+part = lambda h, m=0, day=22, mailed="2026-12-21", market="2026-12-18": k.missing(at(day, h, m), fresh, mailed, "2026-12-21", market, True)  # noqa: E731
+assert part(5, 30) == [S] and part(6, 20) == [S]                              # a partial report: scan again, the mail and the market part wait
+assert part(7, 5) == [S, M, K] and part(13) == [M, K]                         # but not for ever
+assert part(6, 20, 20) == [M] and part(8, 0, 22, "2026-12-22", "2026-12-21") == [S]
 with tempfile.TemporaryDirectory() as t:
     got = [k.may_try(S, at(22, h, m), t) for h, m in ((5, 0), (5, 15), (5, 30), (6, 0), (6, 30), (7, 0), (7, 30))]
 assert got == [True, False, True, True, True, True, False], got
