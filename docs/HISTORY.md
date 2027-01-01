@@ -225,3 +225,6 @@ Moshe asked for a paper-trading bot (100$ start, 2% risk per trade) built autono
 
 ## 2026-12-28 — paper bot: the breakout account (4H, 55 coins)
 New `scripts/paper_sos.py`, `assets/papersos.js`, `assets/papersos.css`, `docs/BOT-SOS.md`; first tab of `paper.html`. `paper_chart.py` accepts other coins, cheap prices and other target names (BTC charts byte-identical, 200/200). The three older accounts are unchanged. Not changed: the home-page card and the e-mails (they still list the three older accounts).
+
+## 2027-01-01 — weekly e-mail fixed (it failed on 21.12 and 28.12)
+The Monday weekly e-mail failed with HTTP 422: its body (≈95 alerts in full, ≈120k characters) was over GitHub's 65,536-character limit for an issue body. `alerts_run.py`: `fit_alerts()` keeps both e-mails under 60,000 characters (regular alerts become one short line each, then critical ones, then only the newest with a link to the full page on the site; the site pages keep everything); the weekly is remembered on its own (`meta.weekly_mailed`), so the hourly backup runs retry it on Monday; `--force-weekly` now works alone; a failed send prints GitHub's own reason. Approved by Moshe 01.01 20:45; test weekly sent the same evening.

@@ -20,6 +20,7 @@ import re
 import socketserver
 import sys
 import threading
+import urllib.error
 import urllib.request
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -148,6 +149,54 @@ def fmt_alert(q):
     if url:
         out += f"  \n  [{q.get('where') or 'באתר'} ›]({url})"
     return out
+
+
+MAX_BODY = 60000  # GitHub refuses an issue body over 65,536 characters (HTTP 422); keep a safety margin
+
+
+def fit_alerts(head, crit, rest, tail, page_url):
+    """The e-mail body (lines) with the alert list shortened until it fits MAX_BODY (Moshe 2026-01-01: the weekly
+    e-mail failed with HTTP 422 on 21.12 and 28.12 because 80-95 alerts in full were about 120,000 characters).
+    Step 1 everything in full; step 2 regular alerts as one short line each; step 3 critical alerts short too;
+    step 4 keep the newest short lines that fit and say how many more are on the site page. The site page keeps all."""
+    def short(q):
+        star = "⭐ " if TIER.get(q.get("item"), 2) == 1 else ""
+        tag = HZ.get(q.get("item"), "")
+        return f"- {star}**{q.get('title', '')}** ({tag + ' · ' if tag else ''}{il(q['t'])})"
+
+    def build(cf, rf, keep=None):
+        c, r = list(reversed(crit)), list(reversed(rest))  # newest first
+        out, left = [], 0
+        if keep is not None:
+            left = max(0, len(c) + len(r) - keep)
+            c, r = c[:keep], r[:max(0, keep - len(c))]
+        if c:
+            out += ["### ⭐ קריטיות", *(cf(q) for q in c)]
+        if r:
+            out += ["### רגילות ומידע", *(rf(q) for q in r)]
+        if left:
+            out.append(f"_ועוד {left} התראות ישנות יותר. הרשימה המלאה, עם כל ההסברים, בדף באתר: [לפתיחה ›]({page_url})_")
+        return head + out + tail
+
+    def size(lines):
+        return len("\n".join(lines)) + 40  # + the @mention line added by send()
+
+    note = f"_הרשימה קוצרה כדי שהמייל ייכנס למגבלת האורך של GitHub. כל ההסברים המלאים בדף באתר: [לפתיחה ›]({page_url})_"
+    body = build(fmt_alert, fmt_alert)
+    if size(body) <= MAX_BODY:
+        return body
+    head = head + [note]
+    for cf, rf in ((fmt_alert, short), (short, short)):
+        body = build(cf, rf)
+        if size(body) <= MAX_BODY:
+            return body
+    n = len(crit) + len(rest)
+    while n > 0:
+        n = max(0, n - max(1, n // 10))
+        body = build(short, short, keep=n)
+        if size(body) <= MAX_BODY:
+            return body
+    return build(short, short, keep=0)
 
 
 def summary_md(summ):
@@ -362,17 +411,12 @@ def main(argv):
     print(f"{len(fired)} alerts this run ({'baseline' if first_run else 'logged'}), {len(log)} in the 8-day log")
 
     today = now.strftime("%Y-%m-%d")
-    want_mail = "--force-email" in argv or (now.hour >= 7 and meta.get("mailed") != today)
-    weekly = "--force-weekly" in argv or (now.weekday() == 0 and want_mail)  # Monday 07:00
+    daily = "--force-email" in argv or (now.hour >= 7 and meta.get("mailed") != today)
+    # Monday 07:00. Remembered on its own (weekly_mailed), so an hourly backup run tries again if the send failed (2026-01-01)
+    weekly = "--force-weekly" in argv or (now.weekday() == 0 and now.hour >= 7 and meta.get("weekly_mailed") != today)
+    want_mail = daily or weekly
     if want_mail:
-        since = meta.get("mailed_ts", (now - dt.timedelta(days=1)).timestamp() * 1000)
-        day = [q for q in log if q["t"] > since]
-        crit = [q for q in day if TIER.get(q.get("item"), 2) == 1]
-        rest = [q for q in day if TIER.get(q.get("item"), 2) != 1]
-        # the same content as a readable HTML page on the site (Moshe: show it in HTML, not on GitHub)
         os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)
-        page = f"alerts/{today}.html"
-        clog = jload(CLOG, [])  # the analyst engine logs each daily conclusion and scores it later (scripts/analyst.py)
         mk = {}
         try:  # 1-hour chart + footprints of the last closed 1H / 4H / 1D candles (scripts/market_py.py, Binance 1s candles)
             import market_py
@@ -387,37 +431,11 @@ def main(argv):
             mk["odds"] = market_py.polymarket_py()
         except Exception as e:  # noqa: BLE001
             print(f"deribit: {e}", file=sys.stderr)
-        dl, tr = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)
-        jsave(CLOG, clog)
-        if isinstance(tr, dict) and "layers" in tr:  # the engine's track record (scripts/track_record.py, 2026-12-15)
-            try:
-                import track_record
-                track_record.save(tr)
-                os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)
-                with open(os.path.join(ROOT, "alerts", "accuracy.html"), "w", encoding="utf-8") as f:
-                    f.write(track_record.page(tr, now))
-            except Exception as e:  # noqa: BLE001
-                print(f"track record: {e}", file=sys.stderr)
-        with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
-            f.write(weekly_page(list(reversed(day)), summ, now, kind="daily", concl=dl))
-        alerts_index()
         try:
             import paper_bot
             pbl = paper_bot.mail_lines()
         except Exception:  # noqa: BLE001
             pbl = []
-        nhl = newhighs_md(now.timestamp())   # new highs on the top-100 coins, last 24 h (2026-12-16)
-        body = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, *pbl, *nhl, "", "## 🔔 ההתראות מאז המייל הקודם"]
-        if not day:
-            body.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
-        if crit:
-            body += ["### ⭐ קריטיות", *(fmt_alert(q) for q in reversed(crit))]
-        if rest:
-            body += ["### רגילות ומידע", *(fmt_alert(q) for q in reversed(rest))]
-        body += ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
-                 "", f"[תמונת המצב המלאה ›]({SITE}snapshot.html#cowen) · [הגדרות ההתראות באתר ›]({SITE}index.html)"]
-        body.append("\n_נשלח אוטומטית כל בוקר ב-07:00. לא ייעוץ השקעות._")
-        title = "סיכום אחרון של קריפטו מאתר שלי"
         owner = os.environ.get("GITHUB_REPOSITORY_OWNER") or "gagula22"
 
         def send(title, body):
@@ -426,37 +444,69 @@ def main(argv):
                 return None
             # an @mention makes GitHub e-mail the FULL text to the owner (an assignment e-mail only says "Assigned #N");
             # the issue is left open: closing it would send a second, empty "Closed" e-mail
-            return gh("POST", "/issues", {"title": title, "body": "\n".join(body) + f"\n\n<sub>@{owner}</sub>"})
-        try:
-            if send(title, body):
-                meta["mailed"], meta["mailed_ts"] = today, now.timestamp() * 1000
-                print("e-mail sent:", title)
-        except Exception as e:  # noqa: BLE001
-            print(f"e-mail failed: {e}", file=sys.stderr)
+            try:
+                return gh("POST", "/issues", {"title": title, "body": "\n".join(body) + f"\n\n<sub>@{owner}</sub>"})
+            except urllib.error.HTTPError as e:  # print GitHub's own reason (a bare "422" hid the cause for two weeks)
+                raise RuntimeError(f"HTTP {e.code}: {e.read()[:500].decode('utf-8', 'replace')}") from e
+
+        if daily:
+            since = meta.get("mailed_ts", (now - dt.timedelta(days=1)).timestamp() * 1000)
+            day = [q for q in log if q["t"] > since]
+            crit = [q for q in day if TIER.get(q.get("item"), 2) == 1]
+            rest = [q for q in day if TIER.get(q.get("item"), 2) != 1]
+            # the same content as a readable HTML page on the site (Moshe: show it in HTML, not on GitHub)
+            page = f"alerts/{today}.html"
+            clog = jload(CLOG, [])  # the analyst engine logs each daily conclusion and scores it later (scripts/analyst.py)
+            dl, tr = analyst.conclusion("daily", list(day), summ, TIER, clog, now.timestamp() * 1000, mk)
+            jsave(CLOG, clog)
+            if isinstance(tr, dict) and "layers" in tr:  # the engine's track record (scripts/track_record.py, 2026-12-15)
+                try:
+                    import track_record
+                    track_record.save(tr)
+                    with open(os.path.join(ROOT, "alerts", "accuracy.html"), "w", encoding="utf-8") as f:
+                        f.write(track_record.page(tr, now))
+                except Exception as e:  # noqa: BLE001
+                    print(f"track record: {e}", file=sys.stderr)
+            with open(os.path.join(ROOT, page), "w", encoding="utf-8") as f:
+                f.write(weekly_page(list(reversed(day)), summ, now, kind="daily", concl=dl))
+            alerts_index()
+            nhl = newhighs_md(now.timestamp())   # new highs on the top-100 coins, last 24 h (2026-12-16)
+            head = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}{page})", "", *dl, *pbl, *nhl, "", "## 🔔 ההתראות מאז המייל הקודם"]
+            if not day:
+                head.append("לא היו שינויים במצב היום: אף תנאי לא השתנה.")
+            tail = ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
+                    "", f"[תמונת המצב המלאה ›]({SITE}snapshot.html#cowen) · [הגדרות ההתראות באתר ›]({SITE}index.html)",
+                    "\n_נשלח אוטומטית כל בוקר ב-07:00. לא ייעוץ השקעות._"]
+            body = fit_alerts(head, crit, rest, tail, SITE + page)
+            title = "סיכום אחרון של קריפטו מאתר שלי"
+            try:
+                if send(title, body):
+                    meta["mailed"], meta["mailed_ts"] = today, now.timestamp() * 1000
+                    print("e-mail sent:", title)
+            except Exception as e:  # noqa: BLE001
+                print(f"e-mail failed: {e}", file=sys.stderr)
         if weekly:  # Monday: a separate weekly e-mail
             wk = [q for q in log if q["t"] >= (now - dt.timedelta(days=7)).timestamp() * 1000]
             wl, _ = analyst.conclusion("weekly", wk, summ, TIER, jload(CLOG, []), now.timestamp() * 1000, mk)
             wpage = weekly_page(list(reversed(wk)), summ, now, concl=wl)
             with open(os.path.join(ROOT, "weekly.html"), "w", encoding="utf-8") as f:
                 f.write(wpage)
-            os.makedirs(os.path.join(ROOT, "alerts"), exist_ok=True)  # archived copy, listed in alerts/index.html
+            # archived copy, listed in alerts/index.html
             with open(os.path.join(ROOT, "alerts", f"weekly-{today}.html"), "w", encoding="utf-8") as f:
                 f.write(wpage.replace('href="index.html"', 'href="../index.html"').replace('href="snapshot.html', 'href="../snapshot.html').replace('href="videos/', 'href="../videos/'))
             jsave(os.path.join(ADIR, "weekly.json"), {"date": today, "count": len(wk)})
             wc = [q for q in wk if TIER.get(q.get("item"), 2) == 1]
             wr = [q for q in wk if TIER.get(q.get("item"), 2) != 1]
-            wb = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *wl, *pbl, f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
+            whead = [f"### 📄 [לקריאה בדף מעוצב באתר (HTML) ›]({SITE}weekly.html)", "", *wl, *pbl, f"## 📅 ההתראות של 7 הימים האחרונים ({len(wk)})"]
             if not wk:
-                wb.append("לא היו התראות השבוע.")
-            if wc:
-                wb += ["### ⭐ קריטיות", *(fmt_alert(q) for q in reversed(wc))]
-            if wr:
-                wb += ["### רגילות ומידע", *(fmt_alert(q) for q in reversed(wr))]
-            wb += ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
-                   "", f"[ארכיון ההתראות היומיות ›]({SITE}alerts/) · [תמונת המצב המלאה ›]({SITE}snapshot.html#cowen)",
-                   "\n_נשלח אוטומטית כל יום שני ב-07:00. לא ייעוץ השקעות._"]
+                whead.append("לא היו התראות השבוע.")
+            wtail = ["", "## איפה אנחנו עכשיו (המדדים של בנג'מין כהן)", summary_md(summ),
+                     "", f"[ארכיון ההתראות היומיות ›]({SITE}alerts/) · [תמונת המצב המלאה ›]({SITE}snapshot.html#cowen)",
+                     "\n_נשלח אוטומטית כל יום שני ב-07:00. לא ייעוץ השקעות._"]
+            wb = fit_alerts(whead, wc, wr, wtail, f"{SITE}alerts/weekly-{today}.html")
             try:
                 if send("סיכום קריפטו שבועי מאתר שלי", wb):
+                    meta["weekly_mailed"] = today
                     print("weekly e-mail sent")
             except Exception as e:  # noqa: BLE001
                 print(f"weekly e-mail failed: {e}", file=sys.stderr)
