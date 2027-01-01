@@ -104,15 +104,11 @@ def over(b, a, z):
 
 
 def industries():
-    """symbol -> industry, one Yahoo screen for each of its ~145 industries."""
+    """symbol -> industry, one Yahoo screen for each of its ~145 industries; what fails comes from the day before."""
     from yfinance import const
-    out = {}
-    for name in sorted({i for v in const.EQUITY_SCREENER_EQ_MAP["industry"].values() for i in v}):
-        try:
-            out.update({s: name for s in scan.ask(("eq", "industry", name), ("gt", "intradaymarketcap", 300_000_000), ("gt", "avgdailyvol3m", 100_000), ("gt", "intradayprice", 3))})
-        except (Exception, SystemExit) as e:  # noqa: BLE001
-            print("industry failed:", name, str(e)[:100])
-    return out
+    names = sorted({i for v in const.EQUITY_SCREENER_EQ_MAP["industry"].values() for i in v})
+    return scan.by_group(names, lambda n: scan.ask(("eq", "industry", n), ("gt", "intradaymarketcap", 300_000_000), ("gt", "avgdailyvol3m", 100_000), ("gt", "intradayprice", 3)),
+                         scan.before(3, "ind"), give_up=3)
 
 
 def streak(c, pre, n, cap=500):
@@ -218,8 +214,8 @@ def cards(doc, bars, quotes, where, name, tv, big, today):
 
 def main():
     old = json.load(open(OUT, encoding="utf-8")) if os.path.exists(OUT) else {}
-    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run" and time.time() * 1000 - old.get("ts", 0) < 5 * 3600 * 1000:
-        print("written less than 5 hours ago")
+    if os.environ.get("GITHUB_EVENT_NAME") == "workflow_run" and scan.this_morning(old.get("ts", 0)) and old.get("date", "") >= scan.read(scan.OUT).get("date", ""):
+        print("already written this morning")
         return
     base = scan.candles(IDX)
     if len(base) < len(IDX):

@@ -9,11 +9,17 @@
    up 30%+ in a year (the screen itself); weekly / monthly at the start of an up move.  never: far from the range, wide LPS, report within a week.
    Quality points only rank the stocks: they never add or remove one.
 Output: data/stockscan.json — results and reasons only, never the raw candles. The charts on the page are TradingView's own widget.
+data/scanstate.json — how the last run ended: {ts, ok, why}. The page uses it to say why there is no new report.
+When Yahoo fails (approved by Moshe 2027-01-01): every request is tried up to 3 more times with growing waits; stocks without candles are asked for
+again, only them. Over 5% of the stocks still without candles = the report is saved as "partial" and the next scan replaces it; over half = no
+report. Sectors that Yahoo does not send come from the day before (data/stockcards.json).
 The tests are a mechanical approximation of the book; the eye decides. Not investment advice.
 """
 import datetime as dt
 import json
+import logging
 import os
+import re
 import statistics as st
 import sys
 import time
@@ -21,6 +27,9 @@ from zoneinfo import ZoneInfo
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "data", "stockscan.json")
+STATE = os.path.join(ROOT, "data", "scanstate.json")
+CARDS = os.path.join(ROOT, "data", "stockcards.json")
+IL = ZoneInfo("Asia/Jerusalem")
 NY = ZoneInfo("America/New_York")
 EXCH = {"NMS": "NASDAQ", "NGM": "NASDAQ", "NCM": "NASDAQ", "NYQ": "NYSE", "ASE": "AMEX", "BTS": "CBOE"}
 SECTORS = ("Basic Materials", "Communication Services", "Consumer Cyclical", "Consumer Defensive", "Energy", "Financial Services", "Healthcare",
@@ -229,6 +238,64 @@ def grade(r):
 
 
 # ---------- Yahoo ----------
+class Down(Exception):
+    """Yahoo did not give what the scan needs. why: silent / blocked / late / few / error; the page has a sentence for each."""
+    def __init__(self, why, text):
+        super().__init__(text)
+        self.why = why
+
+
+WAITS = (10, 30, 90)            # seconds before the 2nd, 3rd and 4th try of one request
+CANDLE_WAITS = (20, 60, 180)    # the same for stocks whose candles did not arrive
+patience = {"left": 480}        # all the waiting of one run together, so a bad morning still ends in time for the next try
+
+
+def reason(e):
+    if isinstance(e, Down):
+        return e.why
+    x = f"{type(e).__name__} {e}".lower()
+    if re.search(r"rate.?limit|too many requests|unauthorized|\b(401|429)\b", x):
+        return "blocked"
+    if re.search(r"time.?out|timed out|connect|curl|resolve|\b50[0-4]\b", x):
+        return "silent"
+    return "error"
+
+
+def pause(seconds):
+    if patience["left"] < seconds:
+        return False
+    patience["left"] -= seconds
+    time.sleep(seconds)
+    return True
+
+
+def new_session():
+    """Forget Yahoo's cookie and crumb: on 2026-12-25 a dead crumb failed 145 requests in a row (HTTP 401)."""
+    try:
+        from yfinance import cache
+        from yfinance.data import YfData
+        d = YfData()
+        d._cookie = d._crumb = None
+        d._session.cookies.clear()
+        cache.get_cookie_cache().store("curlCffi", None)
+    except Exception as e:  # noqa: BLE001 — private parts of yfinance: without them the next try simply uses the old cookie
+        print("new session:", repr(e)[:100])
+
+
+def retry(what, call):
+    """call(), and up to 3 more tries with growing waits -> its answer, or Down."""
+    for wait in (*WAITS, None):
+        try:
+            return call()
+        except Exception as e:  # noqa: BLE001
+            why = reason(e)
+            print(f"{what}: {why}, {str(e)[:120]}" + (f"; next try in {wait}s" if wait else ""))
+            if not wait or not pause(wait):
+                raise Down(why, f"{what}: {str(e)[:200]}") from e
+            if why == "blocked":
+                new_session()
+
+
 def ask(*conds):
     """All rows of one Yahoo screen (US listings on NASDAQ / NYSE / AMEX)."""
     import yfinance as yf
@@ -236,15 +303,17 @@ def ask(*conds):
     q = Q("and", [Q("eq", ["region", "us"]), Q("is-in", ["exchange", *EXCH]), *[Q(op, list(v)) for op, *v in conds]])
     rows, total = {}, None
     while total is None or len(rows) < total:
-        r = yf.screen(q, offset=len(rows), size=250, sortField="intradaymarketcap", sortAsc=False)
-        total = r.get("total", 0)
-        got = [x for x in r.get("quotes", []) if x["symbol"] not in rows]
+        def page():
+            r = yf.screen(q, offset=len(rows), size=250, sortField="intradaymarketcap", sortAsc=False)
+            n, got = r.get("total", 0), [x for x in r.get("quotes", []) if x["symbol"] not in rows]
+            if not got and len(rows) < 0.95 * n:
+                raise Down("few", f"the screen returned {len(rows)} of {n} stocks")
+            return n, got
+        total, got = retry("screen", page)
         if not got:
             break
         rows.update({x["symbol"]: x for x in got})
         time.sleep(1)
-    if len(rows) < 0.95 * total:
-        sys.exit(f"the screen returned {len(rows)} of {total} stocks; keeping the previous report")
     return rows
 
 
@@ -260,13 +329,40 @@ def screen():
     return out
 
 
-def sectors():
-    """symbol -> sector, one Yahoo screen per sector."""
-    out = {}
-    for s in SECTORS:
-        out.update({sym: s for sym in ask(("eq", "sector", s), ("gt", "intradayprice", 3), ("gt", "intradaymarketcap", 300_000_000),
-                                          ("gt", "avgdailyvol3m", 100_000), ("gt", "fiftytwowkpercentchange", 15))})
+def before(column, names):
+    """symbol -> sector (column 2) or industry (column 3) as data/stockcards.json had it on the last good day."""
+    try:
+        with open(CARDS, encoding="utf-8") as f:
+            d = json.load(f)
+        return {r[0].split(":")[1].replace(".", "-"): d[names][r[column]] for r in d["rows"] if r[column] is not None}
+    except (OSError, ValueError, KeyError, IndexError):
+        return {}
+
+
+def by_group(names, get, old, give_up=2):
+    """symbol -> group, one Yahoo screen per group. A group that fails takes its stocks from the day before; after give_up failures in a row
+    the rest is not even asked for. Only a label of the stock, so it must never stop a report (2026-12-29 and 30: one timeout here did)."""
+    out, lost, row = {}, [], 0
+    for n in names:
+        if row < give_up:
+            try:
+                out.update({sym: n for sym in get(n)})
+                row = 0
+                continue
+            except Down:
+                row += 1
+        lost.append(n)
+    if lost:
+        prev = {s: n for s, n in old.items() if n in lost and s not in out}
+        print(f"from the day before: {len(prev)} stocks of {len(lost)} groups:", ", ".join(lost)[:300])
+        out.update(prev)
     return out
+
+
+def sectors():
+    """symbol -> sector"""
+    return by_group(SECTORS, lambda s: ask(("eq", "sector", s), ("gt", "intradayprice", 3), ("gt", "intradaymarketcap", 300_000_000),
+                                           ("gt", "avgdailyvol3m", 100_000), ("gt", "fiftytwowkpercentchange", 15)), before(2, "sec"))
 
 
 def gagula1(x, b):
@@ -290,7 +386,7 @@ def closes(symbols):
     from yfinance.data import YfData
     out = {}
     for s in range(0, len(symbols), 100):
-        j = YfData().get_raw_json("https://query1.finance.yahoo.com/v7/finance/quote", params={"symbols": ",".join(symbols[s:s + 100])})
+        j = retry("quotes", lambda: YfData().get_raw_json("https://query1.finance.yahoo.com/v7/finance/quote", params={"symbols": ",".join(symbols[s:s + 100])}))
         for x in j["quoteResponse"]["result"]:
             t = x.get("regularMarketTime")
             if t and x.get("regularMarketPrice"):
@@ -310,23 +406,72 @@ def fill_close(f, quote):
     return f
 
 
-def candles(symbols):
+class Heard(logging.Handler):
+    """What yfinance writes to its log: yf.download() does not raise, it only logs."""
+    def __init__(self):
+        super().__init__()
+        self.text = ""
+
+    def emit(self, record):
+        self.text += record.getMessage() + "\n"
+
+
+def batch(part, now):
+    """-> ({symbol: candles}, why the others are missing). yfinance writes "possibly delisted" also after a timeout, so that is not a reason to give up."""
     import yfinance as yf
-    out, now = {}, dt.datetime.now(NY)
-    for s in range(0, len(symbols), 40):
-        part = symbols[s:s + 40]
+    out, ear, log = {}, Heard(), logging.getLogger("yfinance")
+    log.addHandler(ear)
+    try:
         df = yf.download(part, period="3y", interval="1d", auto_adjust=False, group_by="ticker", progress=False, threads=2)
         have = {sym: df[sym].dropna(subset=["Open", "High", "Low"]) for sym in part if sym in df.columns.get_level_values(0)}
-        lack = [sym for sym, f in have.items() if len(f) and f["Close"].isna().iloc[-1]]
+    except Exception as e:  # noqa: BLE001
+        return {}, reason(e)
+    finally:
+        log.removeHandler(ear)
+    lack = [sym for sym, f in have.items() if len(f) and f["Close"].isna().iloc[-1]]
+    try:
         quote = closes(lack) if lack else {}
-        for sym, f in have.items():
-            f = fill_close(f, quote.get(sym)).dropna(subset=["Close"])
-            days = [i.date().isoformat() for i in f.index]
-            if days and days[-1] == now.date().isoformat() and (now.hour, now.minute) < (16, 15):
-                f, days = f.iloc[:-1], days[:-1]  # the session is still open: an unfinished candle is not a candle
-            if days:
-                out[sym] = {"d": days,  **{a: [float(v) for v in f[c]] for a, c in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close"), ("v", "Volume"))}}
-        time.sleep(2)
+    except Down:
+        quote = {}   # these stocks stay without the last candle; scan() counts them as late
+    for sym, f in have.items():
+        f = fill_close(f, quote.get(sym)).dropna(subset=["Close"])
+        days = [i.date().isoformat() for i in f.index]
+        if days and days[-1] == now.date().isoformat() and (now.hour, now.minute) < (16, 15):
+            f, days = f.iloc[:-1], days[:-1]  # the session is still open: an unfinished candle is not a candle
+        if days:
+            out[sym] = {"d": days,  **{a: [float(v) for v in f[c]] for a, c in (("o", "Open"), ("h", "High"), ("l", "Low"), ("c", "Close"), ("v", "Volume"))}}
+    return out, reason(Exception(ear.text)) if ear.text.strip() else "few"
+
+
+trouble = {"why": None}   # why candles were missing in the last round
+
+
+def candles(symbols):
+    """Everything once, then only what is missing, up to 3 more rounds with growing waits. When half a batch fails Yahoo is blocking us: stop
+    asking, wait, and go on from there."""
+    out, now, todo = {}, dt.datetime.now(NY), list(dict.fromkeys(symbols))
+    for wait in (0, *CANDLE_WAITS):
+        if wait:
+            print(f"no candles yet for {len(todo)} stocks ({trouble['why']}); next try in {wait}s:", " ".join(todo)[:200])
+            if not pause(wait):
+                break
+            if trouble["why"] == "blocked":
+                new_session()
+        lost, rest = [], todo
+        while rest:
+            part, rest = rest[:40], rest[40:]
+            got, why = batch(part, now)
+            out.update(got)
+            miss = [s for s in part if s not in got]
+            lost += miss
+            if miss:
+                trouble["why"] = why
+            if len(miss) * 2 >= len(part):
+                break
+            time.sleep(2)
+        todo = rest + lost   # first the ones that were not asked for yet
+        if not todo:
+            break
     return out
 
 
@@ -346,33 +491,68 @@ def report_date(x):
     return dt.datetime.fromtimestamp(min(t for t in ts if t >= time.time() - 86400), NY).date().isoformat()
 
 
-def fresh():
-    """The second cron of the day is only a retry: skip it when the first one already wrote a report."""
+def read(path):
     try:
-        with open(OUT, encoding="utf-8") as f:
-            return time.time() - json.load(f)["ts"] / 1000 < 5 * 3600
-    except (OSError, ValueError, KeyError):
-        return False
+        with open(path, encoding="utf-8") as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def save(path, doc):
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(path + ".tmp", path)
+
+
+def this_morning(ts, now=None):
+    """Written after 04:00 Israel time today? The same rule as morning_kick.py. The crons of GitHub come hours late, and until 2027-01-01 each
+    of them ran everything again ("less than 5 hours ago" was already over)."""
+    now = now or dt.datetime.now(IL)
+    return ts / 1000 >= now.replace(hour=4, minute=0, second=0, microsecond=0).timestamp()
+
+
+def fresh(now=None):
+    """A full report of this morning exists: the later crons have nothing to do. A partial one is not enough."""
+    d = read(OUT)
+    return bool(d.get("ts")) and not d.get("partial") and this_morning(d["ts"], now)
 
 
 def main():
     if os.environ.get("GITHUB_EVENT_NAME") == "schedule" and fresh():
-        print("a report was written less than 5 hours ago")
+        print("this morning's full report is already here")
         return
+    try:
+        scan()
+    except Exception as e:
+        why = e.why if isinstance(e, Down) else "error"
+        save(STATE, {"ts": int(time.time() * 1000), "ok": False, "why": why})
+        if isinstance(e, Down):
+            sys.exit(f"{why}: {e}; keeping the previous report")
+        raise
+    save(STATE, {"ts": int(time.time() * 1000), "ok": True})
+
+
+def scan():
     quotes = screen()
-    bars = candles([x["symbol"] for x in quotes] + ["SPY"])
-    if len(quotes) < 50 or len(bars) < 0.95 * len(quotes):
-        sys.exit(f"candles for {len(bars)} of {len(quotes)} stocks only; keeping the previous report")
+    if len(quotes) < 50:
+        raise Down("few", f"only {len(quotes)} stocks in the screen")
+    bars = candles(["SPY"] + [x["symbol"] for x in quotes])
+    none = [x["symbol"] for x in quotes if x["symbol"] not in bars]
+    why = trouble["why"] if none else None
+    partial = len(none) > 0.05 * len(quotes)
+    if len(none) > 0.5 * len(quotes):
+        raise Down(why or "few", f"candles for {len(quotes) - len(none)} of {len(quotes)} stocks only")
+    if "SPY" not in bars:
+        raise Down(trouble["why"] or "few", "no candles for SPY")
     listed, young, near, sec, spy = [], [], [], sectors(), bars.get("SPY")
-    if not spy:
-        sys.exit("no candles for SPY; keeping the previous report")
     for x in quotes:
         ok, year = gagula1(x, bars[x["symbol"]]) if x["symbol"] in bars else (False, None)
         if ok:
             listed.append(x)
         if year is not None and 25 < year < 40:
             near.append(f"{x['symbol']}:{year:.1f}")
-        if year is None:
+        if year is None and x["symbol"] in bars:
             young.append(x["symbol"])
     print("LIST", " ".join(sorted(x["symbol"] for x in listed)))
     print("under a year of candles:", " ".join(sorted(young)))
@@ -391,11 +571,14 @@ def main():
         r, a = evaluate(b, days_to_report(by[s]) if s in by else None, spy), b["c"]
         print("EXPLAIN", s, "screen:", ok, "year", year and round(year, 1), "close", round(a[-1], 2), "sma50", round(st.mean(a[-50:]), 2), "sma200", round(st.mean(a[-200:]), 2),
               "| failed:", r and [k for k in TESTS if r["tests"][k] is False], "|", r and {k: r[k] for k in ("shakeout", "top", "bars_n", "lps_no", "range", "off_high", "pull")}, "|", r and r["rs"])
-    rows, fails, checked, missing, deals = [], {}, 0, [], []
+    rows, fails, checked, missing, deals = [], {}, 0, none[:], []
     newest = max(b["d"][-1] for b in bars.values())
     late = [x["symbol"] for x in cand if bars[x["symbol"]]["d"][-1] != newest]
     if spy["d"][-1] != newest or len(late) > 0.1 * len(cand):  # better yesterday's report, marked as such, than an empty one; morning_kick.py tries again
-        sys.exit(f"{len(late)} of {len(cand)} stocks have no candle of {newest} yet (SPY: {spy['d'][-1]}); keeping the previous report")
+        raise Down("late", f"{len(late)} of {len(cand)} stocks have no candle of {newest} yet (SPY: {spy['d'][-1]})")
+    old = read(OUT)
+    if partial and old.get("date") == newest and (not old.get("partial") or old["partial"]["none"] <= len(none)):
+        raise Down(why or "few", f"{len(none)} stocks without candles, and the report we have of {newest} is fuller")
     for x in cand:
         sym = x["symbol"]
         b = bars.get(sym)
@@ -425,9 +608,10 @@ def main():
     doc = {"ts": int(time.time() * 1000), "date": newest, "source": "Yahoo Finance", "screened": len(listed), "cand": len(cand),
            "checked": checked, "missing": missing, "deals": deals, "fails": fails, "market": market,
            "pass": [r for r in rows if r["grade"] == "pass"], "watch": watch, "watch_total": len(watch)}
-    with open(OUT, "w", encoding="utf-8") as f:
-        json.dump(doc, f, ensure_ascii=False, separators=(",", ":"))
-    print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "deals", "fails", "market", "watch_total")})
+    if partial:
+        doc["partial"] = {"none": len(none), "of": len(quotes), "why": why or "few"}
+    save(OUT, doc)
+    print({k: doc[k] for k in ("date", "screened", "cand", "checked", "missing", "deals", "fails", "market", "watch_total")}, "partial:", doc.get("partial"))
     for r in doc["pass"] + watch:
         print(r["grade"], r["sym"], r["sector"], r["score"], r["range"], r["rs"]["say"], r["shakeout"], r["top"], r["bars_n"], "missing:", [k for k in TESTS if r["tests"][k] is False], "earn", r["earn_days"], r["when"] if r["grade"] == "pass" else "")
     for r in doc["pass"]:  # a short tail in the run log, to look at each full pass by eye

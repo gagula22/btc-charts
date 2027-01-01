@@ -23,3 +23,5 @@
 .ss-rs table{width:100%;border-collapse:collapse;margin-top:4px}.ss-rs td,.ss-rs th{border:1px solid #e5e7eb;padding:3px 6px;text-align:center}.ss-rs td:first-child{text-align:start}
 .ss-q{font-size:.86rem;margin-top:8px}
 .ss-more>summary{cursor:pointer;padding:10px 14px;border:1px solid #d1d5db;border-radius:10px;background:#f9fafb;line-height:1.6}
+/* no new report, or a partial one: the sentence on top (2027-01-01) */
+.ss-warn{display:block;margin:6px 0;padding:8px 12px;border:1px solid #f59e0b;border-radius:8px;background:#fffbeb;color:#78350f;font-size:.95rem;font-weight:600;line-height:1.6}

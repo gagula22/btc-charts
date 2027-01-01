@@ -65,4 +65,124 @@ fr = pd.DataFrame({"Low": [1.0, 1.0], "High": [2.0, 2.0], "Close": [1.5, float("
 assert sc.fill_close(fr, ("2026-12-22", 1.7))["Close"].iloc[-1] == 1.7
 for q in (None, ("2026-12-21", 1.7), ("2026-12-22", 3.0)):
     assert sc.fill_close(fr, q)["Close"].isna().iloc[-1]
+
+# ---------- Yahoo fails (asked by Moshe 2027-01-01). A made-up Yahoo: 100 stocks, and a switch for what goes wrong ----------
+import logging  # noqa: E402
+import tempfile  # noqa: E402
+import types  # noqa: E402
+
+SYMS = [f"S{i:03d}" for i in range(100)]
+GOODB = build(GOOD)
+LIMIT, SLOW = "YFRateLimitError('Too Many Requests. Rate limited. Try after a while.')", "curl: (28) Operation timed out after 30401 milliseconds"
+
+
+class Yahoo:
+    """screens(n, query) / charts(n, symbols) say what goes wrong in call number n: an error text, or the symbols that do not arrive."""
+    def __init__(self, screens=lambda n, q: None, charts=lambda n, part: ()):
+        self.screens, self.charts, self.n, self.asked, self.waits = screens, charts, 0, [], []
+
+    def screen(self, q, offset=0, **_):
+        self.n += 1
+        bad = self.screens(self.n, str(q))
+        if bad:
+            raise RuntimeError(bad)
+        if "Shell" in str(q):
+            return {"total": 0, "quotes": []}
+        names = SYMS if "sector" not in str(q) or "Energy" in str(q) else []
+        return {"total": len(names), "quotes": [{"symbol": x, "quoteType": "EQUITY", "exchange": "NMS", "regularMarketPrice": 105.0, "fiftyTwoWeekHigh": 107.0,
+                                                 "fiftyTwoWeekLow": 60.0, "fiftyTwoWeekChangePercent": 40.0} for x in names][offset:]}
+
+    def download(self, part, **_):
+        self.asked.append(list(part))
+        lost = self.charts(len(self.asked), part)
+        if lost:
+            logging.getLogger("yfinance").error(f"{list(lost)}: {LIMIT}")
+        idx = pd.to_datetime(GOODB["d"])
+        full = pd.DataFrame({"Open": GOODB["o"], "High": GOODB["h"], "Low": GOODB["l"], "Close": GOODB["c"], "Volume": [1e6] * len(idx)}, index=idx)
+        return pd.concat({x: full.iloc[:0] if x in lost else full for x in part}, axis=1)
+
+
+def run(yahoo, old=None, cards=None, event=""):
+    """-> (exit text or None, stockscan.json, scanstate.json)"""
+    logging.getLogger("yfinance").propagate = False
+    logging.getLogger("yfinance").addHandler(logging.NullHandler())
+    sys.modules["yfinance"] = types.SimpleNamespace(screen=yahoo.screen, download=yahoo.download, EquityQuery=lambda op, v: f"{op} {v}")
+    os.environ["GITHUB_EVENT_NAME"] = event
+    sc.patience["left"], sc.trouble["why"] = 480, None
+    sc.time = types.SimpleNamespace(time=lambda: 1_798_800_000, sleep=lambda x: yahoo.waits.append(x) if x > 2 else None)
+    with tempfile.TemporaryDirectory() as t:
+        sc.OUT, sc.STATE, sc.CARDS = (os.path.join(t, x) for x in ("scan.json", "state.json", "cards.json"))
+        for path, d in ((sc.OUT, old), (sc.CARDS, cards)):
+            if d:
+                sc.save(path, d)
+        end = None
+        try:
+            with open(os.devnull, "w") as quiet:
+                keep, sys.stdout = sys.stdout, quiet
+                try:
+                    sc.main()
+                finally:
+                    sys.stdout = keep
+        except SystemExit as e:
+            end = str(e)
+        return end, sc.read(sc.OUT), sc.read(sc.STATE)
+
+
+last = GOODB["d"][-1]
+OLD = {"ts": 1, "date": "2020-01-01", "pass": [], "watch": []}
+# a good day
+y = Yahoo()
+end, d, state = run(y)
+assert end is None and state["ok"] and d["date"] == last and "partial" not in d and d["missing"] == [] and y.waits == [] and len(d["pass"]) + len(d["watch"]) + len(d["deals"]) + sum(d["fails"].values()) > 0, (end, state)
+assert y.asked[0][0] == "SPY"
+# one request fails once: one wait, the same report
+want = {**d, "ts": 0}
+y = Yahoo(screens=lambda n, q: SLOW if n == 1 else None)
+end, d, state = run(y)
+assert end is None and {**d, "ts": 0} == want and y.waits == [10]
+# one sector never answers (29 and 30 December): the report is complete, the sector is yesterday's
+cards = {"sec": list(sc.SECTORS), "ind": [], "rows": [["NASDAQ:" + x, "", sc.SECTORS.index("Energy"), None] for x in SYMS]}
+y = Yahoo(screens=lambda n, q: SLOW if "Energy" in q else None)
+end, d, state = run(y, cards=cards)
+assert end is None and {**d, "ts": 0} == want and y.waits == [10, 30, 90], (end, y.waits)
+assert all(r["sector"] is None for r in (lambda r: r["pass"] + r["watch"])(run(Yahoo(screens=lambda n, q: SLOW if "Energy" in q else None))[1]))   # no yesterday: unknown, not guessed
+# one stock does not arrive the first time (CVX on 29 December): only it is asked for again
+y = Yahoo(charts=lambda n, part: ["S007"] if n == 1 else ())
+end, d, state = run(y)
+assert {**d, "ts": 0} == want and y.asked[-1] == ["S007"] and y.waits == [20]
+# and when it never arrives it is written in the report
+end, d, state = run(Yahoo(charts=lambda n, part: [x for x in part if x == "S007"]))
+assert end is None and d["missing"] == ["S007"] and "partial" not in d
+# blocked in the middle: stop asking, wait longer every time, go on from there
+y = Yahoo(charts=lambda n, part: part if n in (2, 3) else ())
+end, d, state = run(y)
+assert end is None and {**d, "ts": 0} == want and y.waits == [20, 60] and len(y.asked) == 5, (y.waits, len(y.asked))
+# blocked for a fifth of the stocks: a partial report, which does not count as this morning's report
+fifth = lambda n, part: [x for x in part if "S020" <= x < "S040"]  # noqa: E731
+y = Yahoo(charts=fifth)
+end, half, state = run(y, OLD)
+assert end is None and half["partial"] == {"none": 20, "of": 100, "why": "blocked"} and half["missing"] == SYMS[20:40] and y.waits == [20, 60, 180], (end, half.get("partial"), y.waits)
+at = lambda h, m=0: dt.datetime(2027, 1, 1, h, m, tzinfo=sc.IL)  # noqa: E731
+now_ms = at(11, 20).timestamp() * 1000
+assert at(11, 20).timestamp() == 1_798_795_200 and sc.this_morning(now_ms, at(13)) and not sc.this_morning(at(3).timestamp() * 1000, at(13))
+with tempfile.TemporaryDirectory() as t:
+    sc.OUT = os.path.join(t, "x.json")
+    for doc, ok in ((half, False), ({**want, "ts": now_ms}, True), ({**want, "ts": at(3).timestamp() * 1000}, False), ({}, False)):
+        sc.save(sc.OUT, doc)
+        assert sc.fresh(at(13, 46)) is ok, (ok, doc.get("ts"))
+# the next scan completes it, and a partial one never replaces a fuller one of the same day
+assert {**run(Yahoo(), half)[1], "ts": 0} == want
+end, d, state = run(Yahoo(charts=fifth), want)
+assert end and d == want and not state["ok"] and state["why"] == "blocked"
+# most of the stocks are missing: no report at all
+end, d, state = run(Yahoo(charts=lambda n, part: [x for x in part if x > "S020"]), OLD)
+assert end and d == OLD and state["why"] == "blocked"
+# Yahoo does not answer the whole day, and a whole day of blocking: yesterday's report stays and the reason is written
+for text, why in ((SLOW, "silent"), (LIMIT, "blocked"), ("HTTP Error 401: ", "blocked"), ("HTTP Error 503: ", "silent")):
+    y = Yahoo(screens=lambda n, q: text)
+    end, d, state = run(y, OLD)
+    assert end and d == OLD and state == {"ts": 1_798_800_000_000, "ok": False, "why": why} and y.waits == [10, 30, 90] and y.n == 4, (why, state, y.waits)
+# the screens answer and no chart does
+end, d, state = run(Yahoo(charts=lambda n, part: part), OLD)
+assert end and d == OLD and state["why"] == "blocked"
 print("OK — stock scan")
