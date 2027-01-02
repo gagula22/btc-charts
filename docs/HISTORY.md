@@ -252,3 +252,11 @@ The Monday weekly e-mail failed with HTTP 422: its body (≈95 alerts in full, �
 - Checked old against new with the same data and a frozen clock: all 215 charts and 13 category pages, desktop and phone, Hebrew and English: same trace data, text and pixels (apart from faint anti-aliasing noise). Exchange feeds were mocked.
 - Time until the numbers or the chart show, first visit, median of 3, local copy: slow phone home 29.8 → 21.8 s, MVRV chart 31.9 → 25.4 s; desktop home 4.5 → 3.3 s, chart 5.2 → 4.0 s.
 - Stage B (loading less history) is not approved; Moshe asked for a separate plan first.
+
+## 2027-01-02 — Less history to load, stage B step 1: the combined files (approved by Moshe; the site does not use them yet)
+- New `scripts/build_bundle.py`, called at the end of every `fetch_data.py` run: 96 series in two files, 9 stay separate (six stocks/ETFs that Yahoo re-adjusts, `mx_nfci`, `mx_hy`, `retarget`). No change to `update-data.yml`, so the running loop picks it up in its next cycle.
+- Gzipped: history about 1.35 MB, recent 12 KB at the start of a month and about 21 KB at its end. Adds about 0.5 s to a cycle.
+- Every value is compared with the regular files before publishing, in Python. `tools/build_bundle_test.py` repeats it in JavaScript and simulates: disk full, a wrong number, a stop before publishing, a half-written source file, damaged bundle files.
+- Replayed on real past data: 56 consecutive cycles of 1–2 January and one version per day for December. Daily replay showed that `mx_nfci` (re-estimated weekly) and `mx_hy` (moving 3-year window) change from the start, which the 14-hour check behind the plan could not see.
+- Two update runs that collide can leave the bundle one cycle behind the regular files; the next cycle corrects it.
+- Next, each with Moshe's separate approval: merge, 24 hours of watching, then connecting the site.

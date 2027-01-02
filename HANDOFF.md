@@ -24,7 +24,7 @@
 | **22.12:** מחקר: אילו מ-15 המבחנים באמת עוזרים | לא באתר | `docs/SCREEN-STUDY.md`, `tools/test_study.py` |
 | **1.1.27:** הסריקה עמידה לתקלות Yahoo: ניסיונות חוזרים, דוח חלקי, ומשפט בראש הפס שאומר מאיזה תאריך הדוח ולמה אין חדש | הפס בראש דף הבית (רק כשיש תקלה), והמייל | `stock_scan.py`, `stockscan.js`, `data/scanstate.json` (§15.2א) |
 | **1.1.27:** המייל השבועי תוקן (נכשל ב-21.12 וב-28.12 כי היה ארוך מהמותר ב-GitHub) | issue בכל יום שני; ניסיון נשלח ב-1.1 (#110) | `fit_alerts()` ו-`weekly_mailed` ב-`alerts_run.py` |
-| **2.1.27:** טעינה מהירה יותר, שלב א׳: ספריית הגרפים נטענת בדף הבית אחרי הנתונים ובגרסה מצומצמת, ורכיב האקסל נטען רק בלחיצה. המראה והמספרים לא השתנו. **שלב ב׳ (טעינת ההיסטוריה) לא אושר; משה ביקש לו תוכנית נפרדת** | דף הבית, כל דף גרף, אלטים, חיסולים, תמונת מצב | `boot.js` (`needPlotly`, `needXLSX`), `assets/vendor/plotly-btc.min.js` (§3, §8) |
+| **2.1.27:** טעינה מהירה יותר, שלב א׳: ספריית הגרפים נטענת בדף הבית אחרי הנתונים ובגרסה מצומצמת, ורכיב האקסל נטען רק בלחיצה. המראה והמספרים לא השתנו. **שלב ב׳ (טעינת פחות היסטוריה): משה אישר ב-2.1 לבנות רק את הצעד הראשון, `scripts/build_bundle.py` שיוצר את `data/bundle/` בכל עדכון. האתר עוד לא קורא את הקבצים האלה. המיזוג, וחיבור האתר אחרי 24 שעות מעקב, מחכים כל אחד לאישור נפרד שלו** | דף הבית, כל דף גרף, אלטים, חיסולים, תמונת מצב | `boot.js` (`needPlotly`, `needXLSX`), `assets/vendor/plotly-btc.min.js` (§3, §8) |
 | **1.1.27:** סקיל `verify`, מסמכי עקרונות ו-`CLAUDE.md` קצר | לא באתר | `.claude/skills/verify/`, `docs/PRODUCT.md`, `DESIGN.md`, `SECURITY.md`, `LESSONS.md` |
 
 **28.12.2026, חדש:** חשבון רביעי בבוט הדמה, "פריצות מטווח בגרף 4 שעות, 55 מטבעות" (לשונית ראשונה ב-`paper.html`). כללים, מחקר ובדיקות: `docs/BOT-SOS.md`. נבדק ב-1.1.27: `data/paper/sos.json` מתעדכן ו-`scan.miss` ריק.
@@ -263,6 +263,8 @@
   4. Push, replaying on a race with `rebase -X theirs`.
 - This fixed a 3-hour freeze on 2026-12-01.
 - **If the data is stale:** check `gh run list`. Cancelling the stuck run also triggers "Start the next run" (`always()`). Or Actions → Update data → Run workflow.
+
+**`build_bundle.py` (called at the end of `fetch_data.py`, also after a crash; a failure never stops the update):** packs the `KEYS` series of `boot.js` into `data/bundle/history-<id>.json` (before the 1st of last month, rewritten about monthly) and `data/bundle/recent.json` (every cycle). Read-only for the regular files, which stay the source and the fallback. It compares every value before publishing. Series in `SEPARATE` or in `recent.json` → `separate` are read from their own file. The format is in the script header. **The site does not read the bundle yet.** Test: `python3 tools/build_bundle_test.py`. Log line: `ok   bundle` / `FAIL bundle`.
 
 **`fetch_data.py` (writes `data/<key>.json` = `{"series":[[unix_day, value], ...]}`, one point per line):**
 - **Price and market cap:** CoinMetrics first (`CM_FIRST`: PriceUSD, CapMrktCurUSD), blockchain.com fallback.
