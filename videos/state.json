@@ -83,6 +83,7 @@
    "CJB-F9OQ2l8",
    "G9slsMlt3-8",
    "HQ3T_o7TPFw",
+   "LSfcJj4o1ow",
    "N5JJU6_1YmI",
    "O5c5Th0zuYo",
    "OX6b6tWuBz0",
@@ -114,21 +115,12 @@
    "kK70xumyswk",
    "oTjisBrI0Ec",
    "rF40-1d4-RA",
+   "srYQYL3i9O4",
    "wYCQsI81x3U",
    "yXzOiGnOql0"
   ]
  },
  "done": {
-  "rL70pnGc0uA": {
-   "id": "rL70pnGc0uA",
-   "title": "Guy Turner: Machine-to-Machine Economy - ITC Conference 2026",
-   "channel": "Benjamin Cowen",
-   "published": "2026-12-14T01:07:43+00:00",
-   "title_he": "גיא טרנר: כלכלת מכונה-אל-מכונה (Machine-to-Machine Economy) ומשבר המודל הכלכלי של האינטרנט",
-   "one_line": "גיא טרנר מנתח כיצד מעבר הרשת לקריאה בידי סוכני בינה מלאכותית מרסק את מודל הפרסום המסורתי, ומציג את פרוטוקול תשלומי המיקרו הקריפטוגרפי HTTP 402 כפתרון הבלעדי להצלת יוצרי התוכן.",
-   "model": "gemini-3.8-flash",
-   "added": "2026-12-14T10:17:37+00:00"
-  },
   "kq2iR-wKU7k": {
    "id": "kq2iR-wKU7k",
    "title": "Mike McGlone: The Great Reversion: A Macro Outlook - ITC Conference 2026",
@@ -418,6 +410,16 @@
    "one_line": "בנג'מין קואן מסכם את שנת 2026 בניתוח מעמיק של התחזיות שפגעו והחטיאו, הפריצה המדומה בספטמבר מעל שיא מאי, והלקחים המרכזיים למשקיעים בשוק הקריפטו והמאקרו.",
    "model": "gemini-3.6-flash",
    "added": "2027-01-01T00:00:57+00:00"
+  },
+  "srYQYL3i9O4": {
+   "id": "srYQYL3i9O4",
+   "title": "Will Bitcoin Really Fall to $35,000?",
+   "channel": "CryptoHyper",
+   "published": "2027-01-01T17:00:35+00:00",
+   "title_he": "האם ביטקוין באמת ייפול ל-35,000 דולר? ניתוח הסתברויות מלא ומודל התאומים",
+   "one_line": "ניתוח מקיף של שלושת מקורות ההסתברות לנפילה לעבר 35,000 דולר, השוואת מחזורי קריסה היסטוריים, והסיגנל המובהק שמסמן תחתית ודאית.",
+   "model": "gemini-3.8-flash",
+   "added": "2027-01-02T00:14:31+00:00"
   }
  }
 }
