@@ -15,6 +15,7 @@
 | `sheet_test.py` | Morning strip: when there is an update, when the e-mail is due, the e-mail text incl. the screened stocks (sheet_fetch.py, morning_mail.py, stock_mail.py) | `python3 tools/sheet_test.py` → `OK — sheet` |
 | `morning_kick_test.py` | Which morning workflow the data loop has to start, and how often it may try (morning_kick.py) | `python3 tools/morning_kick_test.py` → `OK — morning kick` |
 | `new_highs_test.py` | New highs of the top-100 coins (new_highs.py) | `python3 tools/new_highs_test.py` |
+| `build_bundle_test.py` | The combined history files (build_bundle.py): same numbers in Python and JavaScript, later updates, failures in the middle of an update | `python3 tools/build_bundle_test.py` |
 | `apps-script/morning-sheet.gs` | Not a test: the Google Apps Script that runs in Moshe's account and returns the sheet as JSON | HANDOFF.md §15.1 |
 | `check-all-charts.js` | Opens every chart on the live site and reports charts with no data / no plot / no traces, and JS errors | Paste into the browser console on the live index.html (or Claude in Chrome `javascript_tool`, repeated until `done == of`) |
 

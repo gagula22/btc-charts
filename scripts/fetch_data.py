@@ -898,4 +898,13 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    try:
+        code = main()
+    finally:  # also after a crash halfway: the bundle must match the files that will be committed
+        try:
+            sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+            import build_bundle
+            build_bundle.main()
+        except Exception as e:  # noqa: BLE001
+            print(f"bundle failed: {e}", file=sys.stderr)
+    sys.exit(code)
