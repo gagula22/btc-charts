@@ -859,8 +859,10 @@
   function pillHTML(R, link) {
     return '<a class="sn-pill" ' + (link ? 'href="' + link + '"' : '') + ' style="--c:' + BCOL[R.bias] + '"><span class="sn-tf">' + tr(R.tf.name) + '</span><b>' + tr(BIAS[R.bias]) + '</b><span class="sn-cf">' + tr(T.conf) + ' ' + tr(CONF[R.conf]) + '</span><span class="sn-meter"><i style="' + (R.score >= 0 ? 'inset-inline-start:50%' : 'inset-inline-end:50%') + ';width:' + Math.abs(R.score * 50).toFixed(1) + '%"></i></span></a>';
   }
+  // the home page loads the chart library after its numbers (assets/boot.js); pages that load it in HTML have no needPlotly
+  const needPl = (fn) => { if (window.needPlotly) window.needPlotly().then((ok) => { if (ok) fn(); }); };
   function miniChart(div, R, D) {
-    if (!window.Plotly) return;
+    if (!window.Plotly) { needPl(() => { if (div.isConnected) miniChart(div, R, D); }); return; }
     const c = R.tf.key === 'h4' ? D.k4.slice(-120) : R.tf.key === 'd1' ? D.k1.slice(-180) : D.kw.slice(-156);
     const x = c.map((k) => new Date(k.t * 1000).toISOString()), cl = (R.tf.key === 'h4' ? D.k4 : R.tf.key === 'd1' ? D.k1 : D.kw).map((k) => k.c), n = c.length;
     const mas = R.tf.key === 'h4' ? [['EMA20', ema(cl, 20), '#3b82f6'], ['EMA50', ema(cl, 50), '#a855f7'], ['EMA200', ema(cl, 200), '#111827']]
@@ -931,7 +933,7 @@
   }
   function bigView(tr0, res) {
     const R = res.tfs.find((q) => q.tf.key === tr0.dataset.tf), sig = R && R.sigs.find((q) => q.id === tr0.dataset.sid); if (!sig) return;
-    let sp; try { sp = popSpec(sig, R, res.D); } catch (e) { sp = null; } if (!sp || !window.Plotly) return;
+    let sp; try { sp = popSpec(sig, R, res.D); } catch (e) { sp = null; } if (!sp) return; if (!window.Plotly) { needPl(() => bigView(tr0, res)); return; }
     let m = document.getElementById('sn-big');
     if (!m) { m = document.createElement('div'); m.id = 'sn-big'; m.className = 'sn-big'; m.innerHTML = '<div class="sn-big-box"><button type="button" class="sn-close sn-big-x" aria-label="Close">✕</button><div class="sn-pop-h"></div><div class="sn-big-c"></div><div class="sn-pop-t"></div></div>'; document.body.append(m);
       const close = () => { m.classList.remove('on'); }; m.querySelector('.sn-big-x').addEventListener('click', close); m.addEventListener('click', (e) => { if (e.target === m) close(); }); document.addEventListener('keydown', (e) => { if (e.key === 'Escape') close(); }); }
@@ -957,7 +959,7 @@
     const show = (tr0) => {
       const R = res.tfs.find((q) => q.tf.key === tr0.dataset.tf), sig = R && R.sigs.find((q) => q.id === tr0.dataset.sid); if (!sig) return;
       let sp; try { sp = popSpec(sig, R, res.D); } catch (e) { console.warn(e); sp = null; }
-      if (!sp || !window.Plotly) return;
+      if (!sp) return; if (!window.Plotly) { needPl(() => { if (cur === tr0) show(tr0); }); return; }
       pop.querySelector('.sn-pop-h').innerHTML = '<b>' + esc(tr(sig.name)) + '</b> · ' + esc(res.A) + ' · ' + tr(R.tf.name) + ' <span class="sn-chip" style="background:' + BCOL[String(Math.sign(sig.s) * Math.min(2, Math.ceil(Math.abs(sig.s))))] + '">' + (sig.s > 0 ? '+' : '') + sig.s + '</span> <span class="num">' + esc(sig.val) + '</span>';
       pop.querySelector('.sn-pop-t').textContent = tr(sig.txt);
       const r = tr0.getBoundingClientRect(), H = 380, vw = window.innerWidth, w = Math.max(360, Math.min(vw - 24, vw / 2));
@@ -1753,7 +1755,8 @@
     const v = s0[s0.length - 1][1], he = lang() === 'he';
     box.innerHTML = '<h3>' + tr(DT.alt) + ' <a class="muted" href="alts.html#c-altseason">›</a></h3><div class="as-top"><span class="as-end">' + tr(DT.btcSeason) + '</span><div class="as-bar"><i style="inset-inline-start:' + v + '%"></i></div><span class="as-end">' + tr(DT.altSeason) + '</span><b class="as-v num">' + Math.round(v) + '</b></div><div class="as-plot"></div><p class="lh-note">' + tr(DT.altNote) + '</p>';
     const pts = s0.slice(-400), x = pts.map((p) => new Date(p[0] * 1000).toISOString().slice(0, 10)), y = pts.map((p) => p[1]);
-    if (window.Plotly) window.Plotly.react(box.querySelector('.as-plot'), [{ type: 'scatter', mode: 'lines', x, y, line: { color: '#16a34a', width: 1.6 }, name: he ? 'מדד עונת אלטים' : 'Altseason index', hovertemplate: '%{x}<br>%{y:.0f}<extra></extra>' }],
+    if (!window.Plotly) { needPl(() => { if (!box.querySelector('.as-plot .main-svg')) paintAlt(); }); return; }
+    window.Plotly.react(box.querySelector('.as-plot'), [{ type: 'scatter', mode: 'lines', x, y, line: { color: '#16a34a', width: 1.6 }, name: he ? 'מדד עונת אלטים' : 'Altseason index', hovertemplate: '%{x}<br>%{y:.0f}<extra></extra>' }],
       { height: 260, margin: { l: 34, r: 10, t: 6, b: 26 }, paper_bgcolor: '#fff', plot_bgcolor: '#fff', showlegend: false, font: { family: '"Open Sans", Heebo, Arial, sans-serif', size: 11, color: '#1f2430' },
         xaxis: { type: 'date', showgrid: false }, yaxis: { range: [0, 100], tickvals: [0, 25, 50, 75, 100], gridcolor: '#eef0f4' },
         shapes: [{ type: 'rect', xref: 'paper', x0: 0, x1: 1, y0: 75, y1: 100, fillcolor: 'rgba(99,102,241,0.14)', line: { width: 0 }, layer: 'below' }, { type: 'rect', xref: 'paper', x0: 0, x1: 1, y0: 0, y1: 25, fillcolor: 'rgba(249,115,22,0.14)', line: { width: 0 }, layer: 'below' }],

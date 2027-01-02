@@ -1,4 +1,4 @@
-/* boot.js — loaded in <head> so the data downloads start immediately, in parallel with Plotly (1.3 MB) and the page scripts.
+/* boot.js — loaded in <head> so the data downloads start immediately, in parallel with the page scripts.
  * app.js takes these promises instead of starting its own requests after everything else has loaded.
  * Requests use cache: 'no-cache': the browser keeps a copy and only re-validates it (a tiny 304 answer when the file did not change),
  * so the second visit and moving between pages do not download the ~3 MB of history again, yet the data is always current.
@@ -25,12 +25,34 @@
   }
   const getJSON = (u) => fetch(u, { cache: 'no-cache' }).then((r) => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
   const B = { KEYS, bases, getJSON, pre: null };
+  // ---------- libraries on demand (2027-01-02) ----------
+  // needPlotly() / needXLSX() resolve to true once the library is ready and to false when it could not be loaded (two tries, 30 s each).
+  // plotly-btc.min.js = official plotly.js 2.35.2 source built with the trace types this site draws: scatter, bar, candlestick, pie, heatmap.
+  // A new trace type needs a new build: see HANDOFF.md section 8.
+  const libs = {};
+  const onChart = () => /^#(c|cat)-/.test(location.hash);
+  const addScript = (src) => new Promise((ok) => {
+    const s = document.createElement('script'), end = (v) => { clearTimeout(tm); if (!v) s.remove(); ok(v); }, tm = setTimeout(() => end(false), 30000);
+    if (onChart()) s.fetchPriority = 'high'; // a chart page needs the library as much as the data
+    s.src = src; s.onload = () => end(true); s.onerror = () => end(false); document.head.append(s);
+  });
+  function lib(name, src) {
+    if (window[name]) return Promise.resolve(true);
+    if (!libs[name]) libs[name] = (async () => { for (let i = 0; i < 2 && !window[name]; i++) await addScript(src); if (!window[name]) libs[name] = null; return !!window[name]; })();
+    return libs[name];
+  }
+  const loadPlotly = () => lib('Plotly', 'assets/vendor/plotly-btc.min.js');
+  let afterData = Promise.resolve();
+  window.needPlotly = () => (window.Plotly || onChart() ? loadPlotly() : afterData.then(loadPlotly)); // the home page shows its numbers first
+  window.needXLSX = () => lib('XLSX', 'assets/vendor/xlsx.mini.min.js');
   // only the home page (it has #sections) needs the whole history
   if (document.currentScript && document.currentScript.dataset.prefetch === 'all') {
     const b = bases()[0];
     B.t0 = performance.now();
     B.pre = { base: b, meta: getJSON(b + 'meta.json').catch(() => ({})), files: KEYS.map((k) => getJSON(b + k + '.json').then((j) => j.series).catch(() => null)) };
-    Promise.all(B.pre.files).then(() => { B.t1 = performance.now(); });
+    afterData = Promise.all(B.pre.files).then(() => { B.t1 = performance.now(); });
+    window.needPlotly();
+    window.addEventListener('hashchange', () => { if (onChart()) loadPlotly(); }); // a chart opened before the data arrived
   }
   window.BTC_BOOT = B;
 })();

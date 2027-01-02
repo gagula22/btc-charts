@@ -192,6 +192,7 @@
           annotations: [{ xref: 'paper', x: 1, xanchor: 'left', y: last, text: fmtP(last), showarrow: false, bgcolor: '#f7931a', font: { color: 'rgb(255,255,255)', size: 11 } }]
         };
         if (!plot.dataset.drawn) plot.innerHTML = '';
+        if (!window.Plotly && window.needPlotly) { await window.needPlotly(); if (my !== seq) return; }
         await window.Plotly.react(plot, traces, layout, { responsive: true, displaylogo: false, modeBarButtonsToRemove: ['select2d', 'lasso2d', 'autoScale2d'] });
         // radar: strongest live clusters above / below price (merge levels within 0.5%)
         const { above, below } = cluster(m, last, 3);

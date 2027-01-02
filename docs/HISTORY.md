@@ -245,3 +245,10 @@ The Monday weekly e-mail failed with HTTP 422: its body (≈95 alerts in full, �
 ## 2027-01-02 — HANDOFF.md brought up to date (asked by Moshe)
 - §00: what was built on 01.01.27, new first checks (scan of 02.01, weekly e-mail of 04.01, the first real Yahoo failure), the Wyckoff names (branch `ut-trial`) on hold by Moshe's decision. New §15.2א (what happens when Yahoo fails); §15.3, §5 and §0 corrected (who really starts the morning scan, 5 tries, the 04:00 rule). §9: the verify skill, and a command instead of the outdated table of `?v=` numbers.
 - Documentation only: no page, script or data file changed.
+
+## 2027-01-02 — Faster first load, stage A (approved by Moshe; look and numbers unchanged)
+- index.html no longer blocks on Plotly and SheetJS. `boot.js` has `needPlotly()` (at once on `#c-…` / `#cat-…`, after the data downloads on the home page) and `needXLSX()` (first XLSX click). Two tries of 30 s each; a failure shows a message in the chart or next to the buttons, and the next click tries again.
+- New `assets/vendor/plotly-btc.min.js` (368 KB gzipped, was 1,331): official plotly.js 2.35.2 source with scatter, bar, candlestick, pie and heatmap, the only trace types in use. Loaded by index, alts, liq and snapshot; the other pages (stocks, paper, flow, bubbles, heatmap, odds, chart) do not use Plotly. Guard: `tools/plotly_types_test.py`.
+- Checked old against new with the same data and a frozen clock: all 215 charts and 13 category pages, desktop and phone, Hebrew and English: same trace data, text and pixels (apart from faint anti-aliasing noise). Exchange feeds were mocked.
+- Time until the numbers or the chart show, first visit, median of 3, local copy: slow phone home 29.8 → 21.8 s, MVRV chart 31.9 → 25.4 s; desktop home 4.5 → 3.3 s, chart 5.2 → 4.0 s.
+- Stage B (loading less history) is not approved; Moshe asked for a separate plan first.

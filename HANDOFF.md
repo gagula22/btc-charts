@@ -24,6 +24,7 @@
 | **22.12:** מחקר: אילו מ-15 המבחנים באמת עוזרים | לא באתר | `docs/SCREEN-STUDY.md`, `tools/test_study.py` |
 | **1.1.27:** הסריקה עמידה לתקלות Yahoo: ניסיונות חוזרים, דוח חלקי, ומשפט בראש הפס שאומר מאיזה תאריך הדוח ולמה אין חדש | הפס בראש דף הבית (רק כשיש תקלה), והמייל | `stock_scan.py`, `stockscan.js`, `data/scanstate.json` (§15.2א) |
 | **1.1.27:** המייל השבועי תוקן (נכשל ב-21.12 וב-28.12 כי היה ארוך מהמותר ב-GitHub) | issue בכל יום שני; ניסיון נשלח ב-1.1 (#110) | `fit_alerts()` ו-`weekly_mailed` ב-`alerts_run.py` |
+| **2.1.27:** טעינה מהירה יותר, שלב א׳: ספריית הגרפים נטענת בדף הבית אחרי הנתונים ובגרסה מצומצמת, ורכיב האקסל נטען רק בלחיצה. המראה והמספרים לא השתנו. **שלב ב׳ (טעינת ההיסטוריה) לא אושר; משה ביקש לו תוכנית נפרדת** | דף הבית, כל דף גרף, אלטים, חיסולים, תמונת מצב | `boot.js` (`needPlotly`, `needXLSX`), `assets/vendor/plotly-btc.min.js` (§3, §8) |
 | **1.1.27:** סקיל `verify`, מסמכי עקרונות ו-`CLAUDE.md` קצר | לא באתר | `.claude/skills/verify/`, `docs/PRODUCT.md`, `DESIGN.md`, `SECURITY.md`, `LESSONS.md` |
 
 **28.12.2026, חדש:** חשבון רביעי בבוט הדמה, "פריצות מטווח בגרף 4 שעות, 55 מטבעות" (לשונית ראשונה ב-`paper.html`). כללים, מחקר ובדיקות: `docs/BOT-SOS.md`. נבדק ב-1.1.27: `data/paper/sos.json` מתעדכן ו-`scan.miss` ריק.
@@ -199,12 +200,12 @@
 
 ## 3. Architecture
 
-**Stack:** static HTML/CSS/vanilla JS, no build step. Plotly 2.35.2 (`assets/vendor/plotly.min.js`) through an LW-style adapter. SheetJS mini for XLSX. The altcoins page still uses Lightweight Charts v4.2.3 (`assets/vendor/…`, v4 API; do not swap in v5).
+**Stack:** static HTML/CSS/vanilla JS, no build step. Plotly 2.35.2 through an LW-style adapter. Every page that uses it loads `assets/vendor/plotly-btc.min.js`: the official source built with only the five trace types the site draws (scatter, bar, candlestick, pie, heatmap; 368 KB gzipped instead of 1.3 MB). The full `plotly.min.js` stays in the folder as a fallback; no page loads it. SheetJS mini for XLSX, fetched on the first XLSX click. The altcoins page still uses Lightweight Charts v4.2.3 (`assets/vendor/…`, v4 API; do not swap in v5).
 
 **Script order on index.html:**
-1. `boot.js`: first thing in `<head>`; starts all data downloads.
+1. `boot.js`: first thing in `<head>`; starts all data downloads. It also loads Plotly: at once on `#c-…` / `#cat-…`, after the data on the home page. Code that draws on index.html must wait for `window.needPlotly()` (resolves to true / false); `window.needXLSX()` works the same way.
 2. Fonts and `styles.css`.
-3. Then at the end of `<body>`: plotly, xlsx, `plotly-adapter.js`, `i18n.js`, `texts-btc-1..4.js`, `liqheat.js`, `snapshot.js`, `app.js`, `ticker.js`, then the inline `Snap.renderDash()` + `LiqHeat.card(...)`.
+3. Then at the end of `<body>`: `plotly-adapter.js`, `i18n.js`, `texts-btc-1..4.js`, `liqheat.js`, `snapshot.js`, `app.js`, `ticker.js`, then the inline `Snap.renderDash()` + `LiqHeat.card(...)`.
 
 **Global namespaces (modules talk only through these):**
 
@@ -442,6 +443,7 @@
 3. Sources: `SRC[id]` (Bitbo slug), `LIB_SRC[id]`, or `EXT_SRC[id]` (any URL); the label map is in `showChart`.
 4. A new data file: add the key to `boot.js` `KEYS` **and** fetch it in `fetch_data.py` (pick the right dict; keep the meta pruning in mind).
 5. Data that is published late: add an entry to `LAGGED`.
+6. A Plotly trace type other than scatter, bar, candlestick, pie, heatmap needs a new build, or the chart stays empty (`tools/plotly_types_test.py` catches it): `npm pack plotly.js@2.35.2`, unpack, `npm install --ignore-scripts --legacy-peer-deps`, `node tasks/custom_bundle.js --traces scatter,bar,candlestick,pie,heatmap,<new> --transforms none --out btc`, copy `dist/plotly-btc.min.js*` to `assets/vendor/`.
 
 **A new dashboard card:**
 - Add the HTML in index.html (`data-sn="…"` for snapshot.js cards, `data-card="…"` for app.js cards).
