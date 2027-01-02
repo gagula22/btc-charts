@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798860110953,
+ "at": 1798864188250,
  "prem": {
-  "lastFundingRate": "-0.0000812"
+  "lastFundingRate": "-0.0000406"
  },
  "fund": [
   {
@@ -368,10 +368,6 @@
  ],
  "oi1": [
   {
-   "timestamp": 1798754400000,
-   "sumOpenInterestValue": 4112674481.608932
-  },
-  {
    "timestamp": 1798758000000,
    "sumOpenInterestValue": 4109965899.99958
   },
@@ -485,14 +481,14 @@
   },
   {
    "timestamp": 1798858800000,
-   "sumOpenInterestValue": 3811644328.12416
+   "sumOpenInterestValue": 3802158545.14328
+  },
+  {
+   "timestamp": 1798862400000,
+   "sumOpenInterestValue": 3807191672.2508
   }
  ],
  "oi4": [
-  {
-   "timestamp": 1797998400000,
-   "sumOpenInterestValue": 3585385421.21536
-  },
   {
    "timestamp": 1798012800000,
    "sumOpenInterestValue": 3594772086.285072
@@ -727,15 +723,14 @@
   },
   {
    "timestamp": 1798848000000,
-   "sumOpenInterestValue": 3849426076.584952
+   "sumOpenInterestValue": 3802158545.14328
+  },
+  {
+   "timestamp": 1798862400000,
+   "sumOpenInterestValue": 3807191672.2508
   }
  ],
  "lsr": [
-  {
-   "timestamp": 1798776000000,
-   "longShortRatio": 1.3942095362721845,
-   "longAccount": 0.5823256131720981
-  },
   {
    "timestamp": 1798779600000,
    "longShortRatio": 1.4007686646496034,
@@ -848,15 +843,16 @@
   },
   {
    "timestamp": 1798858800000,
-   "longShortRatio": 1.5188328912466844,
-   "longAccount": 0.6029907329401855
+   "longShortRatio": 1.5165173080302232,
+   "longAccount": 0.602625423314597
+  },
+  {
+   "timestamp": 1798862400000,
+   "longShortRatio": 1.5161120379313373,
+   "longAccount": 0.6025614182021217
   }
  ],
  "taker": [
-  {
-   "timestamp": 1798776000000,
-   "buySellRatio": 0.7559392781265949
-  },
   {
    "timestamp": 1798779600000,
    "buySellRatio": 1.052195899790789
@@ -947,7 +943,11 @@
   },
   {
    "timestamp": 1798858800000,
-   "buySellRatio": 0.4513617405632744
+   "buySellRatio": 0.9761185840208332
+  },
+  {
+   "timestamp": 1798862400000,
+   "buySellRatio": 0.341812046042998
   }
  ]
 }
