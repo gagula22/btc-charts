@@ -1,8 +1,8 @@
 {
  "src": "Gate.io",
- "at": 1798887967355,
+ "at": 1798891185233,
  "prem": {
-  "lastFundingRate": "0.000007"
+  "lastFundingRate": "-0.000001"
  },
  "fund": [
   {
